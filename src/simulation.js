@@ -119,7 +119,8 @@ export class Simulation{
       if(!this.drone)return 'No connected road to that stop.'
       this.path=[{x:this.focus.x,z:this.focus.z},this.target]
     }
-    this.autopilot=true;this.next=0
+    this.autopilot=true;this.next=0;this.lanes=null
+    if(this.vehicle){this.vehicle.cleared=null;this.vehicle.waited=0}
     return ''
   }
   endTrip(arrived){
