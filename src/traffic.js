@@ -1,5 +1,5 @@
 import {random,clamp,distance,direction,forward,turn,lerp} from './math.js'
-import {blocked,green,stopSign} from './world.js'
+import {blocked,greenLeft,stopSign} from './world.js'
 import {sidewalkPath} from './roads.js'
 import {models} from './vehicles.js'
 import {contact,drift,rejoin} from './collisions.js'
@@ -112,7 +112,8 @@ export function lane(edge,progress){
   return forward(edge.from,edge.yaw,progress,-offset)
 }
 function chooseEdge(car){
-  const exits=car.edge.to.exits, onward=exits.filter(q=>q.to!==car.edge.from)
+  const exits=car.edge.to.exits, ways=exits.filter(q=>q.to!==car.edge.from)
+  const onward=ways.some(q=>q.seg.width>=5)?ways.filter(q=>q.seg.width>=5):ways
   if(!onward.length)return exits[0]
   const straight=onward.find(q=>Math.abs(turn(car.edge.yaw,q.yaw))<.42)
   return (straight && car.rng()<.72)?straight:car.rng.pick(onward)
@@ -138,6 +139,32 @@ function clearAhead(game,v,node,through=false){
   return true
 }
 
+// The rules every driver follows approaching a junction: red lights, stop signs, then right of way.
+export function lights(game,v,node,yaw,left,desired){
+  const light=greenLeft(node,yaw,game.time),stopAt=left-node.radius-4.68
+  const amber=light>0&&light<3&&v.speed*v.speed/9<stopAt
+  if((light<=0||amber) && left>node.radius+3.38)desired=Math.min(desired,Math.max(0,stopAt*1.14),Math.sqrt(7*Math.max(0,stopAt)))
+  return desired
+}
+export function obey(game,v,node,seg,yaw,left,desired,dt){
+  const line=node.radius+3.7
+  desired=lights(game,v,node,yaw,left,desired)
+  if(node.links.length<3||v.cleared===node)return desired
+  if(stopSign(game.world,node,seg)){
+    if(left>line)desired=Math.min(desired,Math.max(0,(left-line)*1.1),Math.sqrt(7*Math.max(0,left-line)))
+    if(left<line+1.6){
+      desired=0
+      if(Math.abs(v.speed)<.4)v.waited=(v.waited||0)+dt
+      if(v.waited>1.3&&clearAhead(game,v,node))v.cleared=node
+    }
+  }else if(left<line-.5||v.speed*v.speed/15>left-line)v.cleared=node
+  else if(left<line+6){
+    if(clearAhead(game,v,node,true))v.cleared=node
+    else desired=Math.min(desired,Math.max(0,(left-line)*1.1))
+  }
+  return desired
+}
+
 function place(v){
   const p=lane(v.edge,v.progress)
   if(v.previous && v.progress<4){
@@ -150,34 +177,31 @@ function place(v){
 function cruise(game,v,dt){
   const {edge}=v,left=edge.len-v.progress,signal=edge.to
   let desired=v.pace*clamp(v.condition*1.5,.15,1)
-  const stop=signal.radius+4.68
-  if(!green(signal,edge.yaw,game.time) && left>stop-1.3)desired=Math.min(desired,Math.max(0,(left-stop)*1.14))
   if(left<6)desired=Math.min(desired,5.7)
+  desired=obey(game,v,signal,edge.seg,edge.yaw,left,desired,dt)
   const c=Math.cos(v.yaw),s=Math.sin(v.yaw)
+  let facing=null
   for(const other of game.cars){
     if(v===other || other.animal || Math.abs(v.x-other.x)>14 || Math.abs(v.z-other.z)>14)continue
     const dx=other.x-v.x,dz=other.z-v.z,x=dx*c-dz*s,z=dx*s+dz*c
     if(z>.18 && z<13 && Math.abs(x)<1.903){
       if(other.ai && other.edge!==edge && other.id>v.id && Math.abs(turn(v.yaw,other.yaw))>.57)continue
       desired=Math.min(desired,Math.max(0,(z-5.24)*1.25))
+      if(Math.abs(turn(v.yaw,other.yaw))>2.4&&Math.abs(other.speed)<.3&&z<9)facing=other
     }
+  }
+  // Nose to nose with a stopped car: give way by backing up a little.
+  v.faceoff=facing&&Math.abs(v.speed)<.3?(v.faceoff||0)+dt:0
+  if(v.faceoff>2.5&&v.progress>1){
+    const was=v.progress
+    v.progress=Math.max(0,v.progress-dt*1.5)
+    const p=place(v)
+    if(game.cars.some(o=>o!==v&&!o.animal&&Math.abs(o.x-v.x)+Math.abs(o.z-v.z)<9&&contact({...v,...p},o)&&!contact(v,o)))v.progress=was
+    else{v.x=p.x;v.z=p.z}
+    if(v.faceoff>6)v.faceoff=0
+    return
   }
   if(!game.vehicle && distance(v,game.player)<6 && Math.abs(turn(v.yaw,direction(v,game.player)))<.44)desired=0
-  if(signal.links.length>=3&&v.cleared!==signal){
-    const line=signal.radius+3.7
-    if(stopSign(game.world,signal,edge.seg)){
-      if(left>line)desired=Math.min(desired,Math.max(0,(left-line)*1.1))
-      if(left<line+1.6){
-        desired=0
-        if(Math.abs(v.speed)<.4)v.waited=(v.waited||0)+dt
-        if(v.waited>1.3&&clearAhead(game,v,signal))v.cleared=signal
-      }
-    }else if(left<line-.5||v.speed*v.speed/15>left-line)v.cleared=signal
-    else if(left<line+6){
-      if(clearAhead(game,v,signal,true))v.cleared=signal
-      else desired=Math.min(desired,Math.max(0,(left-line)*1.1))
-    }
-  }
   v.speed+=clamp(desired-v.speed,-7.6*dt,2.23*dt)
   const was=v.progress,from=v.edge,before=v.previous
   v.odo+=v.speed*dt;v.progress+=v.speed*dt

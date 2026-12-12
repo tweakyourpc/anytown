@@ -60,18 +60,50 @@ export function stopSign(world,node,seg){
 }
 
 export function green(node,yaw,time) {
-  if(node.signal===undefined) return true
+  return greenLeft(node,yaw,time)>0
+}
+// Seconds of green left for traffic heading this way (Infinity without a signal). The last three are yellow.
+export function greenLeft(node,yaw,time){
+  if(node.signal===undefined) return Infinity
   const axis=Math.abs(Math.sin(yaw))>.707 ? 0:1
-  return ((time+node.signal+axis*10)%20)<9.3
+  return 9.3-((time+node.signal+axis*10)%20)
 }
 
 // Routes start and finish mid-block. Only legal directions get edges on one-way streets.
+function startRoad(world,start){
+  const near=closestRoad(world,start,240)
+  if(!near||!Number.isFinite(start.yaw)||start.speed===undefined)return near
+  let best=near,score=Infinity
+  for(const road of world.streets.near(start,near.d+8)){
+    const foot=project(start,road.a,road.b)
+    if(foot.d>near.d+8)continue
+    const s=foot.d+Math.abs(Math.sin(start.yaw-road.yaw))*9
+    if(s<score){score=s;best={...foot,road,yaw:road.yaw}}
+  }
+  return best
+}
+
+// Pull up on a proper street near the destination rather than in an alley behind it.
+function endRoad(world,dest){
+  const near=closestRoad(world,dest,240)
+  if(!near||near.road.width>=5)return near
+  let best=near,score=Infinity
+  for(const road of world.streets.near(dest,near.d+25)){
+    if(road.width<5)continue
+    const foot=project(dest,road.a,road.b)
+    if(foot.d<score&&foot.d<near.d+25){score=foot.d;best={...foot,road,yaw:road.yaw}}
+  }
+  return best
+}
+
 export function route(world,start,dest){
-  const first=closestRoad(world,start,240),last=closestRoad(world,dest,240)
+  const first=startRoad(world,start),last=endRoad(world,dest)
   if(!first||(!last&&!dest.town))return []
   const compact=p=>({x:p.x,z:p.z})
   const points=[compact(first)]
-  if(last&&first.road===last.road && (!first.road.oneway || (last.t-first.t)*first.road.oneway>=0))
+  const facing=Number.isFinite(start.yaw)&&start.speed!==undefined?start.yaw:null
+  const behind=p=>facing!==null&&Math.sin(facing)*(p.x-first.x)+Math.cos(facing)*(p.z-first.z)<-1
+  if(last&&first.road===last.road && (!first.road.oneway || (last.t-first.t)*first.road.oneway>=0) && !behind(last))
     return points.concat(compact(last))
   const queue=[],cost=new Map(),parent=new Map()
   let best,score=Infinity
@@ -95,8 +127,10 @@ export function route(world,start,dest){
     }
     queue[index]={node,rank,amount}
   }
-  if(first.road.oneway<=0)offer(first.road.a,first.t*first.road.len,null)
-  if(first.road.oneway>=0)offer(first.road.b,(1-first.t)*first.road.len,null)
+  const turnaround=p=>behind(p)?220:0
+  const back=new Map([[first.road.a,first.road.b],[first.road.b,first.road.a]])
+  if(first.road.oneway<=0)offer(first.road.a,first.t*first.road.len+turnaround(first.road.a),null)
+  if(first.road.oneway>=0)offer(first.road.b,(1-first.t)*first.road.len+turnaround(first.road.b),null)
   while(queue.length){
     const {node,amount}=queue[0],end=queue.pop()
     if(queue.length){
@@ -119,7 +153,9 @@ export function route(world,start,dest){
       const rank=d+(dest.town&& !last?(exit?0:600)+amount*.12:0)
       if(rank<score&&(dest.town||d<240)){best=node;score=rank}
     }
-    for(const e of node.exits)offer(e.to,amount+e.len,node)
+    // No turning around in the middle of a junction: never straight back down the street just driven.
+    const came=parent.get(node)||back.get(node)
+    for(const e of node.exits)if(e.to!==came||node.exits.length===1)offer(e.to,amount+e.len*(e.seg.width<5?3:1),node)
   }
   return best?finish(best):[]
 }
@@ -143,6 +179,11 @@ export function clearSpot(world,p,r=.4,max=16,avoid=null){
     if(!blocked(world,point,r) && (!avoid || distance(point,avoid)>r+1.7)) return point
   }
   return null
+}
+
+function onRoad(world,p,margin,except){
+  for(const s of world.streets.near(p,20))if(s!==except&&project(p,s.a,s.b).d<s.width/2+margin)return true
+  return false
 }
 
 function osmDetails(world){
@@ -175,12 +216,12 @@ function osmDetails(world){
     if(world.rides.length<100 && r.len>19 && near>10 && rng()<.36){
       const yaw=r.oneway<0?r.yaw+Math.PI:r.yaw
       const p=forward(r,yaw,0,-r.width/2-.7)
-      if(!blocked(world,p,1.35))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
+      if(!blocked(world,p,1.35)&&!onRoad(world,p,1.2,r))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
     }
     if(r.len<16 || world.props.length>=2600) continue
     for(let n=9;n<r.len-7;n+=17){
       const p=forward(r.a,r.yaw,n,(r.width/2+.84)*(rng()<.5?1:-1))
-      if(blocked(world,p,.6) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
+      if(blocked(world,p,.6) || onRoad(world,p,.6,r) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
       const feature=rng()<.5?'lamp':'tree'
       const obj={...p,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
       reserved.add(obj);world.props.push(obj)

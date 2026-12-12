@@ -1,7 +1,8 @@
-import {clamp,direction,distance,forward,lerp,project,turn} from './math.js'
+import {clamp,direction,distance,forward,lerp,turn} from './math.js'
 import {models} from './vehicles.js'
-import {blocked,closestRoad,green} from './world.js'
+import {blocked,closestRoad} from './world.js'
 import {settle,sweep} from './collisions.js'
+import {lights,obey} from './traffic.js'
 
 export function touchesVehicle(p,v,r=.28){
   const [w,l]=models[v.type].size,dx=p.x-v.x,dz=p.z-v.z
@@ -110,52 +111,144 @@ function drive(game,input,dt){
   }
 }
 
+const limitsMph={motorway:65,trunk:55,primary:45,secondary:40,tertiary:35,residential:25,living_street:15,unclassified:30,service:15,ramp:45}
+const keyOf=p=>Math.round(p.x*10)+','+Math.round(p.z*10)
+
+// Turn the centerline route into lanes on the right-hand side of each street.
+function lanes(game){
+  if(game.lanes?.path===game.path)return game.lanes
+  const {world}=game,path=game.path,legs=[]
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],len=distance(a,b)
+    if(len<.05)continue
+    const yaw=direction(a,b),from=world.nodes.get(keyOf(a)),to=world.nodes.get(keyOf(b))
+    const seg=from?.links.find(e=>e.to===to)?.seg||closestRoad(world,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},20)?.road
+    const off=seg?Math.min(1.565,seg.width*.218):1.3
+    legs.push({a:forward(a,yaw,0,-off),b:forward(b,yaw,0,-off),yaw,len,seg,node:to&&(to.links.length>=3||to.signal!==undefined)?to:null,end:to||null})
+  }
+  const car=game.focus
+  if(legs.length&&distance(car,legs[0].a)>1.5){
+    const a={x:car.x,z:car.z},b=legs[0].a
+    legs.unshift({a,b,yaw:direction(a,b),len:distance(a,b),seg:legs[0].seg,node:null,end:null,pullout:legs[0]})
+  }
+  game.lanes={path,legs,leg:0}
+  return game.lanes
+}
+function along(legs,i,p){
+  const leg=legs[i],dx=leg.b.x-leg.a.x,dz=leg.b.z-leg.a.z
+  const t=((p.x-leg.a.x)*dx+(p.z-leg.a.z)*dz)/(leg.len*leg.len||1)
+  return {t,x:leg.a.x+dx*clamp(t),z:leg.a.z+dz*clamp(t)}
+}
+
 function autoMove(game,dt){
   const v=game.focus,flying=!!game.drone
-  let goal=game.path[game.next]
-  if(!goal){game.endTrip(true);return}
-  const ahead=game.path[game.next+1]
-  const d=distance(v,goal)
-  if(d<.27){game.next++;return}
   if(flying){
+    const goal=game.path[game.next]
+    if(!goal){game.endTrip(true);return}
+    const d=distance(v,goal)
+    if(d<.27){game.next++;return}
     const height=game.cruiseHeight
     if(v.y<height-.1){v.y=Math.min(height,v.y+24*dt);return}
+    const a=direction(v,goal)
+    v.speed=32
+    Object.assign(v,forward(v,a,Math.min(d,v.speed*dt)))
+    v.yaw+=turn(v.yaw,a)*(1-Math.exp(-dt*4))
+    return
   }
-  const a=direction(v,goal),prev=game.path[game.next-1]
-  let speed=flying?32:11.1
-  if(!flying){
-    if(ahead && Math.abs(turn(a,direction(goal,ahead)))>.5 && d<6)speed=4.06
-    if(!ahead && d<8)speed=clamp(d*1.34,1.1,8)
-    const key=Math.round(goal.x*10)+','+Math.round(goal.z*10)
-    const junction=game.world.nodes.get(key)
-    if(junction && !green(junction,a,game.time) && d>junction.radius+2.7){
-      speed=Math.min(speed,Math.max(0,(d-junction.radius-3.33)*1.61))
-    }
-    for(const other of game.cars){
-      if(v===other||other.animal||distance(other,v)>9)continue
-      if(Math.abs(turn(a,direction(v,other)))<.34)speed=Math.min(speed,Math.max(0,(distance(other,v)-4.34)*1.55))
-    }
-    if(v.condition<=0){
-      game.endTrip(false)
-      game.message('Mechanical trouble. Use roadside repair on the map.')
-      return
-    }
+  if(v.condition<=0){
+    game.endTrip(false)
+    game.message('Mechanical trouble. Use roadside repair on the map.')
+    return
   }
-  if(flying)v.speed=speed
-  else v.speed=lerp(Math.max(0,v.speed),speed,1-Math.exp(-dt*4.464))
-  const step=Math.min(d,v.speed*dt)
-  const dest=forward(v,a,step)
-  if(!flying && blocked(game.world,dest,.859)){
+  const plan=lanes(game),{legs}=plan
+  if(!legs.length){game.endTrip(true);return}
+  while(plan.leg<legs.length-1&&along(legs,plan.leg,v).t>=1){plan.leg++;v.waited=0}
+  if(plan.leg<legs.length-1){
+    const here=along(legs,plan.leg,v),next=along(legs,plan.leg+1,v)
+    if(here.t>.5&&next.t>0&&distance(v,next)<distance(v,here)){plan.leg++;v.waited=0}
+  }
+  const i=plan.leg,leg=legs[i],foot=along(legs,i,v)
+  game.next=Math.min(game.path.length-1,i+1)
+  if(i===legs.length-1&&(foot.t>=.98||distance(v,leg.b)<1.6)&&v.speed<4){game.endTrip(true);return}
+  if(distance(v,foot)>12){game.endTrip(false);return}
+  // Distance along the lanes to the end of each upcoming leg.
+  let reach=(1-clamp(foot.t))*leg.len
+  const [,length]=models[v.type].size
+  let desired=(limitsMph[leg.seg?.kind]||(leg.seg?.width>=9?40:25))*.447
+  desired*=clamp(v.condition*1.5,.4,1)
+  let ruled=false
+  for(let j=i;j<legs.length&&reach<90;j++){
+    const after=legs[j+1]
+    if(!after){desired=Math.min(desired,Math.sqrt(2*2.2*Math.max(0,reach-.4)));if(reach<.8){game.endTrip(true);return}}
+    else{
+      const bend=Math.abs(turn(legs[j].yaw,after.yaw))
+      const corner=bend>1.2?3.8:bend>.6?6:bend>.25?10:Infinity
+      desired=Math.min(desired,Math.sqrt(corner*corner+2*2.6*reach))
+      if(legs[j].node)desired=Math.min(desired,lights(game,v,legs[j].node,legs[j].yaw,reach,desired))
+      if(!ruled&&legs[j].node){
+        desired=Math.min(desired,obey(game,v,legs[j].node,legs[j].seg||{width:6,len:99},legs[j].yaw,reach,desired,dt))
+        ruled=true
+      }
+    }
+    reach+=legs[j+1]?.len||0
+  }
+  // Keep a safe gap to anything in the lane ahead, coming or going.
+  const look=[]
+  for(let j=i,dist=-clamp(foot.t)*leg.len;j<legs.length&&dist<45;dist+=legs[j].len,j++)look.push([legs[j],dist])
+  const ahead=o=>{
+    let best=null
+    for(const [l,start] of look){
+      const dx=l.b.x-l.a.x,dz=l.b.z-l.a.z,t=clamp(((o.x-l.a.x)*dx+(o.z-l.a.z)*dz)/(l.len*l.len||1))
+      const side=Math.hypot(l.a.x+dx*t-o.x,l.a.z+dz*t-o.z),at=start+t*l.len
+      if(side<1.9&&at>0&&(!best||at<best))best=at
+    }
+    return best
+  }
+  // Leaving the curb: wait for a gap in the lane before pulling out.
+  if(leg.pullout&&i===0&&foot.t<.6)for(const o of game.cars){
+    if(o===v||o.animal||Math.abs(o.speed||0)<1)continue
+    const l=leg.pullout,behind=(l.a.x-o.x)*Math.sin(l.yaw)+(l.a.z-o.z)*Math.cos(l.yaw)
+    const side=Math.abs((o.x-l.a.x)*Math.cos(l.yaw)-(o.z-l.a.z)*Math.sin(l.yaw))
+    if(behind>-4&&behind<30&&side<2.4&&Math.abs(turn(o.yaw,l.yaw))<.8)desired=0
+  }
+  for(const o of game.cars){
+    if(o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>60)continue
+    const at=ahead(o)
+    if(at===null)continue
+    // A stopped car that is waiting for us is not an obstacle to wait for.
+    const mx=v.x-o.x,mz=v.z-o.z,fwd=mx*Math.sin(o.yaw)+mz*Math.cos(o.yaw),lat=Math.abs(mx*Math.cos(o.yaw)-mz*Math.sin(o.yaw))
+    if(o.ai&&Math.abs(o.speed)<.3&&fwd>0&&fwd<14&&lat<2.4)continue
+    const gap=at-length/2-models[o.type].size[1]/2-1.6
+    desired=Math.min(desired,Math.sqrt(2*4.5*Math.max(0,gap-1.2)),Math.max(0,gap-1.2)/1.1)
+  }
+  for(const p of game.people){
+    if(p.player||Math.abs(p.x-v.x)+Math.abs(p.z-v.z)>40)continue
+    const at=ahead(p)
+    if(at!==null)desired=Math.min(desired,Math.sqrt(2*4*Math.max(0,at-length/2-2.2)))
+  }
+  v.speed+=clamp(desired-v.speed,-8*dt,2.4*dt)
+  if(v.speed<0)v.speed=0
+  // Steer toward a point a little way down the lane.
+  let rest=clamp(3+v.speed*.42,3.6,11),target=null
+  for(let j=i,from=foot;j<legs.length;j++){
+    const l=legs[j],left=distance(from,l.b)
+    if(left>=rest||j===legs.length-1){target=forward(from,l.yaw,Math.min(rest,left));break}
+    rest-=left;from=legs[j+1].a
+  }
+  const want=direction(v,target),sharp=Math.abs(turn(v.yaw,want))
+  if(sharp>1.1)v.speed=Math.min(v.speed,2.4)
+  const rate=sharp>1.1?1.05:Math.max(.8,v.speed/3.6)
+  v.yaw+=clamp(turn(v.yaw,want),-rate*dt,rate*dt)
+  const step=v.speed*dt,moved=forward(v,v.yaw,step)
+  const dest=sweep(game,v,moved)
+  if(distance(dest,moved)>.01)v.speed=0
+  if(blocked(game.world,dest,.45)&&!blocked(game.world,v,.45)){
     game.endTrip(false)
     game.message('Road blocked. Take the wheel.')
     return
   }
   Object.assign(v,dest)
-  v.yaw+=turn(v.yaw,a)*(1-Math.exp(-dt*4))
-  if(!flying){
-    v.odo+=step;game.profile.metres+=step;v.heading=v.yaw
-    if(prev && project(v,prev,goal).d>4.85)game.endTrip(false)
-  }
+  v.odo+=step;game.profile.metres+=step;v.heading=v.yaw
 }
 
 function fly(game,input,dt){

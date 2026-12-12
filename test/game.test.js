@@ -27,9 +27,18 @@ test('Country car, drive, exit, farm navigation and manual override',()=>{
   g.tick(1/60,{x:1})
   assert.equal(g.autopilot,false)
   g.startTrip()
-  const end=g.path.at(-1)
-  for(let i=0;i<3000&&g.autopilot;i++)g.tick(1/60)
-  assert.ok(distance(g.body,end)<1)
+  const end=g.path.at(-1),path=g.path
+  for(let i=0;i<4500&&g.autopilot;i++){
+    g.tick(1/60)
+    if(i%30||g.vehicle.speed<3||g.lanes.leg<1||path.some(q=>distance(q,g.body)<9))continue
+    // Once pulled out, stay on the right of the centerline, never straddling it.
+    let best=null
+    for(let k=1;k<path.length;k++){const f=project(g.body,path[k-1],path[k]);if(!best||f.d<best.d)best={...f,yaw:Math.atan2(path[k].x-path[k-1].x,path[k].z-path[k-1].z)}}
+    const right=-((g.body.x-best.x)*Math.cos(best.yaw)-(g.body.z-best.z)*Math.sin(best.yaw))
+    assert.ok(right>.5&&right<2.4,'lane offset '+right.toFixed(2))
+  }
+  assert.equal(g.autopilot,false)
+  assert.ok(distance(g.body,end)<3.2,'arrived '+distance(g.body,end))
 })
 test('Native OSM 2 and 4 and damaged data',()=>{
   for(const [file,n] of [['maps/tipton.osmcity',1339],['maps/manhattan.osmcity',2827]]){
@@ -416,4 +425,24 @@ test('Traffic stops at stop signs, never drives through other cars, and crowds f
     }
     assert.ok(stopped.size>=1,'someone stopped at a sign in '+file)
   }
+})
+
+test('Driverless keeps its lane, stops for lights and signs, and never hits anyone',()=>{
+  const g=new Simulation(prepare(readPack(readFileSync('maps/tipton.osmcity').buffer,{id:'tipton'})))
+  g.interact()
+  const car=g.vehicle,places=g.destinations().filter(p=>!p.town)
+  let arrived=0,stops=0
+  for(const dest of places.filter(p=>distance(p,car)>300).slice(0,2)){
+    g.setTarget(dest);assert.equal(g.startTrip(),'')
+    for(let t=0;t<60*240&&g.autopilot;t++){
+      g.tick(1/60)
+      for(const o of g.cars)if(o!==car&&!o.animal)assert.ok(!(contact(car,o)?.depth>.12),'driverless hit '+o.id)
+      for(const node of g.world.junctions)if(node.signal!==undefined&&distance(car,node)<node.radius-1&&car.speed>2)
+        assert.ok(g.lanes.legs.some(l=>l.node===node),'only crosses signals on its route')
+      if(car.waited>1.25&&car.waited<1.27)stops++
+    }
+    if(!g.autopilot&&distance(car,dest)<60)arrived++
+  }
+  assert.equal(arrived,2)
+  assert.ok(stops>=1,'came to a full stop at a sign')
 })
