@@ -151,8 +151,8 @@ export function impacts(game,dt){
       const n=forward(p,v.yaw,Math.sign(v.speed)*Math.min(1.6,speed*.14))
       if(!blocked(game.world,n,.35))Object.assign(p,n)
       damageCar(v,speed*.007)
-      game.felony=(game.felony||0)+1
-      game.crime('Hit and run',3)
+      // A low-speed brush knocks someone over; it takes real speed to be a hit and run.
+      if(speed>6.5&&game.action){game.felony=(game.felony||0)+1;game.crime('Hit and run',3)}
       break
     }
   }else if(!v&&game.time>(game.hitUntil||0)&&!game.shield){

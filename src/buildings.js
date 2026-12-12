@@ -1,6 +1,7 @@
 import {K,lit,metal,pane,surface,tint} from './mesh.js'
 import {distance,direction,random} from './math.js'
 import {closestRoad} from './world.js'
+import {brandOf} from './brands.js'
 
 const half=Math.PI/2, stone='#c9ad83',porcelain='#f9d9a3', iron=metal('#2d3034')
 const palettes={
@@ -336,10 +337,10 @@ function mainStreet(f,b,book,r,lod){
 }
 
 function mapped(f,world,b,book,r,lod){
-  const house=b.kind===1||b.kind===6,h=b.height-b.rise
-  const color=r.pick(house?['#ced5cb','#cba979','#a2adaa','#d6cabc']:
+  const house=b.kind===1||b.kind===6,h=b.height-b.rise,brand=house?null:brandOf(b.name)
+  const color=brand?brand.wall:r.pick(house?['#ced5cb','#cba979','#a2adaa','#d6cabc']:
     ['#a17a64','#844c3c','#b89779','#b9a186','#bcae98','#80786a','#944f3f'])
-  const wall=surface(color,house?K.wood:K.brick)
+  const wall=surface(color,house?K.wood:brand?K.stone:K.brick)
   f.prism(b.points,0,h,wall,surface('#625d56',K.roof))
   const pts=b.points
   const cw=pts.reduce((sum,a,i)=>{const next=pts[(i+1)%pts.length];return sum+a.x*next.z-next.x*a.z},0)>0
@@ -366,12 +367,22 @@ function mapped(f,world,b,book,r,lod){
   for(const s of sides){
     const {q,w}=s
     const shop=s===door && (b.kind===3|| (b.kind===0&&b.height>=7)) && w>5.2 && h>=3.78
-    if(shop)storefront(q,book,Math.min(18,w-.1),'mapped',b.name,r,!lod)
+    if(brand&&s===door){
+      // Chains: a big lettered sign across the top of the front, in the chain's colors.
+      let sw=Math.min(w*.72,16),sh=sw/4
+      if(sh>2.6){sh=2.6;sw=sh*4}
+      const y=Math.max(h-sh/2-.3,2.9+sh/2)
+      if(brand.band)q.box(0,h-.28,.05,w-.1,.5,.14,brand.band)
+      if(brand.plate)q.box(0,y,.1,sw+.3,sh+.3,.12,tint(brand.plate,.8))
+      book.brand(q,0,y,.18,sw,sh,brand)
+      q.panel(0,1.25,.07,Math.min(6,w*.3),2.4,surface(0xffffff,K.window,1.1),book.shop('market'))
+    }else if(shop)storefront(q,book,Math.min(18,w-.1),'mapped',b.name,r,!lod)
     else if(s===door){
       q.box(0,1.15,.051,1.3,2.35,.129,'#4b3e2f')
       q.panel(0,1.36,.122,1,1.53,surface(0xffffff,K.window,.67),book.window(7))
       if(b.name)book.write(q,0,2.661,.14,Math.min(8,w-.21),.56,b.name,'#204040','#edd5ac','bold','',.76,true)
     }
+    if(brand&&(s===door||w>30)){q.box(0,h-.117,.048,w,.162,.217,stone,true);continue}
     const floors=Math.max(1,Math.floor(h/3.04)), columns=Math.min(18,Math.floor(w/2.64))
     const baseH=shop?4.15:h/floors
     for(let j=0;j<Math.min(24,floors);j++){

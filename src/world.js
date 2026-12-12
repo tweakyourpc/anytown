@@ -1,4 +1,5 @@
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
+import {brandOf} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
 export function closestRoad(world,p,radius=80) {
@@ -182,7 +183,10 @@ export function clearSpot(world,p,r=.4,max=16,avoid=null){
 }
 
 function onRoad(world,p,margin,except){
-  for(const s of world.streets.near(p,20))if(s!==except&&project(p,s.a,s.b).d<s.width/2+margin)return true
+  for(const s of world.streets.near(p,20)){
+    if(s===except||except&&s.name&&s.name===except.name&&s.width===except.width)continue
+    if(project(p,s.a,s.b).d<s.width/2+margin)return true
+  }
   return false
 }
 
@@ -210,6 +214,15 @@ function osmDetails(world){
     const edge=polygonDistance(road,b.points)
     const p=clearSpot(world,forward(edge,direction(edge,road),1))
     if(p)world.places.push({name:b.name,role:'mapped',...p,building:b,wikipedia:b.wikipedia,wikidata:b.wikidata})
+    const brand=brandOf(b.name)
+    if(brand?.pylon&&road.d<120){
+      const out=direction(road,edge)
+      for(const k of [0,4,-4,8,-8,12,-12]){
+        const spot=forward(road,out,road.road.width/2+2.6,k)
+        if(blocked(world,spot,.8)||onRoad(world,spot,1.2,road.road)||world.props.some(q=>q.type==='pylon'&&distance(q,spot)<12))continue
+        world.props.push({...spot,type:'pylon',brand:brand.key,yaw:road.road.yaw,size:1});break
+      }
+    }
   }
   for(const r of candidates){
     const near=distance(r,world.spawn)
@@ -294,6 +307,20 @@ export function prepare(data){
     world.solids.add(b,box)
     world.terrain.add(b,box)
   }
+  if(world.pois?.length){
+    // A shop's name sits on a map point inside its building: give the building that name. Chains first.
+    const ranked=[...world.pois].sort((a,b)=>Number(!!brandOf(b.name))-Number(!!brandOf(a.name)))
+    for(const p of ranked){
+      let best=null,score=20
+      for(const b of world.solids.near(p,20)){
+        if(!b.points||b.kind===1||b.estimated||b.parked||b.name)continue
+        const hit=polygonDistance(p,b.points),d=hit.inside?0:hit.d
+        if(d<score){score=d;best=b}
+      }
+      if(best){best.name=p.name;p.building=best}
+    }
+    world.pois=world.pois.filter(p=>!p.building)
+  }
   if(world.osm){
     osmDetails(world)
     const parked=parkedCars(world,blocked)
@@ -306,7 +333,7 @@ export function prepare(data){
   }
   if(world.pois)world.places.push(...world.pois)
   for(const item of world.props){
-    const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12})[item.type]
+    const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]
     if(radius)world.solids.add({...item,radius},item,radius)
   }
   for(const [i,f] of world.fields.entries()){

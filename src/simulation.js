@@ -301,7 +301,10 @@ export class Simulation{
   cancelJob(){cancelJob(this)}
 
 
+  // Explore is consequence-free: the law, injuries and fines only exist in Action.
+  get action(){return this.profile.mode==='Action'}
   crime(reason,amount=1){
+    if(!this.action)return
     const fresh=!this.heat
     this.heat=clamp(this.heat+amount,1,5)
     this.endTrip(false)
@@ -439,7 +442,7 @@ export class Simulation{
     return nearest(wanted)||nearest(fallback)||null
   }
   injure(amount,cause='crash'){
-    if(this.shield||amount<=0)return
+    if(this.shield||amount<=0||!this.action)return
     this.health=clamp(this.health-amount)
     if(amount>.12)this.message(this.health>0?'Hurt · Health '+Math.ceil(this.health*100)+'%':'Badly hurt',2.4)
     this.lastInjury=cause
@@ -453,7 +456,7 @@ export class Simulation{
     if(hit.closing<3.2||this.time<this.accidentUntil)return
     this.accidentUntil=this.time+6
     if(other.police){
-      this.crime('Rammed a sheriff’s cruiser',2)
+      if(hit.closing>7&&hit.fault>=.8)this.crime('Rammed a sheriff’s cruiser',2)
       return
     }
     if(hit.fault<.8)return
@@ -468,6 +471,7 @@ export class Simulation{
       Math.min(160,Math.round((reckless?70:35)+hit.closing*3.5)))
   }
   ticket(reason,fine){
+    if(!this.action)return
     const paid=Math.min(fine,this.profile.money)
     this.profile.money-=paid
     const count=this.profile.tickets=(this.profile.tickets||0)+1

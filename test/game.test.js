@@ -211,8 +211,9 @@ import {contact} from '../src/collisions.js'
 import {forecast} from '../src/climate.js'
 import {forward} from '../src/math.js'
 test('Cars collide instead of passing through, and an at-fault crash a deputy sees earns a ticket',()=>{
-  const crash=deputy=>{
+  const crash=(deputy,mode='Action')=>{
     const g=new Simulation(prepare(countryside()))
+    g.profile.mode=mode
     g.interact()
     const v=g.vehicle,yaw=v.yaw
     g.cars.push(ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335'))
@@ -221,7 +222,9 @@ test('Cars collide instead of passing through, and an at-fault crash a deputy se
     return g.profile.tickets||0
   }
   assert.equal(crash(false),0,'no ticket without a witness deputy')
+  assert.equal(crash(true,'Explore'),0,'Explore has no tickets')
   const g=new Simulation(prepare(countryside()))
+  g.profile.mode='Action'
   g.interact()
   const v=g.vehicle,start={x:v.x,z:v.z},yaw=v.yaw
   const parked=ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335')
@@ -242,6 +245,7 @@ test('Cars collide instead of passing through, and an at-fault crash a deputy se
 })
 test('Hitting a pedestrian brings deputies after a delay, and a bust means jail',()=>{
   const g=new Simulation(prepare(countryside())),p=g.people[3]
+  g.profile.mode='Action'
   g.interact()
   Object.assign(p,{x:g.body.x,z:g.body.z,stun:0})
   g.body.speed=12
@@ -266,8 +270,12 @@ test('Leaving the scene before deputies arrive clears the heat',()=>{
   for(let i=0;i<60*13;i++)g.tick(1/60)
   assert.equal(g.heat,0)
 })
-test('A bad injury ends at the clinic with a bill',()=>{
+test('A bad injury ends at the clinic with a bill, and Explore has no injuries',()=>{
+  const calm=new Simulation(prepare(countryside()))
+  calm.injure(1.2);calm.crime('Test',3)
+  assert.equal(calm.health,1);assert.equal(calm.heat,0)
   const g=new Simulation(prepare(countryside()))
+  g.profile.mode='Action'
   g.interact()
   g.injure(1.2)
   g.tick(1/60)

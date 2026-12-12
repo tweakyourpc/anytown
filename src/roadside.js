@@ -184,7 +184,7 @@ const boxes=[['#1b1d1f','#5a3b25'],['#1b1d1f','#5a3b25'],['#eeeee8','#eeeee8'],[
 export function mailboxes(world,blocked,closestRoad){
   const rng=random(world.id+'-mail'),out=[],near=new Grid(20)
   for(const p of world.props)near.add(p)
-  const brick=rng()<.5?.22:.05,numbers=addresser(world)
+  const numbers=addresser(world)
   for(const b of world.buildings){
     if(out.length>=6000)break
     if(b.kind!==1||(b.x1-b.x0)*(b.z1-b.z0)>420)continue
@@ -195,7 +195,7 @@ export function mailboxes(world,blocked,closestRoad){
     if(blocked(world,p,.25)||[...near.near(p,1.6)].some(q=>distance(p,q)<1.6))continue
     const [body,post]=rng.pick(boxes)
     const number=numbers.find(b,c)
-    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,brick:rng()<brick,flag:rng()<.18,number}
+    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,flag:rng()<.18,number}
     near.add(box);out.push(box)
   }
   return out

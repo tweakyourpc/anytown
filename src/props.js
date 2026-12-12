@@ -1,5 +1,6 @@
 import {K,lit,metal,surface,tint,pane} from './mesh.js'
 import {random, TAU} from './math.js'
+import {brands} from './brands.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -199,18 +200,15 @@ export function drawProp(batch,o,book,lod){
     for(const sx of [-.5,0])f.box(size*sx,.592,.071,.155,1.184,.145,wood)
   }else if(type==='mailbox'){
     const box=o.body?metal(o.body):steel
-    if(o.brick)f.box(0,.62,0,.58,1.24,.78,surface('#8e4a35',K.brick))
-    else f.box(0,.6,0,.13,1.19,.134,o.post?surface(o.post,K.wood,1):wood)
-    f.box(0,o.brick?1.12:1.29,0,.351,.242,.61,box)
-    f.box(0,o.brick?1.24:1.41,0,.35,.06,.58,box)
-    const lift=o.brick?-.17:0
+    f.box(0,.6,0,.13,1.19,.134,o.post?surface(o.post,K.wood,1):wood)
+    f.box(0,1.29,0,.351,.242,.61,box)
+    f.box(0,1.41,0,.35,.06,.58,box)
+    if(o.flag)f.box(.21,1.6,.12,.025,.26,.05,'#d83829')
+    else{f.box(.21,1.431,0,.025,.23,.047,'#d83829');f.box(.21,1.53,.066,.031,.118,.166,'#d83829')}
     if(o.number){
       const light=/^#(ee|b8)/.test(o.body||''),fg=light?'#141516':'#f1ead2',bg=o.body||'#1b1d1f'
-      for(const s of [-1,1])book.digits(f.at(s*.186,0,0,s*Math.PI/2),-s*.07,(o.brick?1.12:1.29)-.01,0,.085,o.number,bg,fg)
-      if(o.brick)book.digits(f,0,.8,.402,.11,o.number,'#1a1a18','#d9b65c',.4)
+      for(const s of [-1,1])book.digits(f.at(s*.186,0,0,s*Math.PI/2),-s*.07,1.28,0,.085,o.number,bg,fg)
     }
-    if(o.flag)f.box(.21,1.6+lift,.12,.025,.26,.05,'#d83829')
-    else{f.box(.21,1.431+lift,0,.025,.23,.047,'#d83829');f.box(.21,1.53+lift,.066,.031,.118,.166,'#d83829')}
   }else if(type==='drive'){
     f.flat(0,.018,0,size,o.length,surface('#baa885',K.dirt))
   }else if(type==='flag'){
@@ -222,6 +220,13 @@ export function drawProp(batch,o,book,lod){
     f.box(0,2.41,0,4.25,1.38,.15,wood)
     for(const dir of [0,Math.PI])book.write(f.at(0,0,0,dir),0,2.41,.088,4.14,1.26,o.text,'#165642','#f4eac9','bold',
       o.text==='CEDAR HOLLOW'?'MARROW COUNTY   •   USA':'EST.  1924',.44)
+  }else if(type==='pylon'){
+    const b=brands.find(x=>x.key===o.brand)
+    if(!b)return
+    for(const s of [-1,1])f.box(s*.62,3.2,0,.22,6.4,.22,metal('#8b8f8c'))
+    f.box(0,6.55,0,3.5,1.25,.34,b.plate||b.wall)
+    for(const dir of [0,Math.PI])book.brand(f.at(0,0,0,dir),0,6.55,.19,3.36,.84,b,1.2)
+    f.box(0,.15,0,1.9,.3,.6,surface('#9a9890',K.stone))
   }else if(type==='gore'){
     f.box(0,1.15,0,.09,2.3,.09,metal('#9aa09d'))
     f.box(0,2.08,0,1.36,.52,.07,'#0b5d36')
