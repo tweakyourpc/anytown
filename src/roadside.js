@@ -189,3 +189,20 @@ export function mailboxes(world,blocked,closestRoad){
   }
   return out
 }
+
+const civic=/post office|school|academy|city hall|town hall|village hall|court ?house|fire (station|department|rescue)|police|sheriff|library|veterans|american legion|vfw|county (administration|government)|state capitol|federal building/i
+export function flagpoles(world,blocked){
+  if(world.country&&!/United States/.test(world.country))return []
+  const out=[],seen=new Set()
+  for(const p of [...world.places,...(world.pois||[])]){
+    if(out.length>=40)break
+    if(!p.name||!civic.test(p.name)||seen.has(p.name))continue
+    const away=p.building?direction({x:(p.building.x0+p.building.x1)/2,z:(p.building.z0+p.building.z1)/2},p):0
+    const spot=[[1.5,0],[1.5,3],[1.5,-3],[.5,5],[.5,-5],[0,0],[3,0]].map(([d,l])=>forward(p,away,d,l))
+      .find(q=>!blocked(world,q,.5)&&!onStreet(world,q,1.2))
+    if(!spot||out.some(q=>distance(q,spot)<25))continue
+    seen.add(p.name)
+    out.push({...spot,type:'flag',yaw:0,size:1})
+  }
+  return out
+}

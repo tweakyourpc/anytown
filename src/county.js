@@ -105,9 +105,12 @@ export function countryside(seed='Calloway'){
   prop('board',-3.2,-7.7,-.19,1,{text:'HELP WANTED'})
   prop('board',1.15,-7.7,.16,1,{text:'PIE  $3'})
   prop('produce',-9.3,-8.2)
-  for(let x=-51;x<101;x+=33) prop('pole',x,-27,0,33)
-  for(let z=-445;z<450;z+=34) if(Math.abs(z)>95) prop('pole',23,z,-S,34)
-  for(let x=-439;x<455;x+=33) if(Math.abs(x)>142) prop('pole',x,-7,0,33)
+  // Each pole strings wire to the next pole in its line, so a line's last pole carries none.
+  const poles=(stops,place)=>stops.forEach((v,i)=>place(v,stops[i+1]-v===stops[1]-stops[0]?stops[1]-stops[0]:0))
+  const run=(from,to,step,keep=()=>true)=>{const out=[];for(let v=from;v<to;v+=step)if(keep(v))out.push(v);return out}
+  poles(run(-51,101,33),(x,span)=>prop('pole',x,-27,0,span))
+  poles(run(-445,450,34,z=>Math.abs(z)>95),(z,span)=>prop('pole',23,z,-S,span))
+  poles(run(-439,455,33,x=>Math.abs(x)>142),(x,span)=>prop('pole',x,-7,0,span))
   for(let i=0;i<3;i++)prop('flag',-43+i*5,-56,Math.PI)
   for(const [x,z,yaw] of [[-95,-56,Math.PI],[-93,68,0],[69,-55,Math.PI],[71,68,0],
     [128,-11,0],[127,12,Math.PI],[-42,93,Math.PI],[106,113,S],[-77,145,0],[-31,-79,0],

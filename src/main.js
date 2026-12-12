@@ -16,6 +16,7 @@ import {distance,clamp} from './math.js'
 
 import {startSurvey,capture,rearView,guidance} from './instruments.js'
 import {Airspace,offset} from './aircraft.js'
+import {Flags} from './flags.js'
 import {pulse} from './encounters.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
@@ -23,7 +24,7 @@ import {search,scan,km,position,mapPoint} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air
+let trip,abort,loading,air,flags
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -909,6 +910,7 @@ function frame(dt){
   const camera=cam.frame(game,dt||.016,reduced)
   actors.update(camera.hide);corn.update(game.focus);audio.update(game)
   air.draw(game,camera)
+  flags.update(game,view,dt||.016)
   view.render(game,camera)
   reception()
   hud()
@@ -923,9 +925,10 @@ function loop(now){
 try{
   view=new Renderer(canvas,params.get('quality')||'auto')
   air=new Airspace(view.scene)
+  flags=new Flags(view.scene,view.mat)
   controls();sound(false)
   load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act}
   else window.requestAnimationFrame(loop)
 }catch(e){
   status.textContent='Could not open Ditchlight County. Enable WebGL 2 and reload. '+e.message

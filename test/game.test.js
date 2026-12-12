@@ -351,3 +351,33 @@ test('Interstate exits get green signs and parking lots fill with parked cars',(
   for(const m of boxes)for(const s of w.streets.near(m,8))assert.ok(project(m,s.a,s.b).d>=s.width/2+.3,'mailbox in the road')
   assert.equal(prepare(structuredClone(data)).props.filter(p=>p.type==='parked').length,parked.length)
 })
+
+import {cloth} from '../src/flags.js'
+test('Flags hang in calm air and fly downwind in a breeze',()=>{
+  const out=new Float32Array(15*9*3),state={x:0,z:0,top:8.77,length:2.04,height:1.08,seed:1,heading:0}
+  const fly=()=>{const n=14*3;return {x:out[n],y:out[n+1],z:out[n+2]}}
+  cloth(out,{...state,heading:Math.PI/2},0,0,3)
+  const calm=fly()
+  assert.ok(calm.y<8.77-1.4&&Math.hypot(calm.x,calm.z)<1.1,'limp '+JSON.stringify(calm))
+  // Wind from the west (270°) blows toward +x (east); the flag already points there.
+  const target=cloth(out,{...state,heading:Math.PI/2},12,Math.PI*1.5,3)
+  assert.ok(Math.abs(Math.sin(target)-1)<1e-6,'downwind is east')
+  const out2=fly()
+  assert.ok(out2.x>1.8&&Math.abs(out2.y-8.77)<.3,'flying '+JSON.stringify(out2))
+})
+
+test('Every power line ends at a pole',()=>{
+  const w=prepare(countryside()),poles=w.props.filter(p=>p.type==='pole')
+  assert.ok(poles.length>40)
+  for(const p of poles.filter(p=>p.size>1)){
+    const end={x:p.x+Math.cos(p.yaw)*p.size,z:p.z-Math.sin(p.yaw)*p.size}
+    assert.ok(poles.some(q=>distance(q,end)<.5),'wire from '+p.x+','+p.z+' hangs in the air')
+  }
+})
+
+test('Civic buildings in American towns fly the flag',()=>{
+  const w=prepare(readPack(readFileSync('maps/tipton.osmcity').buffer,{id:'tipton'}))
+  const flags=w.props.filter(p=>p.type==='flag')
+  assert.ok(flags.length>=3,'flags '+flags.length)
+  for(const f of flags)for(const s of w.streets.near(f,10))assert.ok(project(f,s.a,s.b).d>=s.width/2+1.1)
+})

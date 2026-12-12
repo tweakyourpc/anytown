@@ -1,4 +1,4 @@
-import {aisleLots,exitSigns,mailboxes,parkedCars,speedSigns} from './roadside.js'
+import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
 export function closestRoad(world,p,radius=80) {
@@ -238,11 +238,11 @@ export function prepare(data){
       world.solids.add({points:car.shape,...box,parked:true,height:1.5},box)
     }
     world.props.push(...parked,...exitSigns(world,blocked),...speedSigns(world,blocked))
-    world.props.push(...mailboxes(world,blocked,closestRoad))
+    world.props.push(...mailboxes(world,blocked,closestRoad),...flagpoles(world,blocked))
   }
   if(world.pois)world.places.push(...world.pois)
   for(const item of world.props){
-    const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17})[item.type]
+    const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12})[item.type]
     if(radius)world.solids.add({...item,radius},item,radius)
   }
   for(const [i,f] of world.fields.entries()){

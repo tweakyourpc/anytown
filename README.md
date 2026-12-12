@@ -4,7 +4,7 @@
 
 Cash has $85, a teal hatchback and a job waiting outside Walt’s supply store. Take the red pickup to the mill, earn a neighbor’s trust, or drive until the next town comes into view.
 
-The game builds its streets, storefronts, characters, vehicles and soundtrack in the browser. Start in fictional Cedar Hollow or search for a real place. A WebGL 2 browser is required.
+The game builds its streets, storefronts, characters, vehicles and soundtrack in the browser. Start in Cedar Hollow, USA, a fictional town, or search for a real place. A WebGL 2 browser is required.
 
 ## First drive
 

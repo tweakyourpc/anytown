@@ -84,7 +84,7 @@ function tower(f,book,lod){
   }
   f.ball(0,19.94,0,.154,.192,.154,lit('#ff2c21',1.35))
   f.glow(0,20,0,'#ff3922',1.53,.9)
-  const label=book.text('CEDAR HOLLOW','#d9dfc8','#53322a','bold','•   I O W A   •')
+  const label=book.text('CEDAR HOLLOW','#d9dfc8','#53322a','bold','•   U S A   •')
   for(const a of [.31,3.45]){
     const p=f.at(0,16.13,0,a)
     for(let k=0;k<12;k++){
@@ -186,7 +186,7 @@ export function drawProp(batch,o,book,lod){
     if(!lod)f.cyl(0,6.9,.346,.217,.71,zinc,9)
     for(const s of [-1,1]){
       f.cyl(0,8.25,s*.912,.067,.2,pane('#72897c'),7)
-      if(lod!==2){
+      if(lod!==2&&size>1){
         const pos=u=>[size*u,8.33-3.36*u*(1-u),s*.912]
         for(let i=0;i<10;i++)f.tube(pos(i/10),pos((i+1)/10),.017,'#302e2c',4,.017,false,false)
       }
@@ -210,13 +210,13 @@ export function drawProp(batch,o,book,lod){
     f.flat(0,.018,0,size,o.length,surface('#baa885',K.dirt))
   }else if(type==='flag'){
     f.cyl(0,4.5,0,.054,9,zinc,8)
-    for(let i=0;i<13;i++) f.panel(1.02,8.727-i*.083,0,2.04,.086,surface(i%2?white:'#a62e2a',K.cloth))
-    f.panel(.45,8.47,.01,.89,.574,'#29415c')
+    f.box(0,9.06,0,.14,.14,.14,metal('#c9a640'))
+    f.box(0,.1,0,.36,.2,.36,surface('#9a9890',K.stone))
   }else if(type==='sign'){
     for(const s of [-1,1])f.box(s*1.36,1.57,0,.122,3.16,.113,wood)
     f.box(0,2.41,0,4.25,1.38,.15,wood)
     for(const dir of [0,Math.PI])book.write(f.at(0,0,0,dir),0,2.41,.088,4.14,1.26,o.text,'#165642','#f4eac9','bold',
-      o.text==='CEDAR HOLLOW'?'MARROW COUNTY   •   IOWA':'EST.  1924',.44)
+      o.text==='CEDAR HOLLOW'?'MARROW COUNTY   •   USA':'EST.  1924',.44)
   }else if(type==='gore'){
     f.box(0,1.15,0,.09,2.3,.09,metal('#9aa09d'))
     f.box(0,2.08,0,1.36,.52,.07,'#0b5d36')
