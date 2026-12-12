@@ -1,4 +1,4 @@
-import {bounds,direction,distance,forward,inside,polygonDistance,project,random,rect} from './math.js'
+import {bounds,direction,distance,forward,Grid,inside,polygonDistance,project,random,rect} from './math.js'
 
 const paints=['#e9e9e4','#e9e9e4','#c5c8cb','#c5c8cb','#1d1f22','#1d1f22','#6c7075','#24365c','#8e1f1f','#b9ad92','#3d4d3f','#5b2730']
 const bodies=['sedan','sedan','sedan','suv','suv','pickup','hatch']
@@ -168,4 +168,24 @@ export function speedSigns(world,blocked){
     }
   }
   return signs
+}
+
+const boxes=[['#1b1d1f','#5a3b25'],['#1b1d1f','#5a3b25'],['#eeeee8','#eeeee8'],['#2e4a35','#2e4a35'],['#b8bcbf','#5a3b25']]
+export function mailboxes(world,blocked,closestRoad){
+  const rng=random(world.id+'-mail'),out=[],near=new Grid(20)
+  for(const p of world.props)near.add(p)
+  const brick=rng()<.5?.22:.05
+  for(const b of world.buildings){
+    if(out.length>=6000)break
+    if(b.kind!==1||(b.x1-b.x0)*(b.z1-b.z0)>420)continue
+    const c={x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2},foot=closestRoad(world,c,42)
+    if(!foot||foot.d<6||/^(motorway|ramp|trunk|service)$/.test(foot.road.kind||''))continue
+    const toHouse=direction(foot,c),road=foot.road
+    const p=forward(foot,toHouse,road.width/2+.55,rng.range(-2.6,2.6))
+    if(blocked(world,p,.25)||[...near.near(p,1.6)].some(q=>distance(p,q)<1.6))continue
+    const [body,post]=rng.pick(boxes)
+    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,brick:rng()<brick,flag:rng()<.18}
+    near.add(box);out.push(box)
+  }
+  return out
 }

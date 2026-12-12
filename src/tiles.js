@@ -39,7 +39,7 @@ export class District {
     for(const {type,p} of tile.items){
       if(type==='prop'){
         if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit'].includes(p.type))continue
-        if(lod>0 && ['bike','bin','mail','board','hydrant','produce','bench'].includes(p.type))continue
+        if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }
       if(type==='block')drawBuilding(batch,p,book,world,lod)

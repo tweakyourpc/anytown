@@ -346,5 +346,8 @@ test('Interstate exits get green signs and parking lots fill with parked cars',(
     for(const s of w.streets.near(c,14))assert.ok(project(c,s.a,s.b).d>=s.width/2+2.2)
   }
   assert.ok(w.props.some(p=>p.type==='limit'&&p.speed===65))
+  const boxes=w.props.filter(p=>p.type==='mailbox'),homes=w.buildings.filter(b=>b.kind===1)
+  assert.ok(boxes.length>homes.length*.5,'mailboxes '+boxes.length+' for '+homes.length+' homes')
+  for(const m of boxes)for(const s of w.streets.near(m,8))assert.ok(project(m,s.a,s.b).d>=s.width/2+.3,'mailbox in the road')
   assert.equal(prepare(structuredClone(data)).props.filter(p=>p.type==='parked').length,parked.length)
 })

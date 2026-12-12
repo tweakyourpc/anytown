@@ -198,10 +198,14 @@ export function drawProp(batch,o,book,lod){
     for(const y of [.49,.94])f.box(0,y,0,size,.133,.109,wood)
     for(const sx of [-.5,0])f.box(size*sx,.592,.071,.155,1.184,.145,wood)
   }else if(type==='mailbox'){
-    f.box(0,.6,0,.13,1.19,.134,wood)
-    f.box(0,1.29,0,.351,.242,.61,steel)
-    f.box(.21,1.431,0,.025,.23,.047,'#d83829')
-    f.box(.21,1.53,.066,.031,.118,.166,'#d83829')
+    const box=o.body?metal(o.body):steel
+    if(o.brick)f.box(0,.62,0,.58,1.24,.78,surface('#8e4a35',K.brick))
+    else f.box(0,.6,0,.13,1.19,.134,o.post?surface(o.post,K.wood,1):wood)
+    f.box(0,o.brick?1.12:1.29,0,.351,.242,.61,box)
+    f.box(0,o.brick?1.24:1.41,0,.35,.06,.58,box)
+    const lift=o.brick?-.17:0
+    if(o.flag)f.box(.21,1.6+lift,.12,.025,.26,.05,'#d83829')
+    else{f.box(.21,1.431+lift,0,.025,.23,.047,'#d83829');f.box(.21,1.53+lift,.066,.031,.118,.166,'#d83829')}
   }else if(type==='drive'){
     f.flat(0,.018,0,size,o.length,surface('#baa885',K.dirt))
   }else if(type==='flag'){
