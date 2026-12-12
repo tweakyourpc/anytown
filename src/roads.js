@@ -95,13 +95,39 @@ function signal(f,side,axis,phase,near){
   head.ball(0,0,.202,.108,.108,.038,'#774418',7,4)
 }
 
+const pairOf=named=>[...new Set(named.map(e=>e.seg.name))].sort().join('|')
+// A street-name sign goes where one street actually crosses or tees into another (not where a road just
+// changes name), and only once per crossing even when a divided road splits it into several nodes.
+export function nameSign(world,node,named){
+  const names=new Set(named.map(e=>e.seg.name))
+  if(names.size<2)return false
+  const through=[...names].some(n=>named.filter(e=>e.seg.name===n).length>1)
+  if(!through)return false
+  const local=named.every(e=>/^(minor|residential|living_street|unclassified)$/.test(e.seg.kind||''))
+  if(local&&named.length<4)return false
+  const pair=pairOf(named)
+  for(const s of world.streets.near(node,60))for(const other of [s.a,s.b]){
+    if(other===node||other.links.length<3)continue
+    if(Math.hypot(other.x-node.x,other.z-node.z)>60||other.id>=node.id)continue
+    const on=other.links.filter(e=>e.seg.name&&!/^(service|ramp|motorway)$/.test(e.seg.kind||''))
+    if(pairOf(on)===pair)return false
+  }
+  return true
+}
+
 export function intersection(batch,node,book,world,lod){
   if(node.links.length<3)return
   const f=batch.at(node.x,0,node.z)
   const town=world.osm||Math.max(Math.abs(node.x),Math.abs(node.z))<160
   if(!town || lod===2)return
-  const signs=new Set()
   const rng=random(node.id)
+  // Street-name blades ride on top of the stop sign where there is one, as in Florida; otherwise one post.
+  const named=node.links.filter(e=>e.seg.name&&!/^(service|ramp|motorway)$/.test(e.seg.kind||''))
+  const signed=!lod&&nameSign(world,node,named)
+  const ok=e=>e.len>=node.radius+3.2&&e.seg.width>=4.9
+  const carrier=signed?named.find(e=>ok(e)&&stopSign(world,node,e.seg)):null
+  const poster=signed&&!carrier?named.filter(ok).reduce((a,b)=>!a||b.seg.width>a.seg.width?b:a,null):null
+  const cross=seg=>node.links.find(e=>e.seg.name&&e.seg.name!==seg.name)?.seg.name
   for(const edge of node.links){
     const {seg,yaw}=edge
     if(edge.len<node.radius+3.2 || seg.width<4.9)continue
@@ -119,27 +145,28 @@ export function intersection(batch,node,book,world,lod){
       }
     }
     if(!lod && stopSign(world,node,seg)){
-      const stop=p.at(w+.62,0,3.15)
-      stop.box(0,1.08,0,.06,2.16,.06,metal('#9aa09d'))
+      const stop=p.at(w+.62,0,3.15),carry=edge===carrier
+      stop.box(0,carry?1.66:1.08,0,.06,carry?3.32:2.16,.06,metal('#9aa09d'))
       book.stop(stop,0,2.08,.045,.76)
+      if(carry)blades(stop,book,seg.name,cross(seg))
     }
-    const named=node.links.filter(e=>e.seg.name&&!/^(service|ramp|motorway)$/.test(e.seg.kind||''))
-    if(!lod && seg.name && !signs.size && named.includes(edge) && new Set(named.map(e=>e.seg.name)).size>1
-      && edge===named.reduce((a,b)=>b.seg.width>a.seg.width?b:a)){
-      signs.add(seg.name)
+    if(!lod && !carrier && edge===poster){
       const post=p.at(-w-.54,0,rng.range(.4,1.195))
       post.cyl(0,1.64,0,.039,3.28,metal('#8d9491'),7)
-      const other=node.links.find(e=>e.seg.name && e.seg.name!==seg.name)
-      for(const side of [-1,1]){
-        const v=post.at(0,0,0,side*half)
-        const crossing=post.at(0,0,0,side>0?0:Math.PI)
-        v.box(0,2.843,0,1.84,.371,.062,'#144234')
-        book.write(v,0,2.843,.041,1.799,.332,seg.name,'#116042','#f3f4df','bold','',.51,true)
-        if(other){
-          crossing.box(0,3.236,0,1.85,.368,.061,'#144234')
-          book.write(crossing,0,3.236,.042,1.79,.339,other.seg.name,'#116042','#f3f4df','bold','',.51,true)
-        }
-      }
+      blades(post,book,seg.name,cross(seg))
+    }
+  }
+}
+
+function blades(post,book,name,other){
+  for(const side of [-1,1]){
+    const v=post.at(0,0,0,side*half)
+    const crossing=post.at(0,0,0,side>0?0:Math.PI)
+    v.box(0,2.843,0,1.84,.371,.062,'#144234')
+    book.write(v,0,2.843,.041,1.799,.332,name,'#116042','#f3f4df','bold','',.51,true)
+    if(other){
+      crossing.box(0,3.236,0,1.85,.368,.061,'#144234')
+      book.write(crossing,0,3.236,.042,1.79,.339,other,'#116042','#f3f4df','bold','',.51,true)
     }
   }
 }

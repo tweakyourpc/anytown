@@ -4,7 +4,8 @@ import {Renderer} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare} from './world.js'
+import {prepare,stopSign} from './world.js'
+import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
@@ -928,7 +929,7 @@ try{
   flags=new Flags(view.scene,view.mat)
   controls();sound(false)
   load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }catch(e){
   status.textContent='Could not open Ditchlight County. Enable WebGL 2 and reload. '+e.message

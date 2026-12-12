@@ -1,4 +1,4 @@
-import {random,clamp,distance,direction,forward,turn,lerp} from './math.js'
+import {random,clamp,distance,direction,forward,turn,lerp,project} from './math.js'
 import {blocked,greenLeft,stopSign} from './world.js'
 import {sidewalkPath} from './roads.js'
 import {models} from './vehicles.js'
@@ -70,14 +70,23 @@ export function population(world,profile,origin=world.spawn){
     people.push(pedestrian(id,names[i%names.length],p,direction(p,b),rng,
       {path,next:rng()<.5?1:0,wait:rng()<.12?rng()*4:0,kind:roll<.34?'grump':'easy'}))
   }
-  const cap=world.osm?Math.round(3+43*busy**1.5):14
+  const cap=world.osm?Math.round(1+42*busy**3.2):14
+  // The inner side of a divided road is a median, not a sidewalk.
+  const median=(seg,side)=>{
+    const mid=forward(seg.a,seg.yaw,seg.len/2,side*(seg.width/2+3))
+    for(const s of world.streets.near(mid,30)){
+      if(s===seg||Math.abs(Math.sin(s.yaw-seg.yaw))>.35)continue
+      if(project(mid,s.a,s.b).d<s.width/2+9)return true
+    }
+    return false
+  }
   for(const seg of segments){
     if(seg.len<16 || !seg.sidewalk || people.length>=cap)continue
     const count=Math.min(3,Math.max(1,Math.floor(seg.len/(world.osm?34:30))))
     for(let i=0;i<count;i++){
       const f=(i+rng.range(.18,.82))/count
-      if(rng()<.62)addWalker(seg,1,f)
-      if(rng()<.38)addWalker(seg,-1,1-f)
+      if(rng()<.62&&!median(seg,1))addWalker(seg,1,f)
+      if(rng()<.38&&!median(seg,-1))addWalker(seg,-1,1-f)
     }
   }
   function addTraffic(seg,ahead,fraction,model,paint){

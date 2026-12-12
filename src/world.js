@@ -226,10 +226,12 @@ function osmDetails(world){
   }
   for(const r of candidates){
     const near=distance(r,world.spawn)
-    if(world.rides.length<100 && r.len>19 && near>10 && rng()<.36){
+    // Curbside parking only where it's legal in practice: local streets, never arterials or highways.
+    if(world.rides.length<100 && r.len>19 && near>10 && (!world.osm||/^(minor|residential|living_street|unclassified)$/.test(r.kind||'')&&r.width<=10) && rng()<.36){
       const yaw=r.oneway<0?r.yaw+Math.PI:r.yaw
       const p=forward(r,yaw,0,-r.width/2-.7)
-      if(!blocked(world,p,1.35)&&!onRoad(world,p,1.2,r))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
+      const arterial=world.osm&&[...world.streets.near(p,22)].some(s=>!/^(minor|residential|living_street|unclassified|service)$/.test(s.kind||'')&&project(p,s.a,s.b).d<s.width/2+18)
+      if(!arterial&&!blocked(world,p,1.35)&&!onRoad(world,p,1.2,r))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
     }
     if(r.len<16 || world.props.length>=2600) continue
     for(let n=9;n<r.len-7;n+=17){
