@@ -179,7 +179,7 @@ function menu(){
   go('Resume',()=>{},true)
   const mode=node('label','Play mode')
   options(mode,['Explore','Action'],v=>{profile.mode=v;save()},profile.mode||'Explore')
-  node('small','In Action, tap a person or car on foot, or press Q to fire a pulse ahead. In any mode, an at-fault crash earns a ticket, hitting a pedestrian brings the sheriff and jail, and a bad injury means the hospital.')
+  node('small','In Action, tap a person or car on foot, or press Q to fire a pulse ahead. In any mode, an at-fault crash in front of a deputy earns a ticket, hitting a pedestrian brings the sheriff and jail, and a bad injury means the hospital.')
   for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Work & repairs','work'],['Sky & weather','sky'],['Live flyovers','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
     button(label,()=>act(action))
   }

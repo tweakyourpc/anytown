@@ -148,22 +148,32 @@ export function exitSigns(world,blocked){
 }
 
 const limits={motorway:65,trunk:55,primary:45,secondary:40,tertiary:35,residential:25,living_street:15,unclassified:30}
+const local=/^(residential|living_street|unclassified|service)$/
 export function speedSigns(world,blocked){
-  const rng=random(world.id+'-limits'),signs=[],seen=new Map()
+  const signs=[],placed=new Map()
   const us=!world.country||/United States/.test(world.country)
+  const kindOf=s=>s.kind||(s.width>=12?'primary':s.width>=9?'secondary':s.width>=7.5?'tertiary':'residential')
+  const length=new Map()
+  for(const s of world.segments)if(s.name)length.set(s.name,(length.get(s.name)||0)+s.len)
   for(const s of world.segments){
-    if(signs.length>=320)break
-    const kind=s.kind||(s.width>=12?'primary':s.width>=9?'secondary':s.width>=7.5?'tertiary':'residential')
-    let mph=limits[kind]
-    if(!mph||s.len<30||s.gravel)continue
-    const key=(s.name||kind)+Math.round(s.a.x/260)+','+Math.round(s.a.z/260)
-    if(seen.has(key)||rng()>.55)continue
-    seen.set(key,1)
+    if(signs.length>=240)break
+    const kind=kindOf(s),mph=limits[kind]
+    if(!mph||s.len<30||s.gravel||kind==='service'||kind==='ramp')continue
+    if(local.test(kind)&&(length.get(s.name)||0)<900)continue
     const kmh=us?0:Math.round(mph*1.609/10)*10
     for(const dir of s.oneway?[s.oneway]:[1,-1]){
       const from=dir>0?s.a:s.b,heading=dir>0?s.yaw:s.yaw+Math.PI
-      const at=forward(from,heading,14,-(s.width/2+1.15))
+      const roads=from.links.filter(e=>e.seg!==s)
+      const after=kind==='motorway'?roads.some(e=>e.seg.kind==='ramp'):
+        local.test(kind)?roads.some(e=>(limits[kindOf(e.seg)]||0)>=40&&kindOf(e.seg)!=='ramp'):
+        roads.some(e=>e.seg.name&&e.seg.name!==s.name&&!local.test(kindOf(e.seg))||e.seg.name&&e.seg.name!==s.name&&from.links.length>=4)
+      if(!after)continue
+      const at=forward(from,heading,Math.min(40,s.len*.6),-(s.width/2+1.15))
+      const key=local.test(kind)?s.name:(s.name||kind)+'|'+Math.round(Math.cos(heading)*2)+Math.round(Math.sin(heading)*2)
+      const spacing=kind==='motorway'?1600:local.test(kind)?Infinity:1200
+      if((placed.get(key)||[]).some(q=>distance(q,at)<spacing))continue
       if(blocked(world,at,.3)||onStreet(world,at,.4))continue
+      placed.set(key,[...(placed.get(key)||[]),at])
       signs.push({...at,type:'limit',yaw:heading+Math.PI,size:1,speed:kmh||mph,metric:!us})
     }
   }
@@ -174,7 +184,7 @@ const boxes=[['#1b1d1f','#5a3b25'],['#1b1d1f','#5a3b25'],['#eeeee8','#eeeee8'],[
 export function mailboxes(world,blocked,closestRoad){
   const rng=random(world.id+'-mail'),out=[],near=new Grid(20)
   for(const p of world.props)near.add(p)
-  const brick=rng()<.5?.22:.05
+  const brick=rng()<.5?.22:.05,numbers=addresser(world)
   for(const b of world.buildings){
     if(out.length>=6000)break
     if(b.kind!==1||(b.x1-b.x0)*(b.z1-b.z0)>420)continue
@@ -184,10 +194,31 @@ export function mailboxes(world,blocked,closestRoad){
     const p=forward(foot,toHouse,road.width/2+.55,rng.range(-2.6,2.6))
     if(blocked(world,p,.25)||[...near.near(p,1.6)].some(q=>distance(p,q)<1.6))continue
     const [body,post]=rng.pick(boxes)
-    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,brick:rng()<brick,flag:rng()<.18}
+    const number=numbers.find(b,c)
+    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,brick:rng()<brick,flag:rng()<.18,number}
     near.add(box);out.push(box)
   }
   return out
+}
+
+export function addresser(world){
+  const known=new Grid(30),used=new Set()
+  for(const a of world.addresses||[])known.add(a)
+  return {
+    find(b,c){
+      if(b.address){
+        for(const a of known.near(c,40))if(a.number===b.address)used.add(a)
+        return b.address
+      }
+      let best,score=Infinity
+      for(const a of known.near(c,30)){
+        const d=b.points&&inside(a,b.points)?0:distance(a,c)
+        if(d<score&&d<12&&!used.has(a)){best=a;score=d}
+      }
+      if(!best)return ''
+      used.add(best);return best.number
+    }
+  }
 }
 
 const civic=/post office|school|academy|city hall|town hall|village hall|court ?house|fire (station|department|rescue)|police|sheriff|library|veterans|american legion|vfw|county (administration|government)|state capitol|federal building/i

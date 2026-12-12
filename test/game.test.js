@@ -201,12 +201,22 @@ import {ride} from '../src/traffic.js'
 import {contact} from '../src/collisions.js'
 import {forecast} from '../src/climate.js'
 import {forward} from '../src/math.js'
-test('Cars collide instead of passing through, and an at-fault crash earns a ticket',()=>{
+test('Cars collide instead of passing through, and an at-fault crash a deputy sees earns a ticket',()=>{
+  const crash=deputy=>{
+    const g=new Simulation(prepare(countryside()))
+    g.interact()
+    const v=g.vehicle,yaw=v.yaw
+    g.cars.push(ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335'))
+    if(deputy)g.cars.push(Object.assign(ride('police',{...forward(v,yaw,-40,6),yaw},'deputy-test','#202637',true),{police:true}))
+    for(let i=0;i<240;i++)g.tick(1/60,{z:1})
+    return g.profile.tickets||0
+  }
+  assert.equal(crash(false),0,'no ticket without a witness deputy')
   const g=new Simulation(prepare(countryside()))
   g.interact()
   const v=g.vehicle,start={x:v.x,z:v.z},yaw=v.yaw
   const parked=ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335')
-  g.cars.push(parked)
+  g.cars.push(parked,Object.assign(ride('police',{...forward(v,yaw,-40,6),yaw},'deputy-test','#202637',true),{police:true}))
   const money=g.profile.money
   let worst=0
   for(let i=0;i<240;i++){
@@ -327,10 +337,11 @@ test('Interstate exits get green signs and parking lots fill with parked cars',(
   const data={id:'exit-test',osm:true,lat:27.2,lon:-82.4,center:{x:0,z:0},limit:{x0:-600,z0:-600,x1:600,z1:600},
     roads:[
       {points:line(0,-560,0,560,28),width:14,oneway:1,kind:'motorway',ref:'75',network:'us-interstate',name:''},
-      {points:[{x:0,z:100},{x:6,z:140},{x:18,z:175},{x:40,z:200}],width:8,oneway:1,kind:'ramp',name:''},
+      {points:[{x:0,z:120},{x:6,z:150},{x:18,z:175},{x:40,z:200}],width:8,oneway:1,kind:'ramp',name:''},
       {points:line(40,-560,40,560,28),width:7,oneway:0,kind:'tertiary',name:'Bee Ridge Road'},
       {points:line(40,-135,300,-135,13),width:6,oneway:0,kind:'service',name:''}
-    ],buildings:[],signals:[],lots:[{points:lot}],aisles:[],pois:[],towns:[]}
+    ],buildings:[],signals:[],lots:[{points:lot}],aisles:[],pois:[],towns:[],
+    addresses:[{x:60,z:100,number:'4501'},{x:62,z:300,number:'4701'},{x:20,z:200,number:'4600'}]}
   const w=prepare(structuredClone(data))
   const exits=w.props.filter(p=>p.type==='exit')
   const ahead=exits.find(p=>p.sub==='1/4 MILE'),now=exits.find(p=>p.arrow)
@@ -349,9 +360,16 @@ test('Interstate exits get green signs and parking lots fill with parked cars',(
   const boxes=w.props.filter(p=>p.type==='mailbox'),homes=w.buildings.filter(b=>b.kind===1)
   assert.ok(boxes.length>homes.length*.5,'mailboxes '+boxes.length+' for '+homes.length+' homes')
   for(const m of boxes)for(const s of w.streets.near(m,8))assert.ok(project(m,s.a,s.b).d>=s.width/2+.3,'mailbox in the road')
+  const mapped=boxes.filter(m=>m.number)
+  assert.ok(mapped.length>=2&&mapped.every(m=>['4501','4701','4600'].includes(m.number)),'only real addresses '+mapped.map(m=>m.number))
+  assert.ok(w.buildings.some(b=>b.address==='4701')&&boxes.some(m=>m.number==='4701'),'a home and mailbox at the mapped address')
+  const book=addresser({addresses:[{x:5,z:5,number:'1418'}]}),house={points:[{x:0,z:0},{x:10,z:0},{x:10,z:10},{x:0,z:10}]}
+  assert.equal(book.find(house,{x:5,z:5}),'1418','mapped address wins')
+  assert.equal(book.find(house,{x:5,z:5}),'','each mapped address used once')
   assert.equal(prepare(structuredClone(data)).props.filter(p=>p.type==='parked').length,parked.length)
 })
 
+import {addresser} from '../src/roadside.js'
 import {cloth} from '../src/flags.js'
 test('Flags hang in calm air and fly downwind in a breeze',()=>{
   const out=new Float32Array(15*9*3),state={x:0,z:0,top:8.77,length:2.04,height:1.08,seed:1,heading:0}
@@ -380,4 +398,22 @@ test('Civic buildings in American towns fly the flag',()=>{
   const flags=w.props.filter(p=>p.type==='flag')
   assert.ok(flags.length>=3,'flags '+flags.length)
   for(const f of flags)for(const s of w.streets.near(f,10))assert.ok(project(f,s.a,s.b).d>=s.width/2+1.1)
+})
+
+test('Traffic stops at stop signs, never drives through other cars, and crowds fit the place',()=>{
+  for(const [file,few] of [['maps/tipton.osmcity',true],['maps/manhattan.osmcity',false]]){
+    const g=new Simulation(prepare(readPack(readFileSync(file).buffer,{id:file})))
+    if(few)assert.ok(g.people.length<=8&&!g.cars.some(c=>c.type==='taxi'),'small town: '+g.people.length+' walkers')
+    else assert.ok(g.people.length>=30,'city: '+g.people.length+' walkers')
+    const stopped=new Set()
+    for(let i=0;i<60*45;i++){
+      g.tick(1/60,{})
+      if(i%15)continue
+      const cars=g.cars.filter(c=>c.ai)
+      for(const c of cars)if(c.waited>1.3)stopped.add(c.id)
+      for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++)
+        assert.ok(!(contact(cars[a],cars[b])?.depth>.25),cars[a].id+' inside '+cars[b].id)
+    }
+    assert.ok(stopped.size>=1,'someone stopped at a sign in '+file)
+  }
 })

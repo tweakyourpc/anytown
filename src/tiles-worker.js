@@ -114,6 +114,10 @@ function decode(buffer,x,y,world){
     const house=height<=7&&width*depth<290
     world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:''})
   })
+  visit('housenumber',(pts,t)=>{
+    const p=pts[0],number=String(t.housenumber||'').match(/^\d{1,5}/)?.[0]
+    if(number&&p&&world.addresses.length<40000&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)world.addresses.push({...p,number})
+  })
   visit('place',(pts,t)=>{
     if(t.name&&['city','town','village','hamlet'].includes(t.class))world.towns.push({...pts[0],name:t.name})
   })
@@ -129,7 +133,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],addresses:[],pois:[],towns:[]}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')

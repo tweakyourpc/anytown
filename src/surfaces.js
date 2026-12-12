@@ -2,10 +2,10 @@ import {CanvasTexture,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,Linear
 import {random, mod, lerp} from './math.js'
 import {surface,K} from './mesh.js'
 
-function context(width,height=width){
+function context(width,height=width,options){
   const el=document.createElement('canvas')
   el.width=width;el.height=height
-  return el.getContext('2d')
+  return el.getContext('2d',options)
 }
 function wrap(ctx){
   const t=new CanvasTexture(ctx.canvas)
@@ -226,10 +226,10 @@ function display(c,w,h,style,seed){
 // One run-time atlas, including imported street names. Tiny gutters keep mip levels apart.
 export class FacadeBook {
   constructor(){
-    this.c=context(4096,2048)
+    this.c=context(4096,2048,{willReadFrequently:true})
     this.texture=wrap(this.c)
     this.items=new Map()
-    this.x=0;this.y=0;this.row=0
+    this.x=0;this.y=0;this.row=0;this.dirty=[]
     this.tile('blank',128,64,()=>{})
     for(let i=0;i<12;i++)this.window(i)
     for(const type of ['diner','shop','books','market','cinema','drugstore','inn','laundry'])this.shop(type)
@@ -245,7 +245,7 @@ export class FacadeBook {
     const a=(x+2)/4096,b=(x+w-2)/4096,u=1-(y+h-2)/2048,v=1-(y+2)/2048
     const uv=[[a,u],[b,u],[b,v],[a,v]]
     this.items.set(key,uv);this.x+=w;this.row=Math.max(this.row,h)
-    this.texture.needsUpdate=true
+    this.dirty.push([x,y,w,h])
     return uv
   }
   window(id){return this.tile('room'+id,128,192,(c,w,h)=>upstairs(c,w,h,id))}
@@ -276,6 +276,54 @@ export class FacadeBook {
       }
     })
     f.panel(x,y,z,w,h,surface(0xffffff,K.sign,.6),uv)
+  }
+  digits(f,x,y,z,h,number,bg,fg,strength=.3){
+    const [[a,u],[b],,[,v]]=this.tile('digits|'+bg+'|'+fg,400,64,(c,w,ch)=>{
+      c.fillStyle=bg;c.fillRect(0,0,w,ch)
+      c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.font='bold 54px Arial, sans-serif'
+      for(let i=0;i<10;i++)c.fillText(String(i),i*40+20,35,36)
+    })
+    const w=h*.6,step=(b-a)/10,m=surface(0xffffff,K.sign,strength)
+    ;[...number].forEach((d,i)=>{
+      const l=a+step*Number(d)+step*.04,r=l+step*.92
+      f.panel(x+(i-(number.length-1)/2)*w,y,z,w,h,m,[[l,u],[r,u],[r,v],[l,v]])
+    })
+  }
+  stop(f,x,y,z,d){
+    const [[a,u],[b],,[,v]]=this.tile('stop',256,256,(c,w,h)=>{
+      const ring=(r,color)=>{
+        c.beginPath()
+        for(let i=0;i<8;i++){const t=Math.PI/8+i*Math.PI/4;c.lineTo(w/2+Math.cos(t)*r,h/2+Math.sin(t)*r)}
+        c.fillStyle=color;c.fill()
+      }
+      const R=w/2/Math.cos(Math.PI/8)
+      ring(R,'#f4f2ec');ring(R*.9,'#b5121b')
+      c.fillStyle='#f7f5ef';c.textAlign='center';c.textBaseline='middle'
+      c.font='bold 92px Arial, Helvetica, sans-serif';c.fillText('STOP',w/2,h/2+6,200)
+    })
+    const R=d/2/Math.cos(Math.PI/8),corner=[]
+    for(let i=0;i<8;i++){const t=Math.PI/8+i*Math.PI/4;corner.push([Math.cos(t)*R,Math.sin(t)*R])}
+    const m=surface(0xffffff,K.sign,.45)
+    const at=([px,py])=>[a+(px/d+.5)*(b-a),u+(py/d+.5)*(v-u)]
+    for(const q of [[0,1,2,3],[0,3,4,7],[4,5,6,7]]){
+      f.face(q.map(i=>[x+corner[i][0],y+corner[i][1],z]),m,q.map(i=>at(corner[i])))
+      f.face([...q].reverse().map(i=>[x+corner[i][0],y+corner[i][1],z-.012]),'#8d918f')
+    }
+  }
+  flush(renderer){
+    if(!this.dirty.length)return
+    const t=this.texture,done=renderer.properties.get(t)
+    if(!done.__webglTexture||done.__version!==t.version){t.needsUpdate=true;this.dirty=[];return}
+    const gl=renderer.getContext()
+    renderer.state.bindTexture(gl.TEXTURE_2D,done.__webglTexture)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,t.flipY)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,t.premultiplyAlpha)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,t.unpackAlignment)
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+    for(const [x,y,w,h] of this.dirty)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,x,2048-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,this.c.getImageData(x,y,w,h))
+    if(t.generateMipmaps)gl.generateMipmap(gl.TEXTURE_2D)
+    this.dirty=[]
   }
   dispose(){this.texture.dispose()}
 }

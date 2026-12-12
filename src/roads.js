@@ -1,5 +1,6 @@
 import {K,metal,surface} from './mesh.js'
 import {forward,random} from './math.js'
+import {stopSign} from './world.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
 const yellow=surface('#e8ad44',K.line), iron=metal('#343c3c')
@@ -117,14 +118,14 @@ export function intersection(batch,node,book,world,lod){
         }
       }
     }
-    const major=Math.max(...node.links.map(e=>e.seg.width))
-    if(!lod && node.signal===undefined && seg.width<major-1.5 && seg.kind!=='ramp' && seg.kind!=='motorway'){
+    if(!lod && stopSign(world,node,seg)){
       const stop=p.at(w+.62,0,3.15)
-      stop.box(0,1.12,0,.06,2.24,.06,metal('#9aa09d'))
-      for(const [bw,bh] of [[.74,.31],[.31,.74],[.62,.62]])stop.box(0,2.08,0,bw,bh,.04,'#b3141c')
-      book.write(stop,0,2.08,.05,.58,.16,'STOP','#b3141c','#ffffff','bold','',.6,true)
+      stop.box(0,1.08,0,.06,2.16,.06,metal('#9aa09d'))
+      book.stop(stop,0,2.08,.045,.76)
     }
-    if(!lod && seg.name && !signs.has(seg.name)){
+    const named=node.links.filter(e=>e.seg.name&&!/^(service|ramp|motorway)$/.test(e.seg.kind||''))
+    if(!lod && seg.name && !signs.size && named.includes(edge) && new Set(named.map(e=>e.seg.name)).size>1
+      && edge===named.reduce((a,b)=>b.seg.width>a.seg.width?b:a)){
       signs.add(seg.name)
       const post=p.at(-w-.54,0,rng.range(.4,1.195))
       post.cyl(0,1.64,0,.039,3.28,metal('#8d9491'),7)

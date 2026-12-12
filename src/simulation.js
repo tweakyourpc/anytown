@@ -457,6 +457,11 @@ export class Simulation{
     }
     if(hit.fault<.8)return
     if(this.heat){this.lastCrime=this.time;return}
+    const deputy=this.cars.some(v=>v.police&&distance(v,this.body)<140)
+    if(!deputy){
+      if(hit.closing>=4.5)this.message(other.ai?'The other driver leans on the horn. No deputy saw it.':'No deputy around to see that.',3)
+      return
+    }
     const reckless=hit.closing>13
     this.ticket(reckless?'Reckless driving':other.ai?'Failure to yield':'Careless driving',
       Math.min(160,Math.round((reckless?70:35)+hit.closing*3.5)))
@@ -467,7 +472,7 @@ export class Simulation{
     const count=this.profile.tickets=(this.profile.tickets||0)+1
     this.message('Ticket · '+reason+' · −$'+paid+(paid<fine?' (all you had)':''),5)
     const lines=[
-      'Witness called in your plate, Cash. Ticket’s in the mail. So is your parole officer’s mood.',
+      'Saw that one myself, Cash. Ticket’s written. So is a note to your parole officer.',
       'Fender-bender on '+(this.street||'the county road')+'. Citation issued. Drive like your parole depends on it.',
       'Another one, Cash? The county’s going to name a pothole after you.',
       'Insurance adjuster’s on the way. Try not to hit him too.'

@@ -60,6 +60,8 @@ export function plateFor(world,car){
   const [bg,ink]=state==='Florida'?['#fffef1','#146537']:state==='New York'?['#ffd45e','#1b3152']:palettes[hash(state)%3]
   return {state,number,bg,ink}
 }
+export const rearOnly=new Set(['Alabama','Arizona','Arkansas','Delaware','Florida','Georgia','Indiana','Kansas','Kentucky','Louisiana',
+  'Michigan','Mississippi','New Mexico','North Carolina','Ohio','Oklahoma','Pennsylvania','South Carolina','Tennessee','West Virginia'])
 export function plateUV(book,plate){
   const {number,state,ink,bg}=plate
   return book.tile('plate:'+state+number,120,52,(c,w,h)=>{

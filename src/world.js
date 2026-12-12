@@ -52,6 +52,13 @@ function network(world){
   return {junctions,segments,streets,nodes}
 }
 
+export function stopSign(world,node,seg){
+  if(node.links.length<3||node.signal!==undefined||seg.width<4.9||seg.len<node.radius+3.2)return false
+  if(!world.osm&&Math.max(Math.abs(node.x),Math.abs(node.z))>=160)return false
+  if(seg.kind==='ramp'||seg.kind==='motorway')return false
+  return seg.width<Math.max(...node.links.map(e=>e.seg.width))-1.5
+}
+
 export function green(node,yaw,time) {
   if(node.signal===undefined) return true
   const axis=Math.abs(Math.sin(yaw))>.707 ? 0:1
@@ -197,6 +204,22 @@ function infill(world){
     return true
   }
   let added=0
+  const houses=new Grid(30)
+  for(const b of world.buildings)houses.add(b,bounds(b.points))
+  for(const a of world.addresses||[]){
+    if(added>=9000)break
+    if([...houses.near(a,2)].some(b=>inside(a,b.points)))continue
+    const foot=closestRoad(world,a,60)
+    if(!foot||foot.d<3||foot.road.width>10.5||/^(motorway|ramp|trunk|service)$/.test(foot.road.kind||''))continue
+    const w=rng.range(10,14),d=rng.range(9,13),back=Math.max(foot.d,foot.road.width/2+rng.range(5.5,8)+d/2)
+    const c=forward(foot,direction(foot,a),back)
+    const pts=rect(c.x,c.z,d,w,foot.road.yaw)
+    if(!clear(pts))continue
+    const box=bounds(pts),rise=rng.range(1.3,2.3),walls=rng()<.17?rng.range(5.6,6.4):rng.range(3,3.8)
+    taken.add(box,box)
+    world.buildings.push({points:pts,height:walls+rise,kind:1,rise,name:'',estimated:true,address:a.number})
+    added++
+  }
   for(const s of world.segments){
     if(added>=9000)break
     if(s.width<5||s.width>8.5||s.len<26)continue

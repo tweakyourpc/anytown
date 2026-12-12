@@ -204,6 +204,11 @@ export function drawProp(batch,o,book,lod){
     f.box(0,o.brick?1.12:1.29,0,.351,.242,.61,box)
     f.box(0,o.brick?1.24:1.41,0,.35,.06,.58,box)
     const lift=o.brick?-.17:0
+    if(o.number){
+      const light=/^#(ee|b8)/.test(o.body||''),fg=light?'#141516':'#f1ead2',bg=o.body||'#1b1d1f'
+      for(const s of [-1,1])book.digits(f.at(s*.186,0,0,s*Math.PI/2),-s*.07,(o.brick?1.12:1.29)-.01,0,.085,o.number,bg,fg)
+      if(o.brick)book.digits(f,0,.8,.402,.11,o.number,'#1a1a18','#d9b65c',.4)
+    }
     if(o.flag)f.box(.21,1.6+lift,.12,.025,.26,.05,'#d83829')
     else{f.box(.21,1.431+lift,0,.025,.23,.047,'#d83829');f.box(.21,1.53+lift,.066,.031,.118,.166,'#d83829')}
   }else if(type==='drive'){

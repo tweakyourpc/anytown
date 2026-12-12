@@ -325,6 +325,7 @@ export class Renderer {
       this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty)
       this.prev={...focus}
     }
+    this.book.flush(r)
     this.lightingPass(game,focus,day)
     if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
     if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
