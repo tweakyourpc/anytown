@@ -1,0 +1,17 @@
+{
+  "name": "Tipton, Iowa, United States",
+  "latitude": 41.76974,
+  "longitude": -91.12793,
+  "timezone": "America/Chicago",
+  "bounds": [
+    41.76434101500918,
+    -91.13515668987705,
+    41.77513898499082,
+    -91.12070331012296
+  ],
+  "buildings": 1339,
+  "roads": 108,
+  "attribution": "\u00a9 OpenStreetMap contributors \u00b7 ODbL. City search: Open-Meteo / GeoNames.",
+  "pack_version": 4,
+  "mapped_building_names": 31
+}

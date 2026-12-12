@@ -1,0 +1,181 @@
+uniform sampler2D atlas;
+uniform sampler2D grain;
+uniform sampler2D bricks;
+uniform sampler2D leaves;
+uniform sampler2D lights;
+uniform sampler2D mirrorTex;
+uniform highp sampler2DShadow shadowTex;
+uniform float time;
+uniform float daylight;
+uniform float wet;
+uniform float dusk;
+uniform float fog;
+uniform float mist;
+uniform float cloud;
+uniform float reflection;
+uniform float shadowStep;
+uniform vec3 lightDir;
+uniform vec3 horizon;
+uniform vec3 zenith;
+uniform vec2 center;
+uniform vec3 carLight;
+uniform vec3 carDir;
+varying vec3 pos;
+varying vec3 norm;
+varying vec3 tint;
+varying vec2 coords;
+flat varying int kind;
+flat varying float param;
+varying vec4 shaded;
+varying vec4 mirrored;
+
+float sat(float x){return clamp(x,0.,1.);}
+float shadow(){
+  if(shadowStep<=0.)return 1.;
+  vec3 uv=shaded.xyz*.5+.5;
+  float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+  if(edge>.498 || uv.z>1.)return 1.;
+  uv.z-=.00025;
+  vec2 e=vec2(.64,-.64)*shadowStep;
+  float vis=(texture(shadowTex,uv+vec3(e.xx,0.))+texture(shadowTex,uv+vec3(e.xy,0.))
+    +texture(shadowTex,uv+vec3(e.yx,0.))+texture(shadowTex,uv+vec3(e.yy,0.)))*.25;
+  return mix(vis,1.,smoothstep(.43,.5,edge));
+}
+
+void main(){
+  if(reflection==0. && pos.y<.16)discard;
+  vec3 eye=cameraPosition-pos;
+  float dist=length(eye);
+  vec3 V=eye/max(.001,dist);
+  vec3 N=normalize(norm);
+  if(!gl_FrontFacing)N=-N;
+  vec3 A=tint;
+  vec3 sky=zenith;
+  vec3 emission=vec3(0.);
+  float night=1.-daylight;
+  float shine=.02,polish=.0;
+  vec2 h=abs(N.x)>abs(N.z)?pos.zy:pos.xy;
+  if(abs(N.y)>.75)h=pos.xz;
+  vec4 grit=texture2D(grain,h*.156);
+  float speck=(grit.r-.5);
+  float soft=grit.b-.5;
+  if(kind==1){
+    vec3 b=texture2D(bricks,h/vec2(2.37,2.07)).rgb;
+    A*=b*1.3+soft*.32+speck*.075;
+    A+=vec3(.094)*sat((b.g-b.r+.024)*15.);
+    A*=mix(.56,1.,smoothstep(.02,1.25,pos.y));
+  }else if(kind==2 || kind==24){
+    A*=.93+soft*.52+speck*.26+(grit.a-.5)*.12;
+    if(kind==24)A*=.88+speck*.22;
+    shine=.12;
+  }else if(kind==3 || kind==23){
+    A*=.97+soft*.34+speck*.156;
+    if(kind==23) A*=.95+.37*(grit.a-.5);
+  }else if(kind==4 || kind==14){
+    float m=texture2D(grain,pos.xz/72.).b-.5;
+    A*=.995+soft*.52+m*.75+speck*.28;
+    if(param>0.) A*=.85+.15*sin(h.x*7.)+.08*sin(h.y*23.);
+  }else if(kind==5||kind==28){
+    float line=fract((kind==28?pos.x+pos.z*.18:h.x)*4.);
+    A*=.92+soft*.36+speck*.108+.11*smoothstep(.12,.16,line);
+    shine=.06;
+  }else if(kind==6 ||kind==26){
+    float u=kind==26||param>.5?h.x:h.y;
+    float cut=fract(u*5.);
+    A*=.92+soft*.36+speck*.103+.14*cut-.25*(1.-smoothstep(.02,.09,cut));
+  }else if(kind==7 || kind==8 || kind==9){
+    shine=kind==7?.47:.83;
+    polish=kind==9?.72:kind==8?.24:.38;
+    if(kind==9)A+=vec3(.04,.048,.049);
+  }else if(kind==10 ||kind==11 ||kind==27){
+    vec3 tile=texture2D(atlas,coords).rgb;
+    if(kind==10){
+      A=tile*.34;
+      emission=tile*param*(.38+.34*night+.022*dusk);
+      polish=param>.35?.1:.21;shine=.31;
+    }else{
+      A=tile*.62;
+      emission=tile*param*(.41+.24*night);
+      shine=.06;
+    }
+  }else if(kind==12||kind==21){
+    emission=A*param*(.54+.32*night+.16*dusk);
+    A*=.58;
+  }else if(kind==13){
+    vec4 tex=texture2D(leaves,coords);
+    if(tex.a<.39)discard;
+    A*=tex.r*1.61+.19;
+    N=normalize(N*.44+vec3((grit.a-.5)*.32,.74,soft));
+  }else if(kind==15){
+    A*=.77+soft;
+    polish=.58;shine=.55;
+  }else if(kind==16){
+    A*=.987+speck*.099+soft*.113;
+  }else if(kind==17 ||kind==18){
+    bool on=mod(time+param,20.)<9.3;
+    if((kind==18)==on)emission=A*1.65;
+    else A*=.284;
+  }else if(kind==19 ||kind==20||kind==30){
+    emission=A*(kind==19?1.22:.84)*(.25+night+.3*cloud);
+    shine=.68;
+  }else if(kind==22){
+    emission=A*(sin(time*15.+param)>.0?1.86:.08);
+  }else if(kind==25){
+    emission=A*.36;
+  }else if(kind==29){
+    A*=.6+.4*coords.y+soft*.23;
+  }else{
+    A*=1.+speck*.04;
+  }
+
+  float shade=shadow();
+  float sun=sat(dot(N,lightDir));
+  float hemi=sat(N.y*.5+.5);
+  vec3 ambient=mix(vec3(.251,.293,.404),vec3(.61,.648,.712),daylight)*(.77+.34*hemi);
+  ambient+=dusk*vec3(.067,.043,.053);
+  vec3 key=mix(vec3(.25,.283,.37),vec3(.59,.536,.427),daylight);
+  key+=dusk*vec3(.22,.081,.041);
+  key*=1.-cloud*.66;
+  float rim=sat(dot(N,normalize(vec3(-.48,.66,-.48))));
+  vec3 illum=ambient+key*sun*shade+vec3(.086,.096,.124)*rim;
+  if(kind==13)illum+=.08;
+  vec2 uv=(pos.xz-center)/128.+.5;
+  vec4 local=texture2D(lights,uv);
+  float area=1.-smoothstep(.39,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
+  vec3 spill=local.rgb*area*(.07+.94*night+.22*dusk)*(1.-smoothstep(3.,10.,pos.y));
+  illum+=spill*.57;
+  float ao=1.-max(0.,local.a-max(local.r,max(local.g,local.b)))*area*.88*(1.-smoothstep(.1,1.75,pos.y));
+  if(carLight.y>0.){
+    vec3 to=pos-carLight;
+    float l=length(to);
+    float cone=smoothstep(.81,.985,dot(normalize(to),carDir));
+    illum+=vec3(1.,.87,.67)*cone*(1.-smoothstep(1.,22.,l))*(night+.29);
+  }
+  vec3 R=reflect(-V,N);
+  vec3 env=mix(horizon*.53,zenith+.26,smoothstep(-.06,.7,R.y));
+  env+=vec3(.45,.37,.29)*smoothstep(.01,.046,R.y)*(1.-smoothstep(.06,.21,R.y));
+  env+=spill*.21;
+  float edge=pow(1.-sat(dot(N,V)),3.);
+  float lightDot=sat(dot(R,lightDir));
+  float glint=pow(lightDot,mix(12.,114.,shine))*shine*shade;
+  vec3 color=A*illum*ao+emission;
+  color=mix(color,env,polish*(.51+.68*edge));
+  color+=glint*(.31+daylight*.88)+shine*edge*vec3(.49,.567,.66)*.53;
+
+  if((kind==2 || kind==24 || (kind==3 && pos.y<.21)) && reflection>.0 && wet>.015){
+    vec2 tex=mirrored.xy/mirrored.w*.5+.5;
+    vec4 ground=texture2D(grain,pos.xz*.42);
+    float puddle=sat(.58+soft*1.56+(ground.a-.5)*.95+.38*wet);
+    vec2 offset=(ground.rg-.5)*vec2(.009,.036)+(grit.ga-.5)*vec2(.004,.013);
+    float damp=wet*puddle*(kind==3?.29:kind==24?.46:1.);
+    float amount=damp*(.162+.54*pow(1.-abs(V.y),2.4));
+    vec3 refl=reflection>.5?texture2D(mirrorTex,clamp(tex+offset,vec2(.002),vec2(.998))).rgb:env;
+    color*=1.-.48*damp;
+    color=mix(color,refl,amount);
+    color+=glint*damp*.8+ground.r*ground.g*spill*damp*.21;
+  }
+  float fogAmount=1.-exp(-fog*max(0.,dist-12.));
+  fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
+  color=mix(color,horizon,fogAmount);
+  gl_FragColor=vec4(max(vec3(.0),color),1.);
+}

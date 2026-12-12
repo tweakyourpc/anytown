@@ -1,0 +1,166 @@
+import {random, rect, forward, distance, hash} from './math.js'
+
+const S = Math.PI/2
+const NEAR = [
+  [-47.5,9,2,'laundry','Spin Cycle','#7b4940'],
+  [-38.2,9.6,3,'inn','The Finch','#A07853'],
+  [-28.2,10.4,2,'books','Prairie Books','#934f3c'],
+  [-17.4,11.2,2,'cinema','Rialto','#b18960'],
+  [-6.6,10.4,3,'shop','Walt’s Supply','#824332'],
+  [4.2,11.2,2,'diner','June’s Diner','#9b513b']
+]
+
+export function countryside(seed='Calloway'){
+  const world={id:'country',name:'Cedar Hollow',seed:seed.trim().slice(0,40)||'Calloway',
+    zone:'America/Chicago',lat:41.77,lon:-91.13,osm:false,limit:{x0:-585,z0:-585,x1:585,z1:585},
+    roads:[],buildings:[],lots:[],signals:[],fields:[],props:[],groves:[],places:[],rides:[],
+    spawn:{x:-2.63,z:-6.52,yaw:1.91},startCar:{x:-.5,z:-4.03,yaw:-S}}
+  const rng=random(world.seed)
+  const street=(name,width,points,sidewalk=false)=>world.roads.push({
+    name,width,points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
+  })
+  function building(x,z,yaw,w,d,h,role,name,color,rise=0,extra={}){
+    const b={x,z,w,d,height:h,yaw,role,name,color,rise,points:rect(x,z,w,d,yaw),...extra}
+    world.buildings.push(b)
+    if(name) world.places.push({name,role,...forward(b,yaw,d/2+1),building:b})
+    return b
+  }
+  const prop=(type,x,z,yaw=0,size=1,extra={})=>world.props.push({type,x,z,yaw,size,...extra})
+  const ride=(type,x,z,yaw,color,owned=false)=>world.rides.push({type,x,z,yaw,color,owned})
+  const tree=(x,z,h=5)=>prop('tree',x,z,0,h)
+  const xs=[-480,-302,-172,-60,16,100,216,342,481]
+  const zs=[-475,-286,-168,-65,0,79,158,290,467]
+  const streets=['Old Quarry Road','Orchard Lane','Silo Road','Maple Street','Main Street',
+    'Court Street','Mill Road','Calloway Lane','West Fork Road']
+  const avenues=['Limestone Road','Alder Road','Depot Road','Pine Street','County 16',
+    'Chestnut Street','Bell Road','Ridge Road','Larkspur Drive']
+  const left=[-480,-172,-302,-172,-480,-172,-302,-480,-480]
+  const right=[481,342,216,216,481,216,342,481,481]
+  const top=[-475,-168,-286,-168,-475,-168,-286,-286,-475]
+  const bottom=[467,290,158,158,467,158,290,290,467]
+  for(const [j,z] of zs.entries()){
+    const points=xs.filter((x,i)=>x>=left[j]&&x<=right[j]&&z>=top[i]&&z<=bottom[i]).map(x=>[x,z])
+    street(streets[j],j===4?10.4:6.6,points,j>=3 && j<=5)
+  }
+  for(const [i,x] of xs.entries()){
+    const points=zs.filter((z,j)=>z>=top[i]&&z<=bottom[i]&&x>=left[j]&&x<=right[j]).map(z=>[x,z])
+    street(avenues[i],i===4?8.6:6.6,points,i>=3 && i<=5)
+  }
+  world.signals.push({x:16,z:0,phase:0},{x:-60,z:0,phase:7},{x:100,z:0,phase:3})
+
+  for(const [x,w,floors,role,name,color] of NEAR){
+    const d=rng.range(13,16)
+    building(x,-9.25-d/2,0,w-.06,d,4.55+(floors-1)*3.28,role,name,color,0,{floors})
+  }
+  building(30,-17.5,0,14,16,10.9,'drugstore','Hale Pharmacy','#8b4933',0,{floors:3})
+  building(43,-16.25,0,12,14,7.7,'cafe','The Grain Bin','#c89b69',0,{floors:2})
+  building(56,-16.3,0,14,14,7.55,'bank','County Trust','#877968',0,{floors:2})
+  building(37,21,Math.PI,19,14,5.6,'garage','Dale’s Motors','#b9956b')
+  building(-42,22,Math.PI,15,11,5.1,'market','Vale Market','#a8704e')
+  building(-87,-27,0,21,18,6.5,'mill','Hollow Grain Co.','#b49065',2)
+  building(59,95,Math.PI,22,14,8.5,'depot','Union Depot','#964e39',3)
+  building(-30,-50,Math.PI,19,13,8.5,'court','County Hall','#b89065',2)
+  building(-140,49,S,11,22,11,'church','Pine Chapel','#e6d9b1',4)
+  building(-1,262,0,14,11,6.1,'house','Calloway Farm','#e5d4ab',2.4)
+  building(-22,256,0,20,18,10.2,'barn','Red Barn','#a13e2c',3.7)
+  building(357,-249,S,14,22,9,'barn','Orchard Farm','#a74730',3.4)
+  building(-310,325,0,14,15,6.8,'house','West Fork Ranch','#bcc9c6',2.5)
+  building(455,35,-S,12,16,7.9,'inn','Sunset Lodge','#8b6351',0,{floors:2})
+  building(-441,-18,0,21,15,6,'garage','Quarry Garage','#876e53')
+  for(const x of [-107,-99,-91]) prop('silo',x,-43,0,1)
+  prop('silo',-39,249,0,1.04);prop('silo',-47,249,0,.88)
+  prop('windmill',-1,234,0,1.25)
+  prop('tower',-8,-37,0,1)
+  prop('tower',-360,183,1,1)
+  prop('gas',37,9,Math.PI)
+  prop('sign',-8,277,.16,1,{text:'CALLOWAY FARM'})
+  prop('sign',167,-7,-.5,1,{text:'CEDAR HOLLOW'})
+  prop('sign',-196,7,2.68,1,{text:'CEDAR HOLLOW'})
+  prop('drive',-1,279,0,6,{length:22})
+  prop('drive',-22,278,0,8,{length:26})
+  prop('mailbox',-5,284,-.1)
+  for(let i=-6;i<6;i++) {
+    const x=i*4-9
+    if(x<-5 || x>3) prop('fence',x,284,0,4)
+  }
+  for(const x of [-81, -77, -73, -69, -65, -61, -57, -53, -49, -45, -41, -37]){
+    prop('fence',x,275,0,4)
+    prop('fence',x,217,0,4)
+  }
+  for(let z=219;z<275;z+=4) prop('fence',-83,z,S,4)
+  for(const [x,z,h] of [[-49,-6.7,6],[-35,-6.55,5.2],[-23.3,-6.6,4.63],[-11.6,-6.48,4.2],
+    [9,-6.47,5.6],[24,-6.4,5.5],[39,-6.7,6.4],[55,-6.48,5.4],[-21,9,8],[-10,15,6.6],
+    [-10,267,9],[8,266,8],[27,256,11],[3,241,9],[-35,267,7],[-50,234,7],[-70,230,8],
+    [-14,-35,8],[6,-28,7],[27,-33,8],[-57,26,8],[-99,20,10],[-115,-12,11]]) tree(x,z,h)
+  for(const x of [-53,-39,-26,-13.3,-.3,10.8,22,34,47,60,74,90]){
+    prop('lamp',x,-5.85,0)
+    if(x<-27 || x>20) prop('lamp',x,5.84,Math.PI)
+  }
+  for(const x of [-48,-19,6.6,28,52]) prop('bench',x,-6.12,Math.PI)
+  for(const x of [-31,-4.8,10.05,30]) prop('bin',x,-5.87)
+  prop('bike',-8.9,-6.45,.11)
+  prop('mail',2.54,-6.09)
+  prop('hydrant',10.4,-6.47)
+  prop('hydrant',-28.9,-5.87)
+  prop('board',-3.2,-7.7,-.19,1,{text:'HELP WANTED'})
+  prop('board',1.15,-7.7,.16,1,{text:'PIE  $3'})
+  prop('produce',-9.3,-8.2)
+  for(let x=-51;x<101;x+=33) prop('pole',x,-27,0,33)
+  for(let z=-445;z<450;z+=34) if(Math.abs(z)>95) prop('pole',23,z,-S,34)
+  for(let x=-439;x<455;x+=33) if(Math.abs(x)>142) prop('pole',x,-7,0,33)
+  for(let i=0;i<3;i++)prop('flag',-43+i*5,-56,Math.PI)
+  for(const [x,z,yaw] of [[-95,-56,Math.PI],[-93,68,0],[69,-55,Math.PI],[71,68,0],
+    [128,-11,0],[127,12,Math.PI],[-42,93,Math.PI],[106,113,S],[-77,145,0],[-31,-79,0],
+    [57,-78,0],[34,146,0],[156,-51,Math.PI],[157,70,0],[-14,61,0]]){
+    const colors=['#e3cca0','#9aab9d','#96a5ae','#ca8164','#e9e1c7','#afbaad']
+    for(let i=0;i<3;i++){
+      const p=forward({x,z},yaw,0,(i-1)*17)
+      const d=rng.range(8,12),w=rng.range(9,13)
+      if(world.buildings.some(b=>distance(p,b)<17) || xs.some(xx=>Math.abs(xx-p.x)<10)) continue
+      building(p.x,p.z,yaw,w,d,rng.pick([5.7,8.1]),'house','',rng.pick(colors),2.25)
+      const t=forward(p,yaw,5,7)
+      tree(t.x,t.z,rng.range(4.5,8.4))
+    }
+  }
+  // The farm stays in the same county. A seed changes its plots, trees, houses and population.
+  const nearTown=(x,z)=>Math.abs(x)<198 && z>-160 && z<152
+  for(let i=1;i<xs.length;i++){
+    for(let j=1;j<zs.length;j++){
+      const x=(xs[i]+xs[i-1])/2,z=(zs[j]+zs[j-1])/2
+      if(nearTown(x,z) || (j===7&&i===4) || (i===8 && (j===2||j===5)) || (i===2 && j===8)) continue
+      const w=xs[i]-xs[i-1]-18, d=zs[j]-zs[j-1]-18
+      const crop=(i===5 && j===7)?'corn':rng.pick(['corn','corn','wheat','pasture','tilled'])
+      world.fields.push({x,z,w,d,crop,seed:hash(world.seed+':'+i+','+j)})
+      if(crop==='pasture') for(let b=0;b<6;b++)prop('bale',x+(rng()-.5)*w,z+(rng()-.5)*d,rng()*Math.PI)
+      for(let b=0;b<6;b++){
+        if(rng()<.56) tree(x+(rng()-.5)*w,z+d/2+1.8,rng.range(4,9))
+      }
+    }
+  }
+  for(let k=0;k<165;k++){
+    const t=k/165*Math.PI*2,r=550+rng()*40
+    const x=Math.sin(t)*r,z=Math.cos(t)*r
+    if(Math.max(Math.abs(x),Math.abs(z))>490) tree(x,z,rng.range(8,17))
+  }
+  for(const [x,z] of [[-22,94],[31,-97],[64,-38],[-135,-88],[-128,129],[26,46],[-276,-226],[-114,-193]]){
+    for(let i=0;i<12;i++){
+      const px=x+rng.range(-9,9),pz=z+rng.range(-9,9)
+      if(!world.buildings.some(b=>distance(b,{x:px,z:pz})<14)) tree(px,pz,rng.range(5,11))
+    }
+  }
+  ride('pickup',-15.5,-4.08,-S,'#b43b25',true)
+  ride('wagon',-40,-4.08,-S,'#536844')
+  ride('sedan',6.6,-4.03,-S,'#e4bf81')
+  ride('van',-25,4.05,S,'#cebe98')
+  ride('compact',31,-4.06,-S,'#5287a3')
+  ride('pickup',43,12,Math.PI,'#8f382d')
+  ride('tractor',-12.4,272,1.2,'#bf3424',true)
+  ride('combine',30,277,2.5,'#d19828',true)
+  ride('tractor',-73,-12,-S,'#3f864f')
+  ride('wagon',-37,9,1,'#627947')
+  ride('horse',-12,267,2,'#935437',true)
+  ride('cow',-32,272,1,'#e8dfcb',true)
+  for(let i=0;i<10;i++)ride(i%3?'cow':'horse',-54+rng.range(-19,14),rng.range(236,269),rng()*6,
+    rng.pick(['#e7dec3','#925939','#b77140']),true)
+  return world
+}

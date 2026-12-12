@@ -1,0 +1,82 @@
+<div id="hud">
+  <header>
+    <button id="district" data-act="towns" title="Choose a town" aria-label="Choose a town">
+      <svg class="shield" viewBox="0 0 50 54" fill="none" aria-hidden="true">
+        <path d="M3 8 14 2q11 5 22 0l11 6v21q0 13-22 23Q3 42 3 29z" stroke="#f4e8cc" stroke-width="2.5" fill="#111b20"/>
+        <path d="M6 10 14 6q11 4 22 0l8 4v18q0 11-19 20Q6 39 6 28z" fill="#ffad49"/>
+        <text x="25" y="17" font-size="8.3" letter-spacing=".7">COUNTY</text>
+        <text x="24" y="38" font-size="25">16</text>
+      </svg>
+      <span class="identity"><strong>Ditchlight County</strong><span id="location"></span></span>
+    </button>
+    <div class="bar">
+      <button class="pill vitals" data-act="sky" title="Sky, time and weather" aria-label="Sky, time and weather">
+        <span data-i="weather"></span><span id="clock"></span><b id="money"></b>
+      </button>
+      <button class="circle" data-act="sound" title="Turn on sound (N)" aria-label="Turn on sound"></button>
+      <button class="circle" data-act="menu" data-i="pause" title="Pause and open menu (Esc)" aria-label="Pause and open menu"></button>
+    </div>
+  </header>
+  <div id="controller" hidden>
+    <div class="mount"></div>
+    <div class="grip"><i></i><span>FLIGHT CONTROL<br>● ● ● ●</span><i></i></div>
+    <span id="telemetry"></span>
+  </div>
+  <div id="dronebar" hidden>
+    <button class="pill" data-act="feed" id="feed"></button>
+    <button class="pill" data-act="survey" id="survey"></button>
+  </div>
+  <svg id="reverse" hidden viewBox="0 0 800 450" preserveAspectRatio="none" fill="none" stroke-width="3">
+    <path id="guides" stroke="#ffe366"/><path d="M190 386h68m284 0h68" stroke="#fe5251" stroke-width="5"/>
+  </svg>
+  <div id="meter" hidden></div>
+  <div class="task"><button data-act="map" id="objective" hidden></button><p id="notice" hidden></p></div>
+  <div id="vitals" hidden></div>
+  <div id="pulse"></div>
+  <div id="mark" hidden></div>
+  <div id="edge" hidden></div>
+  <p id="dialogue" hidden><b></b> <span></span></p>
+  <div id="mapwrap">
+    <button id="nav" hidden data-act="map"></button>
+    <button id="mini" data-act="map" aria-label="Open map and directions" title="Map and directions (M)"><canvas id="radar"></canvas></button>
+    <button id="rear" hidden data-act="rear">Rear cam · B</button>
+    <button class="maplabel" data-act="map"><kbd>M</kbd> Map</button>
+  </div>
+  <div id="middle">
+    <button id="action" data-act="interact" class="pill" hidden><kbd>F</kbd> <span></span></button>
+    <nav id="views" class="pill" aria-label="Camera">
+      <button data-act="block"><span data-i="block"></span>Block</button>
+      <button data-act="street"><span data-i="street"></span>Street</button>
+      <button data-act="first"><span data-i="first"></span><span id="firstLabel">First person</span></button>
+      <button data-act="drone"><span data-i="drone"></span>Drone</button>
+    </nav>
+  </div>
+  <div id="tools">
+    <button id="station" data-act="radio" hidden></button>
+    <button id="hint" data-act="help"><kbd>WASD</kbd> <span id="move">Move</span><span data-i="mouse"></span> Look</button>
+    <div class="pill">
+      <button data-act="radio" data-i="radio" aria-label="Radio and dialogue" title="Radio and dialogue (R)"></button>
+      <button data-act="help" data-i="help" aria-label="Controls and help" title="Controls and help (?)"></button>
+      <button data-act="full" data-i="full" aria-label="Full screen" title="Full screen"></button>
+    </div>
+  </div>
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <div class="touch-actions">
+      <button data-key="brake" id="brake">Stop</button>
+      <button data-key="sprint" id="run">Run</button>
+      <button data-key="crouch" id="lower">Duck</button>
+    </div>
+  </div>
+  <div id="osm" hidden><span id="providers"><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+  <div id="live" class="sr" aria-live="polite"></div>
+</div>
+<dialog id="panel" aria-labelledby="panelTitle">
+  <div class="panelhead">
+    <button class="circle" id="back" data-i="back" aria-label="Back"></button>
+    <h2 id="panelTitle"></h2>
+    <button class="circle" id="close" data-i="close" aria-label="Return to game"></button>
+  </div>
+  <div id="contents"></div>
+  <p id="feedback" role="status" hidden></p>
+</dialog>

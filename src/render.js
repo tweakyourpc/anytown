@@ -1,0 +1,320 @@
+import {
+  WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
+  LinearMipmapLinearFilter, Scene, ShaderMaterial, PerspectiveCamera, OrthographicCamera, Color, Vector2,
+  Vector3, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
+  Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
+} from 'three'
+import {clamp, distance, DEG} from './math.js'
+import {District, ground} from './tiles.js'
+import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
+import {skyAt} from './sky.js'
+import worldVert from './world.vert'
+import worldFrag from './world.frag'
+import skyFrag from './sky.frag'
+import postFrag from './post.frag'
+
+const fullVertex='varying vec2 uvp; void main(){uvp=uv;gl_Position=vec4(position.xy,0.,1.);}'
+const pick=(a,b,t)=>new Vector3(...a).lerp(new Vector3(...b),t)
+function uniforms(spec){
+  return Object.fromEntries(Object.entries(spec).map(([key,value])=>[key,{value}]))
+}
+function quad(shader,uniforms){
+  const m=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({uniforms,vertexShader:fullVertex,
+    fragmentShader:shader,depthWrite:false,depthTest:false,blending:NoBlending}))
+  m.frustumCulled=false
+  return m
+}
+function starfield(){
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(new Float32Array(36*3),3))
+  g.setAttribute('mag',new Float32BufferAttribute(new Float32Array(36),1))
+  const s=new Points(g,new ShaderMaterial({
+    vertexShader:'attribute float mag; varying float power; void main(){power=mag;gl_PointSize=1.3+mag*1.55;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position*480.,1.);}',
+    fragmentShader:'varying float power; void main(){float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.82,.85,1.,a*power);}',
+    blending:AdditiveBlending,transparent:true,depthWrite:false}))
+  s.frustumCulled=false
+  return s
+}
+
+function halos(){
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(new Float32Array(3*256),3))
+  g.setAttribute('tint',new Float32BufferAttribute(new Float32Array(3*256),3))
+  g.setAttribute('scale',new Float32BufferAttribute(new Float32Array(256),1))
+  g.setDrawRange(0,0)
+  const mat=new ShaderMaterial({
+    vertexShader:`attribute vec3 tint; attribute float scale; uniform float focal; varying vec3 shade;
+      void main(){
+        vec4 mv=viewMatrix*vec4(position,1.);
+        shade=tint;
+        gl_PointSize=clamp(focal*scale/max(1.,-mv.z),1.,420.);
+        mv.z+=.11;
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`varying vec3 shade;
+      void main(){
+        float d=length(gl_PointCoord-.5)*2.;
+        float light=exp(-13.*d)+.26*exp(-4.9*d)+.094*(1.-smoothstep(0.,1.,d));
+        gl_FragColor=vec4(shade*light,1.);
+      }`,
+    uniforms:uniforms({focal:0}),transparent:true,depthWrite:false,blending:AdditiveBlending})
+  const p=new Points(g,mat);p.frustumCulled=false
+  return p
+}
+
+function lightCanvas(){
+  const el=document.createElement('canvas')
+  el.width=el.height=512
+  const context=el.getContext('2d')
+  const tex=new CanvasTexture(el)
+  tex.premultiplyAlpha=true;tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=LinearFilter
+  return {context,tex}
+}
+const stampCache=new Map()
+function stamp(color){
+  if(!stampCache.has(color)){
+    const el=document.createElement('canvas')
+    el.width=el.height=96
+    const c=el.getContext('2d'),g=c.createRadialGradient(48,48,0,48,48,48)
+    g.addColorStop(0,color);g.addColorStop(.27,color+'bd');g.addColorStop(.61,color+'46');g.addColorStop(1,color+'00')
+    c.fillStyle=g;c.fillRect(0,0,96,96)
+    stampCache.set(color,el)
+  }
+  return stampCache.get(color)
+}
+
+const qualities={
+  low:{pixels:520000,samples:0,shadow:0,range:172,mirror:0,post:0},
+  medium:{pixels:1330000,samples:0,shadow:1024,range:219,mirror:.48,post:1},
+  high:{pixels:2660000,samples:4,shadow:2048,range:323,mirror:.67,post:1}
+}
+
+export class Renderer {
+  constructor(canvas,quality='auto'){
+    const r=this.r=new WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',stencil:false})
+    const gl=r.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info')
+    this.device=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):''
+    this.software=/swiftshader|llvmpipe|softpipe/i.test(this.device)
+    this.scene=new Scene()
+    this.eye=new PerspectiveCamera(39,1,.16,650)
+    this.reflected=new PerspectiveCamera()
+    this.light=new OrthographicCamera(-46,46,46,-46,.1,260)
+    this.depth=new MeshDepthMaterial({side:DoubleSide})
+    this.blank=new OrthographicCamera()
+    this.lamps=lightCanvas()
+    this.uniforms=uniforms({
+      time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
+      center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
+      bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
+      reflection:0,shadowTex:null,shadowStep:0
+    })
+    this.mat=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:worldFrag,side:DoubleSide})
+    this.atmosphere=new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({uniforms:this.uniforms,side:BackSide,
+      vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position*200.+cameraPosition,1.)).xyww;}',
+      fragmentShader:skyFrag,depthWrite:false}))
+    this.atmosphere.frustumCulled=false;this.atmosphere.renderOrder=100
+    this.fx=halos();this.stars=starfield()
+    this.scene.add(this.atmosphere,this.stars,this.fx)
+    this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
+      night:0,quality:1,time:0,style:0,intoxicated:0}))
+    this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
+      void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
+    this.frames=0
+    this.configure(quality)
+  }
+  configure(quality){
+    this.quality=quality
+    const fallback=this.software || window.innerWidth<730?'medium':'high'
+    this.settings={...qualities[quality]||qualities[fallback]}
+    if(this.software && quality==='auto')Object.assign(this.settings,{pixels:820000,range:161,mirror:.43})
+    for(const rt of [this.frame,this.reflection,this.bloom,this.shadow])rt?.dispose()
+    const size=this.settings.shadow||2
+    this.frame=new WebGLRenderTarget(1,1,{samples:this.settings.samples,depthTexture:new DepthTexture(1,1)})
+    this.reflection=new WebGLRenderTarget(1,1)
+    this.bloom=new WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter,depthBuffer:false})
+    const depthTexture=new DepthTexture(size,size,UnsignedShortType)
+    depthTexture.compareFunction=LessEqualCompare
+    depthTexture.minFilter=depthTexture.magFilter=LinearFilter
+    this.shadow=new WebGLRenderTarget(size,size,{depthTexture})
+    this.uniforms.shadowTex.value=depthTexture
+    this.uniforms.shadowStep.value=this.settings.shadow?1/size:0
+    this.dirty=true
+    this.resize()
+  }
+  resize(){
+    const w=window.innerWidth,h=window.innerHeight
+    const scale=Math.min(window.devicePixelRatio||1,Math.sqrt(this.settings.pixels/(w*h)))
+    const width=Math.max(2,Math.round(w*scale)),height=Math.max(2,Math.round(h*scale))
+    this.r.setSize(width,height,false)
+    this.eye.aspect=w/h
+    this.eye.updateProjectionMatrix()
+    this.frame.setSize(width,height)
+    this.reflection.setSize(Math.max(2,Math.round(width*this.settings.mirror)),Math.max(2,Math.round(height*this.settings.mirror)))
+    this.bloom.setSize(Math.max(1,width>>2),Math.max(1,height>>2))
+    this.output.material.uniforms.px.value.set(1/width,1/height)
+  }
+  setWorld(world){
+    if(this.district){
+      this.district.dispose();this.book.dispose()
+      this.scene.remove(this.land);this.land.geometry.dispose()
+    }
+    this.world=world
+    this.book=new FacadeBook()
+    this.uniforms.atlas.value=this.book.texture
+    this.district=new District(world,this.scene,this.book,this.mat)
+    this.land=ground(world,this.mat)
+    this.scene.add(this.land)
+    this.dirty=true;this.lighting=null
+  }
+  sky(game){
+    const u=this.uniforms
+    const {world,ms,wet,time,cloud,fog}=game
+    if(!this.lighting || Math.abs(ms-this.lighting.ms)>4000){
+      this.lighting={...skyAt(ms,world.lat,world.lon),ms}
+      const stars=this.stars.geometry.attributes
+      for(const [i,s] of this.lighting.stars.entries()){
+        stars.position.setXYZ(i,...s)
+        stars.mag.setX(i,s[1]>.01?s[3]:0)
+      }
+      stars.position.needsUpdate=stars.mag.needsUpdate=true
+    }
+    const {sun,moon}=this.lighting
+    const day=clamp((sun.alt+8)/24),dusk=clamp(1-Math.abs(sun.alt+2)/12)
+    const pale=clamp(fog*.96+cloud*.38)
+    u.daylight.value=day;u.dusk.value=dusk
+    u.time.value=time;u.wet.value=wet;u.cloud.value=cloud
+    u.fog.value=.00156+fog*.028+cloud*.00135
+    u.mist.value=this.settings.range*.98
+    u.wind.value=1+cloud*2.1
+    u.zenith.value.copy(pick([.027,.066,.148],[.21,.49,.798],day)).addScaledVector(new Vector3(.038,.052,.121),dusk)
+    u.horizon.value.copy(pick([.084,.146,.247],[.823,.87,.871],day)).addScaledVector(new Vector3(.086,.047,.088),dusk)
+    const haze=pick([.167,.19,.24],[.688,.741,.784],day)
+    u.horizon.value.lerp(haze,pale)
+    u.zenith.value.lerp(haze,pale)
+    u.sunDir.value.fromArray(sun.dir)
+    u.moonDir.value.fromArray(moon.dir)
+    u.phase.value=moon.phase
+    this.stars.visible=day<.19&&cloud<.48
+    const key=day>.05?sun:moon
+    u.lightDir.value.fromArray(key.dir)
+    u.lightDir.value.y=Math.max(.46,u.lightDir.value.y)
+    u.lightDir.value.normalize()
+    return day
+  }
+  lightingPass(game,focus,day){
+    const {tex,context:c}=this.lamps,u=this.uniforms
+    const x=Math.round(focus.x),z=Math.round(focus.z)
+    u.center.value.set(x,z)
+    const layers=this.district.active
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,512,512)
+    c.setTransform(4,0,0,4,256-x*4,256-z*4)
+    c.globalCompositeOperation='lighter'
+    for(const layer of layers)for(const {pos,r,color,f} of layer.pools){
+      if(Math.abs(pos[0]-x)>68 || Math.abs(pos[2]-z)>68)continue
+      c.globalAlpha=Math.min(1,.46*f)
+      c.drawImage(stamp(color),pos[0]-r,pos[2]-r,r*2,r*2)
+    }
+    const extra=game.effects||{}
+    for(const {x,z,color,r,amount} of extra.pools||[]){
+      c.globalAlpha=amount;c.drawImage(stamp(color),x-r,z-r,r*2,r*2)
+    }
+    // RGB is local illumination. Pack ambient contact shadows separately in alpha.
+    c.globalCompositeOperation='source-over'
+    for(const layer of layers)for(const s of layer.shades)this.contact(c,s)
+    for(const s of extra.shades||[])this.contact(c,s)
+    tex.needsUpdate=true
+    const beams=extra.beams
+    if(beams){
+      u.carLight.value.set(beams.x,.64,beams.z)
+      u.carDir.value.set(Math.sin(beams.yaw),-.061,Math.cos(beams.yaw)).normalize()
+    }else u.carLight.value.set(0,0,0)
+    const a=this.fx.geometry.attributes
+    this.fx.material.uniforms.focal.value=this.frame.height/2/Math.tan(this.eye.fov*DEG/2)
+    let i=0
+    const glow=g=>{
+      if(i>=256)return
+      const x=g.pos[0],z=g.pos[2]
+      if(Math.hypot(x-focus.x,z-focus.z)>68)return
+      const color=new Color(g.color).convertLinearToSRGB().multiplyScalar(g.intensity*(1-day*.79))
+      a.position.setXYZ(i,...g.pos);a.tint.setXYZ(i,color.r,color.g,color.b);a.scale.setX(i,g.size);i++
+    }
+    for(const g of extra.glows||[])glow(g)
+    for(const layer of layers)for(const g of layer.glows)glow(g)
+    a.position.needsUpdate=a.tint.needsUpdate=a.scale.needsUpdate=true
+    this.fx.geometry.setDrawRange(0,i)
+  }
+  contact(c,s){
+    c.save()
+    c.globalAlpha=s.amount
+    c.translate(s.pos[0],s.pos[2]); c.rotate(-s.yaw)
+    c.drawImage(stamp('#000000'),-s.w/2,-s.d/2,s.w,s.d)
+    c.restore()
+  }
+  shadowPass(center){
+    const {r,scene,uniforms:u,light}=this
+    light.position.set(center.x,0,center.z).addScaledVector(u.lightDir.value,130)
+    light.lookAt(center.x,0,center.z)
+    light.updateMatrixWorld()
+    u.shadeMatrix.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
+    this.atmosphere.visible=this.fx.visible=this.land.visible=false
+    const stars=this.stars.visible
+    this.stars.visible=false
+    scene.overrideMaterial=this.depth
+    r.setRenderTarget(this.shadow)
+    r.render(scene,light)
+    scene.overrideMaterial=null
+    this.atmosphere.visible=this.fx.visible=this.land.visible=true
+    this.stars.visible=stars
+  }
+  puddles(){
+    const {r,scene,uniforms:u,eye,reflected:c}=this
+    c.copy(eye)
+    c.position.y=.052-eye.position.y
+    const dir=eye.getWorldDirection(new Vector3());dir.y=-dir.y
+    c.up.set(0,-1,0)
+    c.lookAt(dir.add(c.position))
+    c.updateMatrixWorld()
+    u.puddleMatrix.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+    u.reflection.value=0;u.mirrorTex.value=null
+    this.land.visible=false
+    r.setRenderTarget(this.reflection)
+    r.render(scene,c)
+    this.land.visible=true
+    u.reflection.value=1;u.mirrorTex.value=this.reflection.texture
+  }
+  render(game,camera){
+    const {eye,r,scene,settings:s}=this
+    const {target,focus,pos,fov}=camera
+    eye.position.set(pos.x,pos.y,pos.z)
+    eye.fov=fov; eye.near=pos.y>7?.38:pos.y>3?.17:.055
+    eye.lookAt(target.x,target.y,target.z)
+    eye.updateProjectionMatrix();eye.updateMatrixWorld()
+    const day=this.sky(game)
+    if(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty){
+      this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty)
+      this.prev={...focus}
+    }
+    this.lightingPass(game,focus,day)
+    if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
+    if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
+    else this.uniforms.reflection.value=.35
+    r.setRenderTarget(this.frame)
+    r.render(scene,eye)
+    this.stats={triangles:r.info.render.triangles,draws:r.info.render.calls,geometries:r.info.memory.geometries,
+      textures:r.info.memory.textures,vertices:this.district.resident}
+    if(s.post){
+      r.setRenderTarget(this.bloom)
+      this.threshold.material.uniforms.image.value=this.frame.texture
+      r.render(this.threshold,this.blank)
+    }
+    const q=this.output.material.uniforms
+    q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
+    q.nearPlane.value=eye.near;q.farPlane.value=eye.far
+    q.quality.value=s.post;q.time.value=game.time;q.night.value=1-day
+    q.style.value=game.style||0;q.intoxicated.value=game.buzz||0
+    r.setRenderTarget(null)
+    r.render(this.output,this.blank)
+    this.frames++;this.dirty=false
+  }
+}

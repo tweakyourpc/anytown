@@ -1,0 +1,147 @@
+import {VectorTile} from '@mapbox/vector-tile'
+import Pbf from 'pbf'
+import {DEG,bounds,clamp} from './math.js'
+import {connect} from './junctions.js'
+import {clip} from './maps.js'
+
+const memory=new Map(), ttl=7*86400000
+let db
+async function cache(key,value){
+  try{
+    db??=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('ditchlight-map',1)
+      req.onupgradeneeded=()=>req.result.createObjectStore('tiles').createIndex('time','time')
+      req.onerror=()=>reject(req.error)
+      req.onsuccess=()=>resolve(req.result)
+    })
+    const store=db.transaction('tiles',value?'readwrite':'readonly').objectStore('tiles')
+    if(value){
+      store.put({value,time:Date.now()},key)
+      const count=store.count()
+      count.onsuccess=()=>{
+        let extra=count.result-72
+        if(extra<=0)return
+        const cursor=store.index('time').openCursor()
+        cursor.onsuccess=()=>{
+          const item=cursor.result
+          if(item&&extra-->0){item.delete();item.continue()}
+        }
+      }
+    }else return await new Promise((resolve,reject)=>{
+      const request=store.get(key)
+      request.onsuccess=()=>resolve(request.result)
+      request.onerror=()=>reject(request.error)
+    })
+  }catch{ /* Private browser windows may only support memory caching. */ }
+}
+async function resource(key,url,json=false){
+  if(memory.has(key))return memory.get(key)
+  const hit=await cache(key)
+  let value=hit?.value
+  if(!hit||Date.now()-hit.time>ttl){
+    try{
+      const res=await fetch(url,{signal:AbortSignal.timeout(15500),credentials:'omit'})
+      if(!res.ok && res.status!==204)throw Error('Tile service returned '+res.status)
+      value=json?await res.json():await res.arrayBuffer()
+      await cache(key,value)
+    }catch(e){if(!hit)throw e}
+  }
+  if(memory.size>=36)memory.delete(memory.keys().next().value)
+  memory.set(key,value)
+  return value
+}
+const widths={motorway:14,trunk:12,primary:10,secondary:9,tertiary:8,minor:6,service:4,track:4,unclassified:6,residential:6}
+function decode(buffer,x,y,world){
+  if(!buffer.byteLength)return
+  const layers=new VectorTile(new Pbf(new Uint8Array(buffer))).layers
+  const {scale,ox,oy}=world.projection
+  const {limit}=world
+  const tile={x0:Math.max(limit.x0,(x-ox)*scale),x1:Math.min(limit.x1,(x+1-ox)*scale),
+    z0:Math.max(limit.z0,(y-oy)*scale),z1:Math.min(limit.z1,(y+1-oy)*scale)}
+  const names=new Map()
+  function visit(id,fn){
+    const layer=layers[id]
+    if(!layer)return
+    for(let i=0;i<layer.length;i++){
+      const feature=layer.feature(i),t=feature.properties
+      if(id==='transportation'&&(!Object.hasOwn(widths,t.class)||t.brunnel==='tunnel'||t.service==='parking_aisle'))continue
+      for(const part of feature.loadGeometry()){
+        const points=part.map(p=>({x:(x+p.x/feature.extent-ox)*scale,z:(y+p.y/feature.extent-oy)*scale}))
+        fn(points,t)
+      }
+    }
+  }
+  const key=p=>Math.round(p.x)+','+Math.round(p.z)
+  visit('transportation_name',(pts,t)=>{
+    if(t.name)for(const p of pts)names.set(key(p),t.name)
+  })
+  visit('transportation',(pts,t)=>{
+    let path
+    const name=t.name||names.get(key(pts[pts.length>>1]))||names.get(key(pts[0]))||''
+    for(let i=1;i<pts.length;i++){
+      const edge=clip(pts[i-1],pts[i],tile)
+      if(!edge)continue
+      const [a,b]=edge
+      for(const p of edge){
+        if(Math.abs(p.x-tile.x0)<.01||Math.abs(p.x-tile.x1)<.01)p.z=Math.round(p.z/scale*4096)/4096*scale
+        if(Math.abs(p.z-tile.z0)<.01||Math.abs(p.z-tile.z1)<.01)p.x=Math.round(p.x/scale*4096)/4096*scale
+      }
+      if(key(a)===key(b))continue
+      if(!path||key(path.at(-1))!==key(a)){
+        path=[a];world.roads.push({points:path,layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:widths[t.class],oneway:Math.sign(Number(t.oneway)||0),name})
+      }
+      path.push(b)
+    }
+  })
+  visit('building',(points,t)=>{
+    if(points.length<4||points.length>513||t.render_min_height>0)return
+    points.pop()
+    const box=bounds(points)
+    if(box.x<tile.x0||box.x>=tile.x1||box.z<tile.z0||box.z>=tile.z1)return
+    const width=box.x1-box.x0,depth=box.z1-box.z0
+    if(Math.min(width,depth)<1||Math.max(width,depth)>540)return
+    const height=clamp(+t.render_height||6,2,400)
+    const house=height<=7&&width*depth<290
+    world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:''})
+  })
+  visit('place',(pts,t)=>{
+    if(t.name&&['city','town','village','hamlet'].includes(t.class))world.towns.push({...pts[0],name:t.name})
+  })
+  visit('poi',(pts,t)=>{
+    const p=pts[0]
+    if(t.name&&p&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
+      world.pois.push({...p,name:t.name,role:'mapped',wikipedia:t.wikipedia,wikidata:t.wikidata})
+  })
+}
+async function stream(meta,center,half){
+  const {lat,lon}=meta
+  if(Math.abs(lat)>78||Math.abs(lon)>179.8)throw Error('Choose a location away from the polar and date-line boundaries.')
+  const scale=40075016.686*Math.cos(lat*DEG)/16384
+  const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
+  const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],pois:[],towns:[]}
+  const source=await resource('source','https://tiles.openfreemap.org/planet',true)
+  const template=source.tiles[0]
+  if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
+  const list=[]
+  for(let i=Math.floor(ox+limit.x0/scale);i<=Math.floor(ox+limit.x1/scale);i++)
+    for(let j=Math.floor(oy+limit.z0/scale);j<=Math.floor(oy+limit.z1/scale);j++)list.push([i,j])
+  if(list.length>49)throw Error('Try the compact map size at this latitude.')
+  for(let k=0;k<list.length;k+=4){
+    const group=list.slice(k,k+4)
+    const bytes=await Promise.all(group.map(([i,j])=>{
+      const url=template.replace('{z}',14).replace('{x}',i).replace('{y}',j)
+      return resource(url,url)
+    }))
+    group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
+    globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
+  }
+  if(world.buildings.length>32000||world.roads.length>30000)throw Error('Dense district. Choose the compact area.')
+  connect(world.roads)
+  if(!world.roads.length)throw Error('No streets found. Try another location.')
+  return world
+}
+globalThis.onmessage=async({data})=>{
+  try{globalThis.postMessage({world:await stream(data.meta,data.center,data.half)})}
+  catch(e){globalThis.postMessage({error:e.message})}
+}

@@ -1,0 +1,130 @@
+import {Batch,surface,K} from './mesh.js'
+import {drawBuilding} from './buildings.js'
+import {drawProp} from './props.js'
+import {intersection,parking,roadStrip} from './roads.js'
+import {bounds,distance,random,TAU} from './math.js'
+
+function bucketize(world){
+  const tiles=new Map(),size=world.osm?34:46
+  function add(type,p,at=p,r=0){
+    const i=Math.floor((at.x+size/2)/size),j=Math.floor((at.z+size/2)/size)
+    const id=i+','+j
+    if(!tiles.has(id))tiles.set(id,{x:i*size,z:j*size,id,items:[],versions:new Map(),extra:0})
+    const tile=tiles.get(id)
+    tile.items.push({p,type})
+    tile.extra=Math.max(tile.extra,r)
+  }
+  for(const b of world.buildings)add('block',b,b,Math.max(b.z1-b.z0,b.x1-b.x0)*.5)
+  for(const p of world.props)add('prop',p)
+  for(const l of world.lots)add('lot',l,bounds(l.points))
+  for(const r of world.segments)add('road',r,r,r.len*.5)
+  for(const n of world.junctions)add('junction',n)
+  return [...tiles.values()]
+}
+
+export class District {
+  constructor(world,scene,book,material){
+    this.tiles=bucketize(world)
+    this.scene=scene
+    this.book=book
+    this.world=world
+    this.material=material
+    this.active=[]
+    this.tick=0
+    this.resident=0
+  }
+  build(tile,lod){
+    const {world,book}=this
+    const batch=new Batch()
+    for(const {type,p} of tile.items){
+      if(type==='prop'){
+        if(lod>1 && !['tree','tower','silo','pole','windmill','sign'].includes(p.type))continue
+        if(lod>0 && ['bike','bin','mail','board','hydrant','produce','bench'].includes(p.type))continue
+        drawProp(batch,p,book,lod)
+      }
+      if(type==='block')drawBuilding(batch,p,book,world,lod)
+      if(type==='lot')parking(batch,p)
+      if(type==='road')roadStrip(batch,p,world,lod)
+      if(type==='junction')intersection(batch,p,book,world,lod)
+    }
+    if(!batch.indices.length)return null
+    const obj=batch.mesh(this.material)
+    obj.userData.count=batch.pos.length/3
+    this.resident+=obj.userData.count
+    return obj
+  }
+  update(point,range,high,flush=false){
+    const frame=++this.tick,targets=[]
+    this.active.length=0
+    for(const t of this.tiles){
+      const depth=distance(point,t)
+      const distanceToTile=depth-t.extra
+      if(distanceToTile>range+38){
+        if(t.mesh)this.scene.remove(t.mesh)
+        t.mesh=null;t.lod=null
+        continue
+      }
+      const near=high?56:39,mid=high?116:77
+      let lod=depth<near+(t.lod===0?7:0)?0:depth<mid+(t.lod===1?10:0)?1:2
+      if(t.extra>22 && distanceToTile<near)lod=Math.min(lod,1)
+      t.frame=frame
+      targets.push({t,depth,lod})
+    }
+    targets.sort((a,b)=>a.depth-b.depth)
+    let used=0
+    for(const {t,depth,lod} of targets){
+      if(lod!==t.lod){
+        if(!t.versions.has(lod) && (flush || used<2 || depth<32)){
+          t.versions.set(lod,this.build(t,lod))
+          used++
+        }
+        if(t.versions.has(lod)){
+          if(t.mesh)this.scene.remove(t.mesh)
+          t.mesh=t.versions.get(lod)
+          if(t.mesh)this.scene.add(t.mesh)
+          t.lod=lod
+        }
+      }
+      if(t.mesh && depth<112)this.active.push(t.mesh.userData)
+    }
+    if(this.resident>1300000 || frame%30===0){
+      for(const t of this.tiles){
+        if(frame-t.frame<22 && this.resident<1300000)continue
+        for(const [n,o] of t.versions){
+          if(o && o!==t.mesh){
+            this.resident-=o.userData.count
+            o.geometry.dispose();t.versions.delete(n)
+          }
+        }
+      }
+    }
+    return used===0
+  }
+  dispose(){
+    for(const t of this.tiles){
+      if(t.mesh)this.scene.remove(t.mesh)
+      for(const obj of t.versions.values())obj?.geometry.dispose()
+    }
+  }
+}
+
+export function ground(world,mat){
+  const b=new Batch(),f=b.at()
+  const {x0,x1,z0,z1}=world.limit
+  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(world.osm?'#928c75':'#8e954d',K.grass))
+  for(const field of world.fields){
+    const {x,z,w,d,crop}=field
+    const color={wheat:'#c4a251',corn:'#737d31',pasture:'#91a357',tilled:'#825639'}[crop]
+    f.flat(x,.002,z,w,d,surface(color,K.grain,crop==='pasture'?0:1))
+  }
+  if(!world.osm){
+    const r=random(world.seed)
+    for(let i=0;i<96;i++){
+      const a=i*TAU/96
+      f.ball(751*Math.cos(a),-38,751*Math.sin(a),167,r.range(64,112),136,'#586540',9,5,false)
+    }
+  }
+  const obj=b.mesh(mat)
+  obj.frustumCulled=false
+  return obj
+}

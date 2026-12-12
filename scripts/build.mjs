@@ -1,0 +1,33 @@
+import {build} from 'esbuild'
+import {readFile, mkdir, writeFile} from 'node:fs/promises'
+import {gzipSync} from 'node:zlib'
+import {fileURLToPath} from 'node:url'
+
+process.chdir(fileURLToPath(new URL('..',import.meta.url)))
+const read = path => readFile(path,'utf8')
+const pack = async path => gzipSync(await readFile(path),{level:9}).toString('base64')
+const maps = {
+  tipton:await pack('maps/tipton.osmcity'),
+  manhattan:await pack('maps/manhattan.osmcity')
+}
+const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify:true,write:false,define:{__MAPS__:"{}"}})
+const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
+const result=await build({
+  loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
+  minify:true,legalComments:'none',define:{__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps)}
+})
+const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),
+  ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),
+  await read('maps/OSM-ATTRIBUTION.md'),await read('maps/tipton.json')].join('\n')
+const awaitedCSS=await read('style.css')
+const html=(await read('index.html'))
+  .replace('/*STYLE*/',()=>awaitedCSS)
+  .replace('/*GAME*/',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
+  .replace('<!--CREDITS-->',()=>'<!--\n'+notices.replaceAll('--','—')+'\n-->')
+await mkdir('dist',{recursive:true})
+const file='dist/out-on-parole.html'
+const gzip=gzipSync(html,{level:9})
+console.log(file, Buffer.byteLength(html),'bytes /',gzip.length,'gzip')
+if(Buffer.byteLength(html)>1400000 || gzip.length>550*1024) throw Error('Over the offline size budget')
+await writeFile(file,html)
+await writeFile(file+'.gz',gzip)

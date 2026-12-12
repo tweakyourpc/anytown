@@ -1,0 +1,24 @@
+{
+  "name": "out-on-parole-country",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && node scripts/serve.mjs",
+    "lint": "eslint src scripts test",
+    "test": "node test/game.test.js",
+    "browser": "npm run build && node scripts/browser.mjs play street",
+    "check": "npm run lint && npm test && npm run browser"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "2.0.4",
+    "pbf": "4.0.1",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "eslint": "9.39.1",
+    "playwright": "1.64.1"
+  }
+}

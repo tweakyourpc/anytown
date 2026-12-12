@@ -1,0 +1,205 @@
+import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random} from './math.js'
+
+export function closestRoad(world,p,radius=80) {
+  let best
+  for(const road of world.streets.near(p,radius)){
+    const foot=project(p,road.a,road.b)
+    if(foot.d<=radius && (!best || foot.d<best.d)) best={...foot,road,yaw:road.yaw}
+  }
+  return best
+}
+
+function network(world){
+  const nodes=new Map(), segments=[], streets=new Grid(40)
+  function nodeFor(p){
+    const id=Math.round(p.x*10)+','+Math.round(p.z*10)
+    if(!nodes.has(id))nodes.set(id,{id,...p,exits:[],links:[],radius:0})
+    return nodes.get(id)
+  }
+  let total=0
+  for(const road of world.roads){
+    for(let i=1;i<road.points.length;i++){
+      const a=nodeFor(road.points[i-1]),b=nodeFor(road.points[i])
+      if(a===b)continue
+      const len=distance(a,b),yaw=direction(a,b)
+      total+=len
+      if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
+      const seg={...bounds([a,b]),a,b,len,yaw,width:road.width,name:road.name,oneway:road.oneway,
+        sidewalk:world.osm?road.width>=5.8:road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
+      segments.push(seg)
+      streets.add(seg,seg,road.width/2)
+      for(const [from,to,side] of [[a,b,1],[b,a,-1]]){
+        const edge={from,to,seg,len,yaw:direction(from,to)}
+        from.radius=Math.max(from.radius,road.width/2)
+        from.links.push(edge)
+        if(!road.oneway || road.oneway===side)from.exits.push(edge)
+      }
+    }
+  }
+  if(!segments.length)throw Error('No connected streets in this map.')
+  const junctions=[...nodes.values()].filter(n=>n.links.length>=3)
+  for(const s of world.signals){
+    let node,dist=21
+    for(const r of streets.near(s,20)){
+      for(const p of [r.a,r.b]){
+        const score=distance(s,p)+(p.links.length<3?5:0)
+        if(score<dist){dist=score;node=p}
+      }
+    }
+    if(node)node.signal=s.phase||0
+  }
+  return {junctions,segments,streets,nodes}
+}
+
+export function green(node,yaw,time) {
+  if(node.signal===undefined) return true
+  const axis=Math.abs(Math.sin(yaw))>.707 ? 0:1
+  return ((time+node.signal+axis*10)%20)<9.3
+}
+
+// Routes start and finish mid-block. Only legal directions get edges on one-way streets.
+export function route(world,start,dest){
+  const first=closestRoad(world,start,240),last=closestRoad(world,dest,240)
+  if(!first||(!last&&!dest.town))return []
+  const compact=p=>({x:p.x,z:p.z})
+  const points=[compact(first)]
+  if(last&&first.road===last.road && (!first.road.oneway || (last.t-first.t)*first.road.oneway>=0))
+    return points.concat(compact(last))
+  const queue=[],cost=new Map(),parent=new Map()
+  let best,score=Infinity
+  function finish(node,final){
+    const tail=[]
+    for(let p=node;p;p=parent.get(p))tail.push(compact(p))
+    const path=points.concat(tail.reverse())
+    if(final)path.push(compact(final))
+    return path.filter((p,i)=>!i||distance(path[i-1],p)>.08)
+  }
+  function offer(node,amount,via){
+    if((cost.get(node)??Infinity)<=amount)return
+    cost.set(node,amount);parent.set(node,via)
+    const rank=amount+distance(node,last||dest)
+    let index=queue.length
+    queue.push(null)
+    while(index>0){
+      const k=(index-1)>>1
+      if(queue[k].rank<=rank)break
+      queue[index]=queue[k];index=k
+    }
+    queue[index]={node,rank,amount}
+  }
+  if(first.road.oneway<=0)offer(first.road.a,first.t*first.road.len,null)
+  if(first.road.oneway>=0)offer(first.road.b,(1-first.t)*first.road.len,null)
+  while(queue.length){
+    const {node,amount}=queue[0],end=queue.pop()
+    if(queue.length){
+      let i=0
+      while(i*2+1<queue.length){
+        let k=2*i+1
+        if(k+1<queue.length && queue[k+1].rank<queue[k].rank)k++
+        if(queue[k].rank>=end.rank)break
+        queue[i]=queue[k];i=k
+      }
+      queue[i]=end
+    }
+    if(amount!==cost.get(node))continue
+    if(last&&((node===last.road.a&&last.road.oneway>=0)||(node===last.road.b&&last.road.oneway<=0)))return finish(node,last)
+    if(world.projection){
+      // Guide longer journeys toward a connected exit from this window.
+      const {x0,x1,z0,z1}=world.limit
+      const exit=Math.min(node.x-x0,x1-node.x,node.z-z0,z1-node.z)<2
+      const d=distance(node,dest)
+      const rank=d+(dest.town&& !last?(exit?0:600)+amount*.12:0)
+      if(rank<score&&(dest.town||d<240)){best=node;score=rank}
+    }
+    for(const e of node.exits)offer(e.to,amount+e.len,node)
+  }
+  return best?finish(best):[]
+}
+
+export function blocked(world,p,r=.32){
+  if(p.x<world.limit.x0+r || p.x>world.limit.x1-r || p.z<world.limit.z0+r || p.z>world.limit.z1-r) return true
+  for(const b of world.solids.near(p,r)){
+    if(b.radius){if(distance(p,b)<b.radius+r) return true}
+    else if(p.x>b.x0-r && p.x<b.x1+r && p.z>b.z0-r && p.z<b.z1+r){
+      const hit=polygonDistance(p,b.points)
+      if(hit.inside || hit.d<r)return true
+    }
+  }
+  return false
+}
+
+export function clearSpot(world,p,r=.4,max=16,avoid=null){
+  if(!blocked(world,p,r) && (!avoid || distance(p,avoid)>r+1.7)) return {x:p.x,z:p.z}
+  for(let step=1;step<=max*2;step++) for(let k=0;k<16;k++){
+    const point=forward(p,k*Math.PI/8,step/2)
+    if(!blocked(world,point,r) && (!avoid || distance(point,avoid)>r+1.7)) return point
+  }
+  return null
+}
+
+function osmDetails(world){
+  const rng=random(world.id)
+  const candidates=world.segments.filter(r=>r.len>8 && r.width>=5).sort((a,b)=>{
+    const score=r=>Math.hypot(r.x-(world.center?.x||0),r.z-(world.center?.z||0)) + (r.name?0:65) - Math.min(r.width,12)*2
+    return score(a)-score(b)
+  })
+  const reserved=new Grid(20)
+  for(const seg of candidates.length?candidates:world.segments){
+    const yaw=seg.oneway===-1?seg.yaw+Math.PI:seg.yaw
+    const car=forward(seg,yaw,0,-Math.max(0,seg.width/2-1.25))
+    const foot=forward(car,yaw,0,-1.55)
+    if(blocked(world,car,1.3)||blocked(world,foot,.4))continue
+    world.spawn={...foot,yaw}
+    world.startCar={...car,yaw}
+    break
+  }
+  if(!world.spawn)throw Error('No safe place to start. Choose another district.')
+  for(const b of world.buildings){
+    if(!b.name)continue
+    const road=closestRoad(world,b,150)
+    if(!road)continue
+    const edge=polygonDistance(road,b.points)
+    const p=clearSpot(world,forward(edge,direction(edge,road),1))
+    if(p)world.places.push({name:b.name,role:'mapped',...p,building:b,wikipedia:b.wikipedia,wikidata:b.wikidata})
+  }
+  for(const r of candidates){
+    const near=distance(r,world.spawn)
+    if(world.rides.length<100 && r.len>19 && near>10 && rng()<.36){
+      const yaw=r.oneway<0?r.yaw+Math.PI:r.yaw
+      const p=forward(r,yaw,0,-r.width/2-.7)
+      if(!blocked(world,p,1.35))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
+    }
+    if(r.len<16 || world.props.length>=2600) continue
+    for(let n=9;n<r.len-7;n+=17){
+      const p=forward(r.a,r.yaw,n,(r.width/2+.84)*(rng()<.5?1:-1))
+      if(blocked(world,p,.6) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
+      const feature=rng()<.5?'lamp':'tree'
+      const obj={...p,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
+      reserved.add(obj);world.props.push(obj)
+    }
+  }
+}
+
+export function prepare(data){
+  const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
+    solids:new Grid(), terrain:new Grid(55)}
+  for(const b of world.buildings){
+    const box=bounds(b.points)
+    Object.assign(b,box,{seed:hash(world.seed+':'+box.x+','+box.z)})
+    world.solids.add(b,box)
+    world.terrain.add(b,box)
+  }
+  if(world.osm)osmDetails(world)
+  if(world.pois)world.places.push(...world.pois)
+  for(const item of world.props){
+    const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32})[item.type]
+    if(radius)world.solids.add({...item,radius},item,radius)
+  }
+  for(const [i,f] of world.fields.entries()){
+    f.id=i
+    f.cut=new Set()
+    world.terrain.add(f,{x0:f.x-f.w/2,x1:f.x+f.w/2,z0:f.z-f.d/2,z1:f.z+f.d/2})
+  }
+  if(inside(world.spawn,world.buildings[0]?.points||[]))throw Error('The starting point is inside a building.')
+  return world
+}

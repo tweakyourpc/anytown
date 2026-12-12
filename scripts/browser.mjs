@@ -1,0 +1,215 @@
+import {chromium} from 'playwright'
+import {tmpdir} from 'node:os'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {performance} from 'node:perf_hooks'
+
+const root=tmpdir()
+const width=Number(process.env.WIDTH||1280),height=Number(process.env.HEIGHT||800)
+const browser=await chromium.launch({channel:'chrome',chromiumSandbox:true,args:['--enable-unsafe-swiftshader']})
+const errors=[]
+try{
+  const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
+  page.on('pageerror',err=>{console.error(err);errors.push(String(err))})
+  page.on('console',msg=>{if(msg.type()==='error'){console.error(msg.text().slice(0,2200));errors.push(msg.text())}})
+  const now=performance.now()
+  const url=pathToFileURL(resolve('dist/out-on-parole.html'))
+  url.searchParams.set('qa','1')
+  url.searchParams.set('quality',process.env.QUALITY||'auto')
+  await page.goto(url.href,{timeout:90000})
+  await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.getElementById('status').innerText.startsWith('Could not'),null,{timeout:90000})
+  console.log('Ready',Math.round(performance.now()-now),'ms',await page.evaluate(()=>window.CountyQA?.view.device))
+  async function shot(name){
+    await page.screenshot({path:root+'/'+name+'.jpg',quality:95,timeout:90000})
+    console.log(name,await page.evaluate(()=>window.CountyQA?.view.stats),Math.round(performance.now()-now))
+  }
+  await shot('main')
+  if(process.argv.includes('gear')){
+    await page.keyboard.press('f')
+    await page.evaluate(()=>{const q=window.CountyQA;q.game.setTarget(q.game.destinations().find(p=>p.name==='Calloway Farm'));q.frame(.16)})
+    await shot('dashboard')
+    await page.keyboard.press('b')
+    await page.evaluate(()=>window.CountyQA.frame(.03))
+    await shot('backup')
+    await page.keyboard.press('b')
+    await page.keyboard.press('f')
+    await page.keyboard.press('F5')
+    await page.keyboard.press('g')
+    await page.evaluate(()=>{const q=window.CountyQA;q.cam.alt=.81;q.frame(.03)})
+    await shot('phone')
+    await page.keyboard.press('v')
+    await page.evaluate(()=>{const q=window.CountyQA;q.game.drone.y=78;q.cam.alt=.55;q.frame(.05)})
+    await shot('fpv')
+    if(!await page.evaluate(()=>window.CountyQA.game.job?.kind==='survey'&&!window.CountyQA.cam.phone))throw Error('Drone survey missing')
+    await page.keyboard.press('F5')
+  }
+  if(process.argv.includes('street')){
+    await page.evaluate(()=>{
+      const q=window.CountyQA
+      q.act("street")
+      q.frame(.2)
+    })
+    await shot('street')
+  }
+  if(process.argv.includes('play')){
+    await page.keyboard.press('f')
+    await page.keyboard.down('w')
+    await page.evaluate(()=>window.CountyQA.frame(.33))
+    await page.keyboard.up('w')
+    if(!await page.evaluate(()=>window.CountyQA.game.vehicle?.speed>0))throw Error('Car did not move')
+    await page.keyboard.press('m')
+    await page.locator('#panel select').selectOption({label:'Calloway Farm'})
+    await page.getByText('Start driverless').click()
+    if(!await page.evaluate(()=>window.CountyQA.game.autopilot))throw Error('Driverless did not start')
+    await page.keyboard.press('Escape')
+    await page.getByText('Choose a town',{exact:true}).click()
+    await page.locator('form input').fill('Tipton')
+    await page.locator('form button').click()
+    await page.getByText('Tipton · Iowa · Offline').click()
+    await page.waitForFunction(()=>window.CountyQA.game.world.id==='tipton',null,{timeout:60000})
+    await shot('tipton')
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>window.CountyQA.frame(.05))
+    await shot('narrow')
+    await page.keyboard.press('F2')
+    await page.getByText('Lower Manhattan · New York').click()
+    await page.waitForFunction(()=>window.CountyQA.game.world.id==='manhattan',null,{timeout:60000})
+    await shot('manhattan')
+  }
+  if(process.argv.includes('actions')){
+    await page.keyboard.press('Escape')
+    await page.getByLabel('Play mode').selectOption('Action')
+    await page.getByText('Resume',{exact:true}).click()
+    await page.evaluate(()=>{
+      const q=window.CountyQA,g=q.game
+      g.interact({kind:'talk',object:g.people.find(p=>!p.vendor)})
+    })
+    await shot('talk')
+    await page.getByText(/I’ll take it to/).click()
+    if(!await page.evaluate(()=>window.CountyQA.game.job?.kind==='errand'))throw Error('Missing errand')
+    const spot=await page.evaluate(()=>{
+      const q=window.CountyQA
+      q.frame(.03)
+      return q.screenPoint(q.game.cars[0])
+    })
+    await page.mouse.click(spot.x,spot.y)
+    if(!await page.evaluate(()=>window.CountyQA.game.cars[0].condition<1&&window.CountyQA.game.heat))throw Error('No pulse impact')
+    await page.evaluate(()=>window.CountyQA.frame(.1))
+    await shot('action')
+    await page.keyboard.press('Escape')
+    await page.getByText(/Surrender/).click()
+    if(!await page.evaluate(()=>window.CountyQA.game.profile.arrests===1&&!window.CountyQA.game.job))throw Error('Missed arrest')
+    await page.setViewportSize({width:390,height:844})
+    await page.keyboard.press('F2')
+    await shot('picker')
+    await page.keyboard.press('Escape')
+  }
+  if(process.argv.includes('online')){
+    await page.keyboard.press('F2')
+    await page.locator('form input').fill('Iowa City')
+    await page.locator('form button').click()
+    await page.getByRole('button',{name:/Iowa City, Iowa/}).first().click()
+    await page.waitForFunction(()=>!!window.CountyQA.game.world.projection,null,{timeout:55000})
+    await shot('online')
+    const network=await page.evaluate(()=>{
+      const g=window.CountyQA.game
+      const stops=g.destinations().filter((p,i)=>i%35===0&&Math.hypot(p.x,p.z)>400)
+      const routes=stops.map(p=>{g.setTarget(p);return g.path.length})
+      g.setTarget(null)
+      return [g.world.junctions.length,routes]
+    })
+    console.log('Network',network)
+    if(network[1].filter(n=>n>2).length<5)throw Error('No connected routes')
+    if(!process.argv.includes('trip')){
+    await page.evaluate(()=>{
+      const q=window.CountyQA
+      q.game.player.x=950
+      q.frame(.016)
+    })
+    await page.waitForFunction(()=>window.CountyQA.game.world.center.x>0,null,{timeout:50000})
+    console.log('Streamed',await page.evaluate(()=>{const w=window.CountyQA.game.world;return [w.center,w.segments.length,w.buildings.length,w.places.length]}))
+  }
+  }
+  if(process.argv.includes('wiki')){
+    await page.keyboard.press('l')
+    await page.locator('#contents .stack button').first().waitFor({timeout:13000})
+    await shot('landmarks')
+    await page.locator('#contents .stack button').first().click()
+    await page.locator('#contents a').first().waitFor({timeout:15000})
+    console.log('Wikipedia',await page.locator('#contents a').first().getAttribute('href'))
+    await shot('article')
+    await page.getByText(/Directions ·/).click()
+    if(!await page.evaluate(()=>window.CountyQA.game.target?.name))throw Error('No article destination')
+  }
+  if(process.argv.includes('trip')){
+    await page.keyboard.press('f')
+    await page.evaluate(()=>{
+      const q=window.CountyQA
+      if(!q.game.vehicle)q.game.enter(q.game.cars[0])
+      q.startCar=q.game.vehicle
+    })
+    await page.keyboard.press('m')
+    await page.getByText('Road trip',{exact:true}).click()
+    for(const place of ['Coralville','University Heights']){
+      await page.locator('form input').fill(place)
+      await page.locator('form button').click()
+      await page.getByRole('button',{name:new RegExp('Add '+place+', Iowa')}).first().click()
+    }
+    await shot('trip')
+    await page.getByText('Follow route',{exact:true}).click()
+    for(let i=0;i<26;i++){
+      const step=await page.evaluate(()=>{
+        const q=window.CountyQA,g=q.game
+        if(g.vehicle!==q.startCar)throw Error('Lost the car')
+        if(!g.itinerary.length)return null
+        const p=g.body,d=g.target
+        const dx=d.x-p.x,dz=d.z-p.z,len=Math.hypot(dx,dz)
+        const t=Math.min(1,620/len)
+        const n=g.path.length
+        Object.assign(p,{x:p.x+dx*t,z:p.z+dz*t})
+        g.tick(.02)
+        q.follow()
+        return [d.name,Math.round(len),n,g.world.center]
+      })
+      if(!step)break
+      console.log('Leg',step)
+      await page.waitForFunction(()=>!window.CountyQA.pending,null,{timeout:35000})
+    }
+    if(!await page.evaluate(()=>window.CountyQA.game.itinerary.length===0&&window.CountyQA.game.world.name.startsWith('University Heights')))throw Error('Trip incomplete')
+    await page.evaluate(()=>window.CountyQA.frame(.02))
+    await shot('arrival')
+  }
+  if(process.argv.includes('air')){
+    await page.keyboard.press('p')
+    await page.getByText('Turn on flyovers').click()
+    await page.getByText('Turn off flyovers').waitFor({timeout:17000})
+    console.log('Air',await page.locator('#contents').innerText().then(t=>t.slice(0,290)))
+    await shot('flights')
+    if(!await page.evaluate(()=>window.CountyQA.air.rows.length))throw Error('No live observations')
+    await page.getByText(/m altitude/).first().click()
+    await page.keyboard.press('n')
+    console.log('Music',await page.evaluate(()=>{
+      const q=window.CountyQA
+      q.frame(.02)
+      return [q.audio.mood,q.audio.beat,q.audio.ctx.state,q.air.root.children.length]
+    }))
+    await shot('flyover')
+  }
+  if(process.argv.includes('radio')){
+    await page.keyboard.press('r')
+    await page.waitForFunction(()=>!/Scanning/.test(document.querySelector('#contents').innerText),null,{timeout:38000})
+    const result=await page.locator('#contents').innerText()
+    console.log('Radio',result.slice(0,480))
+    await shot('radio')
+    if(!result.includes('nearest first'))throw Error('No radio listings')
+    if(process.argv.includes('listen')){
+      await page.locator('#contents .stack button').first().click()
+      await page.waitForFunction(()=>!document.querySelector('dialog').open||document.querySelector('#contents').innerText.includes('unavailable'),null,{timeout:20000})
+      console.log('Playing',await page.evaluate(()=>!document.querySelector('dialog').open))
+      if(!await page.locator('dialog').isVisible())await page.keyboard.press('r')
+    }
+    await page.getByText('Dialogue voices').click()
+    await shot('voices')
+  }
+  if(errors.length)throw Error('Browser errors found')
+}finally{await browser.close()}

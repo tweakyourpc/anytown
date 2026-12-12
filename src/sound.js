@@ -1,0 +1,123 @@
+import {hash,clamp} from './math.js'
+export function voiceSettings(name,voices=[],pitch=1){
+  const seed=hash(name)
+  const pool=voices.filter(v=>/^en[-_]|^en$/i.test(v.lang))
+  const enhanced=pool.filter(v=>/natural|premium|enhanced|google|online/i.test(v.name))
+  const cast=enhanced.length>=2?enhanced:pool
+  const base=({Walt:.79,June:1.17,Cash:.94,Dispatch:1.06})[name]||.82+(seed%37)*.01
+  return {voice:cast[seed%cast.length],pitch:clamp(base*pitch,.55,1.55),rate:.89+(seed%16)/100}
+}
+export class Sound {
+  constructor(){this.enabled=false;this.voice=true;this.tuning={};this.stream=new Audio()}
+  enable(on){
+    if(on&&!this.ctx){
+      const a=this.ctx=new AudioContext(),node=this.master=a.createGain()
+      node.gain.value=.37;node.connect(a.destination)
+      const wind=a.createBuffer(1,a.sampleRate*3,a.sampleRate)
+      const ch=wind.getChannelData(0)
+      let k=0
+      for(let i=0;i<ch.length;i++){k=k*.96+Math.random()*.08-.04;ch[i]=k}
+      const loop=a.createBufferSource()
+      this.air=a.createGain()
+      loop.buffer=wind;loop.loop=true;loop.connect(this.air);this.air.connect(node);loop.start()
+      this.engine=a.createOscillator();this.engine.type='triangle'
+      this.volume=a.createGain();this.engine.connect(this.volume);this.volume.connect(node)
+      this.volume.gain.value=0;this.engine.start()
+      this.chirp=1;this.beat=0;this.nextNote=0
+      this.score=a.createGain();this.score.gain.value=0;this.score.connect(node)
+      this.siren=a.createOscillator()
+      this.alert=a.createGain();this.alert.gain.value=0
+      this.siren.connect(this.alert);this.alert.connect(node);this.siren.start()
+      this.gravel=a.createGain();this.gravel.gain.value=0
+      loop.connect(this.gravel);this.gravel.connect(node)
+    }
+    this.enabled=on
+    if(on){this.ctx.resume();this.play('step')}
+    else{this.ctx?.suspend();this.stream.pause();window.speechSynthesis?.cancel()}
+  }
+  tone(from,to,length,vol=.17){
+    if(!this.enabled)return
+    const a=this.ctx,t=a.currentTime,o=a.createOscillator(),g=a.createGain()
+    o.connect(g);g.connect(this.master)
+    o.frequency.value=from;o.frequency.exponentialRampToValueAtTime(to,t+length)
+    g.gain.value=vol;g.gain.exponentialRampToValueAtTime(.001,t+length)
+    o.start();o.stop(t+length)
+  }
+  play(key){
+    if(key==='shutter'){this.tone(925,83,.075,.27);this.tone(461,78,.15)}
+    else if(key==='pulse'){this.tone(1200,94,.23,.34);this.tone(703,66,.19)}
+    else if(key==='bump'){this.tone(136,26,.45,.54);this.tone(490,36,.14,.28)}
+    else if(key==='door'){this.tone(158,41,.23,.35);this.tone(710,260,.06)}
+    else if(key==='success'){this.tone(420,840,.44);this.tone(620,1240,.4)}
+    else if(key==='horn'){this.tone(330,329,.6,.3);this.tone(412,409,.57,.27)}
+    else this.tone(key==='step'?113:215,35,.17,key==='step'?.067:.25)
+  }
+  speak({name,line},preview=false){
+    if(this.enabled && (preview||this.voice) && window.speechSynthesis){
+      const u=new SpeechSynthesisUtterance(line)
+      const voices=window.speechSynthesis.getVoices()
+      const {voice,pitch,rate}=voiceSettings(name,voices,this.tuning[name]||1)
+      const chosen=voices.find(v=>v.voiceURI===this.cast?.[name])||voice
+      if(chosen)u.voice=chosen
+      u.lang=chosen?.lang||'en-US';u.pitch=pitch;u.rate=rate
+      window.speechSynthesis.cancel();window.speechSynthesis.speak(u)
+    }
+  }
+  note(midi,start,length,volume,attack=.021,wave='sine'){
+    const a=this.ctx,o=a.createOscillator(),env=a.createGain()
+    o.type=wave
+    o.frequency.value=440*2**((midi-69)/12)
+    env.gain.setValueAtTime(.00001,start)
+    env.gain.linearRampToValueAtTime(volume,start+attack)
+    env.gain.exponentialRampToValueAtTime(.0001,start+length)
+    o.connect(env);env.connect(this.score)
+    o.start(start);o.stop(start+length+.05)
+  }
+  musicStep(g,t){
+    const playing=this.music&&this.stream.paused
+    this.score.gain.setTargetAtTime(playing?.8:0,t,.24)
+    if(!playing){this.nextNote=t;return}
+    const hour=new Date(g.ms+g.zoneOffset).getUTCHours()
+    const mood=g.heat?'chase':g.rain>.45||hour>=19||hour<6?'night':'day'
+    if(this.mood!==mood){this.mood=mood;this.beat=0;this.nextNote=t+.025}
+    const chords={
+      day:[[50,54,57,64],[45,52,57,61],[47,54,57,62],[43,50,57,59]],
+      night:[[47,54,57,62],[43,50,54,59],[50,53,57,64],[45,52,55,62]],
+      chase:[[40,47,52,55],[40,47,50,55],[41,48,53,57],[38,45,50,53]]
+    }[mood]
+    const chase=mood==='chase',step=chase?.223:mood==='night'?.478:.394
+    this.nextNote=Math.max(t+.012,this.nextNote)
+    while(this.nextNote<t+.22){
+      const beat=this.beat++,bar=Math.floor(beat/8),n=beat%8,chord=chords[bar%4],start=this.nextNote
+      if(!n){
+        for(const key of chord)this.note(key,start,step*11,.052,.44)
+        this.note(chord[0]-12,start,step*7,.13,.06)
+      }
+      if(chase||n===0||n===3||n===5||n===7&&bar%2){
+        const ix=hash(g.world.seed+'-score-'+beat)%4
+        const key=chase?chord[n%2]:chord[ix]+12
+        this.note(key,start,step*2.84,.081,.014,'triangle')
+        if(!chase)this.note(key,start+step*1.5,step*2,.032)
+        if(chase&&!(n%2))this.note(chord[0]-12,start,.29,.18)
+      }
+      this.nextNote+=step
+    }
+  }
+  update(g){
+    if(!this.enabled)return
+    const t=this.ctx.currentTime
+    this.musicStep(g,t)
+    this.air.gain.setTargetAtTime(.481+g.rain*2.24,t,.12)
+    const v=g.vehicle
+    this.alert.gain.setTargetAtTime(g.heat?.062:0,t,.14)
+    this.siren.frequency.setTargetAtTime(733+Math.sin(t*4.5)*287,t,.04)
+    const slip=v&&!v.animal?clamp(Math.abs(v.speed)*(v.braking?.058:Math.abs(v.steer)*.12)):0
+    this.gravel.gain.setTargetAtTime(slip*2.52,t,.043)
+    this.volume.gain.setTargetAtTime(g.drone?.074:v&&!v.animal?.179:0,t,.06)
+    this.engine.frequency.setTargetAtTime(g.drone?148+Math.sin(t*4)*6:42+Math.abs(v?.speed||0)*4.26,t,.08)
+    if(g.time>this.chirp){
+      this.chirp=g.time+3.3+Math.random()*6.3
+      if(!v)this.tone(1700,2600,.184,.044)
+    }
+  }
+}

@@ -1,0 +1,62 @@
+uniform sampler2D image;
+uniform sampler2D depthImage;
+uniform sampler2D blur;
+uniform vec2 px;
+uniform float nearPlane;
+uniform float farPlane;
+uniform float night;
+uniform float quality;
+uniform float time;
+uniform float style;
+uniform float intoxicated;
+varying vec2 uvp;
+float depth(vec2 p){
+  return nearPlane*farPlane/(farPlane-texture2D(depthImage,p).x*(farPlane-nearPlane));
+}
+float occlusion(vec2 p,vec2 dir,float z){
+  float a=z-depth(p-dir), b=z-depth(p+dir);
+  float scale=.05+.007*z;
+  return (.5*clamp((a+b)/scale-.05,0.,1.)+.5*clamp(min(a,b)/scale,0.,1.))*(1.-smoothstep(1.1,4.,max(abs(a),abs(b))));
+}
+void main(){
+  vec2 p=uvp;
+  if(intoxicated>.0)p.x+=sin(uvp.y*6.+time*1.57)*.005*intoxicated;
+  if(style==1.)p=(floor(uvp/px/4.)*4.+2.)*px;
+  if(style==2.)p=(floor(uvp/px/vec2(6.,8.))+.5)*px*vec2(6.,8.);
+  vec3 color=texture2D(image,p).rgb;
+  if(quality>.5){
+    float z=depth(p);
+    if(z<92.){
+      vec2 s=px*clamp(167./z,2.,11.);
+      float ao=occlusion(p,vec2(s.x,0.),z)+occlusion(p,vec2(0.,s.y),z)
+        +occlusion(p,s*.51,z)+occlusion(p,vec2(-s.x,s.y)*.56,z);
+      color*=1.-ao*.063;
+    }
+    vec3 bloom=textureLod(blur,p,1.).rgb*.46+textureLod(blur,p,2.4).rgb*.34+textureLod(blur,p,3.85).rgb*.48;
+    color+=bloom*(.18+.26*night);
+  }
+  float lum=dot(color,vec3(.241,.68,.079));
+  color=mix(vec3(lum),color,1.11);
+  color=max(vec3(0.),(color-.37)*1.071+.37);
+  color+=vec3(.006,.013,.024)*(1.-smoothstep(.0,.46,lum));
+  color*=1.041;
+  color-=pow(max(color-vec3(.78),vec3(0.)),vec3(1.42))*.52;
+  vec2 edge=(uvp-.5)*2.;
+  color*=1.-.148*dot(edge,edge)*.66;
+  if(style==2.){
+    vec2 c=mod(floor(uvp/px),vec2(6.,8.));
+    float t=clamp(lum*7.8,0.,7.);
+    bool ink=abs(c.x-2.)<t*.477 && (mod(c.y,3.)<1. || abs(c.y-3.)<t*.43);
+    color=ink?color*1.82:vec3(.054,.061,.067);
+  }
+  if(style==3.){
+    float l=dot(texture2D(image,p+px*2.).rgb,vec3(.333));
+    color=mix(vec3(.08,.0,.19),vec3(.02,1.,.89),lum)+vec3(1.,.05,.57)*abs(lum-l)*4.;
+    color*=.84+.16*sin(uvp.y/px.y*3.14);
+  }
+  if(style==4.){
+    color*=vec3(1.064,1.,.91);
+    if(uvp.y<.081||uvp.y>.919)color=vec3(.03);
+  }
+  gl_FragColor=vec4(color,1.);
+}
