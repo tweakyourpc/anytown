@@ -1,5 +1,4 @@
-// Familiar chains get their own sign colors and lettering. These are color schemes and plain type,
-// not logos: enough to recognise the store from the road.
+// Mapped chains use shared, procedurally drawn signs.
 const W='#f4f1ea'
 const list=[
   // groceries and big boxes
@@ -84,7 +83,8 @@ const list=[
   ['quiktrip',/^quiktrip|^qt$/,'QT','#ffffff','#c8102e',W,null,'bold',true],
   ['buccees',/^buc.?ee'?s/,'BUC-EE\'S','#e31837','#ffd200','#c9b9a3',null,'bold',true]
 ]
-export const brands=list.map(([key,match,text,ink,plate,wall,band,font='bold',pylon=false])=>({key,match,text,ink,plate,wall,band,font,pylon}))
+export const brands=list.map(([key,match,text,ink,plate,wall,band,font='bold',pylon=false])=>({key,match,text,ink,plate,wall,band,font,
+  pylon:pylon||['publix','walmart','target','walgreens','cvs','winndixie','homedepot','lowes'].includes(key)}))
 const cache=new Map()
 export function brandOf(name){
   if(!name)return null

@@ -17,6 +17,10 @@ export function roadStrip(batch,r,world,lod){
   const f=batch.at(r.a.x,0,r.a.z,r.yaw)
   const pad=r.len<1?.09:.35
   f.flat(0,.026,r.len/2,w,r.len+pad,r.gravel?surface("#b99b76",32):asphalt)
+  if(r.kind==='motorway'||r.kind==='ramp'||r.bridge){
+    freeway(f,r,lod)
+    return
+  }
   const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
   if(length<.15)return
   const z=start+length/2
@@ -62,7 +66,10 @@ export function roadStrip(batch,r,world,lod){
   }else if(w>5.8){
     for(let n=left;n<right-2;n+=6.25) f.flat(0,.035,n+1.175,.104,2.35,r.oneway?cream:yellow)
   }
-  if(!lod && w>8.8 && curb){
+  if(r.aadt&&w>12&&!r.oneway){
+    for(let n=left;n<right-2.8;n+=10)for(const s of [-1,1])f.flat(s*w/4,.044,n+1.4,.12,2.8,cream)
+  }
+  if(!lod && w>8.8 && curb&&!r.aadt){
     for(let n=left+2.5;n<right-.8;n+=6.4)
       for(const s of [-1,1]){
         f.flat(s*(hw-1.06),.035,n,1.63,.086,cream)
@@ -195,4 +202,39 @@ export function sidewalkPath(seg,side,osm=false){
   const offset=side*(seg.width/2+(osm?1.12:1.96))
   return [forward(seg.a,seg.yaw,seg.a.radius+2.2,offset),
     forward(seg.b,seg.yaw,-seg.b.radius-2.2,offset)]
+}
+
+// One carriageway per mapped one-way line. Preserve lane paint across tile
+// seams, and keep the outside shoulder open at ramp junctions.
+function freeway(f,r,lod){
+  const half=r.width/2,mid=r.len/2,sign=r.oneway<0?-1:1
+  const lanes=r.kind==='ramp'?1:Math.max(2,Math.round((r.width-3)/3.6))
+  const paved=r.width-(lanes===1?2:3.2),lane=paved/lanes
+  const shift=lanes===1?0:.55*sign
+  for(const side of [-1,1]){
+    const inside=side===sign,x=side*(half-.22)
+    f.flat(shift+side*paved/2,.045,mid,.155,r.len,inside?yellow:cream)
+    if(r.bridge){
+      f.box(x,.46,mid,.41,.91,r.len+.08,concrete)
+      f.box(x,.96,mid,.29,.16,r.len+.08,'#cec7b6')
+    }else if(inside&&lanes>1&&!lod){
+      f.box(x,.73,mid,.15,.27,r.len,metal('#959999'))
+      for(let t=1;t<r.len;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
+    }
+  }
+  for(let i=1;i<lanes;i++)for(let t=0;t<r.len;t+=12.2){
+    const l=Math.min(3.05,r.len-t)
+    f.flat(shift+i*lane-paved/2,.043,t+l/2,.147,l,cream)
+  }
+  if(r.bridge){
+    f.box(0,-.38,mid,r.width,.79,r.len+.09,'#ada89d')
+    for(let x=-half+1;x<half;x+=2.34)f.box(x,-.99,mid,.51,.62,r.len+.1,'#7e807c')
+    for(const [node,t] of [[r.a,1],[r.b,r.len-1]]){
+      if(node.links.some(e=>e.seg!==r&&e.seg.bridge))continue
+      f.box(0,-1.57,t,r.width-.34,.7,1.43,'#b2aca0')
+      for(const x of [-half*.58,half*.58])f.cyl(x,-4.73,t,.81,6.3,concrete,8)
+    }
+  }else if(r.graded){
+    f.box(0,-3.68,mid,r.width,7.4,r.len,'#9e9989')
+  }
 }

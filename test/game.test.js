@@ -454,3 +454,43 @@ test('Driverless keeps its lane, stops for lights and signs, and never hits anyo
   assert.equal(arrived,2)
   assert.ok(stops>=1,'came to a full stop at a sign')
 })
+
+import {seasonDay,displayFor} from '../src/holidays.js'
+import {hash as buildingHash} from '../src/math.js'
+import {grades,deck,sameLevel} from '../src/elevation.js'
+import {applySurvey} from '../src/sarasota.js'
+
+test('Webber survey retains matched addresses, measured footprints and no synthetic duplicates',()=>{
+  const sample=JSON.parse(readFileSync('maps/sarasota.json'))
+  const lat=27.3083,lon=-82.48,rad=lat*Math.PI/180
+  const projection={scale:40075016.686*Math.cos(rad)/16384,ox:(lon+180)*16384/360,oy:(1-Math.asinh(Math.tan(rad))/Math.PI)*8192}
+  const world={projection,limit:{x0:-800,x1:800,z0:-200,z1:200},buildings:[],addresses:[{x:0,z:0,number:'999'}]}
+  applySurvey(world,sample)
+  assert.equal(world.addresses.length,0)
+  const homes=world.buildings.filter(b=>b.street==='WEBBER ST')
+  for(const n of ['4060','4328','4343','4444','4504','4550'])assert.equal(homes.filter(b=>b.address===n).length,1)
+  assert.ok(homes.every(b=>b.points.length>=3&&b.style&&/^\d+$/.test(b.address)))
+})
+
+test('Seasonal participation, removal and local midnight are repeatable',()=>{
+  const homes=JSON.parse(readFileSync('maps/sarasota.json')).rows.filter(r=>r[0]===1).map(r=>buildingHash(r.join(',')))
+  const fraction=t=>homes.filter(s=>displayFor(s,t)).length/homes.length
+  assert.ok(Math.abs(fraction(23)-.64)<.03)
+  assert.ok(Math.abs(fraction(-1)-.64*.70)<.03)
+  assert.ok(Math.abs(fraction(34)-.64*.53)<.03)
+  assert.ok(Math.abs(fraction(-31)-.68)<.03)
+  assert.equal(fraction(100),0)
+  assert.equal(seasonDay(Date.UTC(2026,0,1,4),-5*3600000),30)
+  assert.deepEqual(new Set(homes.map(s=>displayFor(s,23)?.level)),new Set([undefined,1,2,3,4]))
+})
+
+test('Elevated carriageways meet their approaches and pass above separate traffic',()=>{
+  const a={links:[]},b={links:[]},c={links:[]}
+  const bridge={a,b,bridge:true,len:60},approach={a:b,b:c,len:200},lower={a:{},b:{},len:50}
+  b.links.push({to:c,len:200})
+  grades({segments:[bridge,approach,lower]})
+  assert.equal(deck(bridge,1),deck(approach,0))
+  assert.equal(deck(approach,1),0)
+  assert.ok(deck(approach,.4)>0)
+  assert.ok(!sameLevel({deck:deck(bridge,.5)},{deck:deck(lower,.5)}))
+})

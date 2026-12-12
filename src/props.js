@@ -1,5 +1,6 @@
 import {K,lit,metal,surface,tint,pane} from './mesh.js'
 import {random, TAU} from './math.js'
+import {liveOak,palm} from './gulf.js'
 import {brands} from './brands.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
@@ -165,7 +166,7 @@ function gas(f,book){
 export function drawProp(batch,o,book,lod){
   const {x,z,type,yaw=0,size=1}=o
   const f=batch.at(x,0,z,yaw),r=random(x+':'+z)
-  if(type==='tree'){tree(f,size,r,lod);return}
+  if(type==='tree'){(o.gulf?r()<.38?palm:liveOak:tree)(f,size,r,lod);return}
   if(type==='lamp'){streetlamp(f,!lod);return}
   if(type==='tower'){tower(f,book,lod);return}
   if(type==='windmill'){windmill(f);return}
@@ -223,14 +224,15 @@ export function drawProp(batch,o,book,lod){
   }else if(type==='pylon'){
     const b=brands.find(x=>x.key===o.brand)
     if(!b)return
-    for(const s of [-1,1])f.box(s*.62,3.2,0,.22,6.4,.22,metal('#8b8f8c'))
-    f.box(0,6.55,0,3.5,1.25,.34,b.plate||b.wall)
-    for(const dir of [0,Math.PI])book.brand(f.at(0,0,0,dir),0,6.55,.19,3.36,.84,b,1.2)
-    f.box(0,.15,0,1.9,.3,.6,surface('#9a9890',K.stone))
+    for(const s of [-1,1])f.box(s*1.53,3,0,.27,6,.27,tint(b.wall,.72))
+    f.box(0,5.65,0,4.86,.22,.59,b.band||b.ink)
+    f.box(0,6.55,0,4.78,1.51,.4,b.plate||b.wall)
+    for(const dir of [0,Math.PI])book.brand(f.at(0,0,0,dir),0,6.55,.215,4.61,1.15,b,1.12)
+    f.box(0,.32,0,3.91,.64,.86,surface('#9a9890',K.stone))
   }else if(type==='gore'){
     f.box(0,1.15,0,.09,2.3,.09,metal('#9aa09d'))
-    f.box(0,2.08,0,1.36,.52,.07,'#0b5d36')
-    book.write(f,0,2.08,.04,1.3,.46,'EXIT','#0b6b3d','#f6f7f2','bold','',.6,true)
+    f.box(0,2.08,0,1.89,.65,.07,'#0b5d36')
+    book.write(f,0,2.08,.04,1.82,.59,o.exit?'EXIT '+o.exit+' ↗':'EXIT ↗','#0b6b3d','#f6f7f2','bold','',.6,true)
   }else if(type==='limit'){
     f.box(0,1.2,0,.07,2.4,.07,metal('#9aa09d'))
     if(o.metric)f.box(0,2.15,0,.66,.66,.04,'#c3232b')
@@ -304,18 +306,36 @@ function parkedCar(f,o,lod){
 }
 
 function exitSign(f,o,book,lod){
-  const steel=metal('#8f9592'),w=6.6,h=1.65,y=3.25
-  for(const s of [-1,1])f.box(s*(w/2-.9),y/2,0,.22,y+h/2,.22,steel)
-  f.box(0,y,-.12,w-1.2,.16,.12,steel)
-  f.box(0,y,0,w,h,.1,'#0b5d36')
-  if(lod>1)return
-  book.write(f,0,y,.06,w-.14,h-.12,o.text,'#0b6b3d','#f6f7f2','bold',o.sub||(o.arrow?'EXIT  \u2197':''),.6)
-  f.box(w/2-1,y+h/2+.27,0,1.7,.54,.1,'#0b5d36')
-  book.write(f,w/2-1,y+h/2+.27,.06,1.62,.46,'EXIT','#0b6b3d','#f6f7f2','bold','',.6,true)
-  if(o.shield){
-    const blue=o.shield.kind==='interstate',sx=-w/2+.85,sy=y+h/2+.62
-    f.box(sx,sy,0,1.16,1.12,.1,blue?'#1d4f9c':'#f4f4ef')
-    if(blue)f.box(sx,sy+.45,.01,1.16,.24,.1,'#c0252e')
-    book.write(f,sx,sy-.08,.065,1.04,.5,o.shield.number,blue?'#1d4f9c':'#f4f4ef',blue?'#f6f7f2':'#16181a','bold','',.6,true)
+  const steel=metal('#aaaead'),dir=o.left?-1:1,w=8.2,h=3.38,y=7.74
+  const x=-dir*(3.4+o.span*.24),end=x-dir*w*.49
+  f.cyl(0,4.34,0,.235,8.68,steel,8)
+  f.cyl(0,.4,0,.47,.8,'#999892',8)
+  for(const height of [7,8.41])f.box(end/2,height,0,Math.abs(end),.15,.15,steel)
+  if(lod<2)for(let i=0;i<8;i++)f.tube([end*i/8,7+(i%2)*1.41,0],[end*(i+1)/8,8.41-(i%2)*1.41,0],.055,steel,4)
+  const green='#006348',white='#faf9ee'
+  f.box(x,y,.18,w,h,.21,green)
+  const uv=book.tile(['exit',o.exit,o.text,o.arrow,o.left].join('|'),512,208,(c,W,H)=>{
+    c.fillStyle=green;c.fillRect(0,0,W,H)
+    c.strokeStyle=c.fillStyle=white;c.lineWidth=4
+    c.beginPath();c.roundRect(8,8,W-16,H-16,11);c.stroke()
+    c.textAlign='center';c.textBaseline='middle'
+    if(o.exit){
+      c.fillRect(100,18,98,48)
+      c.fillStyle='#192824';c.font='900 44px Arial';c.fillText('758',149,45);c.fillStyle=white;c.font='bold 38px Arial';c.fillText('Sarasota',318,45)
+    }
+    c.fillStyle=white;c.font='bold 57px Arial'
+    c.fillText(o.text,256,o.exit?103:77,462)
+    c.font='bold 40px Arial'
+    if(o.arrow){
+      c.save();c.translate(256,o.exit?158:145);c.scale(dir,1)
+      c.beginPath();c.moveTo(-29,19);c.lineTo(27,-17);c.lineTo(-6,-17);c.moveTo(27,-17);c.lineTo(27,12)
+      c.lineWidth=10;c.stroke();c.restore()
+    }else c.fillText(o.sub,256,o.exit?165:145,446)
+  })
+  f.panel(x,y,.299,w,h,surface(0xffffff,K.sign,.78),uv)
+  if(o.exit){
+    const tx=x+dir*2.36
+    f.box(tx,y+2.11,.18,3.48,.84,.2,green)
+    book.write(f,tx,y+2.11,.292,3.48,.84,'EXIT '+o.exit,green,white,'bold','',.86,true)
   }
 }

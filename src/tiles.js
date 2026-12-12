@@ -1,3 +1,5 @@
+import {fitMesh} from './elevation.js'
+import {PlaneGeometry} from 'three'
 import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
 import {drawProp} from './props.js'
@@ -37,6 +39,8 @@ export class District {
     const {world,book}=this
     const batch=new Batch()
     for(const {type,p} of tile.items){
+      const start=batch.pos.length,glows=batch.glows.length
+      batch.conform=type==='road'&&(p.graded||world.relief)
       if(type==='prop'){
         if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
@@ -46,6 +50,7 @@ export class District {
       if(type==='lot')parking(batch,p)
       if(type==='road')roadStrip(batch,p,world,lod)
       if(type==='junction')intersection(batch,p,book,world,lod)
+      fitMesh(batch,world,start,glows,type,p)
     }
     if(!batch.indices.length)return null
     const obj=batch.mesh(this.material)
@@ -111,7 +116,7 @@ export class District {
 export function ground(world,mat){
   const b=new Batch(),f=b.at()
   const {x0,x1,z0,z1}=world.limit
-  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(world.osm?'#928c75':'#8e954d',K.grass))
+  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(world.survey?'#81984e':world.osm?'#928c75':'#8e954d',K.grass))
   for(const field of world.fields){
     const {x,z,w,d,crop}=field
     const color={wheat:'#c4a251',corn:'#737d31',pasture:'#91a357',tilled:'#825639'}[crop]
@@ -125,6 +130,25 @@ export function ground(world,mat){
     }
   }
   const obj=b.mesh(mat)
+  if(world.relief){
+    const plane=new PlaneGeometry(960,960,80,80)
+    plane.rotateX(-Math.PI/2)
+    const p=plane.attributes.position,color=obj.geometry.attributes.pigment
+    obj.userData.follow=focus=>{
+      const x=Math.round(focus.x/96)*96,z=Math.round(focus.z/96)*96
+      if(obj.userData.centered&&obj.position.x===x&&obj.position.z===z)return
+      obj.userData.centered=true
+      obj.position.set(x,0,z)
+      for(let i=0;i<p.count;i++)p.setY(i,world.relief(x+p.getX(i),z+p.getZ(i))-.058)
+      p.needsUpdate=true
+      plane.computeVertexNormals()
+    }
+    const colors=new Uint8Array(p.count*4)
+    for(let i=0;i<p.count;i++)colors.set(color.array.subarray(0,4),i*4)
+    plane.setAttribute('pigment',new color.constructor(colors,4,true))
+    plane.setAttribute('parameter',new color.constructor(new Float32Array(p.count),1))
+    obj.geometry.dispose();obj.geometry=plane
+  }
   obj.frustumCulled=false
   return obj
 }

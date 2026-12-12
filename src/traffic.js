@@ -1,3 +1,4 @@
+import {deck,sameLevel} from './elevation.js'
 import {random,clamp,distance,direction,forward,turn,lerp,project} from './math.js'
 import {blocked,greenLeft,stopSign} from './world.js'
 import {sidewalkPath} from './roads.js'
@@ -97,11 +98,35 @@ export function population(world,profile,origin=world.spawn){
     if(blocked(world,p,1) || cars.some(c=>distance(p,c)<4.3) || distance(p,player)<5)return
     const type=model || (busy>.55&&rng()<.14?'taxi':rng.pick(kinds))
     const car=ride(type,{...p,yaw:edge.yaw},'traffic'+cars.length,type==='taxi'?'#efa821':paint||rng.pick(coats))
-    Object.assign(car,{ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),pace:rng.range(6.8,10.2),rng:random(car.id)})
+    Object.assign(car,{deck:deck(edge.seg,fraction),ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),pace:rng.range(6.8,10.2),rng:random(car.id)})
     cars.push(car)
   }
+  // Convert daily counts to a daytime spacing, with a bounded local budget.
+  // A divided street carries half the two-way volume on each carriageway.
+  const arterial=segments.filter(s=>s.aadt||s.kind==='motorway')
+  let density=0
+  for(const seg of arterial){
+    const freeway=seg.kind==='motorway'
+    const speed=freeway?26:(seg.mph||35)*.39
+    const spacing=freeway?72:clamp(3600*speed/(seg.aadt*.074)*(seg.oneway?2:1),23,140)
+    const originAt=project(origin,seg.a,seg.b).t*seg.len
+    const start=Math.max(8,originAt-225),stop=Math.min(seg.len-8,originAt+225)
+    if(stop<=start)continue
+    density+=(stop-start)/spacing
+    for(let d=start+rng()*spacing;d<stop&&cars.filter(c=>c.ai).length<26;d+=spacing){
+      const count=cars.length
+      addTraffic(seg,seg.oneway?seg.oneway>0:rng()<.5,d/seg.len)
+      if(cars.length>count){
+        const v=cars.at(-1)
+        v.pace=speed*rng.range(.82,1.04)
+        v.speed=v.pace*.77
+      }
+    }
+  }
+  const budget=Math.min(32,Math.round(6+31*busy+density*.72))
   for(const seg of segments){
-    if(cars.filter(c=>c.ai).length>=(world.osm?Math.round(8+31*busy):12))break
+    if(seg.aadt||seg.kind==='motorway')continue
+    if(cars.filter(c=>c.ai).length>=(world.osm?(arterial.length?budget:Math.round(8+31*busy)):12))break
     if(seg.len<15 ||seg.width<5.5)continue
     if(/^(residential|living_street|unclassified|service)$/.test(seg.kind||'')&&rng()>.3+.7*busy)continue
     if(!world.osm && seg.name==='Main Street' && seg.b.x===16){
@@ -117,7 +142,7 @@ export function population(world,profile,origin=world.spawn){
 }
 
 export function lane(edge,progress){
-  const offset=Math.min(1.565,edge.seg.width*.218)
+  const offset=edge.seg.kind==='motorway'?3.05:edge.seg.oneway?0:Math.min(1.565,edge.seg.width*.218)
   return forward(edge.from,edge.yaw,progress,-offset)
 }
 function chooseEdge(car){
@@ -131,7 +156,7 @@ function chooseEdge(car){
 // A car may enter a junction once nobody inside it, committed to it, or about to arrive would cross its path.
 function clearAhead(game,v,node,through=false){
   for(const o of game.cars){
-    if(o===v||o.animal||o.lift>1.5)continue
+    if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5)continue
     const d=distance(o,node)
     if(d>node.radius+45)continue
     const parallel=Math.abs(Math.sin(turn(v.yaw,o.yaw)))<.5
@@ -186,12 +211,12 @@ function place(v){
 function cruise(game,v,dt){
   const {edge}=v,left=edge.len-v.progress,signal=edge.to
   let desired=v.pace*clamp(v.condition*1.5,.15,1)
-  if(left<6)desired=Math.min(desired,5.7)
+  if(left<6&&edge.seg.kind!=='motorway'&&edge.to.links.length>2)desired=Math.min(desired,5.7)
   desired=obey(game,v,signal,edge.seg,edge.yaw,left,desired,dt)
   const c=Math.cos(v.yaw),s=Math.sin(v.yaw)
   let facing=null
   for(const other of game.cars){
-    if(v===other || other.animal || Math.abs(v.x-other.x)>14 || Math.abs(v.z-other.z)>14)continue
+    if(!sameLevel(v,other)||v===other || other.animal || Math.abs(v.x-other.x)>14 || Math.abs(v.z-other.z)>14)continue
     const dx=other.x-v.x,dz=other.z-v.z,x=dx*c-dz*s,z=dx*s+dz*c
     if(z>.18 && z<13 && Math.abs(x)<1.903){
       if(other.ai && other.edge!==edge && other.id>v.id && Math.abs(turn(v.yaw,other.yaw))>.57)continue
@@ -225,7 +250,7 @@ function cruise(game,v,dt){
   let p=place(v)
   const yaw=v.yaw+turn(v.yaw,v.edge.yaw)*Math.min(1,(v.rejoin?2.2:4.4)*dt)
   const hits=q=>game.cars.some(o=>{
-    if(o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>9)return false
+    if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>9)return false
     const next=contact({...v,...q,yaw},o)
     if(!next)return false
     const now=contact(v,o)
@@ -243,6 +268,7 @@ function cruise(game,v,dt){
   p=rejoin(v,p,dt)
   if(!v.stuck)v.yaw=yaw
   v.x=p.x;v.z=p.z
+  v.deck=deck(v.edge.seg,v.progress/v.edge.len)
 }
 
 function walk(game,p,dt){

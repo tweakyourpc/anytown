@@ -1,3 +1,4 @@
+import {sameLevel} from './elevation.js'
 import {clamp,lerp} from './math.js'
 import {models} from './vehicles.js'
 import {blocked} from './world.js'
@@ -19,6 +20,7 @@ function within(p,v,pad=0){
 }
 
 export function contact(a,b){
+  if(!sameLevel(a,b))return null
   const A=frame(a),B=frame(b),dx=b.x-a.x,dz=b.z-a.z
   if(Math.abs(dx)+Math.abs(dz)>A.hl+A.hw+B.hl+B.hw)return null
   let best=null

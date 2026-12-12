@@ -8,6 +8,8 @@ The game builds its streets, storefronts, characters, vehicles and soundtrack in
 
 ## First drive
 
+- F2 opens **Webber Street · Sarasota Springs** and **I-75 · Bee Ridge Road · Exit 207**. Use **Sky & weather** to choose a local date and Evening. [Sample sources and limits](maps/SARASOTA.md).
+
 - Walk or drive with WASD. F talks, enters or exits. Space brakes. Drag to look and use V for the camera. B checks the Mazda’s rear camera.
 - Press F2, search for a town and choose a result to download a map. M opens directions. Use **Road trip** to queue towns on a downloaded map. The route updates as you travel. Use local signs and take over if you encounter a dead end.
 - Press L in a real town to read nearby Wikipedia articles. R controls voices, music and radio. N enables audio. Choose a reply by hand or use the optional speech button where supported.

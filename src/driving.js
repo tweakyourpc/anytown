@@ -1,3 +1,4 @@
+import {roadAtHeight,sameLevel} from './elevation.js'
 import {clamp,direction,distance,forward,lerp,turn} from './math.js'
 import {models} from './vehicles.js'
 import {blocked,closestRoad} from './world.js'
@@ -106,7 +107,7 @@ function drive(game,input,dt){
       if(v.condition<.01)game.message('Breakdown. Open the map for roadside repair.')
     }
     v.yawRate=0;v.speed*=-.18;v.slide=null;v.spin=0
-    v.yaw+=change*.46
+    // Keep the last clear orientation so reversing retraces the approach.
     v.heading=v.yaw
   }
 }
@@ -123,7 +124,7 @@ function lanes(game){
     if(len<.05)continue
     const yaw=direction(a,b),from=world.nodes.get(keyOf(a)),to=world.nodes.get(keyOf(b))
     const seg=from?.links.find(e=>e.to===to)?.seg||closestRoad(world,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},20)?.road
-    const off=seg?Math.min(1.565,seg.width*.218):1.3
+    const off=seg?.kind==='motorway'?3.05:seg?.oneway?0:seg?Math.min(1.565,seg.width*.218):1.3
     legs.push({a:forward(a,yaw,0,-off),b:forward(b,yaw,0,-off),yaw,len,seg,node:to&&(to.links.length>=3||to.signal!==undefined)?to:null,end:to||null})
   }
   const car=game.focus
@@ -174,7 +175,7 @@ function autoMove(game,dt){
   // Distance along the lanes to the end of each upcoming leg.
   let reach=(1-clamp(foot.t))*leg.len
   const [,length]=models[v.type].size
-  let desired=(limitsMph[leg.seg?.kind]||(leg.seg?.width>=9?40:25))*.447
+  let desired=(leg.seg?.mph||limitsMph[leg.seg?.kind]||(leg.seg?.width>=9?40:25))*.447
   desired*=clamp(v.condition*1.5,.4,1)
   let ruled=false
   for(let j=i;j<legs.length&&reach<90;j++){
@@ -206,13 +207,13 @@ function autoMove(game,dt){
   }
   // Leaving the curb: wait for a gap in the lane before pulling out.
   if(leg.pullout&&i===0&&foot.t<.6)for(const o of game.cars){
-    if(o===v||o.animal||Math.abs(o.speed||0)<1)continue
+    if(!sameLevel(o,v)||o===v||o.animal||Math.abs(o.speed||0)<1)continue
     const l=leg.pullout,behind=(l.a.x-o.x)*Math.sin(l.yaw)+(l.a.z-o.z)*Math.cos(l.yaw)
     const side=Math.abs((o.x-l.a.x)*Math.cos(l.yaw)-(o.z-l.a.z)*Math.sin(l.yaw))
     if(behind>-4&&behind<30&&side<2.4&&Math.abs(turn(o.yaw,l.yaw))<.8)desired=0
   }
   for(const o of game.cars){
-    if(o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>60)continue
+    if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>60)continue
     const at=ahead(o)
     if(at===null)continue
     // A stopped car that is waiting for us is not an obstacle to wait for.
@@ -222,7 +223,7 @@ function autoMove(game,dt){
     desired=Math.min(desired,Math.sqrt(2*4.5*Math.max(0,gap-1.2)),Math.max(0,gap-1.2)/1.1)
   }
   for(const p of game.people){
-    if(p.player||Math.abs(p.x-v.x)+Math.abs(p.z-v.z)>40)continue
+    if(!sameLevel(p,v)||p.player||Math.abs(p.x-v.x)+Math.abs(p.z-v.z)>40)continue
     const at=ahead(p)
     if(at!==null)desired=Math.min(desired,Math.sqrt(2*4*Math.max(0,at-length/2-2.2)))
   }
@@ -265,7 +266,9 @@ export function updateMovement(game,input,dt){
   else if(game.vehicle)drive(game,input,dt)
   else walk(game,input,dt)
   if(game.vehicle)Object.assign(game.player,{x:game.vehicle.x,z:game.vehicle.z,yaw:game.vehicle.yaw})
-  const road=closestRoad(game.world,game.focus,24)
+  const layer=roadAtHeight(game.world,game.focus)
+  if(game.world.bridges)game.focus.deck=layer?.y||0
+  const road=layer||closestRoad(game.world,game.focus,24)
   game.onRoad=road && road.d<road.road.width/2+.458
   game.gravel=!!(game.onRoad&&road.road.gravel)
   game.street=(road?.road.name||'')+(game.gravel?' · Gravel':'')

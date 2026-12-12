@@ -1,3 +1,4 @@
+import {enrich} from './sarasota.js'
 import {politeFetch} from './polite.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import Pbf from 'pbf'
@@ -98,7 +99,7 @@ function decode(buffer,x,y,world){
       }
       if(key(a)===key(b))continue
       if(!path||key(path.at(-1))!==key(a)){
-        path=[a];world.roads.push({points:path,layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:widths[t.class],gravel:gravel(t),oneway:Math.sign(Number(t.oneway)||0),name,kind,ref:mark?.ref,network:mark?.network})
+        path=[a];world.roads.push({points:path,bridge:t.brunnel==='bridge',layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:kind==='ramp'?6:widths[t.class],gravel:gravel(t),oneway:Math.sign(Number(t.oneway)||0),name,kind,ref:mark?.ref,network:mark?.network})
       }
       path.push(b)
     }
@@ -115,7 +116,7 @@ function decode(buffer,x,y,world){
     world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:''})
   })
   visit('housenumber',(pts,t)=>{
-    const p=pts[0],number=String(t.housenumber||'').match(/^\d{1,5}/)?.[0]
+    const p=pts[0],number=String(t.housenumber||'').match(/^[1-9]\d{0,4}$/)?.[0]
     if(number&&p&&world.addresses.length<40000&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)world.addresses.push({...p,number})
   })
   visit('place',(pts,t)=>{
@@ -123,7 +124,7 @@ function decode(buffer,x,y,world){
   })
   visit('poi',(pts,t)=>{
     const p=pts[0]
-    if(t.name&&p&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
+    if(t.name&&t.class!=='parking'&&p&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
       world.pois.push({...p,name:t.name,role:'mapped',wikipedia:t.wikipedia,wikidata:t.wikidata})
   })
 }
@@ -150,6 +151,7 @@ async function stream(meta,center,half){
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
   }
+  await enrich(world)
   if(world.buildings.length>32000||world.roads.length>30000)throw Error('Dense district. Choose the compact area.')
   connect(world.roads)
   if(!world.roads.length)throw Error('No streets found. Try another location.')

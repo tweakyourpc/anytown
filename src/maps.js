@@ -184,10 +184,12 @@ export function fromOverpass(data,meta){
   const world=empty(meta,lat,lon,limit)
   const convert=p=>({x:(p.lon-lon)*111320*Math.cos(lat*Math.PI/180),z:(lat-p.lat)*111132})
   const index=new Grid(64), occupants=[]
+  world.addresses=[]
   for(const el of data.elements){
     const t=el.tags || {}
     if(el.type==='node' && validLocation(el)){
       const p=convert(el)
+      if(/^[1-9]\d{0,4}$/.test(t['addr:housenumber']))world.addresses.push({...p,number:String(t['addr:housenumber'])})
       if(t.highway==='traffic_signals') world.signals.push({...p,phase:0})
       if(label(t) && [3,5].includes(kindOf(t))) occupants.push({p,t})
     }
@@ -209,6 +211,7 @@ export function fromOverpass(data,meta){
       const h=(parseFloat(t.height) || 0)*(/ft|feet|'/.test(t.height)?.3048:1)
       const height=clamp(h || parseFloat(t['building:levels'])*3.2+rise || [6,5.2,9.6,4.2,6,7,3.4][kind],1,400)
       const block={height,points,kind,rise:Math.min(height/2,rise),name:label(t),wikipedia:t.wikipedia,wikidata:t.wikidata}
+      if(kind===1&&/^[1-9]\d{0,4}$/.test(t['addr:housenumber']))block.address=String(t['addr:housenumber'])
       world.buildings.push(block);index.add(block,bounds(points))
     }else if(t.amenity==='parking' && !/underground|multi-storey|rooftop/.test(t.parking)) world.lots.push({points})
   }

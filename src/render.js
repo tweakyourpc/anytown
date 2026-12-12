@@ -1,3 +1,5 @@
+import {seasonDay,seasonalMesh} from './holidays.js'
+import {levelOf} from './elevation.js'
 import {
   WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
   LinearMipmapLinearFilter, Scene, ShaderMaterial, PerspectiveCamera, OrthographicCamera, Color, Vector2,
@@ -130,7 +132,7 @@ export class Renderer {
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
-      time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
@@ -189,6 +191,7 @@ export class Renderer {
       this.district.dispose();this.book.dispose()
       this.scene.remove(this.land);this.land.geometry.dispose()
     }
+    this.season=null
     this.world=world
     this.book=new FacadeBook()
     this.uniforms.atlas.value=this.book.texture
@@ -256,7 +259,7 @@ export class Renderer {
     tex.needsUpdate=true
     const beams=extra.beams
     if(beams){
-      u.carLight.value.set(beams.x,.64,beams.z)
+      u.carLight.value.set(beams.x,beams.y+.64,beams.z)
       u.carDir.value.set(Math.sin(beams.yaw),-.061,Math.cos(beams.yaw)).normalize()
     }else u.carLight.value.set(0,0,0)
     const a=this.fx.geometry.attributes
@@ -300,7 +303,7 @@ export class Renderer {
   puddles(){
     const {r,scene,uniforms:u,eye,reflected:c}=this
     c.copy(eye)
-    c.position.y=.052-eye.position.y
+    c.position.y=2*u.localFloor.value+.052-eye.position.y
     const dir=eye.getWorldDirection(new Vector3());dir.y=-dir.y
     c.up.set(0,-1,0)
     c.lookAt(dir.add(c.position))
@@ -320,6 +323,17 @@ export class Renderer {
     eye.fov=fov; eye.near=pos.y>7?.38:pos.y>3?.17:.055
     eye.lookAt(target.x,target.y,target.z)
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
+    this.uniforms.localFloor.value=levelOf(game.world,game.focus)
+    this.land.userData.follow?.(focus)
+    const date=seasonDay(game.ms,game.zoneOffset)
+    this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
+    if(date!==this.season||distance(this.lastDisplay,focus)>24){
+      if(this.decor){scene.remove(this.decor);this.decor.geometry.dispose()}
+      this.decor=seasonalMesh(game,date,this.mat)
+      if(this.decor)scene.add(this.decor)
+      this.lastDisplay={x:focus.x,z:focus.z}
+      this.season=date
+    }
     const day=this.sky(game)
     if(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty){
       this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty)

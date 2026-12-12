@@ -1,3 +1,4 @@
+import {levelOf} from './elevation.js'
 import {clamp,forward,lerp,turn,inside} from './math.js'
 import {rearView} from './instruments.js'
 const modes=['block','street','first']
@@ -78,11 +79,12 @@ export class CameraRig{
   }
   frame(game,dt,reduced=false){
     const p=game.focus,car=game.vehicle,fly=!!game.drone
+    const ground=levelOf(game.world,p)
     const block=this.mode==='block',first=this.mode==='first',riding=!!car?.animal
     if(rearView(game)){
-      const pos={...forward(p,p.yaw,-2.04),y:.96}
+      const pos={...forward(p,p.yaw,-2.04),y:.96+ground}
       this.previous=null;this.cut=true
-      return {pos,target:{...forward(pos,p.yaw,-5),y:-.43},focus:{x:p.x,z:p.z},fov:74,hide:true}
+      return {pos,target:{...forward(pos,p.yaw,-5),y:ground-.43},focus:{x:p.x,z:p.z},fov:74,hide:true}
     }
     const aspect=window.innerWidth/window.innerHeight
     if(car && !fly && game.time>=this.lookUntil && (Math.abs(car.speed)>.45||first)){
@@ -112,6 +114,7 @@ export class CameraRig{
         hide=t*dist<1.4
       }
     }
+    pos.y+=ground;target.y+=ground
     const cam={pos,target,fov,focus:{x:p.x,z:p.z},hide}
     if(this.previous && !this.cut && !reduced && !first && !fly && !hide){
       const damp=1-Math.exp(-dt*(car?16:15))

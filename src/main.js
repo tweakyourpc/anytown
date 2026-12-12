@@ -1,3 +1,4 @@
+import {levelOf} from './elevation.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer} from './render.js'
@@ -106,9 +107,12 @@ function load(data,stream=null){
   trip=stream
   loading=null
   game=next
+  if(world.freeway)game.enter(game.cars[0])
   if(profile.liveClock)game.setHour('live')
-  if(world.estimatedHomes>150)game.message('Homes estimated where OpenStreetMap has no building outlines',5)
+  if(world.survey)game.message('Sarasota County GIS · Buildings and traffic are stylized',5)
+  else if(world.estimatedHomes>150)game.message('Homes estimated where OpenStreetMap has no building outlines',5)
   cam=new CameraRig()
+  if(world.freeway)cam.switch(game,'first')
   scenery()
   $('edge').hidden=true
   $('providers').hidden=!stream
@@ -493,7 +497,11 @@ function towns(){
       },message=>{worker.stop();status.textContent=message})
     },false,results)
   }
-  for(const place of profile.recent||[])if(!/^tipton,/i.test(place.name))choose(place)
+  const webber={name:'Webber Street · Sarasota Springs',lat:27.3083,lon:-82.48,region:'Florida',country:'United States',zone:'America/New_York'}
+  const freeway={...webber,name:'I-75 · Bee Ridge Road · Exit 207',lat:27.30803,lon:-82.4482,freeway:true}
+  choose(webber)
+  choose(freeway)
+  for(const place of profile.recent||[])if(place.name!==webber.name&&place.name!==freeway.name&&!/^tipton,/i.test(place.name))choose(place)
   let request=0
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -572,8 +580,17 @@ function flights(){
 function sky(){
   show('Sky & weather','sky')
   node('p',game.timeText+(game.liveClock?' · Real time':'')+' · '+(game.conditions.label||game.weather)+' · '+game.rate+'× clock')
+  const date=node('input','',node('label','Local date',box))
+  date.type='date';date.value=game.dateText
+  date.onchange=()=>{
+    if(!date.validity.valid||!game.setDate(date.value)){date.value=game.dateText;return}
+    profile.liveClock=false;save()
+    dateStatus.textContent='Game date set. Live sky restores today’s date.'
+  }
+  const dateStatus=node('small','Seasonal decorations follow the local date.')
+  dateStatus.setAttribute('role','status')
   const row=node('div','',box,'row')
-  for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Night',23],['Live sky','live']]){
+  for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Evening',20],['Night',23],['Live sky','live']]){
     go(label,()=>{game.setHour(t);profile.liveClock=t==='live';save()},false,row)
   }
   button('Live flyovers',flights)
@@ -766,7 +783,7 @@ function act(k){
 
 
 function screenPoint(p){
-  const v=new Vector3(p.x,1.04+(p.lift||0),p.z).project(view.eye)
+  const v=new Vector3(p.x,levelOf(game.world,p)+1.04+(p.lift||0),p.z).project(view.eye)
   return {x:(v.x+1)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2,visible:Math.abs(v.z)<1}
 }
 function fireAt(e){

@@ -1,3 +1,5 @@
+uniform float localHour;
+uniform float localFloor;
 uniform sampler2D atlas;
 uniform sampler2D grain;
 uniform sampler2D bricks;
@@ -47,7 +49,7 @@ float shadow(){
 }
 
 void main(){
-  if(reflection==0. && pos.y<.16)discard;
+  if(reflection==0. && pos.y-localFloor<.16)discard;
   vec3 eye=cameraPosition-pos;
   float dist=length(eye);
   vec3 V=eye/max(.001,dist);
@@ -67,7 +69,7 @@ void main(){
     vec3 b=texture2D(bricks,h/vec2(2.37,2.07)).rgb;
     A*=b*1.3+soft*.32+speck*.075;
     A+=vec3(.094)*sat((b.g-b.r+.024)*15.);
-    A*=mix(.56,1.,smoothstep(.02,1.25,pos.y));
+    A*=mix(.56,1.,smoothstep(.02,1.25,pos.y-localFloor));
   }else if(kind==2 || kind==24){
     A*=.93+soft*.52+speck*.26+(grit.a-.5)*.12;
     if(kind==24)A*=.88+speck*.22;
@@ -102,6 +104,11 @@ void main(){
       emission=tile*param*(.41+.24*night);
       shine=.06;
     }
+  }else if(kind==33){
+    float hour=localHour<9.?localHour+24.:localHour;
+    float on=(1.-smoothstep(.15,.48,daylight))*(1.-step(param,hour));
+    emission=A*on*2.8;
+    A*=.52;
   }else if(kind==12||kind==21){
     emission=A*param*(.54+.32*night+.16*dusk);
     A*=.58;
@@ -176,9 +183,9 @@ void main(){
   vec2 uv=(pos.xz-center)/128.+.5;
   vec4 local=texture2D(lights,uv);
   float area=1.-smoothstep(.39,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
-  vec3 spill=local.rgb*area*(.07+.94*night+.22*dusk)*(1.-smoothstep(3.,10.,pos.y));
+  vec3 spill=local.rgb*area*(.07+.94*night+.22*dusk)*(1.-smoothstep(3.,10.,pos.y-localFloor));
   illum+=spill*.57;
-  float ao=1.-max(0.,local.a-max(local.r,max(local.g,local.b)))*area*.88*(1.-smoothstep(.1,1.75,pos.y));
+  float ao=1.-max(0.,local.a-max(local.r,max(local.g,local.b)))*area*.88*(1.-smoothstep(.1,1.75,pos.y-localFloor));
   if(carLight.y>0.){
     vec3 to=pos-carLight;
     float l=length(to);
@@ -196,7 +203,7 @@ void main(){
   color=mix(color,env,polish*(.51+.68*edge));
   color+=glint*(.31+daylight*.88)+shine*edge*vec3(.49,.567,.66)*.53;
 
-  if((kind==2 || kind==24 || (kind==3 && pos.y<.21)) && reflection>.0 && wet>.015){
+  if((kind==2 || kind==24 || (kind==3 && pos.y-localFloor<.21)) && reflection>.0 && wet>.015){
     vec2 tex=mirrored.xy/mirrored.w*.5+.5;
     vec4 ground=texture2D(grain,pos.xz*.42);
     float puddle=sat(.58+soft*1.56+(ground.a-.5)*.95+.38*wet);

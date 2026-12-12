@@ -142,6 +142,16 @@ export class Simulation{
     if(this.vehicle)this.vehicle.speed=0
     if(this.target)this.setTarget(this.target)
   }
+  get dateText(){return new Date(this.ms+this.zoneOffset).toISOString().slice(0,10)}
+  setDate(value){
+    const date=Date.parse(value+'T00:00:00Z')
+    if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==value)return false
+    const time=mod(this.ms+this.zoneOffset,86400000)
+    this.ms=date+time-utcOffset(date+time-this.zoneOffset,this.world)
+    this.zoneOffset=utcOffset(this.ms,this.world)
+    this.liveClock=false
+    return true
+  }
   setHour(hour){
     this.liveClock=hour==='live'
     this.ms=this.liveClock?Date.now():hour==='dusk'||hour==='dawn'?twilight(this.ms,this.world,hour==='dawn'):atHour(this.ms,this.world,Number(hour))

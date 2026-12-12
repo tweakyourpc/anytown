@@ -1,3 +1,4 @@
+import {drawSign} from './signs.js'
 import {CanvasTexture,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,LinearFilter} from 'three'
 import {random, mod, lerp} from './math.js'
 import {surface,K} from './mesh.js'
@@ -278,14 +279,7 @@ export class FacadeBook {
     f.panel(x,y,z,w,h,surface(0xffffff,K.sign,.6),uv)
   }
   brand(f,x,y,z,w,h,b,strength=.95){
-    const uv=this.tile('brand|'+b.key,512,128,(c,cw,ch)=>{
-      c.fillStyle=b.plate||b.wall;c.fillRect(0,0,cw,ch)
-      if(b.band&&b.plate){c.fillStyle=b.band;c.fillRect(0,ch-14,cw,14)}
-      c.fillStyle=b.ink;c.textAlign='center';c.textBaseline='middle'
-      const face=b.font==='script'?'italic bold 86px Georgia, "Times New Roman", serif':
-        b.font==='serif'?'bold 74px Georgia, "Times New Roman", serif':'bold 80px "Arial Black", Arial, sans-serif'
-      c.font=face;c.fillText(b.text,cw/2,ch*.52,cw*.92)
-    })
+    const uv=this.tile('brand|'+b.key,512,128,c=>drawSign(c,b))
     f.panel(x,y,z,w,h,surface(0xffffff,K.sign,strength),uv)
   }
   digits(f,x,y,z,h,number,bg,fg,strength=.3){

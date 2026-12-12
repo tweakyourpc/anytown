@@ -1,3 +1,4 @@
+import {home} from './homes.js'
 import {K,lit,metal,pane,surface,tint} from './mesh.js'
 import {distance,direction,random} from './math.js'
 import {closestRoad} from './world.js'
@@ -344,7 +345,7 @@ function mapped(f,world,b,book,r,lod){
   f.prism(b.points,0,h,wall,surface('#625d56',K.roof))
   const pts=b.points
   const cw=pts.reduce((sum,a,i)=>{const next=pts[(i+1)%pts.length];return sum+a.x*next.z-next.x*a.z},0)>0
-  const front=closestRoad(world,b,95)
+  const front=b.front||closestRoad(world,b,95)
   let door=null,best=-Infinity
   const sides=[]
   for(let i=0;i<pts.length;i++){
@@ -356,33 +357,35 @@ function mapped(f,world,b,book,r,lod){
       const top=[b.x,h+b.rise,b.z]
       f.face([[a.x,h,a.z],[p.x,h,p.z],top],surface('#56433a',K.shingle))
     }
-    if(w<2 || lod>1)continue
+    if(w<2 || lod>1&&!brand)continue
     const side={q,w,x,z}
     sides.push(side)
     const towards=front?direction(side,front):0
     const score=Math.cos(towards-yaw)*7+Math.min(14,w)-(front?distance(side,front)*.58:0)
     if(score>best && w>3.3){door=side;best=score}
   }
-  if(lod>1)return
+  if(lod>1&&!brand)return
   for(const s of sides){
     const {q,w}=s
     const shop=s===door && (b.kind===3|| (b.kind===0&&b.height>=7)) && w>5.2 && h>=3.78
-    if(brand&&s===door){
-      // Chains: a big lettered sign across the top of the front, in the chain's colors.
-      let sw=Math.min(w*.72,16),sh=sw/4
-      if(sh>2.6){sh=2.6;sw=sh*4}
-      const y=Math.max(h-sh/2-.3,2.9+sh/2)
-      if(brand.band)q.box(0,h-.28,.05,w-.1,.5,.14,brand.band)
-      if(brand.plate)q.box(0,y,.1,sw+.3,sh+.3,.12,tint(brand.plate,.8))
-      book.brand(q,0,y,.18,sw,sh,brand)
-      q.panel(0,1.25,.07,Math.min(6,w*.3),2.4,surface(0xffffff,K.window,1.1),book.shop('market'))
-    }else if(shop)storefront(q,book,Math.min(18,w-.1),'mapped',b.name,r,!lod)
+    if(brand){
+      q.box(0,h-.15,.095,w,.27,.22,tint(brand.wall,.77))
+      if(brand.band)q.box(0,h-.43,.069,w,.32,.16,brand.band)
+      if(s===door)marketFront(q,book,w,h,brand,lod)
+      else if(lod<2&&w>6&&w<30){
+        const span=Math.min(12,w*.76)
+        q.panel(0,1.68,.028,span,1.86,surface(0xffffff,K.window,.8),book.shop('market'))
+        for(let j=1;j<span/1.65;j++)q.box(j*1.65-span/2,1.68,.067,.08,1.86,.08,iron)
+      }
+      continue
+    }
+    if(shop)storefront(q,book,Math.min(18,w-.1),'mapped',b.name,r,!lod)
     else if(s===door){
       q.box(0,1.15,.051,1.3,2.35,.129,'#4b3e2f')
       q.panel(0,1.36,.122,1,1.53,surface(0xffffff,K.window,.67),book.window(7))
+      if(house&&b.address)book.digits(q,0,2.53,.14,.186,b.address,'#f1ead7','#1d2a31')
       if(b.name)book.write(q,0,2.661,.14,Math.min(8,w-.21),.56,b.name,'#204040','#edd5ac','bold','',.76,true)
     }
-    if(brand&&(s===door||w>30)){q.box(0,h-.117,.048,w,.162,.217,stone,true);continue}
     const floors=Math.max(1,Math.floor(h/3.04)), columns=Math.min(18,Math.floor(w/2.64))
     const baseH=shop?4.15:h/floors
     for(let j=0;j<Math.min(24,floors);j++){
@@ -400,6 +403,7 @@ function mapped(f,world,b,book,r,lod){
 
 export function drawBuilding(batch,b,book,world,lod){
   const r=random(b.seed)
+  if(b.style){home(batch.at(),b,book,lod);return}
   if(world.osm){ mapped(batch.at(),world,b,book,r,lod);return }
   const f=batch.at(b.x,0,b.z,b.yaw)
   if(lod===2){
@@ -410,4 +414,47 @@ export function drawBuilding(batch,b,book,world,lod){
   f.shade(0,0,b.w*1.44,b.d*1.36,.79)
   if(b.rise)ruralBuilding(f,b,book,r,lod)
   else mainStreet(f,b,book,r,lod)
+}
+
+function marketFront(q,book,w,h,b,lod){
+  const anchor=/^(publix|walmart|target|winndixie|homedepot|lowes)$/.test(b.key)
+  const arcade=/^(publix|walgreens|cvs)$/.test(b.key)
+  const sign=Math.min(w*.88,anchor?14:10.4),height=sign/4
+  const width=Math.min(w,sign+2.3)
+  const roof=Math.max(4.1+height,Math.min(h,8)+(anchor?2:.56))
+  const band=b.band||b.plate||b.ink
+  const deep=arcade?2.75:1.36
+  q.box(0,roof-1.8,deep/2,width,3.6,deep,b.wall)
+  q.box(0,roof+.04,deep/2,width+.43,.32,deep+.32,tint(b.wall,.87))
+  q.box(0,roof-3.52,deep/2,width+.27,.2,deep+.23,band)
+  if(arcade){
+    const m=b.key==='publix'?surface('#7b7768',K.shingle):surface('#985139',K.shingle)
+    q.face([[-width*.55,roof+.2,deep+.4],[width*.55,roof+.2,deep+.4],[width*.32,roof+1.41,-1],[-width*.32,roof+1.41,-1]],m)
+    for(const side of [-1,1])q.face([[side*width*.55,roof+.2,deep+.4],[side*width*.32,roof+1.41,-1],[side*width*.55,roof+.2,-1]],m)
+  }
+  const y=roof-1.74
+  q.box(0,y,deep+.045,sign+.16,height+.16,.138,tint(b.wall,.7))
+  book.brand(q,0,y,deep+.135,sign,height,b)
+  if(lod>1)return
+  const glass=Math.min(w-.5,anchor?24:15)
+  q.box(0,1.54,.13,glass,3.08,.25,'#364241')
+  const bays=Math.max(2,Math.round(glass/3.2))
+  for(let k=0;k<bays;k++){
+    const x=glass*((k+.5)/bays-.5)
+    q.panel(x,1.6,.265,glass/bays-.12,2.61,surface(0xffffff,K.window,.95),book.shop('market'))
+  }
+  q.box(0,2.57,.31,glass,.105,.137,iron)
+  q.box(0,.12,.31,glass,.24,.42,iron)
+  q.box(0,1.38,.42,2.85,2.76,.37,'#35525a')
+  for(const side of [-1,1]){
+    q.panel(side*.67,1.36,.613,1.23,2.51,surface(0xffffff,K.window,.67),book.shop('shop'))
+    q.box(side*(width/2-.28),(roof-3.5)/2,deep-.28,.53,roof-3.5,.57,b.wall)
+    q.box(side*(width/2-.28),.47,deep-.28,.77,.94,.82,tint(b.wall,.74))
+    if(arcade&&width>10)q.box(side*width*.18,(roof-3.5)/2,deep-.28,.41,roof-3.5,.47,b.wall)
+  }
+  q.box(0,.069,deep/2,Math.min(w,glass+2),.13,deep+1.47,surface('#b5ae9c',K.stone))
+  if(!lod)for(const x of [-2.2,2.2]){
+    q.cyl(x,.54,deep+.61,.098,1.08,anchor?band:'#ebaf35',7)
+    q.pool(x,deep,6,'#ffe3ac',.89)
+  }
 }

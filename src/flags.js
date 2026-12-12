@@ -1,3 +1,4 @@
+import {groundY} from './elevation.js'
 import {BufferAttribute,BufferGeometry,Mesh,Sphere} from 'three'
 import {K} from './mesh.js'
 import {clamp,distance,hash} from './math.js'
@@ -87,7 +88,7 @@ export class Flags{
       const focus=game.focus,old=this.active
       const near=game.world.props.filter(p=>p.type==='flag'&&distance(p,focus)<320)
         .sort((p,q)=>distance(p,focus)-distance(q,focus)).slice(0,MAX)
-      this.active=near.map(p=>old.find(s=>s.prop===p)||{prop:p,x:p.x,z:p.z,top:8.77*(p.size||1),length:2.04*(p.size||1),
+      this.active=near.map(p=>old.find(s=>s.prop===p)||{prop:p,x:p.x,z:p.z,top:groundY(game.world,p)+8.77*(p.size||1),length:2.04*(p.size||1),
         height:1.08*(p.size||1),seed:(hash(p.x+','+p.z)%1000)/159,heading:Math.atan2(-Math.sin(angle),Math.cos(angle))})
     }
     this.meshes.forEach((mesh,n)=>{

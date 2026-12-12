@@ -1,3 +1,4 @@
+import {position} from './geography.js'
 import {bounds,direction,distance,forward,Grid,inside,polygonDistance,project,random,rect} from './math.js'
 
 const paints=['#e9e9e4','#e9e9e4','#c5c8cb','#c5c8cb','#1d1f22','#1d1f22','#6c7075','#24365c','#8e1f1f','#b9ad92','#3d4d3f','#5b2730']
@@ -131,18 +132,21 @@ export function exitSigns(world,blocked){
     const p=end
     const side=Math.sign((p.x-start.x)*Math.cos(travel)-(p.z-start.z)*Math.sin(travel))||-1
     const mark=shield(main.seg.ref,main.seg.network)
+    const location=world.projection&&position(world,start)
+    const exit=location&&mark?.kind==='interstate'&&mark.number==='75'&&name==='Bee Ridge Road'&&
+      Math.abs(location.lon+82.448)<.002&&Math.abs(location.lat-27.2988)<.006?'207':''
     const place=(back,sub,kind)=>{
       const q=forward(start,travel,-back)
       const road=motorwayAt(world,q,travel,30)
       if(!road)return false
       const at=forward(road.hit,road.travel,0,side*(road.seg.width/2+3.4))
       if(blocked(world,at,.6)||signs.some(s=>distance(s,at)<40))return false
-      signs.push({...at,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,shield:mark,arrow:kind==='now'})
+      signs.push({...at,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,exit,left:side>0,span:road.seg.width,shield:mark,arrow:kind==='now'})
       return true
     }
-    if(!place(400,'1/4 MILE','ahead'))place(300,'1/4 MILE','ahead')
+    place(402,'1/4 MILE','ahead')
     place(70,'','now')
-    if(gore&&!blocked(world,gore,.4))signs.push({...gore,type:'gore',yaw:travel+Math.PI,size:1})
+    if(gore&&!blocked(world,gore,.4))signs.push({...gore,type:'gore',exit,yaw:travel+Math.PI,size:1})
   }
   return signs
 }
@@ -157,7 +161,7 @@ export function speedSigns(world,blocked){
   for(const s of world.segments)if(s.name)length.set(s.name,(length.get(s.name)||0)+s.len)
   for(const s of world.segments){
     if(signs.length>=240)break
-    const kind=kindOf(s),mph=limits[kind]
+    const kind=kindOf(s),mph=s.mph||limits[kind]
     if(!mph||s.len<30||s.gravel||kind==='service'||kind==='ramp')continue
     if(local.test(kind)&&(length.get(s.name)||0)<900)continue
     const kmh=us?0:Math.round(mph*1.609/10)*10
@@ -182,20 +186,28 @@ export function speedSigns(world,blocked){
 
 const boxes=[['#1b1d1f','#5a3b25'],['#1b1d1f','#5a3b25'],['#eeeee8','#eeeee8'],['#2e4a35','#2e4a35'],['#b8bcbf','#5a3b25']]
 export function mailboxes(world,blocked,closestRoad){
-  const rng=random(world.id+'-mail'),out=[],near=new Grid(20)
-  for(const p of world.props)near.add(p)
+  const out=[],near=new Grid(20)
+  for(const p of [...world.props,...world.rides])near.add(p)
   const numbers=addresser(world)
   for(const b of world.buildings){
-    if(out.length>=6000)break
-    if(b.kind!==1||(b.x1-b.x0)*(b.z1-b.z0)>420)continue
-    const c={x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2},foot=closestRoad(world,c,42)
-    if(!foot||foot.d<6||/^(motorway|ramp|trunk|service)$/.test(foot.road.kind||''))continue
-    const toHouse=direction(foot,c),road=foot.road
-    const p=forward(foot,toHouse,road.width/2+.55,rng.range(-2.6,2.6))
-    if(blocked(world,p,.25)||[...near.near(p,1.6)].some(q=>distance(p,q)<1.6))continue
+    if(b.kind!==1||(!b.address&&(b.x1-b.x0)*(b.z1-b.z0)>420))continue
+    const number=numbers.find(b,b)
+    if(number)b.address=number
+    if(!number&&world.projection)continue
+    const foot=b.front||closestRoad(world,b,42)
+    if(!foot||foot.d<6||foot.d>55||/^(motorway|ramp|trunk|service)$/.test(foot.road.kind||''))continue
+    const rng=random(b.seed+'-mail'),road=foot.road,drive=b.plan?.drive
+    const toHouse=direction(foot,b)
+    const base=drive?project(drive.curb,road.a,road.b):foot
+    const first=rng()<.5?1:-1
+    const start=drive?drive.width/2+.63:rng.range(.7,2.5)
+    const p=[start,-start,start+1.6,-start-1.6,start+3,-start-3,6.6,-6.6]
+      .map(n=>forward(base,toHouse,road.width/2+.74,first*n))
+      .find(q=>!onStreet(world,q,.48)&&!blocked(world,q,.34)&&
+        ![...near.near(q,3)].some(v=>distance(q,v)<(v.type==='parked'||v.color?3:1.55)))
+    if(!p)continue
     const [body,post]=rng.pick(boxes)
-    const number=numbers.find(b,c)
-    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,flag:rng()<.18,number}
+    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,flag:rng()<.18,number,street:b.street}
     near.add(box);out.push(box)
   }
   return out
@@ -206,14 +218,16 @@ export function addresser(world){
   for(const a of world.addresses||[])known.add(a)
   return {
     find(b,c){
+      if(b.site!=null)return b.address
       if(b.address){
         for(const a of known.near(c,40))if(a.number===b.address)used.add(a)
         return b.address
       }
       let best,score=Infinity
       for(const a of known.near(c,30)){
-        const d=b.points&&inside(a,b.points)?0:distance(a,c)
-        if(d<score&&d<12&&!used.has(a)){best=a;score=d}
+        if(!/^[1-9]\d{0,4}$/.test(a.number)||!b.points||!inside(a,b.points))continue
+        const d=distance(a,c)
+        if(d<score&&!used.has(a)){best=a;score=d}
       }
       if(!best)return ''
       used.add(best);return best.number

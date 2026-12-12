@@ -10,7 +10,7 @@ const maps = {
   tipton:await pack('maps/tipton.osmcity'),
   manhattan:await pack('maps/manhattan.osmcity')
 }
-const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify:true,write:false,define:{__MAPS__:"{}"}})
+const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify:true,write:false,define:{__MAPS__:JSON.stringify({sarasota:await pack('maps/sarasota.json')})}})
 const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
 const result=await build({
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
@@ -18,7 +18,7 @@ const result=await build({
 })
 const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),
-  await read('maps/OSM-ATTRIBUTION.md'),await read('maps/tipton.json')].join('\n')
+  await read('maps/SARASOTA.md'),await read('maps/OSM-ATTRIBUTION.md'),await read('maps/tipton.json')].join('\n')
 const awaitedCSS=await read('style.css')
 const html=(await read('index.html'))
   .replace('/*STYLE*/',()=>awaitedCSS)

@@ -1,3 +1,7 @@
+import {deck} from './elevation.js'
+import {grades,relief} from './elevation.js'
+import {frontage,layout} from './frontage.js'
+import {corridor,surveyed} from './sarasota.js'
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {brandOf} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
@@ -27,12 +31,14 @@ function network(world){
       total+=len
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
       const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,
-        sidewalk:world.osm?road.width>=5.8:road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
+        bridge:road.bridge||road.layer>0&&road.kind==='motorway',
+        sidewalk:world.osm?road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
+      corridor(world,seg)
       segments.push(seg)
-      streets.add(seg,seg,road.width/2)
+      streets.add(seg,seg,seg.width/2)
       for(const [from,to,side] of [[a,b,1],[b,a,-1]]){
         const edge={from,to,seg,len,yaw:direction(from,to)}
-        from.radius=Math.max(from.radius,road.width/2)
+        from.radius=Math.max(from.radius,seg.width/2)
         from.links.push(edge)
         if(!road.oneway || road.oneway===side)from.exits.push(edge)
       }
@@ -193,33 +199,45 @@ function onRoad(world,p,margin,except){
 function osmDetails(world){
   const rng=random(world.id)
   const candidates=world.segments.filter(r=>r.len>8 && r.width>=5).sort((a,b)=>{
-    const score=r=>Math.hypot(r.x-(world.center?.x||0),r.z-(world.center?.z||0)) + (r.name?0:65) - Math.min(r.width,12)*2
+    const score=r=>world.freeway?project(world.center,r.a,r.b).d:Math.hypot(r.x-(world.center?.x||0),r.z-(world.center?.z||0)) + (r.name?0:65) - Math.min(r.width,12)*2
     return score(a)-score(b)
   })
   const reserved=new Grid(20)
   for(const seg of candidates.length?candidates:world.segments){
+    if(world.freeway&&seg.kind!=='motorway'&&candidates[0]?.kind==='motorway')continue
     const yaw=seg.oneway===-1?seg.yaw+Math.PI:seg.yaw
-    const car=forward(seg,yaw,0,-Math.max(0,seg.width/2-1.25))
+    const anchor=world.freeway?project(world.center,seg.a,seg.b):seg
+    const car=forward(anchor,yaw,0,seg.kind==='motorway'?-3.05:-Math.max(0,seg.width/2-1.25))
     const foot=forward(car,yaw,0,-1.55)
     if(blocked(world,car,1.3)||blocked(world,foot,.4))continue
-    world.spawn={...foot,yaw}
-    world.startCar={...car,yaw}
+    world.spawn={...foot,yaw,deck:deck(seg,anchor.t??.5)}
+    world.startCar={...car,yaw,deck:world.spawn.deck}
     break
   }
   if(!world.spawn)throw Error('No safe place to start. Choose another district.')
   for(const b of world.buildings){
     if(!b.name)continue
-    const road=closestRoad(world,b,150)
+    const brand=brandOf(b.name)
+    const road=brand?(b.front=frontage(world,b,true)):closestRoad(world,b,150)
     if(!road)continue
     const edge=polygonDistance(road,b.points)
     const p=clearSpot(world,forward(edge,direction(edge,road),1))
     if(p)world.places.push({name:b.name,role:'mapped',...p,building:b,wikipedia:b.wikipedia,wikidata:b.wikidata})
-    const brand=brandOf(b.name)
-    if(brand?.pylon&&road.d<120){
+    if(brand&&world.survey&&edge.d>19){
+      const yaw=direction(edge,road)
+      for(const side of [-1,1])for(let offset=10;offset<Math.min(edge.d-9,56);offset+=18){
+        const c=forward(edge,yaw,offset,side*11)
+        const points=rect(c.x,c.z,15,16,yaw)
+        if([c,...points].some(q=>blocked(world,q,1)||onRoad(world,q,.5)))continue
+        if(world.lots.some(l=>inside(c,l.points)))continue
+        world.lots.push({points,aisle:true,estimated:true})
+      }
+    }
+    if(brand?.pylon&&road.d<215){
       const out=direction(road,edge)
-      for(const k of [0,4,-4,8,-8,12,-12]){
-        const spot=forward(road,out,road.road.width/2+2.6,k)
-        if(blocked(world,spot,.8)||onRoad(world,spot,1.2,road.road)||world.props.some(q=>q.type==='pylon'&&distance(q,spot)<12))continue
+      for(const k of [12,-12,17,-17,8,-8,5,-5]){
+        const spot=forward(road,out,road.road.width/2+3.25,k)
+        if(blocked(world,spot,.8)||onRoad(world,spot,2.1)||world.props.some(q=>q.type==='pylon'&&distance(q,spot)<12))continue
         world.props.push({...spot,type:'pylon',brand:brand.key,yaw:road.road.yaw,size:1});break
       }
     }
@@ -229,16 +247,25 @@ function osmDetails(world){
     // Curbside parking only where it's legal in practice: local streets, never arterials or highways.
     if(world.rides.length<100 && r.len>19 && near>10 && (!world.osm||/^(minor|residential|living_street|unclassified)$/.test(r.kind||'')&&r.width<=10) && rng()<.36){
       const yaw=r.oneway<0?r.yaw+Math.PI:r.yaw
-      const p=forward(r,yaw,0,-r.width/2-.7)
+      const p=forward(r,yaw,0,-r.width/2-1.67)
       const arterial=world.osm&&[...world.streets.near(p,22)].some(s=>!/^(minor|residential|living_street|unclassified|service)$/.test(s.kind||'')&&project(p,s.a,s.b).d<s.width/2+18)
-      if(!arterial&&!blocked(world,p,1.35)&&!onRoad(world,p,1.2,r))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
+      if(!arterial&&!blocked(world,p,1.35)&&!onRoad(world,p,1.35))world.rides.push({...p,yaw,type:rng.pick(['pickup','compact','sedan','wagon']),color:rng.pick(['#943027','#235656','#a3a79e','#363b49'])})
     }
-    if(r.len<16 || world.props.length>=2600) continue
+    if(world.gulf&&r.kind==='motorway'){
+      const trees=random('verge'+r.a.id)
+      for(let t=5;t<r.len;t+=trees.range(6,11)){
+        const p=forward(r.a,r.yaw,t,(r.oneway<0?1:-1)*trees.range(20,34))
+        if(blocked(world,p,3)||onRoad(world,p,6))continue
+        world.props.push({...p,type:'tree',gulf:true,size:trees.range(5,10)})
+      }
+    }
+    if(r.graded||r.kind==='motorway'||r.kind==='ramp'||r.len<16 || world.props.length>=2600) continue
     for(let n=9;n<r.len-7;n+=17){
       const p=forward(r.a,r.yaw,n,(r.width/2+.84)*(rng()<.5?1:-1))
       if(blocked(world,p,.6) || onRoad(world,p,.6,r) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
+      if(surveyed(world,p)&&rng()<.7)continue
       const feature=rng()<.5?'lamp':'tree'
-      const obj={...p,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
+      const obj={...p,gulf:world.gulf,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
       reserved.add(obj);world.props.push(obj)
     }
   }
@@ -252,6 +279,9 @@ function infill(world){
   }
   const clear=pts=>{
     const box=bounds(pts)
+    if(surveyed(world,box))return false
+    for(const s of world.streets.near(box,31))
+      if((s.kind==='motorway'||s.kind==='ramp')&&project(box,s.a,s.b).d<s.width/2+23)return false
     if(box.x0<L.x0+2||box.x1>L.x1-2||box.z0<L.z0+2||box.z1>L.z1-2)return false
     for(const o of taken.near(box,12))
       if(box.x0<o.x1+2.4&&box.x1>o.x0-2.4&&box.z0<o.z1+2.4&&box.z1>o.z0-2.4)return false
@@ -278,11 +308,12 @@ function infill(world){
   }
   for(const s of world.segments){
     if(added>=9000)break
-    if(s.width<5||s.width>8.5||s.len<26)continue
+    if(s.graded||s.kind==='ramp'||s.width<5||s.width>8.5||s.len<26)continue
     for(const side of [-1,1]){
       let t=rng.range(5,13)
       while(t<s.len-7&&added<9000){
-        const w=rng.range(10,15),d=rng.range(9,13.5),set=rng.range(5.5,9)
+        const w=world.gulf?rng.range(13,20):rng.range(10,15),d=world.gulf?rng.range(11,17):rng.range(9,13.5)
+        const set=world.gulf?rng.range(10.7,18):rng.range(5.5,9)
         const c=forward(s.a,s.yaw,t+w/2,side*(s.width/2+set+d/2))
         const pts=rect(c.x,c.z,d,w,s.yaw)
         if(clear(pts)){
@@ -301,11 +332,23 @@ function infill(world){
 export function prepare(data){
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
+  if(world.osm){
+    world.gulf=world.lat>=25.1&&world.lat<28.8&&world.lon> -82.85&&world.lon< -81.7
+    world.relief=relief(world)
+    grades(world)
+  }
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   if(world.osm&&!world.estimatedHomes)infill(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
-    Object.assign(b,box,{seed:hash(world.seed+':'+box.x+','+box.z)})
+    Object.assign(b,box,{seed:b.site??hash(world.seed+':'+box.x+','+box.z)})
+    if(world.gulf&&b.kind===1&&!b.style&&Math.min(box.x1-box.x0,box.z1-box.z0)>6){
+      const r=random(b.seed)
+      b.style=r.pick(['g--11','h--11','h--21','g--01','g-w01','g--21'])
+      b.floors=b.height>=6.65?2:1
+      b.height=b.floors*2.84+b.rise
+    }
+    if(b.kind===1&&b.style)layout(world,b)
     world.solids.add(b,box)
     world.terrain.add(b,box)
   }
@@ -315,7 +358,7 @@ export function prepare(data){
     for(const p of ranked){
       let best=null,score=20
       for(const b of world.solids.near(p,20)){
-        if(!b.points||b.kind===1||b.estimated||b.parked||b.name)continue
+        if(!b.points||b.kind===1||b.kind===2||b.estimated||b.parked||b.name)continue
         const hit=polygonDistance(p,b.points),d=hit.inside?0:hit.d
         if(d<score){score=d;best=b}
       }
@@ -336,7 +379,7 @@ export function prepare(data){
   if(world.pois)world.places.push(...world.pois)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]
-    if(radius)world.solids.add({...item,radius},item,radius)
+    if(radius&&radius>.32)world.solids.add({...item,radius},item,radius)
   }
   for(const [i,f] of world.fields.entries()){
     f.id=i

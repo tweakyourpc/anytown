@@ -5,7 +5,7 @@ import {TAU, clamp} from './math.js'
 export const K = Object.freeze({plain:0,brick:1,road:2,stone:3,grass:4,roof:5,wood:6,metal:7,
   paint:8,glass:9,window:10,sign:11,light:12,leaf:13,grain:14,water:15,cloth:16,
   red:17,green:18,headlight:19,tail:20,neon:21,beacon:22,dirt:23,line:24,inside:25,
-  bark:26,display:27,shingle:28,crop:29,brake:30})
+  bark:26,display:27,shingle:28,crop:29,brake:30,bulb:33})
 export const surface = (color,k=0,p=0)=>({color,k,p})
 export const lit = (color,p=1)=>surface(color,K.light,p)
 export const metal = color=>surface(color,K.metal)
@@ -85,9 +85,19 @@ class Frame {
     this.face([[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],m,uv)
   }
   flat(x,y,z,w,d,m,uv=quadUV){
+    if(this.b.conform&&d>6){
+      const n=Math.ceil(d/6)
+      for(let i=0;i<n;i++)this.flat(x,y,z+d*((i+.5)/n-.5),w,d/n,m,uv)
+      return
+    }
     this.face([[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]],m,uv)
   }
   box(x,y,z,w,h,d,m,topOnly=false){
+    if(this.b.conform&&d>6){
+      const n=Math.ceil(d/6)
+      for(let i=0;i<n;i++)this.box(x,y,z+d*((i+.5)/n-.5),w,h,d/n,m,topOnly)
+      return
+    }
     if(w<=0 || d<=0 || h<=0)return
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,n=z-d/2,f=z+d/2
     this.face([[l,b,f],[r,b,f],[r,t,f],[l,t,f]],m)
