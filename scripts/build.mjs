@@ -28,6 +28,6 @@ await mkdir('dist',{recursive:true})
 const file='dist/out-on-parole.html'
 const gzip=gzipSync(html,{level:9})
 console.log(file, Buffer.byteLength(html),'bytes /',gzip.length,'gzip')
-if(Buffer.byteLength(html)>1400000 || gzip.length>550*1024) throw Error('Over the offline size budget')
+if(Buffer.byteLength(html)>5*1474560) throw Error('Over the five-floppy size budget (7.2 MB)')
 await writeFile(file,html)
 await writeFile(file+'.gz',gzip)
