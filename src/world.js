@@ -1,4 +1,4 @@
-import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random} from './math.js'
+import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
 export function closestRoad(world,p,radius=80) {
   let best
@@ -180,9 +180,48 @@ function osmDetails(world){
   }
 }
 
+function infill(world){
+  const rng=random(world.id+'-infill'),L=world.limit
+  const taken=new Grid(30)
+  for(const shape of [...world.buildings.map(b=>b.points),...(world.lots||[]).map(l=>l.points)]){
+    const box=bounds(shape);taken.add(box,box)
+  }
+  const clear=pts=>{
+    const box=bounds(pts)
+    if(box.x0<L.x0+2||box.x1>L.x1-2||box.z0<L.z0+2||box.z1>L.z1-2)return false
+    for(const o of taken.near(box,12))
+      if(box.x0<o.x1+2.4&&box.x1>o.x0-2.4&&box.z0<o.z1+2.4&&box.z1>o.z0-2.4)return false
+    for(const p of [...pts,box])for(const s of world.streets.near(p,16))
+      if(project(p,s.a,s.b).d<s.width/2+2.4)return false
+    return true
+  }
+  let added=0
+  for(const s of world.segments){
+    if(added>=9000)break
+    if(s.width<5||s.width>8.5||s.len<26)continue
+    for(const side of [-1,1]){
+      let t=rng.range(5,13)
+      while(t<s.len-7&&added<9000){
+        const w=rng.range(10,15),d=rng.range(9,13.5),set=rng.range(5.5,9)
+        const c=forward(s.a,s.yaw,t+w/2,side*(s.width/2+set+d/2))
+        const pts=rect(c.x,c.z,d,w,s.yaw)
+        if(clear(pts)){
+          const box=bounds(pts),rise=rng.range(1.3,2.3),walls=rng()<.17?rng.range(5.6,6.4):rng.range(3,3.8)
+          taken.add(box,box)
+          world.buildings.push({points:pts,height:walls+rise,kind:1,rise,name:'',estimated:true})
+          added++
+        }
+        t+=w+rng.range(4,9)
+      }
+    }
+  }
+  world.estimatedHomes=added
+}
+
 export function prepare(data){
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
+  if(world.osm&&!world.estimatedHomes)infill(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
     Object.assign(b,box,{seed:hash(world.seed+':'+box.x+','+box.z)})

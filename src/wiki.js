@@ -1,3 +1,4 @@
+import {politeFetch} from './polite.js'
 // Adapted from Christopher Davis's Vertex City src/wiki.js (MIT).
 // Never resolve a landmark by free text. GeoSearch returns nearby article
 // coordinates, while OSM tags identify a particular mapped feature.
@@ -10,7 +11,7 @@ export function wikiKey(tags){
   return null
 }
 async function read(url,signal){
-  const res=await fetch(url,{credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})
+  const res=await politeFetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})
   if(!res.ok)throw Error('Wikipedia is unavailable.')
   return res.json()
 }

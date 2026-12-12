@@ -35,7 +35,7 @@ test('Native OSM 2 and 4 and damaged data',()=>{
   for(const [file,n] of [['maps/tipton.osmcity',1339],['maps/manhattan.osmcity',2827]]){
     const a=readFileSync(file).buffer
     const w=prepare(readPack(a,{id:file}))
-    assert.equal(w.buildings.length,n)
+    assert.equal(w.buildings.filter(b=>!b.estimated).length,n)
     assert.ok(w.spawn)
     assert.throws(()=>readPack(a.slice(0,150)))
   }
@@ -279,4 +279,44 @@ test('Crowds stay modest, builds vary, and some characters are shady or grumpy',
   const offer=conversation(g,shady,'').choices.find(c=>/No questions/.test(c.label))
   if(offer){offer.run();assert.ok(g.job.hot)}
   assert.ok(town.some(p=>p.kind==='grump'))
+})
+
+import {project,bounds} from '../src/math.js'
+test('Unmapped residential streets get estimated homes clear of roads and mapped buildings',()=>{
+  const w=prepare(readPack(readFileSync('maps/tipton.osmcity').buffer,{id:'tipton'}))
+  const homes=w.buildings.filter(b=>b.estimated),mapped=w.buildings.filter(b=>!b.estimated)
+  assert.ok(homes.length>100,'homes '+homes.length)
+  for(const h of homes){
+    for(const p of h.points)for(const s of w.streets.near(p,16))assert.ok(project(p,s.a,s.b).d>=s.width/2+2.3)
+    const a=bounds(h.points)
+    for(const m of w.solids.near(a,10)){
+      if(m===h||m.estimated||m.radius)continue
+      assert.ok(!(a.x0<m.x1&&a.x1>m.x0&&a.z0<m.z1&&a.z1>m.z0),'overlaps a mapped building')
+    }
+  }
+  assert.ok(mapped.length===1339)
+  assert.deepEqual(prepare(readPack(readFileSync('maps/tipton.osmcity').buffer,{id:'tipton'})).buildings.length,w.buildings.length)
+})
+
+import {politeFetch,pausedFor,resetPolite} from '../src/polite.js'
+test('Online services get a few requests at a time and a pause after refusing',async()=>{
+  resetPolite()
+  const real=globalThis.fetch
+  let active=0,peak=0,calls=0
+  globalThis.fetch=async url=>{
+    calls++;active++;peak=Math.max(peak,active)
+    await new Promise(r=>setTimeout(r,5));active--
+    if(url.includes('busy'))return new Response('',{status:429,headers:{'retry-after':'120'}})
+    return new Response('{}',{status:200})
+  }
+  try{
+    await Promise.all(Array.from({length:12},(_,i)=>politeFetch('https://tiles.example/t'+i)))
+    assert.ok(peak<=4,'peak '+peak)
+    await politeFetch('https://api.example/busy')
+    assert.ok(pausedFor('https://api.example/x')>=110000)
+    const before=calls
+    await assert.rejects(politeFetch('https://api.example/again'))
+    assert.equal(calls,before,'no request sent while paused')
+    await politeFetch('https://tiles.example/ok')
+  }finally{globalThis.fetch=real;resetPolite()}
 })

@@ -215,12 +215,3 @@ export function fromOverpass(data,meta){
   return complete(world)
 }
 
-export function overpassURL({lat,lon}) {
-  check(validLocation({lat,lon}),'Choose a valid town or pair of coordinates.')
-  const dx=600/(111320*Math.cos(lat*Math.PI/180)), dz=600/111132
-  const box=[lat-dz,lon-dx,lat+dz,lon+dx].map(v=>v.toFixed(6)).join(',')
-  const query='[out:json][timeout:35];('+['way[building]','way[highway]','way[amenity=parking]',
-    'node[highway=traffic_signals]','node[shop]','node[amenity]','node[office]']
-    .map(part=>part+'('+box+');').join('')+');out geom;'
-  return 'https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:query})
-}

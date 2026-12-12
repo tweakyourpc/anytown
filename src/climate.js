@@ -1,3 +1,4 @@
+import {politeFetch} from './polite.js'
 import {clamp,DEG} from './math.js'
 import {km,position} from './geography.js'
 
@@ -60,7 +61,7 @@ export async function getClimate(point,signal){
   const current='weather_code,cloud_cover,precipitation,snowfall,snow_depth,temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility'
   const url='https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({
     latitude:point.lat.toFixed(3),longitude:point.lon.toFixed(3),current,wind_speed_unit:'ms'})
-  const response=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),credentials:'omit'})
+  const response=await politeFetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
   if(!response.ok)throw Error('Weather service unavailable')
   return forecast((await response.json()).current)
 }
@@ -78,11 +79,12 @@ export class LiveWeather{
       const data=await getClimate(point,controller.signal)
       if(controller.signal.aborted)return
       g.changeWeather(data.kind,{...data,point,at:Date.now()})
-      this.failed=false
+      this.failed=false;this.strikes=0
     }catch{
       if(controller.signal.aborted)return
-      this.retry=Date.now()+60000
-      if(!this.failed)g.message('Live weather is unavailable. Keeping current conditions and retrying every minute.',6)
+      this.strikes=(this.strikes||0)+1
+      this.retry=Date.now()+Math.min(1800000,60000*2**(this.strikes-1))
+      if(!this.failed)g.message('Live weather is unavailable. Keeping current conditions and trying again later.',6)
       this.failed=true
     }finally{if(this.controller===controller)this.pending=false}
   }

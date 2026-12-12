@@ -1,3 +1,4 @@
+import {politeFetch} from './polite.js'
 import {DEG,clamp} from './math.js'
 import {coordinates} from './maps.js'
 
@@ -10,7 +11,7 @@ export function position(world,point){
   return {lat:world.lat-point.z/111132,lon:world.lon+point.x/(111320*Math.cos(world.lat*DEG))}
 }
 async function request(url,signal){
-  const res=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]),credentials:'omit'})
+  const res=await politeFetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})
   if(!res.ok)throw Error('Service returned '+res.status)
   return res.json()
 }

@@ -166,6 +166,7 @@ export class Renderer {
     depthTexture.compareFunction=LessEqualCompare
     depthTexture.minFilter=depthTexture.magFilter=LinearFilter
     this.shadow=new WebGLRenderTarget(size,size,{depthTexture})
+    this.r.setRenderTarget(this.shadow);this.r.clear();this.r.setRenderTarget(null)
     this.uniforms.shadowTex.value=depthTexture
     this.uniforms.shadowStep.value=this.settings.shadow?1/size:0
     this.dirty=true

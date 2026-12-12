@@ -1,10 +1,11 @@
+import {politeFetch} from './polite.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import Pbf from 'pbf'
 import {DEG,bounds,clamp} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
 
-const memory=new Map(), ttl=7*86400000
+const memory=new Map(), ttl=14*86400000
 let db
 async function cache(key,value){
   try{
@@ -19,7 +20,7 @@ async function cache(key,value){
       store.put({value,time:Date.now()},key)
       const count=store.count()
       count.onsuccess=()=>{
-        let extra=count.result-72
+        let extra=count.result-320
         if(extra<=0)return
         const cursor=store.index('time').openCursor()
         cursor.onsuccess=()=>{
@@ -40,13 +41,13 @@ async function resource(key,url,json=false){
   let value=hit?.value
   if(!hit||Date.now()-hit.time>ttl){
     try{
-      const res=await fetch(url,{signal:AbortSignal.timeout(15500),credentials:'omit'})
+      const res=await politeFetch(url,{signal:AbortSignal.timeout(15500)})
       if(!res.ok && res.status!==204)throw Error('Tile service returned '+res.status)
       value=json?await res.json():await res.arrayBuffer()
       await cache(key,value)
     }catch(e){if(!hit)throw e}
   }
-  if(memory.size>=36)memory.delete(memory.keys().next().value)
+  if(memory.size>=64)memory.delete(memory.keys().next().value)
   memory.set(key,value)
   return value
 }

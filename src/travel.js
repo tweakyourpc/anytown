@@ -15,14 +15,16 @@ export class Districts{
     this.pending=true
     const done=error=>{
       this.pending=false
-      this.next=performance.now()+15000
+      this.failures=(this.failures||0)+1
+      this.wait=Math.min(600000,15000*2**(this.failures-1))
+      this.next=performance.now()+this.wait
       fail(error)
     }
     this.worker.onerror=()=>done('Unable to start the map reader.')
     this.worker.onmessage=({data})=>{
       if(data.error)return done(data.error==='Failed to fetch'?'Map download failed. Check your connection or try an offline town.':data.error)
       if(data.progress)return report(data.progress)
-      this.pending=false
+      this.pending=false;this.failures=0
       try{ready(data.world)}catch(e){done(e.message)}
     }
     this.worker.postMessage({meta:this.meta,half:this.half,center})
@@ -77,6 +79,6 @@ export class Districts{
         if(problem){game.endTrip(false);game.message(problem)}
       }else if(game.target&&!game.autopilot)game.setTarget(game.target)
       refresh()
-    },problem=>{report('');game.message(problem+' Retrying in 15 seconds.',6)})
+    },problem=>{report('');game.message(problem+' Trying again in '+Math.round(this.wait/1000)+' seconds.',6)})
   }
 }

@@ -105,6 +105,7 @@ function load(data,stream=null){
   loading=null
   game=next
   if(profile.liveClock)game.setHour('live')
+  if(world.estimatedHomes>150)game.message('Homes estimated where OpenStreetMap has no building outlines',5)
   cam=new CameraRig()
   scenery()
   $('edge').hidden=true

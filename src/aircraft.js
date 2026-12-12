@@ -1,3 +1,4 @@
+import {politeFetch} from './polite.js'
 // Based on Vertex City's observed aircraft fields (Christopher Davis, MIT).
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,BoxGeometry} from 'three'
 import {km,mapPoint,position} from './geography.js'
@@ -59,8 +60,8 @@ export class Airspace{
     this.message='Checking the sky…'
     try{
       if(!server&&location.protocol==='file:')throw Error()
-      const response=await fetch(server+'/api/aircraft?lat='+here.lat.toFixed(1)+'&lon='+here.lon.toFixed(1),
-        {credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
+      const response=await politeFetch(new URL(server+'/api/aircraft?lat='+here.lat.toFixed(1)+'&lon='+here.lon.toFixed(1),location.href).href,
+        {signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
       if(!response.ok)throw Error()
       const data=await response.json()
       if(signal.aborted)return
