@@ -59,13 +59,14 @@ function decode(buffer,x,y,world){
   const {limit}=world
   const tile={x0:Math.max(limit.x0,(x-ox)*scale),x1:Math.min(limit.x1,(x+1-ox)*scale),
     z0:Math.max(limit.z0,(y-oy)*scale),z1:Math.min(limit.z1,(y+1-oy)*scale)}
-  const names=new Map()
-  function visit(id,fn){
+  const names=new Map(),refs=new Map()
+  function visit(id,fn,aisles=false){
     const layer=layers[id]
     if(!layer)return
     for(let i=0;i<layer.length;i++){
       const feature=layer.feature(i),t=feature.properties
-      if(id==='transportation'&&(!Object.hasOwn(widths,t.class)||t.brunnel==='tunnel'||t.service==='parking_aisle'))continue
+      if(aisles){if(t.service!=='parking_aisle'||t.brunnel==='tunnel')continue}
+      else if(id==='transportation'&&(!Object.hasOwn(widths,t.class)||t.brunnel==='tunnel'||t.service==='parking_aisle'))continue
       for(const part of feature.loadGeometry()){
         const points=part.map(p=>({x:(x+p.x/feature.extent-ox)*scale,z:(y+p.y/feature.extent-oy)*scale}))
         fn(points,t)
@@ -75,10 +76,18 @@ function decode(buffer,x,y,world){
   const key=p=>Math.round(p.x)+','+Math.round(p.z)
   visit('transportation_name',(pts,t)=>{
     if(t.name)for(const p of pts)names.set(key(p),t.name)
+    if(t.ref&&t.network)for(const p of pts)refs.set(key(p),{ref:t.ref,network:t.network})
   })
+  visit('transportation',pts=>{
+    const inner=pts.filter(p=>p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
+    if(inner.length>1&&world.aisles.length<4000)world.aisles.push({points:inner})
+  },true)
   visit('transportation',(pts,t)=>{
     let path
     const name=t.name||names.get(key(pts[pts.length>>1]))||names.get(key(pts[0]))||''
+    const big=t.class==='motorway'||t.class==='trunk'
+    const kind=big&&Number(t.ramp)===1?'ramp':t.class
+    const mark=big?refs.get(key(pts[pts.length>>1]))||refs.get(key(pts[0])):null
     for(let i=1;i<pts.length;i++){
       const edge=clip(pts[i-1],pts[i],tile)
       if(!edge)continue
@@ -89,7 +98,7 @@ function decode(buffer,x,y,world){
       }
       if(key(a)===key(b))continue
       if(!path||key(path.at(-1))!==key(a)){
-        path=[a];world.roads.push({points:path,layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:widths[t.class],gravel:gravel(t),oneway:Math.sign(Number(t.oneway)||0),name})
+        path=[a];world.roads.push({points:path,layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:widths[t.class],gravel:gravel(t),oneway:Math.sign(Number(t.oneway)||0),name,kind,ref:mark?.ref,network:mark?.network})
       }
       path.push(b)
     }
@@ -120,7 +129,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],pois:[],towns:[]}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')

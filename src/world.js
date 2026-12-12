@@ -1,3 +1,4 @@
+import {aisleLots,exitSigns,parkedCars,speedSigns} from './roadside.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
 export function closestRoad(world,p,radius=80) {
@@ -24,7 +25,7 @@ function network(world){
       const len=distance(a,b),yaw=direction(a,b)
       total+=len
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
-      const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,
+      const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,
         sidewalk:world.osm?road.width>=5.8:road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       segments.push(seg)
       streets.add(seg,seg,road.width/2)
@@ -221,6 +222,7 @@ function infill(world){
 export function prepare(data){
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
+  if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   if(world.osm&&!world.estimatedHomes)infill(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
@@ -228,7 +230,15 @@ export function prepare(data){
     world.solids.add(b,box)
     world.terrain.add(b,box)
   }
-  if(world.osm)osmDetails(world)
+  if(world.osm){
+    osmDetails(world)
+    const parked=parkedCars(world,blocked)
+    for(const car of parked){
+      const box=bounds(car.shape)
+      world.solids.add({points:car.shape,...box,parked:true,height:1.5},box)
+    }
+    world.props.push(...parked,...exitSigns(world,blocked),...speedSigns(world,blocked))
+  }
   if(world.pois)world.places.push(...world.pois)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32})[item.type]

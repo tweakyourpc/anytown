@@ -131,7 +131,8 @@ export function readPack(buffer,meta={},focus=null){
     const kind=byte(),oneway=read('getInt8',1),flags=u16(),width=f(),points=path(2)
     const label=v>=2?name(63):''
     check(width>=1 && width<=80 && Math.abs(oneway)<=1)
-    addRoad(world,points,{kind,oneway,flags,width,name:label})
+    const highway=packKinds[kind]||''
+    addRoad(world,points,{kind:/^(motorway|trunk)_link$/.test(highway)?'ramp':highway,oneway,flags,width,name:label})
   }
   for(let i=0;i<ns;i++){
     const p=point(), phase=u32()&255
@@ -157,6 +158,8 @@ export function readPack(buffer,meta={},focus=null){
   return complete(world)
 }
 
+const packKinds=['living_street','motorway','motorway_link','primary','primary_link','residential','secondary',
+  'secondary_link','service','tertiary','tertiary_link','trunk','trunk_link','unclassified']
 const widths={motorway:16,trunk:14,primary:12,secondary:10,tertiary:8,residential:6,
   living_street:5,unclassified:6,service:4,motorway_link:8,trunk_link:8,primary_link:7,secondary_link:6,tertiary_link:5}
 function kindOf(t){
@@ -192,7 +195,9 @@ export function fromOverpass(data,meta){
     const points=el.geometry.filter(p=>p && validLocation(p)).map(convert)
     if(points.length<2) continue
     if(Object.hasOwn(widths,t.highway) && !['parking_aisle','drive-through'].includes(t.service) && t.tunnel!=='yes'){
-      addRoad(world,points,{width:widths[t.highway],gravel:gravel(t),name:label(t),
+      addRoad(world,points,{width:widths[t.highway],gravel:gravel(t),name:label(t),ref:t.ref,
+        network:/^I[\s-]?\d/.test(t.ref||'')?'us-interstate':/^US[\s-]?\d/.test(t.ref||'')?'us-highway':'',
+        kind:/^(motorway|trunk)_link$/.test(t.highway)?'ramp':t.highway,
         oneway:['yes','1','true'].includes(t.oneway)||t.junction==='roundabout'?1:t.oneway==='-1'?-1:0})
     }
     if(distance(points[0],points.at(-1))<.01) points.pop()

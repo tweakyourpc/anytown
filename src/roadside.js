@@ -1,0 +1,171 @@
+import {bounds,direction,distance,forward,inside,polygonDistance,project,random,rect} from './math.js'
+
+const paints=['#e9e9e4','#e9e9e4','#c5c8cb','#c5c8cb','#1d1f22','#1d1f22','#6c7075','#24365c','#8e1f1f','#b9ad92','#3d4d3f','#5b2730']
+const bodies=['sedan','sedan','sedan','suv','suv','pickup','hatch']
+const across=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))
+
+export function aisleLots(world){
+  for(const aisle of world.aisles||[]){
+    for(let i=1;i<aisle.points.length;i++){
+      const a=aisle.points[i-1],b=aisle.points[i],len=distance(a,b)
+      if(len<7)continue
+      const c={x:(a.x+b.x)/2,z:(a.z+b.z)/2}
+      world.lots.push({points:rect(c.x,c.z,17.4,len+2,direction(a,b)),aisle:true})
+    }
+  }
+}
+
+function onStreet(world,p,margin){
+  for(const s of world.streets.near(p,14))if(project(p,s.a,s.b).d<s.width/2+margin)return true
+  return false
+}
+
+export function parkedCars(world,blocked){
+  const rng=random(world.id+'-parked')
+  const cars=[],max=1400
+  const park=(p,yaw)=>{
+    if(cars.length>=max || blocked(world,p,1.3) || onStreet(world,p,2.2))return
+    const shape=rect(p.x,p.z,1.9,4.6,yaw)
+    for(const q of cars)if(Math.abs(q.x-p.x)<2.4&&Math.abs(q.z-p.z)<2.4)return
+    cars.push({...p,yaw:yaw+(rng()-.5)*.06,type:'parked',body:rng.pick(bodies),color:rng.pick(paints),shape})
+  }
+  for(const lot of world.lots){
+    if(cars.length>=max)break
+    const fill=rng.range(.42,.86)
+    if(lot.aisle){
+      const [,p1,p2]=lot.points
+      const yaw=direction(p1,p2),len=distance(p1,p2),c={x:(lot.points[0].x+p2.x)/2,z:(lot.points[0].z+p2.z)/2}
+      for(let t=-len/2+2;t<len/2-1.4;t+=2.75)for(const side of [-1,1]){
+        if(rng()>fill)continue
+        park(forward(c,yaw,t,side*5.95),yaw+side*Math.PI/2)
+      }
+      continue
+    }
+    const pts=lot.points
+    if(pts.length<3)continue
+    let yaw=0,best=0
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[(i+1)%pts.length],d=distance(a,b)
+      if(d>best){best=d;yaw=direction(a,b)}
+    }
+    const box=bounds(pts),c={x:(box.x0+box.x1)/2,z:(box.z0+box.z1)/2},r=Math.hypot(box.x1-box.x0,box.z1-box.z0)/2
+    if(r<6)continue
+    let v=-r+2.75,step=0
+    while(v<r){
+      const face=step%2?-1:1
+      for(let u=-r;u<r;u+=2.75){
+        const p=forward(c,yaw,u,v)
+        if(!inside(p,pts) || polygonDistance(p,pts).d<2.5 || rng()>fill)continue
+        park(p,yaw+face*Math.PI/2)
+      }
+      v+=step%2?5.5:11.9;step++
+    }
+  }
+  return cars
+}
+
+function motorwayAt(world,p,yaw,radius=6){
+  let best=null,score=radius
+  for(const s of world.streets.near(p,radius+10)){
+    if(s.kind!=='motorway')continue
+    const hit=project(p,s.a,s.b)
+    if(hit.d>=score)continue
+    for(const travel of s.oneway>0?[s.yaw]:s.oneway<0?[s.yaw+Math.PI]:[s.yaw,s.yaw+Math.PI]){
+      if(across(travel,yaw)>.75)continue
+      best={seg:s,hit,travel};score=hit.d
+    }
+  }
+  return best
+}
+
+function destination(world,ramps,end){
+  let named=null,best=120
+  for(const s of world.streets.near(end,120)){
+    if(!s.name||s.kind==='motorway'||s.kind==='ramp')continue
+    const d=project(end,s.a,s.b).d
+    if(d<best){best=d;named=s.name}
+  }
+  return named||ramps.find(r=>r.name)?.name||''
+}
+
+function shield(ref,network){
+  if(!ref)return null
+  const number=String(ref).split(';')[0].replace(/^(I|US|SR|FL|CR)[\s-]*/i,'').trim()
+  if(!/^\d{1,3}[A-Z]?$/.test(number))return null
+  if(network==='us-interstate')return {kind:'interstate',number}
+  if(network==='us-highway')return {kind:'us',number}
+  return null
+}
+
+export function exitSigns(world,blocked){
+  const signs=[]
+  const ramps=world.roads.filter(r=>r.kind==='ramp'&&r.points.length>1)
+  for(const ramp of ramps){
+    if(signs.length>=150)break
+    const pts=ramp.oneway<0?[...ramp.points].reverse():ramp.points
+    const start=pts[0],heading=direction(pts[0],pts[1])
+    const main=motorwayAt(world,start,heading,4)
+    if(!main)continue
+    let end=pts.at(-1),chain=[ramp]
+    for(let hop=0;hop<4;hop++){
+      const next=ramps.find(r=>!chain.includes(r)&&distance(r.oneway<0?r.points.at(-1):r.points[0],end)<1.5)
+      if(!next)break
+      chain.push(next);end=next.oneway<0?next.points[0]:next.points.at(-1)
+    }
+    const name=destination(world,chain,end)
+    if(!name)continue
+    const travel=main.travel
+    let walked=0,gore=null
+    for(let i=1;i<pts.length&&!gore&&walked<240;i++){
+      const a=pts[i-1],b=pts[i],len=distance(a,b),yaw=direction(a,b)
+      for(let t=0;t<len&&!gore;t+=3){
+        const q=forward(a,yaw,t),road=motorwayAt(world,q,travel,45)
+        if(!road)continue
+        const room=road.hit.d-road.seg.width/2-ramp.width/2
+        if(room<2.6)continue
+        const out=Math.atan2(q.x-road.hit.x,q.z-road.hit.z)
+        gore=forward(road.hit,out,road.seg.width/2+room/2)
+      }
+      walked+=len
+    }
+    const p=end
+    const side=Math.sign((p.x-start.x)*Math.cos(travel)-(p.z-start.z)*Math.sin(travel))||-1
+    const mark=shield(main.seg.ref,main.seg.network)
+    const place=(back,sub,kind)=>{
+      const q=forward(start,travel,-back)
+      const road=motorwayAt(world,q,travel,30)
+      if(!road)return false
+      const at=forward(road.hit,road.travel,0,side*(road.seg.width/2+3.4))
+      if(blocked(world,at,.6)||signs.some(s=>distance(s,at)<40))return false
+      signs.push({...at,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,shield:mark,arrow:kind==='now'})
+      return true
+    }
+    if(!place(400,'1/4 MILE','ahead'))place(300,'1/4 MILE','ahead')
+    place(70,'','now')
+    if(gore&&!blocked(world,gore,.4))signs.push({...gore,type:'gore',yaw:travel+Math.PI,size:1})
+  }
+  return signs
+}
+
+const limits={motorway:65,trunk:55,primary:45,secondary:40,tertiary:35,residential:25,living_street:15,unclassified:30}
+export function speedSigns(world,blocked){
+  const rng=random(world.id+'-limits'),signs=[],seen=new Map()
+  const us=!world.country||/United States/.test(world.country)
+  for(const s of world.segments){
+    if(signs.length>=320)break
+    const kind=s.kind||(s.width>=12?'primary':s.width>=9?'secondary':s.width>=7.5?'tertiary':'residential')
+    let mph=limits[kind]
+    if(!mph||s.len<30||s.gravel)continue
+    const key=(s.name||kind)+Math.round(s.a.x/260)+','+Math.round(s.a.z/260)
+    if(seen.has(key)||rng()>.55)continue
+    seen.set(key,1)
+    const kmh=us?0:Math.round(mph*1.609/10)*10
+    for(const dir of s.oneway?[s.oneway]:[1,-1]){
+      const from=dir>0?s.a:s.b,heading=dir>0?s.yaw:s.yaw+Math.PI
+      const at=forward(from,heading,14,-(s.width/2+1.15))
+      if(blocked(world,at,.3)||onStreet(world,at,.4))continue
+      signs.push({...at,type:'limit',yaw:heading+Math.PI,size:1,speed:kmh||mph,metric:!us})
+    }
+  }
+  return signs
+}

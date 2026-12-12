@@ -281,7 +281,7 @@ test('Crowds stay modest, builds vary, and some characters are shady or grumpy',
   assert.ok(town.some(p=>p.kind==='grump'))
 })
 
-import {project,bounds} from '../src/math.js'
+import {project,bounds,inside} from '../src/math.js'
 test('Unmapped residential streets get estimated homes clear of roads and mapped buildings',()=>{
   const w=prepare(readPack(readFileSync('maps/tipton.osmcity').buffer,{id:'tipton'}))
   const homes=w.buildings.filter(b=>b.estimated),mapped=w.buildings.filter(b=>!b.estimated)
@@ -319,4 +319,32 @@ test('Online services get a few requests at a time and a pause after refusing',a
     assert.equal(calls,before,'no request sent while paused')
     await politeFetch('https://tiles.example/ok')
   }finally{globalThis.fetch=real;resetPolite()}
+})
+
+test('Interstate exits get green signs and parking lots fill with parked cars',()=>{
+  const line=(x0,z0,x1,z1,n)=>Array.from({length:n+1},(_,i)=>({x:x0+(x1-x0)*i/n,z:z0+(z1-z0)*i/n}))
+  const lot=[{x:150,z:-160},{x:230,z:-160},{x:230,z:-110},{x:150,z:-110}]
+  const data={id:'exit-test',osm:true,lat:27.2,lon:-82.4,center:{x:0,z:0},limit:{x0:-600,z0:-600,x1:600,z1:600},
+    roads:[
+      {points:line(0,-560,0,560,28),width:14,oneway:1,kind:'motorway',ref:'75',network:'us-interstate',name:''},
+      {points:[{x:0,z:100},{x:6,z:140},{x:18,z:175},{x:40,z:200}],width:8,oneway:1,kind:'ramp',name:''},
+      {points:line(40,-560,40,560,28),width:7,oneway:0,kind:'tertiary',name:'Bee Ridge Road'},
+      {points:line(40,-135,300,-135,13),width:6,oneway:0,kind:'service',name:''}
+    ],buildings:[],signals:[],lots:[{points:lot}],aisles:[],pois:[],towns:[]}
+  const w=prepare(structuredClone(data))
+  const exits=w.props.filter(p=>p.type==='exit')
+  const ahead=exits.find(p=>p.sub==='1/4 MILE'),now=exits.find(p=>p.arrow)
+  assert.ok(ahead&&now,'advance and exit-now signs')
+  assert.equal(ahead.text,'Bee Ridge Road')
+  assert.equal(ahead.shield.number,'75')
+  assert.ok(ahead.z<-200&&ahead.x>7,'advance sign a quarter mile back on the exit side')
+  assert.ok(w.props.some(p=>p.type==='gore'))
+  const parked=w.props.filter(p=>p.type==='parked')
+  assert.ok(parked.length>25,'parked '+parked.length)
+  for(const c of parked){
+    assert.ok(inside(c,lot))
+    for(const s of w.streets.near(c,14))assert.ok(project(c,s.a,s.b).d>=s.width/2+2.2)
+  }
+  assert.ok(w.props.some(p=>p.type==='limit'&&p.speed===65))
+  assert.equal(prepare(structuredClone(data)).props.filter(p=>p.type==='parked').length,parked.length)
 })

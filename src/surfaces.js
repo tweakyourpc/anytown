@@ -262,5 +262,20 @@ export class FacadeBook {
     if(!text)return
     f.panel(x,y,z,w,h,surface(0xffffff,K.sign,strength),this.text(text,bg,fg,style,sub,small))
   }
+  limit(f,x,y,z,w,h,speed,metric){
+    const uv=this.tile('limit|'+speed+'|'+metric,128,metric?128:160,(c,cw,ch)=>{
+      c.fillStyle='#f3f3ee';c.fillRect(0,0,cw,ch)
+      c.textAlign='center';c.textBaseline='middle';c.fillStyle='#16181a'
+      if(metric){
+        c.strokeStyle='#c3232b';c.lineWidth=17;c.beginPath();c.arc(64,64,54,0,Math.PI*2);c.stroke()
+        c.font='bold 54px Arial, sans-serif';c.fillText(speed,64,67,84)
+      }else{
+        c.strokeStyle='#16181a';c.lineWidth=5;c.strokeRect(6,6,cw-12,ch-12)
+        c.font='bold 25px Arial, sans-serif';c.fillText('SPEED',64,33);c.fillText('LIMIT',64,60)
+        c.font='bold 72px Arial, sans-serif';c.fillText(speed,64,112,108)
+      }
+    })
+    f.panel(x,y,z,w,h,surface(0xffffff,K.sign,.6),uv)
+  }
   dispose(){this.texture.dispose()}
 }

@@ -117,6 +117,13 @@ export function intersection(batch,node,book,world,lod){
         }
       }
     }
+    const major=Math.max(...node.links.map(e=>e.seg.width))
+    if(!lod && node.signal===undefined && seg.width<major-1.5 && seg.kind!=='ramp' && seg.kind!=='motorway'){
+      const stop=p.at(w+.62,0,3.15)
+      stop.box(0,1.12,0,.06,2.24,.06,metal('#9aa09d'))
+      for(const [bw,bh] of [[.74,.31],[.31,.74],[.62,.62]])stop.box(0,2.08,0,bw,bh,.04,'#b3141c')
+      book.write(stop,0,2.08,.05,.58,.16,'STOP','#b3141c','#ffffff','bold','',.6,true)
+    }
     if(!lod && seg.name && !signs.has(seg.name)){
       signs.add(seg.name)
       const post=p.at(-w-.54,0,rng.range(.4,1.195))

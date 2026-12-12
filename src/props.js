@@ -170,6 +170,8 @@ export function drawProp(batch,o,book,lod){
   if(type==='windmill'){windmill(f);return}
   if(type==='bike'){bicycle(f);return}
   if(type==='gas'){gas(f,book);return}
+  if(type==='parked'){parkedCar(f,o,lod);return}
+  if(type==='exit'){exitSign(f,o,book,lod);return}
   if(type==='silo'){
     f.cyl(0,6.6,0,3.418,13.2,surface('#aab2b3',K.roof),24)
     f.ball(0,13.13,0,3.43,2.54,3.43,metal('#8d9599'),18,10)
@@ -211,6 +213,15 @@ export function drawProp(batch,o,book,lod){
     f.box(0,2.41,0,4.25,1.38,.15,wood)
     for(const dir of [0,Math.PI])book.write(f.at(0,0,0,dir),0,2.41,.088,4.14,1.26,o.text,'#165642','#f4eac9','bold',
       o.text==='CEDAR HOLLOW'?'MARROW COUNTY   •   IOWA':'EST.  1924',.44)
+  }else if(type==='gore'){
+    f.box(0,1.15,0,.09,2.3,.09,metal('#9aa09d'))
+    f.box(0,2.08,0,1.36,.52,.07,'#0b5d36')
+    book.write(f,0,2.08,.04,1.3,.46,'EXIT','#0b6b3d','#f6f7f2','bold','',.6,true)
+  }else if(type==='limit'){
+    f.box(0,1.2,0,.07,2.4,.07,metal('#9aa09d'))
+    if(o.metric)f.box(0,2.15,0,.66,.66,.04,'#c3232b')
+    else f.box(0,2.12,0,.64,.8,.04,'#16181a')
+    book.limit(f,0,o.metric?2.15:2.12,.05,o.metric?.64:.6,o.metric?.64:.76,String(o.speed),o.metric)
   }else if(type==='bench'){
     for(let i=0;i<5;i++)f.box(0,.585,i*.101-.201,1.84,.064,.079,wood)
     for(let i=0;i<3;i++)f.box(0,.739+i*.141,-.22,1.84,.111,.06,wood)
@@ -252,5 +263,45 @@ export function drawProp(batch,o,book,lod){
       for(let i=0;i<3;i++)for(let j=0;j<4;j++)p.ball((i-1)*.177,.747+r()*.045,(j-1.5)*.122,.081,.087,.076,
         tint(['#df3724','#85a639','#ff902e'][k],r.range(.74,1.29)),6,4)
     }
+  }
+}
+
+function parkedCar(f,o,lod){
+  const paint=metal(o.color),glass='#1c252d',tire='#141414'
+  const long=o.body==='pickup'?5.3:o.body==='hatch'?4:4.6,tall=o.body==='suv'||o.body==='pickup'
+  const lift=tall?.12:0
+  f.box(0,.55+lift,0,1.8,.6,long,paint)
+  if(o.body==='pickup'){
+    f.box(0,1.08+lift,.75,1.66,.5,1.7,glass)
+    f.box(0,1.36+lift,.75,1.58,.07,1.6,paint)
+    f.box(0,.92+lift,-1.35,1.74,.18,2.2,paint)
+  }else{
+    const cab=o.body==='suv'?2.9:o.body==='hatch'?2.2:2.3,z=o.body==='suv'||o.body==='hatch'?-.25:-.1
+    f.box(0,1.1+lift,z,1.64,.52,cab,glass)
+    f.box(0,1.39+lift,z,1.56,.07,cab-.2,paint)
+  }
+  if(lod)return
+  for(const sx of [-.84,.84])for(const sz of [-long*.3,long*.3])f.box(sx,.33,sz,.24,.66,.66,tire)
+  for(const sx of [-.6,.6]){
+    f.box(sx,.62+lift,long/2+.005,.34,.14,.02,'#f4efd8')
+    f.box(sx,.66+lift,-long/2-.005,.3,.12,.02,'#9b1a1a')
+  }
+  f.shade(0,0,long+.5,2.2,.55)
+}
+
+function exitSign(f,o,book,lod){
+  const steel=metal('#8f9592'),w=6.6,h=1.65,y=3.25
+  for(const s of [-1,1])f.box(s*(w/2-.9),y/2,0,.22,y+h/2,.22,steel)
+  f.box(0,y,-.12,w-1.2,.16,.12,steel)
+  f.box(0,y,0,w,h,.1,'#0b5d36')
+  if(lod>1)return
+  book.write(f,0,y,.06,w-.14,h-.12,o.text,'#0b6b3d','#f6f7f2','bold',o.sub||(o.arrow?'EXIT  \u2197':''),.6)
+  f.box(w/2-1,y+h/2+.27,0,1.7,.54,.1,'#0b5d36')
+  book.write(f,w/2-1,y+h/2+.27,.06,1.62,.46,'EXIT','#0b6b3d','#f6f7f2','bold','',.6,true)
+  if(o.shield){
+    const blue=o.shield.kind==='interstate',sx=-w/2+.85,sy=y+h/2+.62
+    f.box(sx,sy,0,1.16,1.12,.1,blue?'#1d4f9c':'#f4f4ef')
+    if(blue)f.box(sx,sy+.45,.01,1.16,.24,.1,'#c0252e')
+    book.write(f,sx,sy-.08,.065,1.04,.5,o.shield.number,blue?'#1d4f9c':'#f4f4ef',blue?'#f6f7f2':'#16181a','bold','',.6,true)
   }
 }
