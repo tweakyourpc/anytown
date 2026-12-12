@@ -78,7 +78,7 @@ dialog::backdrop{background:#060b1288;backdrop-filter:blur(5px)}
 input,select{min-width:0;width:100%}
 #panel.map{width:min(969px,95vw)}
 #panel.map #contents{grid-template-columns:1.6fr 1fr;gap:15px}
-#bigmap{width:100%;aspect-ratio:1;border-radius:12px;cursor:crosshair}
+#bigmap{touch-action:none;width:100%;aspect-ratio:1;border-radius:12px;cursor:crosshair}
 #contents .stack{align-content:start}
 #contents small{color:#c0cbd1}
 @media(max-width:900px){
@@ -124,6 +124,12 @@ input,select{min-width:0;width:100%}
 
 #osm a{color:white}
 #edge{top:22%}
+#card{position:absolute;left:50%;top:26%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;padding:22px 38px;border-radius:14px;
+  background:#0b1520e6;border:1px solid #ffb34a80;box-shadow:0 14px 48px #000a;color:#f4f4eb;animation:card 6s ease both;pointer-events:none}
+#card strong{font:italic 800 clamp(26px,4.4vw,48px)/1 var(--display,inherit);letter-spacing:.04em;text-transform:uppercase;color:#ffb34a}
+#card span{font-size:clamp(14px,1.6vw,18px)}
+@keyframes card{0%{opacity:0;transform:translate(-50%,10px)}8%,82%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#card{animation:none}}
 #station{max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
 #contents h3{color:var(--orange);font-size:15px;margin:6px 0 0}
@@ -172,3 +178,11 @@ input,select{min-width:0;width:100%}
  .phone #mapwrap{top:80px}
  .phone #dialogue{display:none}
 }
+#law{position:absolute;top:calc(var(--edge) + 56px);right:var(--edge);display:grid;gap:5px;justify-items:end}
+#wanted,#arrest{padding:5px 12px;display:flex;gap:9px;align-items:center;border-radius:11px;background:var(--panel);border:1px solid #ffffff30;font-weight:700}
+#wanted b{font-size:20px;letter-spacing:2px;color:var(--orange);line-height:1}
+#wanted[data-level="0"]{color:#dce2e5}
+#wanted[data-level="0"] b{color:#c7d1d4}
+#law #vitals{position:static;max-width:100%}
+#arrest progress{width:90px;accent-color:#f65}
+@media(max-width:760px){#law{left:10px;top:165px;right:auto;justify-items:start}#wanted,#arrest{padding:4px 7px;font-size:11px}#wanted b{font-size:15px}.mazda #law{top:226px}.phone #law{display:none}}

@@ -9,6 +9,8 @@ uniform float quality;
 uniform float time;
 uniform float style;
 uniform float intoxicated;
+uniform sampler2D glyphs;
+uniform float glyphCount;
 varying vec2 uvp;
 float depth(vec2 p){
   return nearPlane*farPlane/(farPlane-texture2D(depthImage,p).x*(farPlane-nearPlane));
@@ -22,7 +24,7 @@ void main(){
   vec2 p=uvp;
   if(intoxicated>.0)p.x+=sin(uvp.y*6.+time*1.57)*.005*intoxicated;
   if(style==1.)p=(floor(uvp/px/4.)*4.+2.)*px;
-  if(style==2.)p=(floor(uvp/px/vec2(6.,8.))+.5)*px*vec2(6.,8.);
+  if(style==2.)p=(floor(uvp/px/vec2(8.,12.))+.5)*px*vec2(8.,12.);
   vec3 color=texture2D(image,p).rgb;
   if(quality>.5){
     float z=depth(p);
@@ -44,10 +46,14 @@ void main(){
   vec2 edge=(uvp-.5)*2.;
   color*=1.-.148*dot(edge,edge)*.66;
   if(style==2.){
-    vec2 c=mod(floor(uvp/px),vec2(6.,8.));
-    float t=clamp(lum*7.8,0.,7.);
-    bool ink=abs(c.x-2.)<t*.477 && (mod(c.y,3.)<1. || abs(c.y-3.)<t*.43);
-    color=ink?color*1.82:vec3(.054,.061,.067);
+    vec2 cell=uvp/px/vec2(8.,12.),local=fract(cell);
+    float level=smoothstep(.04,.82,pow(clamp(dot(color,vec3(.3,.59,.11))*1.3,0.,1.),.7));
+    float n=fract(sin(dot(floor(cell),vec2(12.9898,78.233)))*43758.5453);
+    float index=floor(clamp(level*(glyphCount-1.)+(n-.5)*2.6*level,0.,glyphCount-1.));
+    float ink=texture2D(glyphs,vec2((index+clamp(local.x,.04,.96))/glyphCount,local.y)).r;
+    vec3 tint=mix(vec3(1.),color/max(.05,max(color.r,max(color.g,color.b))),.62);
+    vec3 glyph=tint*(.4+1.35*level)+.06;
+    color=mix(vec3(.025,.032,.038)+color*.3,glyph,ink);
   }
   if(style==3.){
     float l=dot(texture2D(image,p+px*2.).rgb,vec3(.333));

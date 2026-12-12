@@ -24,7 +24,7 @@ function network(world){
       const len=distance(a,b),yaw=direction(a,b)
       total+=len
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
-      const seg={...bounds([a,b]),a,b,len,yaw,width:road.width,name:road.name,oneway:road.oneway,
+      const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,
         sidewalk:world.osm?road.width>=5.8:road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       segments.push(seg)
       streets.add(seg,seg,road.width/2)

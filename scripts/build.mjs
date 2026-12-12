@@ -16,7 +16,7 @@ const result=await build({
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
   minify:true,legalComments:'none',define:{__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps)}
 })
-const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),
+const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),
   await read('maps/OSM-ATTRIBUTION.md'),await read('maps/tipton.json')].join('\n')
 const awaitedCSS=await read('style.css')

@@ -31,10 +31,15 @@
   </svg>
   <div id="meter" hidden></div>
   <div class="task"><button data-act="map" id="objective" hidden></button><p id="notice" hidden></p></div>
-  <div id="vitals" hidden></div>
+  <aside id="law">
+    <div id="wanted"><span>Wanted</span><b></b></div>
+    <div id="arrest" hidden><span>Arrest</span><progress max="1" aria-label="Arrest progress"></progress></div>
+    <div id="vitals" hidden></div>
+  </aside>
   <div id="pulse"></div>
   <div id="mark" hidden></div>
   <div id="edge" hidden></div>
+  <div id="card" role="status" hidden><strong></strong><span></span><span></span></div>
   <p id="dialogue" hidden><b></b> <span></span></p>
   <div id="mapwrap">
     <button id="nav" hidden data-act="map"></button>

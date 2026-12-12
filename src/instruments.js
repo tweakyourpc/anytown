@@ -1,7 +1,9 @@
+import {units} from './climate.js'
 import {distance,direction,turn,project} from './math.js'
 
 export function guidance(g){
   if(!g.target)return 'NAV  ·  Set destination'
+  const fmt=units(g.profile.units)
   const path=g.path
   let best=Infinity,index=0,remaining=0
   for(let i=1;i<path.length;i++){
@@ -11,10 +13,10 @@ export function guidance(g){
   if(best>26)return '↗  Recalculate route'
   for(let i=index;i<path.length-1;i++){
     const angle=turn(direction(path[i-1],path[i]),direction(path[i],path[i+1]))
-    if(Math.abs(angle)>.56&&remaining>3)return (angle>0?'↰ Left':'↱ Right')+' in '+Math.round(remaining)+' m'
+    if(Math.abs(angle)>.56&&remaining>3)return (angle>0?'↰ Left':'↱ Right')+' in '+fmt.length(remaining)
     remaining+=distance(path[i],path[i+1])
   }
-  return '↑ Continue · '+Math.round(remaining)+' m'
+  return '↑ Continue · '+fmt.length(remaining)
 }
 export function rearView(g){
   return !!(!g.drone&&g.vehicle?.id==='mazda'&&(g.vehicle.rear||g.vehicle.speed<-.27))
@@ -38,8 +40,8 @@ export function capture(g){
   const job=g.job
   if(!g.drone||job?.kind!=='survey')return
   const spot=job.points[job.step]
-  if(distance(g.drone,spot)>32){g.message('Fly within 32 m of '+spot.name);return}
-  if(g.drone.y<20||g.drone.y>170){g.message('Fly between 20 and 170 m high.');return}
+  if(distance(g.drone,spot)>32){g.message('Fly within '+units(g.profile.units).altitude(32)+' of '+spot.name);return}
+  if(g.drone.y<20||g.drone.y>170){g.message('Fly between '+units(g.profile.units).altitude(20)+' and '+units(g.profile.units).altitude(170)+' high.');return}
   g.emit('sound','shutter')
   job.step++
   if(job.step<job.points.length){

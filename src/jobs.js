@@ -104,4 +104,5 @@ export function checkJob(game){
   game.message(j.name+' complete   +$'+j.pay,5)
   game.emit('sound','success')
   game.emit('save')
+  if(j.hot&&game.rng()<.3)game.crime('Anonymous tip about a package drop',1)
 }

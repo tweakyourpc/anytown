@@ -17,7 +17,7 @@ export function countryside(seed='Calloway'){
     spawn:{x:-2.63,z:-6.52,yaw:1.91},startCar:{x:-.5,z:-4.03,yaw:-S}}
   const rng=random(world.seed)
   const street=(name,width,points,sidewalk=false)=>world.roads.push({
-    name,width,points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
+    name,width,gravel:['Old Quarry Road','Calloway Lane','West Fork Road','Limestone Road','Larkspur Drive'].includes(name),points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
   })
   function building(x,z,yaw,w,d,h,role,name,color,rise=0,extra={}){
     const b={x,z,w,d,height:h,yaw,role,name,color,rise,points:rect(x,z,w,d,yaw),...extra}

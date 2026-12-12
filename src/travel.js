@@ -65,6 +65,8 @@ export class Districts{
       if(game.drone||Math.max(Math.abs(game.focus.x-center.x),Math.abs(game.focus.z-center.z))>h*.88)return
       const world=prepare(data)
       world.name=game.world.name
+      world.region=game.world.region
+      world.country=game.world.country
       world.zone=game.world.zone
       this.repopulate(game,world)
       game.world=world

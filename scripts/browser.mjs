@@ -24,6 +24,32 @@ try{
     console.log(name,await page.evaluate(()=>window.CountyQA?.view.stats),Math.round(performance.now()-now))
   }
   await shot('main')
+  if(process.argv.includes('weather')){
+    await page.keyboard.press('Escape')
+    await page.getByText('Sky & weather',{exact:true}).click()
+    await page.getByLabel('Units',{exact:true}).selectOption('Imperial')
+    await page.getByLabel('Weather source').selectOption('Manual')
+    await page.getByLabel('Conditions',{exact:true}).selectOption('Snow')
+    await shot('climate')
+    await page.keyboard.press('Escape')
+    await page.evaluate(()=>{const q=window.CountyQA;q.game.setHour(13);q.frame(2.2)})
+    await shot('snow')
+    await page.keyboard.press('Escape')
+    await page.getByText('Sky & weather',{exact:true}).click()
+    await page.getByLabel('Weather source').selectOption('Live at game location')
+    await page.waitForFunction(()=>!!window.CountyQA.game.report||document.querySelector('#contents').innerText.includes('Update failed'),null,{timeout:16000})
+    console.log('Weather',await page.evaluate(()=>window.CountyQA.game.report))
+    await shot('live')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('F2')
+    await page.locator('form input').fill('Sarasota')
+    await page.locator('form button').click()
+    await page.getByRole('button',{name:/Sarasota, Florida/}).first().click()
+    await page.waitForFunction(()=>!!window.CountyQA.game.world.projection,null,{timeout:55000})
+    console.log('Plates',await page.evaluate(()=>window.CountyQA.game.cars.filter(v=>v.plate).slice(0,5).map(c=>c.plate)))
+    await page.evaluate(()=>{const q=window.CountyQA;q.game.crime('Traffic collision',3);q.frame(.2)})
+    await shot('sarasota')
+  }
   if(process.argv.includes('gear')){
     await page.keyboard.press('f')
     await page.evaluate(()=>{const q=window.CountyQA;q.game.setTarget(q.game.destinations().find(p=>p.name==='Calloway Farm'));q.frame(.16)})
@@ -186,7 +212,7 @@ try{
     console.log('Air',await page.locator('#contents').innerText().then(t=>t.slice(0,290)))
     await shot('flights')
     if(!await page.evaluate(()=>window.CountyQA.air.rows.length))throw Error('No live observations')
-    await page.getByText(/m altitude/).first().click()
+    await page.getByText(/(m|ft) altitude/).first().click()
     await page.keyboard.press('n')
     console.log('Music',await page.evaluate(()=>{
       const q=window.CountyQA

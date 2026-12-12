@@ -4,13 +4,12 @@ import {blocked,clearSpot,closestRoad,route} from './world.js'
 import {population,moveNPCs,ride} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
-import {twilight,atHour,utcOffset} from './sky.js'
+import {crashes} from './collisions.js'
+import {twilight,atHour,utcOffset,sunAt} from './sky.js'
 import {beginJob,checkJob,cancelJob,jobLabel} from './jobs.js'
 
-export const weather={
-  'After rain':[.088,0,.008,.94],Clear:[0,0,0,0],Overcast:[.89,0,.108,.23],
-  Rain:[.91,.92,.193,1],Fog:[.69,0,.98,.416],Tornado:[1,.66,.328,.955]
-}
+import {weather,manual} from './climate.js'
+export {weather}
 export const clockRates=[0,1,12,60,600,6000]
 export const styles=['Auto','Normal','Pixel','ASCII','Cyber','Cinema']
 export const sayings=[
@@ -38,9 +37,11 @@ export class Simulation{
     this.zoneOffset=utcOffset(this.ms,world)
     this.liveClock=false
     this.weather='After rain'
+    this.conditions=manual(this.weather)
+    this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
     this.tornado=null
-    this.heat=0;this.arrest=0;this.health=1;this.boost=1;this.buzz=0;this.shield=0
+    this.heat=0;this.arrest=0;this.health=1;this.boost=1;this.buzz=0;this.shield=0;this.felony=0
     this.lastCrime=-100;this.accidentUntil=0
     this.styleIndex=0
     this.rng=random(world.seed+'-cash')
@@ -101,6 +102,8 @@ export class Simulation{
     if(!town)return
     if(!town.landmark)this.world.name=town.name
     if(town.zone)this.world.zone=town.zone
+    if(town.region)this.world.region=town.region
+    if(town.country)this.world.country=town.country
     this.setTarget(this.itinerary[0])
     this.emit('sound','success')
     this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
@@ -148,14 +151,17 @@ export class Simulation{
     this.liveClock=false;this.ms+=3600000*n;this.zoneOffset=utcOffset(this.ms,this.world)
     this.message(this.timeText)
   }
-  changeWeather(kind){
+  changeWeather(kind,report=null){
+    this.report=report
+    this.conditions=report||manual(kind,this.profile.snowDepth)
+    if(!report)this.profile.liveWeather=false
     this.weather=Object.hasOwn(weather,kind)?kind:'Clear'
     if(kind==='Tornado'){
       const p=clearSpot(this.world,forward(this.body,Math.PI+.26,76),3,160)||this.body
       this.tornado={x:p.x,z:p.z,age:0}
       this.say('County alert','Funnel on the ground. Take cover and keep clear of windows.')
     }else this.tornado=null
-    this.message(this.weather)
+    this.message(report?.label||this.weather)
   }
   nextWeather(){
     const list=Object.keys(weather)
@@ -295,43 +301,62 @@ export class Simulation{
 
 
   crime(reason,amount=1){
+    const fresh=!this.heat
     this.heat=clamp(this.heat+amount,1,5)
     this.endTrip(false)
     this.lastCrime=this.time
-    this.say('Dispatch',reason+'. Send a car to '+(this.street||'the last known location')+'.')
-    this.message('Wanted · '+this.heat)
+    this.scene={x:this.body.x,z:this.body.z}
+    this.lastSeen={...this.scene}
+    const units=this.cars.some(v=>v.police)
+    if(fresh||!units){
+      const busy=[...this.world.streets.near(this.body,180)].length
+      const base=busy>40?30:busy>12?42:62
+      const delay=this.time+Math.max(9,base-this.heat*6+this.rng.range(-5,6))
+      this.dispatchAt=fresh?delay:Math.min(this.dispatchAt??Infinity,delay)
+    }
+    this.say('Dispatch',reason+' near '+(this.street||'the last known location')+'. Nearest unit responding.')
+    this.message('Wanted · '+this.heat+(units?'':' · Deputies on the way'))
     this.emit('save')
-    this.summon()
   }
   summon(){
     const count=this.cars.filter(v=>v.police).length
     if(count>=Math.min(3,this.heat))return
-    const ranked=this.world.segments.map(seg=>({seg,d:distance(seg,this.body)}))
-      .filter(r=>r.d>27 && r.d<101 && r.seg.width>=5)
-    const picked=this.rng.pick(ranked)
-    const a=picked?.seg || closestRoad(this.world,this.body)?.road
+    const from=this.lastSeen||this.body
+    const ranked=this.world.segments.map(seg=>({seg,d:distance(seg,from)}))
+      .filter(r=>r.d>150 && r.d<340 && r.seg.width>=5 && distance(r.seg,this.body)>120)
+    const picked=this.rng.pick(ranked)||this.rng.pick(this.world.segments.filter(r=>distance(r,this.body)>90))
+    const a=picked || closestRoad(this.world,this.body)?.road
     if(!a)return
-    const car=ride('police',{...a,yaw:a.yaw},'sheriff'+count,'#202637',true)
+    const car=ride('police',{...a,yaw:a.yaw},'sheriff'+count+'-'+Math.round(this.time),'#202637',true)
     car.police=true;car.refresh=0;car.route=[]
     this.cars.push(car)
+    this.dispatchAt=this.time+Math.max(12,24-this.heat*3)
   }
   police(dt){
     if(!this.heat)return
     const p=this.body
-    let gap=Infinity
+    const night=Number.isFinite(this.world.lat)&&sunAt(this.ms,this.world.lat,this.world.lon).alt<0
+    const sight=(night?42:68)*(1-.45*this.fog)
+    if(this.time>=(this.dispatchAt??Infinity))this.summon()
+    let gap=Infinity,seen=false
     for(const v of this.cars){
       if(!v.police)continue
       const d=distance(p,v)
       gap=Math.min(d,gap)
-      if(d>12 && v.refresh<=this.time){
+      if(d<sight){seen=true;this.lastSeen={x:p.x,z:p.z}}
+      if(v.knock)continue
+      const target=d<sight?p:(this.lastSeen||p)
+      const far=distance(v,target)
+      if(far>12 && v.refresh<=this.time){
         v.refresh=this.time+2.34
-        v.route=route(this.world,v,p).slice(1)
+        v.route=route(this.world,v,target).slice(1)
       }
       if(v.route.length && distance(v,v.route[0])<4.13)v.route.shift()
-      const goal=d>16&&v.route.length?v.route[0]:p
+      const goal=far>16&&v.route.length?v.route[0]:target
       const heading=direction(v,goal)
       v.yaw+=turn(v.yaw,heading)*Math.min(1,dt*4.864)
-      v.speed=lerp(v.speed,clamp((d-2.88)*1.47,0,15.7+this.heat*1.51),dt*2)
+      const wanted=target===p?(d-2.88)*1.47:far<6?0:far*1.2
+      v.speed=lerp(v.speed,clamp(wanted,0,15.7+this.heat*1.51),dt*2)
       const point=forward(v,v.yaw,dt*v.speed)
       if(!blocked(this.world,point,1.031)){
         Object.assign(v,point);v.odo+=v.speed*dt
@@ -339,6 +364,7 @@ export class Simulation{
         v.speed=0;v.route=[];v.refresh=this.time+.53
       }
     }
+    if(seen)this.seenAt=this.time
     const safe=this.time-this.lastCrime
     const caught=safe>4 && gap<5.08 && Math.abs(p.speed)<2.85
     this.arrest=clamp(this.arrest+(caught?dt*.324:-dt*.713))
@@ -346,32 +372,141 @@ export class Simulation{
       this.recover('Busted')
       return
     }
-    if((gap>54 && safe>11)||safe>45){
+    const hidden=this.time-Math.max(this.seenAt??-Infinity,this.lastCrime)
+    const away=this.scene?distance(p,this.scene):0
+    const arrived=this.cars.some(v=>v.police)
+    let cool=false
+    if(!arrived&&away>240&&safe>12){
+      this.heat=0
+      this.message('You slipped away before the deputies arrived.',4)
+    }else if(arrived&&!seen&&hidden>(14+this.heat*3)){cool=true}
+    else if(!arrived&&safe>70)cool=true
+    if(cool){
       this.heat--
-      this.lastCrime=this.time
-      if(!this.heat){
+      this.lastCrime=this.seenAt=this.time
+    }
+    if(!this.heat){
+      this.dispatchAt=null;this.scene=null
+      if(arrived){
         this.cars=this.cars.filter(v=>!v.police)
         this.message('The heat is off.')
       }
     }
   }
   recover(reason='Back on Main Street',charge=true){
-    const wasFlying=!!this.drone
-    this.endTrip(false)
-    this.vehicle=null;this.drone=null
-    if(this.job)this.cancelJob()
+    if(this.heat&&this.felony)return this.jail()
     if(this.heat){reason='Busted';charge=true}
     if(reason==='Busted')this.profile.arrests++
     const bill=charge?Math.min(45,this.profile.money):0
     this.profile.money-=bill
-    this.heat=this.arrest=this.buzz=0;this.health=1
-    this.cars=this.cars.filter(c=>!c.police)
-    Object.assign(this.cars[0],this.world.startCar,{speed:0,condition:1,lift:0,roll:0,pitch:0,heading:this.world.startCar.yaw})
-    Object.assign(this.player,this.world.spawn,{speed:0,crouch:false,wantedYaw:this.world.spawn.yaw,lift:0})
-    this.setTarget(null)
+    this.release(reason==='Busted'?this.facility('jail'):null)
     this.message(reason+(bill?'   −$'+bill:''),4)
+  }
+  release(place,hours=0){
+    const wasFlying=!!this.drone
+    this.endTrip(false)
+    this.vehicle=null;this.drone=null
+    if(this.job)this.cancelJob()
+    this.heat=this.arrest=this.buzz=0;this.health=1;this.felony=0;this.dispatchAt=null;this.scene=null
+    this.cars=this.cars.filter(c=>!c.police)
+    const car=this.cars[0],fresh={speed:0,condition:1,lift:0,roll:0,pitch:0,slide:null,spin:0,knock:null}
+    const road=place&&closestRoad(this.world,place,60)
+    const kerb=road&&clearSpot(this.world,forward(road,road.yaw,0,road.road.width/2+.9),1.3,14)
+    const foot=place&&clearSpot(this.world,place,.4,14)
+    if(kerb&&foot){
+      Object.assign(car,fresh,kerb,{yaw:road.yaw,heading:road.yaw})
+      Object.assign(this.player,foot,{speed:0,crouch:false,yaw:direction(foot,kerb),wantedYaw:direction(foot,kerb),lift:0})
+    }else{
+      Object.assign(car,this.world.startCar,fresh,{heading:this.world.startCar.yaw})
+      Object.assign(this.player,this.world.spawn,{speed:0,crouch:false,wantedYaw:this.world.spawn.yaw,lift:0})
+    }
+    if(hours){
+      this.liveClock=false
+      this.ms+=hours*3600000
+      this.zoneOffset=utcOffset(this.ms,this.world)
+    }
+    this.setTarget(null)
     this.emit('camera',wasFlying?'reset':'block')
     this.emit('save')
+  }
+  facility(kind){
+    const wanted=kind==='hospital'?/hospital|medical cent|health cent|clinic|urgent care|infirmary/i:
+      /sheriff|police|jail|detention|justice cent|public safety|correction/i
+    const fallback=kind==='hospital'?/pharmacy/i:/county hall|courthouse|city hall|town hall/i
+    const nearest=re=>this.world.places.filter(p=>re.test(p.name))
+      .sort((a,b)=>distance(a,this.body)-distance(b,this.body))[0]
+    return nearest(wanted)||nearest(fallback)||null
+  }
+  injure(amount,cause='crash'){
+    if(this.shield||amount<=0)return
+    this.health=clamp(this.health-amount)
+    if(amount>.12)this.message(this.health>0?'Hurt · Health '+Math.ceil(this.health*100)+'%':'Badly hurt',2.4)
+    this.lastInjury=cause
+  }
+  collision(mine,other,hit){
+    other.condition=clamp(other.condition-hit.closing*.016)
+    mine.condition=clamp(mine.condition-hit.change*.011)
+    if(!other.condition){other.ai=false}
+    this.injure(Math.max(0,hit.change-4.5)*.034,'crash')
+    this.emit('sound','bump')
+    if(hit.closing<3.2||this.time<this.accidentUntil)return
+    this.accidentUntil=this.time+6
+    if(other.police){
+      this.crime('Rammed a sheriff’s cruiser',2)
+      return
+    }
+    if(hit.fault<.8)return
+    if(this.heat){this.lastCrime=this.time;return}
+    const reckless=hit.closing>13
+    this.ticket(reckless?'Reckless driving':other.ai?'Failure to yield':'Careless driving',
+      Math.min(160,Math.round((reckless?70:35)+hit.closing*3.5)))
+  }
+  ticket(reason,fine){
+    const paid=Math.min(fine,this.profile.money)
+    this.profile.money-=paid
+    const count=this.profile.tickets=(this.profile.tickets||0)+1
+    this.message('Ticket · '+reason+' · −$'+paid+(paid<fine?' (all you had)':''),5)
+    const lines=[
+      'Witness called in your plate, Cash. Ticket’s in the mail. So is your parole officer’s mood.',
+      'Fender-bender on '+(this.street||'the county road')+'. Citation issued. Drive like your parole depends on it.',
+      'Another one, Cash? The county’s going to name a pothole after you.',
+      'Insurance adjuster’s on the way. Try not to hit him too.'
+    ]
+    this.say('Deputy Rhodes',lines[(count-1)%lines.length])
+    this.emit('save')
+  }
+  jail(){
+    const counts=this.felony||1
+    const days=Math.min(4,counts)
+    const bail=Math.min(this.profile.money,90*counts)
+    this.profile.money-=bail
+    this.profile.arrests++
+    this.profile.jailed=(this.profile.jailed||0)+1
+    const place=this.facility('jail')
+    this.release(place,days*24)
+    this.say('Parole office','Hitting a pedestrian is a violation, Cash. '+days+(days>1?' nights':' night')+' inside. Next time it’s the full sentence.')
+    this.emit('card',{title:'County lockup',lines:[days+(days>1?' nights':' night')+' · Bail $'+bail,'Released at '+(place?.name||'the county line')]})
+    this.message('Released · −$'+bail,5)
+  }
+  hospital(){
+    const pending=this.heat&&this.felony
+    const bill=Math.min(this.profile.money,pending?60:120)
+    this.profile.money-=bill
+    this.profile.hospital=(this.profile.hospital||0)+1
+    const place=this.facility('hospital')
+    const name=place?.name||'the county clinic'
+    if(pending){
+      const counts=this.felony
+      this.release(place,10)
+      this.felony=counts;this.heat=1
+      this.say('Deputy Rhodes','Doc says you’ll live. Good. You’re coming with me.')
+      this.jail()
+      return
+    }
+    this.release(place,8)
+    this.say(/pharmacy/i.test(name)?'Doc Hale':'Nurse','You came in hot, Cash. Stitches, a sling and a lecture. The bill’s on the counter.')
+    this.emit('card',{title:'Patched up',lines:['Eight hours at '+name,'Hospital bill $'+bill]})
+    this.message('Discharged · −$'+bill,5)
   }
   cut(p,reach,paid){
     const near=this.world.terrain.near(p,reach+2)
@@ -437,7 +572,7 @@ export class Simulation{
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
     this.shield=Math.max(0,this.shield-this.rate*dt)
     this.buzz=Math.max(0,this.buzz-dt/71)
-    const values=weather[this.weather]
+    const values=this.conditions.values
     for(const [i,key] of ['cloud','rain','fog','wet'].entries())this[key]=lerp(this[key],values[i],dt*(i===3?.166:.879))
     updateMovement(this,input,dt)
     impacts(this,dt)
@@ -448,7 +583,8 @@ export class Simulation{
       this.cut(this.vehicle,combine?2.953:1.38,combine)
     }
     this.police(dt)
-    if(this.health<=0)this.recover('Discharged')
+    crashes(this)
+    if(this.health<=0)this.hospital()
     checkJob(this)
     this.checkTown()
     if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<3.4){

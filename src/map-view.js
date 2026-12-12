@@ -53,9 +53,9 @@ export class RoadMap {
       canvas.width=Math.round(size*ratio);canvas.height=Math.round(height*ratio)
     }
     const c=canvas.getContext('2d'),{area,world}=this
-    const center=mini?game.focus:{x:area.x0+area.w/2,z:area.z0+area.h/2}
+    const center=mini?game.focus:this.pan||{x:area.x0+area.w/2,z:area.z0+area.h/2}
     const angle=mini?cam.heading+Math.PI:0
-    const k=mini?size/(game.drone?259:game.vehicle?192:139):Math.min(size/area.w,height/area.h)*.961
+    const k=mini?size/(game.drone?259:game.vehicle?192:139):Math.min(size/area.w,height/area.h)*.961*(this.zoom||1)
     const unit=1/k
     c.setTransform(ratio,0,0,ratio,0,0)
     c.fillStyle='#141c20';c.fillRect(0,0,size,height)
@@ -63,6 +63,7 @@ export class RoadMap {
     c.drawImage(this.sheet,area.x0,area.z0,area.w,area.h)
     c.lineJoin='round';c.lineCap='round'
     if(!mini){
+      this.scale=k
       this.point=(x,y)=>({x:(x-size/2)/k+center.x,z:(y-height/2)/k+center.z})
       const used=[]
       for(const s of world.segments){

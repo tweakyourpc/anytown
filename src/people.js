@@ -98,25 +98,28 @@ export function personMesh(p,mat,detail=true){
   const feminine=!player&&rand()<.49
   const flesh=player?'#c58b61':rand.pick(skin)
   const hairColor=player?'#342421':rand.pick(hair)
-  const jacket=player?'#c47834':rand.pick(fabric)
+  const shady=p.kind==='shady'
+  const g=p.build||1,fat=Math.max(0,g-1),thin=Math.min(1,g)
+  const R=(row,kw,kd,kz=0)=>[row[0],row[1]*thin*(1+kw*fat),row[2]*thin*(1+kd*fat),(row[3]||0)+kz*fat,row[4]]
+  const jacket=player?'#c47834':shady?rand.pick(['#1d1f24','#2a2b30','#33291f','#262f2a','#3a2228']):rand.pick(fabric)
   const jacketMat=cloth(jacket)
   const trousers=cloth(player?'#22354b':rand.pick(['#394455','#394f68','#23252e','#62574b','#a38b69']))
-  const cap=player?'#b94123':rand()<.34?rand.pick(fabric):null
+  const cap=player?'#b94123':shady?rand.pick(['#141518','#23252b','#3b3530']):rand()<.34?rand.pick(fabric):null
   const hat=!!cap && !player&&rand()<.25
   const beard=player||(!feminine&&rand()<.33)
   const long=feminine&&rand()<.72,bag=!player&&rand()<.21
-  const coat=!!p.coat||(!player&&rand()<.23), shorts=!player&&rand()<.14
+  const coat=!!p.coat||shady||(!player&&rand()<.23), shorts=!player&&!shady&&rand()<.14
   const fitted=feminine?.926:1
   const hip=rig.part(null,0,.921,0,f=>{
-    f.loft([[-.114,.29,.194,0,.061],[-.026,.322,.222,-.011,.068],[.091,.287,.196,0,.061]],trousers,2)
+    f.loft([R([-.114,.29,.194,0,.061],.8,.9),R([-.026,.322,.222,-.011,.068],.85,1,.01),R([.091,.287,.196,0,.061],.9,1.2,.02)],trousers,2)
     f.loft([[.018,.326,.23,-.005,.06],[.066,.321,.222,-.004,.071]],shoe,2)
     f.box(0,.044,.114,.079,.044,.014,buckle)
   })
   const torso=rig.part(hip,0,.069,0,f=>{
     const w=fitted*.405
-    f.loft([[-.038,.323,.227,0,.064],[.082,.309*fitted,.214,0,.055],[.302,w,.254,.012,.088],
-      [.402,w+.015,.221,.003,.069],[.455,.272,.188,0,.052],[.487,.151,.152,0,.049]],jacketMat,detail?3:2)
-    f.cyl(0,.512,0,.067,.145,flesh,8)
+    f.loft([R([-.038,.323,.227,0,.064],.9,1.3,.03),R([.082,.309*fitted,.214,0,.055],1.05,1.9,.07),R([.302,w,.254,.012,.088],.75,1.1,.04),
+      R([.402,w+.015,.221,.003,.069],.45,.55,.01),R([.455,.272,.188,0,.052],.25,.3),R([.487,.151,.152,0,.049],.3,.3)],jacketMat,detail?3:2)
+    f.cyl(0,.512,0,.067*(1+.45*fat),.145,flesh,8)
     f.face([[-.096,.443,.111],[0,.262,.146],[.096,.443,.111]],player?cream:cloth(tint(jacket,.77)))
     if(coat)f.loft([[-.237,.439,.307,0,.087],[.061,.322,.222,0,.069]],jacketMat,2)
     if(detail){
@@ -141,19 +144,19 @@ export function personMesh(p,mat,detail=true){
   const neck=rig.part(torso,0,.618,.009,f=>head(f,flesh,hairColor,cap,hat,long,beard,detail,player))
   const joints=[]
   for(const side of [-1,1]){
-    const width=.074*fitted
-    const arm=rig.part(torso,side*.207*fitted,.369,.003,f=>{
+    const width=.074*fitted*thin*(1+.6*fat)
+    const arm=rig.part(torso,side*.207*fitted*thin*(1+.55*fat),.369,.003,f=>{
       f.ball(0,0,0,width,.079,.089,jacketMat,detail?8:6,4)
       f.tube([0,0,0],[0,-.311,0],width,jacketMat,detail?9:6,.056)
     })
     const elbow=rig.part(arm,0,-.294,0,f=>{
-      f.tube([0,.021,0],[0,-.226,0],.059,jacketMat,detail?9:6,.043)
+      f.tube([0,.021,0],[0,-.226,0],.059*thin*(1+.5*fat),jacketMat,detail?9:6,.043)
       f.tube([0,-.211,0],[0,-.251,0],.047,cloth(tint(jacket,.744)),8,.046)
       f.ball(0,-.294,0,.038,.079,.048,flesh,detail?8:5,5)
       if(detail)f.ball(-side*.026,-.271,.038,.019,.041,.02,flesh,6,4)
     })
-    const thigh=rig.part(hip,side*.088,0,0,f=>{
-      f.tube([0,-.01,0],[0,-.393,0],.093*fitted,trousers,detail?9:6,.069)
+    const thigh=rig.part(hip,side*.088*(1+.7*fat),0,0,f=>{
+      f.tube([0,-.01,0],[0,-.393,0],.093*fitted*thin*(1+.75*fat),trousers,detail?9:6,.069*(1+.4*fat))
       f.ball(0,-.374,0,.074,.084,.079,shorts?flesh:trousers,7,4)
     })
     const knee=rig.part(thigh,0,-.385,0,f=>{
@@ -182,9 +185,10 @@ export function personMesh(p,mat,detail=true){
     neck.rotation.x=-torso.rotation.x*.68+.027*idle
     for(const {side,arm,elbow,thigh,knee,foot} of joints){
       const leg=pose.leg(side),walk=leg.reach/.32
-      arm.rotation.z=side*(.107+.054*idle)
-      arm.rotation.x=riding?-.728:walk*(.451+run*.377)+.112
+      arm.rotation.z=side*(.107+.054*idle+.3*fat)
+      arm.rotation.x=riding?-.728:walk*(.451+run*.377)*(1-.35*fat)+.112
       elbow.rotation.x=riding?-.674:-.237-run*.762-.101*walk
+      if(shady&&!s){arm.rotation.x=.3;elbow.rotation.x=-.62;arm.rotation.z=side*(.05+.3*fat)}
       if(side===1&&p.wave){
         arm.rotation.z=1.33
         arm.rotation.x=-.68

@@ -5,6 +5,7 @@ import {
   Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
 } from 'three'
 import {clamp, distance, DEG} from './math.js'
+import {WeatherFX} from './precipitation.js'
 import {District, ground} from './tiles.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
@@ -89,6 +90,32 @@ const qualities={
   high:{pixels:2660000,samples:4,shadow:2048,range:323,mirror:.67,post:1}
 }
 
+function glyphAtlas(){
+  const w=16,h=24,probe=document.createElement('canvas')
+  probe.width=w;probe.height=h
+  const pc=probe.getContext('2d',{willReadFrequently:true})
+  const font='bold 21px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace'
+  const chars=[]
+  for(let k=32;k<127;k++){
+    const ch=String.fromCharCode(k)
+    pc.clearRect(0,0,w,h);pc.fillStyle='#fff';pc.font=font;pc.textAlign='center';pc.textBaseline='middle'
+    pc.fillText(ch,w/2,h/2+1)
+    const data=pc.getImageData(0,0,w,h).data
+    let ink=0
+    for(let j=3;j<data.length;j+=4)ink+=data[j]
+    chars.push({ch,ink})
+  }
+  chars.sort((a,b)=>a.ink-b.ink)
+  const el=document.createElement('canvas')
+  el.width=w*chars.length;el.height=h
+  const c=el.getContext('2d')
+  c.fillStyle='#000';c.fillRect(0,0,el.width,h)
+  c.fillStyle='#fff';c.font=font;c.textAlign='center';c.textBaseline='middle'
+  chars.forEach(({ch},k)=>c.fillText(ch,k*w+w/2,h/2+1))
+  const tex=new CanvasTexture(el)
+  tex.generateMipmaps=false
+  return {tex,count:chars.length}
+}
 export class Renderer {
   constructor(canvas,quality='auto'){
     const r=this.r=new WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',stencil:false})
@@ -109,6 +136,7 @@ export class Renderer {
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
       reflection:0,shadowTex:null,shadowStep:0
     })
+    this.weatherFX=new WeatherFX(this.scene,this.uniforms)
     this.mat=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:worldFrag,side:DoubleSide})
     this.atmosphere=new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({uniforms:this.uniforms,side:BackSide,
       vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position*200.+cameraPosition,1.)).xyww;}',
@@ -116,8 +144,9 @@ export class Renderer {
     this.atmosphere.frustumCulled=false;this.atmosphere.renderOrder=100
     this.fx=halos();this.stars=starfield()
     this.scene.add(this.atmosphere,this.stars,this.fx)
+    const atlas=glyphAtlas()
     this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
-      night:0,quality:1,time:0,style:0,intoxicated:0}))
+      night:0,quality:1,time:0,style:0,intoxicated:0,glyphs:atlas.tex,glyphCount:atlas.count}))
     this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
       void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
     this.frames=0
@@ -186,7 +215,7 @@ export class Renderer {
     u.time.value=time;u.wet.value=wet;u.cloud.value=cloud
     u.fog.value=.00156+fog*.028+cloud*.00135
     u.mist.value=this.settings.range*.98
-    u.wind.value=1+cloud*2.1
+    u.wind.value=.47+game.conditions.wind*.24
     u.zenith.value.copy(pick([.027,.066,.148],[.21,.49,.798],day)).addScaledVector(new Vector3(.038,.052,.121),dusk)
     u.horizon.value.copy(pick([.084,.146,.247],[.823,.87,.871],day)).addScaledVector(new Vector3(.086,.047,.088),dusk)
     const haze=pick([.167,.19,.24],[.688,.741,.784],day)
@@ -299,8 +328,10 @@ export class Renderer {
     if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
     if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
     else this.uniforms.reflection.value=.35
+    this.weatherFX.update(game)
     r.setRenderTarget(this.frame)
     r.render(scene,eye)
+    this.weatherFX.points.visible=this.weatherFX.plume.visible=false
     this.stats={triangles:r.info.render.triangles,draws:r.info.render.calls,geometries:r.info.memory.geometries,
       textures:r.info.memory.textures,vertices:this.district.resident}
     if(s.post){

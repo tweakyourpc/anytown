@@ -26,6 +26,10 @@ export async function embeddedMap(id){
   return readPack(await new Response(stream).arrayBuffer(),builtins[id])
 }
 
+export function gravel(tags){
+  return ['gravel','fine_gravel','pebblestone','unpaved','compacted'].includes(tags.surface)||
+    !tags.surface&&(tags.highway||tags.class)==='track'
+}
 export function clip(a,b,limit){
   const dx=b.x-a.x, dz=b.z-a.z
   let lo=0,hi=1
@@ -188,7 +192,7 @@ export function fromOverpass(data,meta){
     const points=el.geometry.filter(p=>p && validLocation(p)).map(convert)
     if(points.length<2) continue
     if(Object.hasOwn(widths,t.highway) && !['parking_aisle','drive-through'].includes(t.service) && t.tunnel!=='yes'){
-      addRoad(world,points,{width:widths[t.highway],name:label(t),
+      addRoad(world,points,{width:widths[t.highway],gravel:gravel(t),name:label(t),
         oneway:['yes','1','true'].includes(t.oneway)||t.junction==='roundabout'?1:t.oneway==='-1'?-1:0})
     }
     if(distance(points[0],points.at(-1))<.01) points.pop()

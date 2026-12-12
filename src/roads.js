@@ -15,12 +15,25 @@ export function roadStrip(batch,r,world,lod){
   const w=r.width,hw=w/2
   const f=batch.at(r.a.x,0,r.a.z,r.yaw)
   const pad=r.len<1?.09:.35
-  f.flat(0,.026,r.len/2,w,r.len+pad,asphalt)
+  f.flat(0,.026,r.len/2,w,r.len+pad,r.gravel?surface("#b99b76",32):asphalt)
   const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
   if(length<.15)return
   const z=start+length/2
   const curb=r.sidewalk
   for(const s of [-1,1]){
+    if(lod===0&&length>1.2&&w>=5){
+      const edge=s*(hw-.19)
+      const snow=surface('#ebeef3',31,1)
+      // Curbside berm with a raised ridge and a tapered road edge.
+      const a=z-length/2,b=z+length/2
+      const ridge=(u,h,v,k)=>{
+        f.face([[edge+s*u,.032,a],[edge+s*u,.032,b],[edge+s*v,.032,b],[edge+s*v,.032,a]],snow,
+          [[0,h],[1,h],[1,k],[0,k]])
+      }
+      ridge(-.52,0,.02,1.12)
+      ridge(.02,1.12,.39,.65)
+      ridge(.39,.65,.54,0)
+    }
     if(curb){
       const sw=world.osm?1.95:4.07
       f.box(s*(hw+sw/2),.063,z,sw,.121,length,concrete,true)
@@ -37,9 +50,10 @@ export function roadStrip(batch,r,world,lod){
       }
     }else{
       f.flat(s*(hw+.5),.009,r.len/2,1.25,r.len,surface('#907554',K.dirt))
-      if(w>5.1)f.flat(s*(hw-.21),.034,z,.102,length,cream)
+      if(!r.gravel&&w>5.1)f.flat(s*(hw-.21),.034,z,.102,length,cream)
     }
   }
+  if(r.gravel)return
   const left=start+(start?3.2:0),right=r.len-end-(end?3.2:0), span=right-left
   if(span<=0)return
   if(w>=7.7&&!r.oneway){

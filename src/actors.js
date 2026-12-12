@@ -1,3 +1,4 @@
+import {plateFor} from './plates.js'
 import {distance,forward} from './math.js'
 import {vehicleMesh,models} from './vehicles.js'
 import {stockMesh,personMesh} from './people.js'
@@ -38,6 +39,7 @@ export class Actors {
       if(d>(car?110:64))return
       const item=items.get(p)
       const high=d<(car?33:20)+(item?.high?4:0)
+      if(car&&!p.animal&&!p.plate)p.plate=plateFor(world,p)
       const type=p.type||'person'
       let obj=item?.obj
       if(!obj || item.high!==high||item.color!==p.color||item.type!==type){
@@ -48,7 +50,7 @@ export class Actors {
       }
       seen.add(p)
       const floor=p.riding?p.riding.type==='horse'?.734:.653:car?.036:walkHeight(world,p)
-      obj.position.set(p.x,floor+(p.lift||0),p.z)
+      obj.position.set(p.x,floor+(p.lift||0)+(!car&&floor>.1?Math.min(.95,game.conditions.depth)*.89:0),p.z)
       obj.scale.setScalar(p.scale||1)
       obj.rotation.set(p.flip||0,p.yaw,p.stun?Math.min(1,p.stun)*(p.health?.39:1.36):(p.bank||0),'YXZ')
       obj.userData.pose(time)

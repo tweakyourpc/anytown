@@ -1,3 +1,4 @@
+import {plateUV} from './plates.js'
 import {Group} from 'three'
 import {Batch,K,lit,surface,pane,metal,tint} from './mesh.js'
 import {TAU} from './math.js'
@@ -179,7 +180,7 @@ function roadCar(f,vehicle,spec,book,detail){
     for(const s of [-1,1]){
       const p=f.at(0,0,d*s,s>0?0:Math.PI)
       p.box(0,base+.256,.055,.412,.175,.053,silver)
-      book.write(p,0,base+.263,.088,.384,.151,vehicle.owned?'PAROLE':'IOWA','#dfe1ce','#263b4a','bold','',.46,true)
+      if(vehicle.plate)p.panel(0,base+.263,.088,.384,.151,surface(0xffffff,K.sign,.56),plateUV(book,vehicle.plate))
     }
   }
   if(type==='taxi'){

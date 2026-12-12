@@ -8,6 +8,10 @@ uniform highp sampler2DShadow shadowTex;
 uniform float time;
 uniform float daylight;
 uniform float wet;
+uniform float snow;
+uniform float ice;
+uniform sampler2D tyre;
+uniform vec2 tyreOrigin;
 uniform float dusk;
 uniform float fog;
 uniform float mist;
@@ -128,6 +132,34 @@ void main(){
     A*=1.+speck*.04;
   }
 
+  if(kind==32){
+    float rock=texture2D(grain,pos.xz*.057).r;
+    A*=.87+soft*.88+speck*.27+.62*(rock-.5)-.33*wet;
+  }
+  bool road=kind==2||kind==24||kind==32;
+  if(ice>0.&&road){
+    A=mix(A,vec3(.41,.52,.61),ice*sat(.4+soft*.95));
+    shine=.85;polish=.51*ice;
+  }
+  if(snow>0.){
+    bool bank=kind==31;
+    bool terrain=kind==4||kind==14||kind==23||kind==13||kind==29;
+    bool roof=kind==5||kind==28;
+    float cover=smoothstep(.0,.06,snow+soft*.029)*smoothstep(.25,.87,N.y);
+    if(terrain||roof||bank||road||(kind==3&&pos.y<1.2)){
+      vec3 powder=vec3(.86,.912,.972)+speck*.075+soft*.17;
+      if(bank)cover=1.;
+      if(road||bank){
+        vec2 tc=(pos.xz-tyreOrigin)/128.+.5;
+        float wear=texture2D(tyre,tc).a*(1.-smoothstep(.445,.5,max(abs(tc.x-.5),abs(tc.y-.5))));
+        float slush=sat(wear*1.55+speck*wear*.61+soft*.27+(bank?.21:.06));
+        powder=mix(powder,vec3(.23,.193,.157)+speck*.223+soft*.18,slush);
+        cover*=bank?1.:.89-.49*wear;
+        polish=wear*.38+.17*ice;
+      }
+      A=mix(A,powder,cover);
+    }
+  }else if(kind==31)discard;
   float shade=shadow();
   float sun=sat(dot(N,lightDir));
   float hemi=sat(N.y*.5+.5);

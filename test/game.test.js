@@ -71,7 +71,7 @@ test('Speaker voice selection is stable and can be tuned independently',()=>{
 })
 test('Replies change trust, cost money and unlock better paying errands',()=>{
   const g=new Simulation(prepare(countryside()))
-  const p=g.people.find(p=>!p.vendor)
+  const p=g.people.find(p=>!p.vendor&&p.kind==='easy')
   const choices=()=>conversation(g,p,'Howdy.').choices
   choices().find(c=>c.label.startsWith('Get out')).run()
   assert.ok(!choices().some(c=>c.label.startsWith('I’ll take')))
@@ -195,4 +195,88 @@ test('June remembers coffee, accepts friendship and waits for the date budget',(
   assert.equal(g.profile.flags.june,'steady')
   reply(1)
   assert.equal(g.profile.flags.june,'friends')
+})
+
+import {ride} from '../src/traffic.js'
+import {contact} from '../src/collisions.js'
+import {forecast} from '../src/climate.js'
+import {forward} from '../src/math.js'
+test('Cars collide instead of passing through, and an at-fault crash earns a ticket',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.interact()
+  const v=g.vehicle,start={x:v.x,z:v.z},yaw=v.yaw
+  const parked=ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335')
+  g.cars.push(parked)
+  const money=g.profile.money
+  let worst=0
+  for(let i=0;i<240;i++){
+    g.tick(1/60,{z:1})
+    worst=Math.max(worst,contact(v,parked)?.depth||0)
+  }
+  const ahead=(p)=>(p.x-start.x)*Math.sin(yaw)+(p.z-start.z)*Math.cos(yaw)
+  assert.ok(ahead(v)<ahead(parked),'Mazda stayed behind the sedan')
+  assert.ok(worst<.6,'overlap '+worst)
+  assert.ok(parked.knock||ahead(parked)>9.2,'sedan was shoved')
+  assert.equal(g.profile.tickets,1)
+  assert.ok(g.profile.money<money)
+  assert.equal(g.heat,0)
+})
+test('Hitting a pedestrian brings deputies after a delay, and a bust means jail',()=>{
+  const g=new Simulation(prepare(countryside())),p=g.people[3]
+  g.interact()
+  Object.assign(p,{x:g.body.x,z:g.body.z,stun:0})
+  g.body.speed=12
+  g.tick(1/60)
+  assert.equal(g.felony,1)
+  assert.equal(g.heat,3)
+  assert.equal(g.cars.filter(v=>v.police).length,0,'no instant deputies')
+  g.body.speed=0
+  for(let i=0;i<60*8;i++)g.tick(1/60,{brake:true})
+  assert.equal(g.cars.filter(v=>v.police).length,0,'still on the way after 8 s')
+  const before=g.ms
+  g.recover('Busted')
+  assert.equal(g.profile.jailed,1)
+  assert.equal(g.felony,0)
+  assert.ok(g.ms-before>=23*3600000)
+  assert.equal(g.heat,0)
+})
+test('Leaving the scene before deputies arrive clears the heat',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.crime('Vehicle damage',1)
+  g.player.x+=300
+  for(let i=0;i<60*13;i++)g.tick(1/60)
+  assert.equal(g.heat,0)
+})
+test('A bad injury ends at the clinic with a bill',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.interact()
+  g.injure(1.2)
+  g.tick(1/60)
+  assert.equal(g.health,1)
+  assert.equal(g.vehicle,null)
+  assert.equal(g.profile.hospital,1)
+  assert.ok(g.profile.money<85)
+})
+test('Live weather follows intensity and visibility',()=>{
+  const base={temperature_2m:2,wind_speed_10m:3,cloud_cover:100,precipitation:0,snowfall:0,snow_depth:0,visibility:20000}
+  const light=forecast({...base,weather_code:61,precipitation:.3}),heavy=forecast({...base,weather_code:65,precipitation:8})
+  assert.ok(heavy.values[1]>light.values[1]+.3)
+  assert.equal(heavy.label,'Heavy rain')
+  const snow=forecast({...base,temperature_2m:-4,weather_code:75,snowfall:2,snow_depth:.3,visibility:600})
+  assert.ok(snow.flakes>.9&&snow.values[2]>.6&&snow.depth===.3)
+  assert.ok(forecast({...base,weather_code:45,visibility:120}).values[2]>.9)
+  assert.ok(forecast({...base,weather_code:0,cloud_cover:0}).values[2]<.1)
+})
+
+test('Crowds stay modest, builds vary, and some characters are shady or grumpy',()=>{
+  const g=new Simulation(prepare(countryside()))
+  const town=g.people.filter(p=>!p.vendor)
+  assert.ok(town.length<=36,'walkers '+town.length)
+  assert.ok(new Set(town.map(p=>p.build)).size>=3)
+  assert.ok(town.some(p=>p.build>1.3))
+  const shady=town.find(p=>p.kind==='shady')
+  assert.ok(shady&&!shady.path)
+  const offer=conversation(g,shady,'').choices.find(c=>/No questions/.test(c.label))
+  if(offer){offer.run();assert.ok(g.job.hot)}
+  assert.ok(town.some(p=>p.kind==='grump'))
 })

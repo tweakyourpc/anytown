@@ -16,7 +16,9 @@ export function conversation(game,npc,greeting){
   const choices=[]
   const reply=(label,run)=>choices.push({label,run})
   const say=line=>game.say(npc.name,line)
-  let line=greeting
+  const grumps=['What are you looking at?','Another fine day to be left alone.','Not interested, whatever it is.',
+    'You’re the Calloway kid. Figures.','Parking tickets, potholes, and now you. Great.']
+  let line=npc.kind==='grump'&&trust<=0?grumps[hash(npc.id+(npc.spoken||0))%grumps.length]:greeting
   if(injured||trust<0){
     line=injured?'I’m hurt. Can you call somebody?':'You’ve got a nerve coming back here, Cash.'
     reply(injured?'I’ll cover the clinic bill · $15':'I’m sorry. Let me make it right · $10',()=>{
@@ -55,7 +57,19 @@ export function conversation(game,npc,greeting){
     }else if(npc.vendor){
       line=npc.vendor==='shop'?'Cash, you looking for work or just passing through?':'Grab a stool, Cash. The pie’s still warm.'
       reply(npc.vendor==='shop'?'What’s the job?':'Let’s see the menu.',()=>game.emit('place',world.places.find(p=>p.role===npc.vendor)))
-    }else if(stop&&!game.job&&!game.heat){
+    }else if(npc.kind==='shady'){
+      const lines=['Keep walking, parolee. Unless you want to make some real money.','You’ve got the look of a man who needs cash, Cash.',
+        'Deputies roll past here every twenty minutes. Make it quick.','I don’t know you. Let’s keep it that way.','Nice car. Be a shame if somebody noticed it.']
+      line=lines[hash(npc.id+(npc.spoken||0))%lines.length]
+      if(stop&&!game.job&&!game.heat){
+        reply('No questions asked · $95 to '+stop.name,()=>{
+          game.job={kind:'errand',hot:true,name:'Package for '+npc.name,contact:npc.name,key,pay:95,step:1,stop,
+            end:'Pleasure doing business. You never met me.'}
+          game.setTarget(stop)
+          say('Don’t open it. Don’t speed. Don’t get pulled over.')
+        })
+      }
+    }else if(stop&&!game.job&&!game.heat&&(npc.kind!=='grump'||trust>0)){
       line=trust?'You came through for me last time. Got time for another run?':greeting+' Can you drop off a parcel for me?'
       const pay=trust?48:30
       reply('I’ll take it to '+stop.name+' · $'+pay,()=>{
@@ -114,6 +128,7 @@ export function pulse(game,target){
     game.message(models[target.type].name+' · '+Math.round(target.condition*100)+'% condition')
   }else{
     hurt(game,target,.52)
+    game.felony=(game.felony||0)+1
     game.crime('Assault reported',2)
     game.message(target.name+(target.health?' is hurt':' needs help'))
   }
@@ -126,7 +141,7 @@ export function impacts(game,dt){
       if(!p.stun&&!p.health)p.health=.25
     }
   }
-  if(game.profile.mode!=='Action'||game.drone)return
+  if(game.drone)return
   const v=game.vehicle
   if(v&&!v.animal&&Math.abs(v.speed)>3){
     for(const p of game.people){
@@ -136,17 +151,18 @@ export function impacts(game,dt){
       const n=forward(p,v.yaw,Math.sign(v.speed)*Math.min(1.6,speed*.14))
       if(!blocked(game.world,n,.35))Object.assign(p,n)
       damageCar(v,speed*.007)
-      game.crime('Pedestrian injured',2)
+      game.felony=(game.felony||0)+1
+      game.crime('Hit and run',3)
       break
     }
   }else if(!v&&game.time>(game.hitUntil||0)&&!game.shield){
     for(const car of game.cars){
       if(!car.ai||car.speed<3||!touchesVehicle(game.player,car,.22))continue
-      game.health=clamp(game.health-car.speed*.047)
+      game.injure(car.speed*.047,'traffic')
       game.hitUntil=game.time+2
       car.speed=0
       game.emit('sound','bump')
-      game.message('Hit by traffic · Rest at home to recover')
+      if(game.health>0)game.message('Hit by traffic · Rest, eat or see a doctor to recover')
       break
     }
   }

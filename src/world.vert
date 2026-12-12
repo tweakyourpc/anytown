@@ -3,6 +3,8 @@ attribute vec4 pigment;
 attribute float parameter;
 uniform float time;
 uniform float wind;
+uniform float snow;
+uniform vec2 gust;
 uniform mat4 shadeMatrix;
 uniform mat4 puddleMatrix;
 varying vec3 pos;
@@ -28,8 +30,14 @@ void main(){
   vec4 wp=modelMatrix*local;
   kind=int(pigment.a*255.+.5);
   if(kind==13 || kind==29){
-    float gust=sin(time*1.47+wp.x*.71+wp.z*.48)+.45*sin(time*2.74-wp.z*.5);
-    wp.xz+=vec2(.024,.012)*gust*wind*uv.y;
+    float sway=sin(time*1.47+wp.x*.71+wp.z*.48)+.45*sin(time*2.74-wp.z*.5);
+    wp.xz+=(vec2(.012,.009)+gust*.0011)*sway*wind*uv.y;
+  }
+  if(snow>0.){
+    if(kind==3&&wp.y>.05&&wp.y<.21)wp.y+=snow*.89;
+    if(kind==4||kind==14||kind==23)wp.y+=min(.032,snow*.25);
+    if(kind==5||kind==28)wp.y+=snow*.32;
+    if(kind==31)wp.y+=snow*uv.y;
   }
   pos=wp.xyz;
   norm=normalize(mat3(modelMatrix)*n);

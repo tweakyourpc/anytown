@@ -2,7 +2,7 @@ import {VectorTile} from '@mapbox/vector-tile'
 import Pbf from 'pbf'
 import {DEG,bounds,clamp} from './math.js'
 import {connect} from './junctions.js'
-import {clip} from './maps.js'
+import {clip,gravel} from './maps.js'
 
 const memory=new Map(), ttl=7*86400000
 let db
@@ -88,7 +88,7 @@ function decode(buffer,x,y,world){
       }
       if(key(a)===key(b))continue
       if(!path||key(path.at(-1))!==key(a)){
-        path=[a];world.roads.push({points:path,layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:widths[t.class],oneway:Math.sign(Number(t.oneway)||0),name})
+        path=[a];world.roads.push({points:path,layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:widths[t.class],gravel:gravel(t),oneway:Math.sign(Number(t.oneway)||0),name})
       }
       path.push(b)
     }

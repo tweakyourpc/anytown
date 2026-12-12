@@ -2,6 +2,7 @@ import {random,clamp,distance,direction,forward,turn,lerp} from './math.js'
 import {blocked,green} from './world.js'
 import {sidewalkPath} from './roads.js'
 import {models} from './vehicles.js'
+import {drift,rejoin} from './collisions.js'
 
 const coats=['#d2ac67','#4b6675','#276460','#494252','#e0d8c6','#762f2a','#28658e','#b34522','#8e8c88']
 const kinds=['compact','compact','pickup','sedan','sedan','taxi','van','wagon']
@@ -11,14 +12,17 @@ export function ride(type,p,id,color,owned=false){
     odo:0,roll:0,pitch:0,condition:1,home:{x:p.x,z:p.z},animal:!!models[type].animal,ai:false}
 }
 function pedestrian(id,name,p,yaw,random,extra={}){
-  return {id,name,...p,yaw,phase:random()*6.28,stride:random()*3,speed:0,pace:random.range(.89,1.54),
-    scale:random.range(.923,1.086),...extra}
+  const b=random()
+  const build=b<.17?.88:b<.52?1:b<.72?1.14:b<.91?1.32:1.52
+  return {id,name,...p,yaw,phase:random()*6.28,stride:random()*3,speed:0,pace:random.range(.89,1.54)/(build>1.25?1.22:1),
+    scale:random.range(.923,1.086),build,kind:'easy',...extra}
 }
+const shadyNames=['Rook','Dutch','Slim','Weasel','Monty','Vic','Nails','Lucky','Sketch','Boone','Rita','Jinx']
 export function population(world,profile,origin=world.spawn){
   const rng=random(world.seed+'-life')
   const cars=[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
-  const player=pedestrian('cash','Cash',world.spawn,world.spawn.yaw,rng,{player:true,scale:1.047})
+  const player=pedestrian('cash','Cash',world.spawn,world.spawn.yaw,rng,{player:true,scale:1.047,build:1})
   if(profile.unlocked?.includes('roadster')){
     const p=forward(world.startCar,world.startCar.yaw,6.39)
     if(!blocked(world,p,1.07))cars.push(ride('roadster',{...p,yaw:world.startCar.yaw},'movie-roadster','#d72719',true))
@@ -42,16 +46,26 @@ export function population(world,profile,origin=world.spawn){
     if(blocked(world,p,.31) || distance(p,player)<1.6)return
     const i=people.length
     const id=world.projection?'walker-'+Math.round(p.x)+'-'+Math.round(p.z):'town'+i
+    const roll=rng()
+    if(roll<.14){
+      const spot=fraction<.5?a:b
+      const q=forward(spot,direction(a,b),fraction<.5?2.2:-2.2)
+      if(blocked(world,q,.31))return
+      people.push(pedestrian(id,shadyNames[i%shadyNames.length],q,direction(q,{x:(a.x+b.x)/2,z:(a.z+b.z)/2}),rng,
+        {kind:'shady',path:null,lean:rng.range(-.07,.07)}))
+      return
+    }
     people.push(pedestrian(id,names[i%names.length],p,direction(p,b),rng,
-      {path,next:rng()<.5?1:0,wait:rng()<.12?rng()*4:0}))
+      {path,next:rng()<.5?1:0,wait:rng()<.12?rng()*4:0,kind:roll<.34?'grump':'easy'}))
   }
+  const cap=world.osm?46:34
   for(const seg of segments){
-    if(seg.len<13 || !seg.sidewalk || people.length>128)continue
-    const count=Math.min(11,Math.max(1,Math.floor(seg.len/(world.osm?11:12))))
+    if(seg.len<16 || !seg.sidewalk || people.length>=cap)continue
+    const count=Math.min(3,Math.max(1,Math.floor(seg.len/(world.osm?34:30))))
     for(let i=0;i<count;i++){
       const f=(i+rng.range(.18,.82))/count
-      addWalker(seg,1,f)
-      if(rng()<.74)addWalker(seg,-1,1-f)
+      if(rng()<.62)addWalker(seg,1,f)
+      if(rng()<.38)addWalker(seg,-1,1-f)
     }
   }
   function addTraffic(seg,ahead,fraction,model,paint){
@@ -118,17 +132,22 @@ function cruise(game,v,dt){
     v.edge=next
     v.previous=edge
   }
-  const p=lane(v.edge,v.progress)
+  let p=lane(v.edge,v.progress)
   if(v.previous && v.progress<4){
     const prior=lane(v.previous,v.previous.len)
     p.x=lerp(prior.x,p.x,.14+v.progress*.215);p.z=lerp(prior.z,p.z,.14+v.progress*.215)
   }
-  v.yaw+=turn(v.yaw,v.edge.yaw)*Math.min(1,4.4*dt)
+  p=rejoin(v,p,dt)
+  v.yaw+=turn(v.yaw,v.edge.yaw)*Math.min(1,(v.rejoin?2.2:4.4)*dt)
   v.x=p.x;v.z=p.z
 }
 
 function walk(game,p,dt){
   if(p.stun>0){p.wave=false;p.speed=0;return}
+  if(p.kind==='shady'&&!p.talk){
+    const d=distance(p,game.body)
+    p.look=d<11?clamp(turn(p.yaw,direction(p,game.body)),-1.1,1.1):0
+  }
   const stop=p.wait>0 || p.talk>0 || !p.path
   if(p.wait>0)p.wait-=dt
   if(p.talk>0){
@@ -165,9 +184,11 @@ function walk(game,p,dt){
 
 export function moveNPCs(game,dt){
   const focus=game.focus
+  if(game.cars.some(v=>v.towAt<game.time&&distance(v,focus)>35))game.cars=game.cars.filter(v=>!(v.towAt<game.time&&distance(v,focus)>35))
   for(const v of game.cars){
     if(v===game.vehicle || v.lift || Math.abs(v.x-focus.x)>220||Math.abs(v.z-focus.z)>220)continue
-    if(v.ai)cruise(game,v,dt)
+    if(v.knock)drift(game,v,dt)
+    else if(v.ai)cruise(game,v,dt)
     else if(v.animal && !v.tamed){
       const on=Math.cos(game.time*.291+v.phase)>.2
       const yaw=v.phase+game.time*.181

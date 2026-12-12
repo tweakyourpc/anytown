@@ -21,7 +21,7 @@ export async function search(query,signal){
   const {results=[]}=await request('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:query,count:10,language:'en'}),signal)
   return results.filter(p=>Math.abs(p.latitude)<80).map(p=>({
     name:[...new Set([p.name,p.admin1,p.country].filter(Boolean))].join(', '),
-    lat:p.latitude,lon:p.longitude,zone:p.timezone
+    lat:p.latitude,lon:p.longitude,zone:p.timezone,region:p.admin1,country:p.country
   }))
 }
 
