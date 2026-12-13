@@ -86,7 +86,7 @@ function tower(f,book,lod){
   }
   f.ball(0,19.94,0,.154,.192,.154,lit('#ff2c21',1.35))
   f.glow(0,20,0,'#ff3922',1.53,.9)
-  const label=book.text('CEDAR HOLLOW','#d9dfc8','#53322a','bold','•   U S A   •')
+  const label=book.text('ANYTOWN','#d9dfc8','#53322a','bold','•   U S A   •')
   for(const a of [.31,3.45]){
     const p=f.at(0,16.13,0,a)
     for(let k=0;k<12;k++){
@@ -228,7 +228,7 @@ export function drawProp(batch,o,book,lod){
     for(const s of [-1,1])f.box(s*1.36,1.57,0,.122,3.16,.113,wood)
     f.box(0,2.41,0,4.25,1.38,.15,wood)
     for(const dir of [0,Math.PI])book.write(f.at(0,0,0,dir),0,2.41,.088,4.14,1.26,o.text,'#165642','#f4eac9','bold',
-      o.text==='CEDAR HOLLOW'?'MARROW COUNTY   •   USA':'EST.  1924',.44)
+      o.text==='ANYTOWN'?'HEARTLAND COUNTY   •   USA':'EST.  1924',.44)
   }else if(type==='pylon'){
     const b=brands.find(x=>x.key===o.brand)
     if(!b)return

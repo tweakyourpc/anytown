@@ -40,7 +40,6 @@ export function parkingGuides(steer){
 }
 export function startSurvey(g){
   if(g.job){g.message('Finish or cancel your current job first.');return}
-  if(g.heat){g.message('Lose the sheriff first.');return}
   const pool=g.destinations().filter(p=>distance(p,g.body)>45&&distance(p,g.body)<580)
   const points=[]
   for(const p of pool.sort((a,b)=>distance(a,g.body)-distance(b,g.body))){
@@ -51,7 +50,7 @@ export function startSurvey(g){
   g.job={kind:'survey',name:'County survey',points,step:0,pay:points.length*40}
   if(!g.drone)g.emit('camera','drone')
   g.setTarget(points[0])
-  g.say('Walt','Get aerial views of the marked spots. Fly over each one and record the site.')
+  g.say('Guide','Get aerial views of the marked spots. Fly over each one and record the site.')
 }
 export function capture(g){
   const job=g.job

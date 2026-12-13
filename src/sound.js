@@ -4,7 +4,7 @@ export function voiceSettings(name,voices=[],pitch=1){
   const pool=voices.filter(v=>/^en[-_]|^en$/i.test(v.lang))
   const enhanced=pool.filter(v=>/natural|premium|enhanced|google|online/i.test(v.name))
   const cast=enhanced.length>=2?enhanced:pool
-  const base=({Walt:.79,June:1.17,Cash:.94,Dispatch:1.06})[name]||.82+(seed%37)*.01
+  const base=({Marv:.79,June:1.17,Guide:1.06})[name]||.82+(seed%37)*.01
   return {voice:cast[seed%cast.length],pitch:clamp(base*pitch,.55,1.55),rate:.89+(seed%16)/100}
 }
 export class Sound {
@@ -94,14 +94,13 @@ export class Sound {
     this.score.gain.setTargetAtTime(playing?.8:0,t,.24)
     if(!playing){this.nextNote=t;return}
     const hour=new Date(g.ms+g.zoneOffset).getUTCHours()
-    const mood=g.heat?'chase':g.rain>.45||hour>=19||hour<6?'night':'day'
+    const mood=g.rain>.45||hour>=19||hour<6?'night':'day'
     if(this.mood!==mood){this.mood=mood;this.beat=0;this.nextNote=t+.025}
     const chords={
       day:[[50,54,57,64],[45,52,57,61],[47,54,57,62],[43,50,57,59]],
-      night:[[47,54,57,62],[43,50,54,59],[50,53,57,64],[45,52,55,62]],
-      chase:[[40,47,52,55],[40,47,50,55],[41,48,53,57],[38,45,50,53]]
+      night:[[47,54,57,62],[43,50,54,59],[50,53,57,64],[45,52,55,62]]
     }[mood]
-    const chase=mood==='chase',step=chase?.223:mood==='night'?.478:.394
+    const step=mood==='night'?.478:.394
     this.nextNote=Math.max(t+.012,this.nextNote)
     while(this.nextNote<t+.22){
       const beat=this.beat++,bar=Math.floor(beat/8),n=beat%8,chord=chords[bar%4],start=this.nextNote
@@ -109,12 +108,11 @@ export class Sound {
         for(const key of chord)this.note(key,start,step*11,.052,.44)
         this.note(chord[0]-12,start,step*7,.13,.06)
       }
-      if(chase||n===0||n===3||n===5||n===7&&bar%2){
+      if(n===0||n===3||n===5||n===7&&bar%2){
         const ix=hash(g.world.seed+'-score-'+beat)%4
-        const key=chase?chord[n%2]:chord[ix]+12
+        const key=chord[ix]+12
         this.note(key,start,step*2.84,.081,.014,'triangle')
-        if(!chase)this.note(key,start+step*1.5,step*2,.032)
-        if(chase&&!(n%2))this.note(chord[0]-12,start,.29,.18)
+        this.note(key,start+step*1.5,step*2,.032)
       }
       this.nextNote+=step
     }
@@ -124,8 +122,6 @@ export class Sound {
     const t=this.ctx.currentTime
     this.musicStep(g,t)
     const v=g.vehicle
-    this.alert.gain.setTargetAtTime(g.heat?.062:0,t,.14)
-    this.siren.frequency.setTargetAtTime(733+Math.sin(t*4.5)*287,t,.04)
     const slip=v&&!v.animal?clamp(Math.abs(v.speed)*(v.braking?.058:Math.abs(v.steer)*.12)-.4):0
     const rolling=g.gravel&&v&&!v.animal?clamp(Math.abs(v.speed)/12):0
     this.stones.playbackRate.setTargetAtTime(.4+rolling*.87,t,.08)

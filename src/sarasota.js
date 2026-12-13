@@ -16,6 +16,15 @@ export async function enrich(world){
     sample=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
   }
   applySurvey(world,sample)
+  try{
+    if(typeof __MAPS__!=='undefined'&&__MAPS__.landmarks){
+      const bytes=Uint8Array.from(atob(__MAPS__.landmarks),c=>c.charCodeAt(0))
+      const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+      const {x0,x1,z0,z1}=world.limit
+      world.landmarks=(data.places||[]).map(p=>({...mapPoint(world,p),name:p.name,lat:p.lat,lon:p.lon,
+        extract:p.extract,url:p.url,wikipedia:'en:'+p.name})).filter(p=>p.x>=x0-300&&p.x<=x1+300&&p.z>=z0-300&&p.z<=z1+300)
+    }
+  }catch{ /* landmarks are optional garnish; the survey still applies */ }
 }
 
 export function applySurvey(world,{origin,units,areas,streets,rows}){

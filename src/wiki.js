@@ -25,6 +25,10 @@ async function cached(key,ttl,load){
 }
 export async function nearby(world,point,signal){
   const here=position(world,point)
+  if(world.landmarks?.length){
+    const offline=world.landmarks.map(p=>({...p,d:km(here,p)})).filter(p=>p.d<10).sort((a,b)=>a.d-b.d)
+    if(offline.length)return offline
+  }
   const coord=here.lat.toFixed(3)+'|'+here.lon.toFixed(3)
   const data=await cached(coord,600000,()=>read('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({
     action:'query',list:'geosearch',gscoord:coord,gsradius:5000,gslimit:36,format:'json',origin:'*'

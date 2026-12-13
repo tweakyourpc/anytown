@@ -11,7 +11,7 @@ const amber=lit('#f48c26',.79),half=Math.PI/2
 export const models={
   compact:{name:'Mazda',size:[1.754,4.172,1.424],wheels:[.812,1.286,-1.281,.337]},
   sedan:{name:'Executive',size:[1.862,4.804,1.47],wheels:[.853,1.447,-1.413,.355]},
-  pickup:{name:'Walt’s pickup',size:[1.994,5.101,1.748],wheels:[.92,1.614,-1.592,.416]},
+  pickup:{name:'Red pickup',size:[1.994,5.101,1.748],wheels:[.92,1.614,-1.592,.416]},
   wagon:{name:'County wagon',size:[1.928,4.787,1.68],wheels:[.886,1.432,-1.391,.392]},
   van:{name:'Panel van',size:[2.065,5.422,2.327],wheels:[.951,1.71,-1.657,.41]},
   taxi:{name:'Yellow cab',size:[1.892,4.813,1.53],wheels:[.882,1.441,-1.425,.364]},

@@ -6,18 +6,18 @@ const NEAR = [
   [-38.2,9.6,3,'inn','The Finch','#A07853'],
   [-28.2,10.4,2,'books','Prairie Books','#934f3c'],
   [-17.4,11.2,2,'cinema','Rialto','#b18960'],
-  [-6.6,10.4,3,'shop','Walt’s Supply','#824332'],
+  [-6.6,10.4,3,'shop','Hardware Store','#824332'],
   [4.2,11.2,2,'diner','June’s Diner','#9b513b']
 ]
 
-export function countryside(seed='Calloway'){
-  const world={id:'country',name:'Cedar Hollow',seed:seed.trim().slice(0,40)||'Calloway',
+export function countryside(seed='Anytown'){
+  const world={id:'country',name:'Anytown',seed:seed.trim().slice(0,40)||'Anytown',
     zone:'America/Chicago',lat:41.77,lon:-91.13,osm:false,limit:{x0:-585,z0:-585,x1:585,z1:585},
     roads:[],buildings:[],lots:[],signals:[],fields:[],props:[],groves:[],places:[],rides:[],
     spawn:{x:-2.63,z:-6.52,yaw:1.91},startCar:{x:-.5,z:-4.03,yaw:-S}}
   const rng=random(world.seed)
   const street=(name,width,points,sidewalk=false)=>world.roads.push({
-    name,width,gravel:['Old Quarry Road','Calloway Lane','West Fork Road','Limestone Road','Larkspur Drive'].includes(name),points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
+    name,width,gravel:['Old Quarry Road','Depot Street','West Fork Road','Limestone Road','Larkspur Drive'].includes(name),points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
   })
   function building(x,z,yaw,w,d,h,role,name,color,rise=0,extra={}){
     const b={x,z,w,d,height:h,yaw,role,name,color,rise,points:rect(x,z,w,d,yaw),...extra}
@@ -31,7 +31,7 @@ export function countryside(seed='Calloway'){
   const xs=[-480,-302,-172,-60,16,100,216,342,481]
   const zs=[-475,-286,-168,-65,0,79,158,290,467]
   const streets=['Old Quarry Road','Orchard Lane','Silo Road','Maple Street','Main Street',
-    'Court Street','Mill Road','Calloway Lane','West Fork Road']
+    'Court Street','Mill Road','Depot Street','West Fork Road']
   const avenues=['Limestone Road','Alder Road','Depot Road','Pine Street','County 16',
     'Chestnut Street','Bell Road','Ridge Road','Larkspur Drive']
   const left=[-480,-172,-302,-172,-480,-172,-302,-480,-480]
@@ -61,7 +61,7 @@ export function countryside(seed='Calloway'){
   building(59,95,Math.PI,22,14,8.5,'depot','Union Depot','#964e39',3)
   building(-30,-50,Math.PI,19,13,8.5,'court','County Hall','#b89065',2)
   building(-140,49,S,11,22,11,'church','Pine Chapel','#e6d9b1',4)
-  building(-1,262,0,14,11,6.1,'house','Calloway Farm','#e5d4ab',2.4)
+  building(-1,262,0,14,11,6.1,'house','Anytown Farm','#e5d4ab',2.4)
   building(-22,256,0,20,18,10.2,'barn','Red Barn','#a13e2c',3.7)
   building(357,-249,S,14,22,9,'barn','Orchard Farm','#a74730',3.4)
   building(-310,325,0,14,15,6.8,'house','West Fork Ranch','#bcc9c6',2.5)
@@ -73,9 +73,9 @@ export function countryside(seed='Calloway'){
   prop('tower',-8,-37,0,1)
   prop('tower',-360,183,1,1)
   prop('gas',37,9,Math.PI)
-  prop('sign',-8,277,.16,1,{text:'CALLOWAY FARM'})
-  prop('sign',167,-7,-.5,1,{text:'CEDAR HOLLOW'})
-  prop('sign',-196,7,2.68,1,{text:'CEDAR HOLLOW'})
+  prop('sign',-8,277,.16,1,{text:'ANYTOWN FARM'})
+  prop('sign',167,-7,-.5,1,{text:'ANYTOWN'})
+  prop('sign',-196,7,2.68,1,{text:'ANYTOWN'})
   prop('drive',-1,279,0,6,{length:22})
   prop('drive',-22,278,0,8,{length:26})
   prop('mailbox',-5,284,-.1)

@@ -14,7 +14,7 @@ export class WeatherFX{
     Object.assign(u,{tyre:{value:tyre},tyreOrigin:{value:new Vector2()},snow:{value:0},ice:{value:0},
       gust:{value:new Vector2()},flakes:{value:0},drops:{value:0}})
     this.u=u
-    const rng=random('Ditchlight sky'),geo=new BufferGeometry()
+    const rng=random('Anytown sky'),geo=new BufferGeometry()
     geo.setAttribute('position',new Float32BufferAttribute(Array.from({length:45000},()=>rng()),3))
     this.points=new Points(geo,new ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,
       vertexShader:`uniform float time,flakes,drops;uniform vec2 gust;

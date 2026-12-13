@@ -42,7 +42,7 @@ export function population(world,profile,origin=world.spawn){
   const start=walking&&world.walkSpawn||world.spawn
   const cars=walking?[]:[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
-  const player=pedestrian('cash','Cash',start,start.yaw,rng,{player:true,scale:1.047,build:1})
+  const player=pedestrian('traveler','Traveler',start,start.yaw,rng,{player:true,scale:1.047,build:1})
   if(!walking&&profile.unlocked?.includes('roadster')){
     const p=forward(world.startCar,world.startCar.yaw,6.39)
     if(!blocked(world,p,1.07))cars.push(ride('roadster',{...p,yaw:world.startCar.yaw},'movie-roadster','#d72719',true))
@@ -56,7 +56,7 @@ export function population(world,profile,origin=world.spawn){
   const nearby=world.osm?[...world.streets.near(origin,290)]:[]
   const segments=(nearby.length?nearby:[...world.segments]).sort((a,b)=>distance(a,origin)-distance(b,origin))
   if(!world.osm){
-    people.push(pedestrian('walt','Walt',{x:-4.79,z:-7.63},.51,rng,{vendor:'shop'}))
+    people.push(pedestrian('marv','Marv',{x:-4.79,z:-7.63},.51,rng,{vendor:'shop'}))
     people.push(pedestrian('june','June',{x:3.26,z:-7.83},-.23,rng,{vendor:'diner'}))
   }
   function addWalker(seg,side,fraction){
@@ -300,7 +300,7 @@ function walk(game,p,dt){
   if(stop){p.speed=0;return}
   if(distance(p,p.path[p.next])<.45){p.next=1-p.next;p.wait=1.1+p.phase*.46;return}
   const target=p.path[p.next]
-  const run=game.heat>0 && distance(p,game.body)<12
+  const run=(p.health??1)<1 && distance(p,game.body)<12
   let angle=direction(p,target)
   if(run)angle=direction(game.body,p)
   const speed=run?3.68:p.pace

@@ -37,6 +37,43 @@ function model(){
   return new Mesh(body,new MeshBasicMaterial({color:0xeef2f8,side:DoubleSide}))
 }
 export class Airspace{
+  // mode: 'off' | 'live' (relay, 45 s refresh) | 'projected' (typical-day pack replay)
+  async loadPack(){
+    if(this.pack)return this.pack
+    const embedded=typeof __FLIGHTPACK__==='string'&&__FLIGHTPACK__?__FLIGHTPACK__:''
+    if(embedded){this.pack=JSON.parse(embedded);return this.pack}
+    const res=await fetch(new URL('maps/flights-pack.json',location.href).href,{signal:AbortSignal.timeout(10000)})
+    if(!res.ok)throw Error('No projected pack available.')
+    this.pack=await res.json()
+    return this.pack
+  }
+  setProjected(on){
+    this.mode=on?'projected':(this.active?'live':'off')
+    this._cache=null
+  }
+  projectedRows(game){
+    if(!this.pack?.tracks)return[]
+    const sec=(((game.ms+game.zoneOffset)/1000)%86400+86400)%86400
+    if(this._cache?.sec===Math.floor(sec))return this._cache.rows
+    const here=position(game.world,game.body),now=Date.now(),rows=[]
+    for(const t of this.pack.tracks){
+      const pts=t.points
+      if(sec<pts[0][0]||sec>pts.at(-1)[0])continue
+      let lo=0,hi=pts.length-1
+      while(lo<hi){const mid=(lo+hi)>>1;if(pts[mid][0]<=sec)lo=mid+1;else hi=mid}
+      const i=Math.max(1,lo),[t0,la0,lo0,al0]=pts[i-1],[t1,la1,lo1,al1]=pts[i]
+      if(t1<=t0)continue
+      const f=(sec-t0)/(t1-t0)
+      const lat=la0+(la1-la0)*f,lon=lo0+(lo1-lo0)*f,alt=al0+(al1-al0)*f
+      const segEast=(lo1-lo0)*111320*Math.cos(lat*Math.PI/180),segNorth=(la1-la0)*111132
+      rows.push({name:t.name||'Aircraft',type:t.type,lat,lon,d:km(here,{lat,lon}),time:now,
+        track:Math.atan2(segEast,segNorth),speed:Math.hypot(segEast,segNorth)/Math.max(1,t1-t0),alt:alt*.3048})
+    }
+    rows.sort((a,b)=>a.d-b.d)
+    const capped=rows.filter(r=>r.d<=47).slice(0,24)
+    this._cache={sec:Math.floor(sec),rows:capped}
+    return capped
+  }
   constructor(scene){
     this.root=new Group()
     this.base=model()
@@ -47,11 +84,11 @@ export class Airspace{
   }
   stop(){
     this.controller?.abort()
-    this.active=false;this.rows=[];this.root.visible=false
+    this.active=false;this.mode='off';this.rows=[];this.root.visible=false
     this.message='Live flyovers are off.'
   }
   async refresh(game){
-    this.active=true
+    this.active=true;this.mode='live'
     this.next=Date.now()+45000
     this.controller?.abort()
     const {signal}=this.controller=new AbortController()
@@ -73,23 +110,25 @@ export class Airspace{
     }
   }
   draw(game,camera){
-    if(!this.active)return
+    const projected=this.mode==='projected'
+    if(!projected&&!this.active)return
     const now=Date.now()
-    if(now>=this.next)this.refresh(game)
-    this.root.visible=true
-    while(this.root.children.length<this.rows.length){
+    if(!projected&&now>=this.next)this.refresh(game)
+    const rows=projected?this.projectedRows(game):this.rows
+    this.root.visible=rows.length>0
+    while(this.root.children.length<rows.length){
       const mesh=this.base.clone()
       mesh.add(this.light.clone());this.root.add(mesh)
     }
     this.root.children.forEach((mesh,i)=>{
-      const a=this.rows[i]
-      mesh.visible=!!a&&now-a.time<95000
+      const a=rows[i]
+      mesh.visible=!!a&&(projected||now-a.time<95000)
       if(!mesh.visible)return
       const {x,y,z}=offset(game,a,now),distance=Math.hypot(x,y,z)
       const scale=450/Math.max(distance,1)
       mesh.position.set(camera.pos.x+x*scale,camera.pos.y+y*scale,camera.pos.z+z*scale)
       mesh.rotation.y=-(a.track||0)
-      mesh.scale.setScalar(clamp(36*scale,8,28))
+      mesh.scale.setScalar(clamp(58*scale,13,44))
       mesh.children[0].visible=(now+i*127)%1430<235
     })
   }

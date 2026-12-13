@@ -22,7 +22,7 @@ test('Country car, drive, exit, farm navigation and manual override',()=>{
   for(let i=0;i<60;i++)g.tick(1/60,{brake:true})
   g.leave();assert.equal(g.vehicle,null)
   g.enter(g.cars[0])
-  g.setTarget(g.destinations().find(p=>p.name==='Calloway Farm'))
+  g.setTarget(g.destinations().find(p=>p.name==='Anytown Farm'))
   assert.equal(g.startTrip(),'')
   g.tick(1/60,{x:1})
   assert.equal(g.autopilot,false)
@@ -56,7 +56,7 @@ test('Native real sky checks',()=>{
 })
 
 import {km,stations,position,search} from '../src/geography.js'
-import {conversation,pulse,impacts} from '../src/encounters.js'
+import {conversation,impacts} from '../src/encounters.js'
 import {voiceSettings} from '../src/sound.js'
 
 test('Coordinate lookup and a moving station radius use the game location',async()=>{
@@ -72,52 +72,50 @@ test('Coordinate lookup and a moving station radius use the game location',async
 })
 test('Speaker voice selection is stable and can be tuned independently',()=>{
   const voices=[{lang:'fr-FR',name:'Test'},{lang:'en-US',name:'English'}]
-  const walt=voiceSettings('Walt',voices)
+  const walt=voiceSettings('Marv',voices)
   assert.equal(walt.voice,voices[1])
-  assert.deepEqual(walt,voiceSettings('Walt',voices))
+  assert.deepEqual(walt,voiceSettings('Marv',voices))
   assert.ok(walt.pitch<voiceSettings('June',voices).pitch)
-  assert.ok(walt.pitch<voiceSettings('Walt',voices,1.2).pitch)
+  assert.ok(walt.pitch<voiceSettings('Marv',voices,1.2).pitch)
 })
-test('Replies change trust, cost money and unlock better paying errands',()=>{
+test('Replies change trust and unlock better paying errands',()=>{
   const g=new Simulation(prepare(countryside()))
   const p=g.people.find(p=>!p.vendor&&p.kind==='easy')
   const choices=()=>conversation(g,p,'Howdy.').choices
-  choices().find(c=>c.label.startsWith('Get out')).run()
+  choices().find(c=>c.label.startsWith('Excuse me')).run()
   assert.ok(!choices().some(c=>c.label.startsWith('I’ll take')))
   choices()[0].run()
-  assert.equal(g.profile.money,75)
+  assert.equal(g.profile.money,85)
   choices()[0].run()
   assert.equal(g.job.kind,'errand')
   const {x,z}=g.job.stop
   Object.assign(g.player,{x,z})
   g.tick(1/60)
-  assert.equal(g.profile.money,105)
+  assert.equal(g.profile.money,115)
   assert.equal(g.profile.fares,0)
   assert.equal(g.job,null)
   assert.match(choices()[0].label,/48/)
 })
-test('Explore ignores pulses. Action disables cars and charges for arrests',()=>{
+
+test('Fork sim has no parole systems: no heat, crimes, pulses or arrests',()=>{
   const g=new Simulation(prepare(countryside())),v=g.cars[0]
-  pulse(g,v)
-  assert.equal(v.condition,1)
-  g.profile.mode='Action'
-  for(let i=0;i<3;i++){pulse(g,v);g.time++}
-  assert.equal(v.condition,0)
-  assert.ok(g.heat)
-  g.recover('Return',false)
-  assert.equal(g.profile.arrests,1)
-  assert.equal(g.profile.money,40)
-  assert.equal(g.heat,0)
+  assert.equal(g.heat,undefined)
+  assert.equal(typeof g.crime,'undefined')
+  assert.equal(typeof g.police,'undefined')
+  assert.equal(typeof g.ticket,'undefined')
+  const money=g.profile.money
+  g.enter(v)
+  assert.equal(g.vehicle,v)
+  assert.equal(g.profile.money,money,'taking a car is not a crime here')
+  assert.equal(g.profile.arrests,undefined)
 })
+
 test('Injuries and vehicle impacts cause a response, aid restores health',()=>{
   const g=new Simulation(prepare(countryside())),p=g.people[2]
-  g.profile.mode='Action'
-  Object.assign(p,{x:g.player.x,z:g.player.z})
-  pulse(g,p)
-  assert.ok(p.health<1&&p.stun>0&&g.heat===2)
+  Object.assign(p,{x:g.player.x,z:g.player.z,health:.4,stun:0})
   conversation(g,p,'').choices[0].run()
   assert.equal(p.health,1)
-  assert.equal(g.profile.money,70)
+  assert.equal(g.profile.money,85)
   g.enter(g.cars[0])
   Object.assign(p,{x:g.body.x,z:g.body.z})
   g.body.speed=11
@@ -192,16 +190,14 @@ test('Article tags and fresh aircraft only',()=>{
   assert.ok(km(here,position(w,p))<.00001)
 })
 
-test('June remembers coffee, accepts friendship and waits for the date budget',()=>{
+test('June remembers coffee and accepts friendship',()=>{
   const g=new Simulation(prepare(countryside()))
   const june=g.people.find(p=>p.id==='june')
   const reply=i=>conversation(g,june,'').choices[i].run()
   reply(0);reply(0)
-  assert.equal(g.profile.money,73)
-  reply(0);assert.equal(g.profile.flags.june,'movie')
-  g.profile.money+=100;reply(0)
-  assert.equal(g.profile.money,53)
-  assert.equal(g.profile.flags.june,'steady')
+  assert.equal(g.profile.money,61)
+  reply(0);assert.equal(g.profile.flags.june,'steady')
+  assert.equal(g.profile.money,51)
   reply(1)
   assert.equal(g.profile.flags.june,'friends')
 })
@@ -210,25 +206,12 @@ import {ride} from '../src/traffic.js'
 import {contact} from '../src/collisions.js'
 import {forecast} from '../src/climate.js'
 import {forward} from '../src/math.js'
-test('Cars collide instead of passing through, and an at-fault crash a deputy sees earns a ticket',()=>{
-  const crash=(deputy,mode='Action')=>{
-    const g=new Simulation(prepare(countryside()))
-    g.profile.mode=mode
-    g.interact()
-    const v=g.vehicle,yaw=v.yaw
-    g.cars.push(ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335'))
-    if(deputy)g.cars.push(Object.assign(ride('police',{...forward(v,yaw,-40,6),yaw},'deputy-test','#202637',true),{police:true}))
-    for(let i=0;i<240;i++)g.tick(1/60,{z:1})
-    return g.profile.tickets||0
-  }
-  assert.equal(crash(false),0,'no ticket without a witness deputy')
-  assert.equal(crash(true,'Explore'),0,'Explore has no tickets')
+test('Cars collide instead of passing through, and crashes damage cars without fines',()=>{
   const g=new Simulation(prepare(countryside()))
-  g.profile.mode='Action'
   g.interact()
   const v=g.vehicle,start={x:v.x,z:v.z},yaw=v.yaw
   const parked=ride('sedan',{...forward(v,yaw,9),yaw},'parked-test','#335')
-  g.cars.push(parked,Object.assign(ride('police',{...forward(v,yaw,-40,6),yaw},'deputy-test','#202637',true),{police:true}))
+  g.cars.push(parked)
   const money=g.profile.money
   let worst=0
   for(let i=0;i<240;i++){
@@ -239,51 +222,36 @@ test('Cars collide instead of passing through, and an at-fault crash a deputy se
   assert.ok(ahead(v)<ahead(parked),'Mazda stayed behind the sedan')
   assert.ok(worst<.6,'overlap '+worst)
   assert.ok(parked.knock||ahead(parked)>9.2,'sedan was shoved')
-  assert.equal(g.profile.tickets,1)
-  assert.ok(g.profile.money<money)
-  assert.equal(g.heat,0)
+  assert.equal(g.profile.money,money,'no fines in the fork')
+  assert.equal(g.profile.tickets,undefined)
 })
-test('Hitting a pedestrian brings deputies after a delay, and a bust means jail',()=>{
+
+test('Hitting a pedestrian hurts them and damages the car, with no pursuit or jail',()=>{
   const g=new Simulation(prepare(countryside())),p=g.people[3]
-  g.profile.mode='Action'
   g.interact()
   Object.assign(p,{x:g.body.x,z:g.body.z,stun:0})
   g.body.speed=12
   g.tick(1/60)
-  assert.equal(g.felony,1)
-  assert.equal(g.heat,3)
-  assert.equal(g.cars.filter(v=>v.police).length,0,'no instant deputies')
-  g.body.speed=0
-  for(let i=0;i<60*8;i++)g.tick(1/60,{brake:true})
-  assert.equal(g.cars.filter(v=>v.police).length,0,'still on the way after 8 s')
-  const before=g.ms
-  g.recover('Busted')
-  assert.equal(g.profile.jailed,1)
-  assert.equal(g.felony,0)
-  assert.ok(g.ms-before>=23*3600000)
-  assert.equal(g.heat,0)
+  assert.ok(p.health<1)
+  assert.ok(g.body.condition<1)
+  assert.equal(g.heat,undefined)
+  assert.equal(g.felony,undefined)
+  assert.ok(!g.cars.some(v=>v.police),'no police cars are ever summoned')
+  assert.equal(g.profile.jailed,undefined)
 })
-test('Leaving the scene before deputies arrive clears the heat',()=>{
+
+test('A bad injury ends at the clinic for free, with no jail chain',()=>{
   const g=new Simulation(prepare(countryside()))
-  g.crime('Vehicle damage',1)
-  g.player.x+=300
-  for(let i=0;i<60*13;i++)g.tick(1/60)
-  assert.equal(g.heat,0)
-})
-test('A bad injury ends at the clinic with a bill, and Explore has no injuries',()=>{
-  const calm=new Simulation(prepare(countryside()))
-  calm.injure(1.2);calm.crime('Test',3)
-  assert.equal(calm.health,1);assert.equal(calm.heat,0)
-  const g=new Simulation(prepare(countryside()))
-  g.profile.mode='Action'
-  g.interact()
+  const money=g.profile.money
   g.injure(1.2)
   g.tick(1/60)
   assert.equal(g.health,1)
-  assert.equal(g.vehicle,null)
   assert.equal(g.profile.hospital,1)
-  assert.ok(g.profile.money<85)
+  assert.equal(g.profile.money,money)
+  assert.equal(g.heat,undefined)
 })
+
+
 test('Live weather follows intensity and visibility',()=>{
   const base={temperature_2m:2,wind_speed_10m:3,cloud_cover:100,precipitation:0,snowfall:0,snow_depth:0,visibility:20000}
   const light=forecast({...base,weather_code:61,precipitation:.3}),heavy=forecast({...base,weather_code:65,precipitation:8})

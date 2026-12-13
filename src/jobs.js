@@ -1,22 +1,24 @@
 import {distance} from './math.js'
 import {models} from './vehicles.js'
 
+// Plain gigs, no storyline: fetch, deliver, harvest, drive. Work is offered by
+// the board in the pause menu; errands come from neighbors in conversation.
 export const contracts=[
-  {name:'Day Three',pay:300,vehicle:'pickup',pick:'Walt’s Supply',drop:'Hollow Grain Co.',
-    start:'The board thinks you work for me. My red pickup is by the theater. Bring the feed to the mill.',
-    end:'Three days out and already making an honest living. Think you can keep this up?'},
+  {name:'Feed Run',pay:300,vehicle:'pickup',pick:'Hardware Store',drop:'Hollow Grain Co.',
+    start:'The red pickup is by the theater. Bring the feed sacks to the mill.',
+    end:'Clean delivery. The mill crew says thanks.'},
   {name:'Dale’s Wagon',pay:450,vehicle:'wagon',pick:'Spin Cycle',drop:'Dale’s Motors',
-    start:'Dale left the green wagon by Spin Cycle. Bring it to his garage. The man still owes me for the tires.',
+    start:'Dale left the green wagon by Spin Cycle. Bring it to his garage.',
     end:'Dale says you scratched it. I told him the scratches are how you know it’s his.'},
   {name:'Spin Cycle',pay:600,pick:'Spin Cycle',drop:'Union Depot',
-    start:'Pick up the clean sheets and drop them at the depot. Don’t ask about the extra pocket.',
-    end:'Nice work, Cash. Even the money smells like lavender.'},
+    start:'Pick up the clean sheets and drop them at the depot.',
+    end:'Nice work. Even the money smells like lavender.'},
   {name:'Ears to the Ground',pay:800,pick:'Red Barn',vehicle:'combine',harvest:36,drop:'Red Barn',
-    start:'Bring in thirty-six patches of corn with the combine. Field’s east of your house. Park at the red barn.',
-    end:'Your uncle used to do that before his first cup of coffee.'},
+    start:'Bring in thirty-six patches of corn with the combine. Park at the red barn.',
+    end:'Half the county will eat well this winter. Good harvesting.'},
   {name:'Last Picture Show',pay:1200,pick:'Rialto',drop:'Sunset Lodge',timer:110,
-    start:'Pick up the last reel at the Rialto. Get to the lodge before they notice the picture’s gone.',
-    end:'The mayor cried at the end. The parole board heard only good things.'}
+    start:'Pick up the last reel at the Rialto. Get it to the lodge before showtime.',
+    end:'The whole lodge applauded. The Rialto sends its regards.'}
 ]
 
 export function workOffer(game){
@@ -26,9 +28,9 @@ export function workOffer(game){
 
 function spot(world,name){return world.places.find(p=>p.name===name)}
 
-export function beginJob(game,kind='story'){
+export function beginJob(game,kind='gig'){
   if(game.walking || game.job || game.drone)return
-  if(kind==='story'){
+  if(kind==='gig'){
     const contract=workOffer(game)
     if(!contract)return
     const target=spot(game.world,contract.pick)
@@ -37,7 +39,7 @@ export function beginJob(game,kind='story'){
     if(contract.vehicle && !vehicle){game.message('That ride is unavailable. Return to the county to try again.');return}
     game.job={...contract,vehicle:vehicle?.id,kind,step:0,base:game.profile.harvest}
     game.setTarget(vehicle?{...vehicle,name:models[vehicle.type].name}:target)
-    game.say('Walt',contract.start)
+    game.say('Guide',contract.start)
   }else{
     if(!game.vehicle || game.vehicle.animal){game.message('Get into a car to take a fare.');return}
     const choices=game.destinations().filter(p=>distance(p,game.body)>72)
@@ -60,7 +62,6 @@ export function jobLabel(game){
   }
   if(!j.step && j.harvest)return 'Harvest corn · '+Math.min(j.harvest,game.profile.harvest-j.base)+' / '+j.harvest
   if(!j.step)return 'Collect at '+j.pick
-  if(game.heat)return 'Lose the sheriff'
   return 'Stop at '+(j.stop?.name||j.drop)
 }
 
@@ -73,7 +74,7 @@ export function cancelJob(game,reason='Job canceled'){
 export function checkJob(game){
   const j=game.job
   if(!j||j.kind==='survey')return
-  if(j.due && game.time>j.due){cancelJob(game,'Time’s up. Walt will let you try again.');return}
+  if(j.due && game.time>j.due){cancelJob(game,'Time’s up. The board will let you try again.');return}
   if(j.vehicle && j.vehicle!==game.vehicle?.id)return
   if(!j.step){
     if(j.harvest && game.profile.harvest-j.base<j.harvest){
@@ -90,19 +91,18 @@ export function checkJob(game){
     game.message('Next stop · '+j.drop)
     return
   }
-  if(game.heat>0||Math.abs(game.body.speed)>1.6)return
+  if(Math.abs(game.body.speed)>1.6)return
   const p=j.stop||spot(game.world,j.drop)
   const end=game.path.at(-1)
   if(distance(p,game.body)>10 && (!end || distance(end,game.body)>6.7 || game.target?.name!==p.name))return
-  if(j.kind==='story')game.profile.jobs++
+  if(j.kind==='gig')game.profile.jobs++
   else if(j.kind==='errand')game.profile.flags[j.key]=1
   else game.profile.fares++
   game.profile.money+=j.pay
   game.setTarget(null)
   game.job=null
-  game.say(j.kind==='story'?'Walt':j.contact||'Passenger',j.end)
+  game.say(j.contact||'Guide',j.end)
   game.message(j.name+' complete   +$'+j.pay,5)
   game.emit('sound','success')
   game.emit('save')
-  if(j.hot&&game.rng()<.3)game.crime('Anonymous tip about a package drop',1)
 }

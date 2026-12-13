@@ -36,7 +36,7 @@ export class Districts{
       (distance(v,game.body)<85&&(!v.ai||game.world===world)))
     for(const v of keep){
       if(!v.ai)v.edge=v.previous=null
-      if(v.police&&world!==game.world){v.route=[];v.refresh=0}
+      if(world!==game.world){v.route=[];v.refresh=0}
     }
     let room=trafficCap(game.profile)-keep.filter(v=>v.ai).length
     const fresh=cars.filter(v=>!v.owned&&!keep.some(k=>distance(k,v)<5)&&distance(v,game.body)>7&&(!v.ai||room-->0))

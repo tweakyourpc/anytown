@@ -1,0 +1,431 @@
+{
+ "center": {
+  "lat": 27.2988,
+  "lon": -82.448
+ },
+ "radiusKm": 10,
+ "generated": "2026-12-13",
+ "source": "Wikipedia contributors, CC BY-SA 4.0 (extracts trimmed offline)",
+ "places": [
+  {
+   "name": "HCA Florida Sarasota Doctors Hospital",
+   "lat": 27.301944444444445,
+   "lon": -82.45333333333333,
+   "extract": "HCA Florida Sarasota Doctors Hospital is a hospital in Sarasota, Florida, Florida, United States owned by HCA Healthcare. In March 2018, Doctors Hospital opened a freestanding emergency room in nearby Manatee County, Florida named Doctors Hospital of Sarasota ER in Lakewood Ranch. The hospital was renamed to its current name in June 2022.",
+   "url": "https://en.wikipedia.org/wiki/HCA_Florida_Sarasota_Doctors_Hospital"
+  },
+  {
+   "name": "Lake Sarasota, Florida",
+   "lat": 27.294722222222223,
+   "lon": -82.43222222222222,
+   "extract": "Lake Sarasota is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 3,979 at the 2020 census, down from 4,679 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Lake_Sarasota%2C_Florida"
+  },
+  {
+   "name": "Dr. C. B. Wilson House",
+   "lat": 27.29724708950782,
+   "lon": -82.46515775318551,
+   "extract": "The Dr. C. B. Wilson House (also known as the Office of Fuller, Breslau, and Stinnett Attorneys) is a historic home in Sarasota, Florida. On March 22, 1984, it was added to the U.S. National Register of Historic Places. It originally was located at 235 South Orange Avenue. In 2004, the house was planned to be demolished for the construction of a bank on the site. Funds were raised, and the house was moved to 4012 Honore Avenue inside of Urfer Family Park. Today, the house is open for self-guided…",
+   "url": "https://en.wikipedia.org/wiki/Dr._C._B._Wilson_House"
+  },
+  {
+   "name": "Florida's 16th congressional district",
+   "lat": 27.30638888888889,
+   "lon": -82.42611111111111,
+   "extract": "Florida's 16th congressional district is an electoral district for the U.S. Congress which encompasses eastern Hillsborough County and the entirety of Manatee County. In the 2020 redistricting cycle, the district was drawn out of Sarasota and Sarasota County to include more of Tampa's eastern suburbs, including Riverview and parts of Brandon south of Florida State Road 60. The district is currently represented by Republican Vern Buchanan. The 16th district was created as a result of the redistri…",
+   "url": "https://en.wikipedia.org/wiki/Florida's_16th_congressional_district"
+  },
+  {
+   "name": "Sarasota Springs, Florida",
+   "lat": 27.308611111111112,
+   "lon": -82.47472222222223,
+   "extract": "Sarasota Springs is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 12,521 at the 2020 census, down from 14,395 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_Springs%2C_Florida"
+  },
+  {
+   "name": "Bee Ridge, Florida",
+   "lat": 27.285555555555558,
+   "lon": -82.47305555555556,
+   "extract": "Bee Ridge is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 9,955 at the 2020 census, up from 9,598 at the 2010 census. It is part of the North Port-Bradenton-Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Bee_Ridge%2C_Florida"
+  },
+  {
+   "name": "Sarasota Christian School",
+   "lat": 27.325846,
+   "lon": -82.461627,
+   "extract": "Sarasota Christian School is a private K-12 Christian school located in Sarasota, Florida.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_Christian_School"
+  },
+  {
+   "name": "Kansas City Royals Baseball Academy",
+   "lat": 27.26628,
+   "lon": -82.43878,
+   "extract": "The Kansas City Royals Baseball Academy (also known as the Royals Academy and the GCL Royals Academy) was a part of the player development system of the Kansas City Royals in the early 1970s. The Royals are an American professional baseball team based in Kansas City, Missouri. An innovation conceived by Ewing Kauffman, the franchise's original owner, the goal was to develop quality athletes into major-league-caliber ballplayers for the organization. Fourteen Academy students eventually graduated…",
+   "url": "https://en.wikipedia.org/wiki/Kansas_City_Royals_Baseball_Academy"
+  },
+  {
+   "name": "Fruitville, Florida",
+   "lat": 27.33277777777778,
+   "lon": -82.46138888888889,
+   "extract": "Fruitville is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 15,484 at the 2020 census, up from 13,224 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Fruitville%2C_Florida"
+  },
+  {
+   "name": "Bee Ridge Woman's Club",
+   "lat": 27.281388888888888,
+   "lon": -82.48416666666667,
+   "extract": "The Bee Ridge Woman's Club is a historic woman's club in Sarasota, Florida, United States. The club was founded in 1915 as the Get-Together-Club and took its name as Bee Ridge Woman's club in 1917. In 1922 construction began on a clubhouse and the building was completed in 1923. It is located at 4919 Andrew Avenue. On February 10, 1995, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Bee_Ridge_Woman's_Club"
+  },
+  {
+   "name": "South Gate Ridge, Florida",
+   "lat": 27.28666666666667,
+   "lon": -82.49944444444445,
+   "extract": "South Gate Ridge is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 6,024 at the 2020 census, up from 5,688 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/South_Gate_Ridge%2C_Florida"
+  },
+  {
+   "name": "Bishop Nevins Academy",
+   "lat": 27.336075,
+   "lon": -82.481826,
+   "extract": "Bishop Nevins Academy is the campus that houses St. Mary Academy and St. Martha Catholic School in Sarasota, Florida. It is named for Bishop Emeritus John J. Nevins. The present facility opened in 1999. The school buildings were designed by architect Rafael Moreu of Moreu & Associates and are two-story monolithic domes with stemwalls. It is located at 4380 Fruitville Road, Sarasota. It opened with classrooms (i.e. math), a library, a common room (Known as Saint Anne's Hall), restrooms, a chapel,…",
+   "url": "https://en.wikipedia.org/wiki/Bishop_Nevins_Academy"
+  },
+  {
+   "name": "Southgate, Florida",
+   "lat": 27.305833333333332,
+   "lon": -82.505,
+   "extract": "Southgate is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 6,287 at the 2020 census, down from 7,173 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Southgate%2C_Florida"
+  },
+  {
+   "name": "Cardinal Mooney High School (Florida)",
+   "lat": 27.33833333333333,
+   "lon": -82.48555555555555,
+   "extract": "Cardinal Mooney High School is a private, Roman Catholic high school in Sarasota, Florida. It is located in the Roman Catholic Diocese of Venice in Florida.",
+   "url": "https://en.wikipedia.org/wiki/Cardinal_Mooney_High_School_(Florida)"
+  },
+  {
+   "name": "Pinecraft, Florida",
+   "lat": 27.322499999999998,
+   "lon": -82.50111111111111,
+   "extract": "Pinecraft is a census-designated place located in Sarasota County. The population was 486 at the 2020 census. It is part of the North Port-Bradenton-Sarasota, Florida Metropolitan Statistical Area. The neighborhood is a popular winter vacation spot for many North American Amish and Mennonites, particularly from Indiana, Ohio, and Pennsylvania.",
+   "url": "https://en.wikipedia.org/wiki/Pinecraft%2C_Florida"
+  },
+  {
+   "name": "Palmer Ranch, Florida",
+   "lat": 27.243333333333336,
+   "lon": -82.47055555555556,
+   "extract": "Palmer Ranch is a census-designated place and planned community in Sarasota County, Florida between the cities of Sarasota and Osprey. The population was 14,966 at the 2020 census. It is part of the North Port-Bradenton-Sarasota, Florida Metropolitan Statistical Area. Palmer Ranch encompasses approximately 6,733 acres (2,725 ha), bounded by Clark Road to the north, U.S. Route 41 to the west, Interstate 75 to the east, and approximately where State Road 681 and the Legacy Trail meet to the south.…",
+   "url": "https://en.wikipedia.org/wiki/Palmer_Ranch%2C_Florida"
+  },
+  {
+   "name": "Circus Hammock",
+   "lat": 27.3504,
+   "lon": -82.4809,
+   "extract": "Circus Hammock is a 22.14-acre (8.96 ha) preserve with unpaved walking trails in Sarasota, Florida. The name is a reference to the historic winter quarters of the Ringling Brothers Circus. Habitat at the preserve includes hydric hammock. The property was purchased by Sarasota County in June 2006 through the Environmentally Sensitive Lands Protection Program (ESLPP). Wildlife inhabiting the area include woodpeckers, box turtles, red-shouldered hawks, barred owls and song birds. The entrance is ad…",
+   "url": "https://en.wikipedia.org/wiki/Circus_Hammock"
+  },
+  {
+   "name": "Ridge Wood Heights, Florida",
+   "lat": 27.2875,
+   "lon": -82.51361111111112,
+   "extract": "Ridge Wood Heights is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 5,064 at the 2020 census, up from 4,795 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Ridge_Wood_Heights%2C_Florida"
+  },
+  {
+   "name": "Riverview High School (Sarasota, Florida)",
+   "lat": 27.2822702,
+   "lon": -82.5181527,
+   "extract": "Riverview High School is a four-year public high school in Sarasota, Florida, United States. Riverview educates students from ninth grade to twelfth grade. As of the 2022-2023 school year, the school had 2,606 students and 127 teachers. The school's mascot is the ram. As of the 2015-2016 school year, it is the largest school in the county. Programs at the school include the International Baccalaureate Program, a rigorous academic regimen that prepares its candidates on an international rubric an…",
+   "url": "https://en.wikipedia.org/wiki/Riverview_High_School_(Sarasota%2C_Florida)"
+  },
+  {
+   "name": "Gulf Gate Estates, Florida",
+   "lat": 27.259444444444444,
+   "lon": -82.50666666666666,
+   "extract": "Gulf Gate Estates is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 11,118 at the 2020 census, up from 10,911 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Gulf_Gate_Estates%2C_Florida"
+  },
+  {
+   "name": "Robarts Arena",
+   "lat": 27.336,
+   "lon": -82.509,
+   "extract": "Robarts Arena is a multi-purpose indoor arena in Sarasota, Florida, located on the Sarasota County Fairgrounds. Built in 1967, it has a seating capacity of about 4,000. In 2011, Robarts Arena had undergone $500,000 in capital improvements. The arena was the home venue for the Sarasota Stingers of the Continental Basketball Association from 1983 to 1985. This arena was famously known for presenting Championship Wrestling from Florida professional wrestling shows. The last Championship Wrestling f…",
+   "url": "https://en.wikipedia.org/wiki/Robarts_Arena"
+  },
+  {
+   "name": "Crossings at Siesta Key",
+   "lat": 27.3009,
+   "lon": -82.5285,
+   "extract": "Crossings at Siesta Key (formerly known as South Gate Shopping Plaza, Southgate Plaza, Westfield Southgate, and Westfield Siesta Key) is a shopping mall in Sarasota, Florida that opened in 1956. The mall features a Cinebistro on the site of the previous anchor tenant Saks Fifth Avenue, and has two vacant anchor pads once occupied by Dillard's (later LA Fitness) and Macy's.",
+   "url": "https://en.wikipedia.org/wiki/Crossings_at_Siesta_Key"
+  },
+  {
+   "name": "The Meadows, Florida",
+   "lat": 27.37,
+   "lon": -82.46888888888888,
+   "extract": "The Meadows is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 5,037 at the 2020 census, up from 3,994 at the 2010 census. The CDP is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/The_Meadows%2C_Florida"
+  },
+  {
+   "name": "Kensington Park, Florida",
+   "lat": 27.358055555555556,
+   "lon": -82.49805555555555,
+   "extract": "Kensington Park is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 3,697 at the 2020 census, down from 3,901 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/Kensington_Park%2C_Florida"
+  },
+  {
+   "name": "Sarasota High School",
+   "lat": 27.324,
+   "lon": -82.527,
+   "extract": "Sarasota High School is a public high school of the Sarasota County Public Schools in Sarasota, Florida, United States, a city by the Gulf of Mexico. The school colors are black and orange and the mascot is a sailor. The school was segregated and no African Americans allowed to attend until desegregation.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_High_School"
+  },
+  {
+   "name": "South Side School (Sarasota, Florida)",
+   "lat": 27.308055555555555,
+   "lon": -82.53138888888888,
+   "extract": "The South Side School, also known as Southside Elementary School, is a historic school in Sarasota, Florida. It is located at 1901 Webber Street. On September 14, 1984, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/South_Side_School_(Sarasota%2C_Florida)"
+  },
+  {
+   "name": "Nathan Benderson Park",
+   "lat": 27.374,
+   "lon": -82.451,
+   "extract": "Nathan Benderson Park, previously known as North Metro Park and Cooper Creek Park, is a 600-acre (240 ha) park in the U.S. state of Florida, owned by Sarasota County. It incorporates a 400-acre (160 ha) artificial lake in northern Sarasota County, directly south of the Manatee County county line, west of Interstate 75. The lake is a rowing venue and hosted the 2017 World Rowing Championships.",
+   "url": "https://en.wikipedia.org/wiki/Nathan_Benderson_Park"
+  },
+  {
+   "name": "Bispham–Wilson Historic District",
+   "lat": 27.28611111111111,
+   "lon": -82.53166666666667,
+   "extract": "The Bispham–Wilson Historic District (also known as the Jackson F. Bispham House) is a U.S. historic district (designated as such on September 14, 2002) located in Sarasota, Florida. The district is at 4613 South Tamiami Trail. It contains 3 historic buildings. The property was privately owned and sold. The buildings (the house was the last residential building, occupied until recently, standing on US Route 41 in Sarasota) were torn down Friday, April 3, 2015, to make way for commercial developm…",
+   "url": "https://en.wikipedia.org/wiki/Bispham%E2%80%93Wilson_Historic_District"
+  },
+  {
+   "name": "Sarasota Square Mall",
+   "lat": 27.2342,
+   "lon": -82.493,
+   "extract": "Sarasota Square Mall (also known as Westfield Shoppingtown Sarasota Square and Westfield Sarasota Square) was a shopping mall near Sarasota, Florida on the northwest corner of U.S. Route 41 and Beneva Road. It opened in September 1977 and closed in late 2024. The mall was demolished in February 2025 with its anchor stores, Costco and JCPenney, operating as freestanding stores.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_Square_Mall"
+  },
+  {
+   "name": "Sarasota Memorial Hospital",
+   "lat": 27.317777777777778,
+   "lon": -82.53083333333333,
+   "extract": "Sarasota Memorial Hospital (SMH) is a publicly owned 901-bed health care facility located in Sarasota, Florida. It was founded in 1925. The health care facility is a level II trauma center and the flagship facility of the Sarasota Memorial Health Care System, which services Sarasota and Manatee counties. The hospital also serves as central hub for the system's urgent care centers and network of outpatient labs and offices.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_Memorial_Hospital"
+  },
+  {
+   "name": "South Sarasota, Florida",
+   "lat": 27.285555555555558,
+   "lon": -82.53333333333333,
+   "extract": "South Sarasota is a census-designated place (CDP) in Sarasota County, Florida, United States. The population was 5,133 at the 2020 census, up from 4,950 at the 2010 census. It is part of the North Port–Bradenton–Sarasota, Florida Metropolitan Statistical Area.",
+   "url": "https://en.wikipedia.org/wiki/South_Sarasota%2C_Florida"
+  },
+  {
+   "name": "Ear Research Foundation",
+   "lat": 27.32,
+   "lon": -82.5313,
+   "extract": "The Ear Research Foundation, located in Sarasota, Florida, is a center for research and development and medical education. Herbert Silverstein, M.D., is the president and founder of the non-profit corporation.",
+   "url": "https://en.wikipedia.org/wiki/Ear_Research_Foundation"
+  },
+  {
+   "name": "Ed Smith Stadium",
+   "lat": 27.347777777777775,
+   "lon": -82.51722222222222,
+   "extract": "Ed Smith Stadium is a baseball field located in Sarasota, Florida. Since 2010, it has been the spring training home of the Baltimore Orioles.",
+   "url": "https://en.wikipedia.org/wiki/Ed_Smith_Stadium"
+  },
+  {
+   "name": "Sarasota station",
+   "lat": 27.336388888888887,
+   "lon": -82.5261111111111,
+   "extract": "The Atlantic Coast Line Passenger Depot was a historic Atlantic Coast Line Railroad depot in Sarasota, Florida, United States. It was located at 1 South School Avenue.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_station"
+  },
+  {
+   "name": "Bacheller-Brewer Model Home Estate",
+   "lat": 27.325277777777778,
+   "lon": -82.53194444444445,
+   "extract": "The Bacheller-Brewer Model Home Estate is a historic house located at 1903 Lincoln Drive in Sarasota, Florida. Designed in the Mediterranean Revival style by locally prominent architect Thomas Reed Martin in 1926. On February 10, 1992, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Bacheller-Brewer_Model_Home_Estate"
+  },
+  {
+   "name": "Payne Park",
+   "lat": 27.3340696,
+   "lon": -82.5290683,
+   "extract": "Payne Park is a former baseball field from 1924 to 1990 in Sarasota, Florida. The stadium and field were built on a portion of 60 acres (0.24 km2) of land donated by Calvin Payne and his wife, Martha in 1923. Payne Park today is a 29-acre (0.12 km2) public park used for recreational events.",
+   "url": "https://en.wikipedia.org/wiki/Payne_Park"
+  },
+  {
+   "name": "Hilton Leech House and Amagansett Art School",
+   "lat": 27.3163,
+   "lon": -82.5362,
+   "extract": "The Hilton Leech House and Amagansett Art School is a historic school in Sarasota, Florida. Named for artist Hilton Leech (Born in Bridgeport, Connecticut in 1906 - Died in Virginia City, Montana 1969), it is located at 1666 Hillview Street. On June 22, 1995, it was added to the U.S. National Register of Historic Places. Leech taught painting at the Ringling School of Art from 1931 until 1936 and again from 1939 until 1945. After World War II he opened his own school the Amagansett Art School at…",
+   "url": "https://en.wikipedia.org/wiki/Hilton_Leech_House_and_Amagansett_Art_School"
+  },
+  {
+   "name": "Edson Keith Estate",
+   "lat": 27.27027777777778,
+   "lon": -82.53277777777778,
+   "extract": "The Edson Keith Estate (also known as the Phillippi Estate Park or Phillippi Plantation) is a historic site in Sarasota, Florida. It is located at 5500 South Tamiami Trail. The home's construction was finalized in 1916. On March 14, 1991, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Edson_Keith_Estate"
+  },
+  {
+   "name": "Southwick-Harmon House",
+   "lat": 27.3275,
+   "lon": -82.53305555555555,
+   "extract": "The Southwick-Harmon House is a historic home in Sarasota, Florida. It is located at 1830 Lincoln Drive. On October 28, 2001, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Southwick-Harmon_House"
+  },
+  {
+   "name": "Rigby's La Plaza Historic District",
+   "lat": 27.324166666666667,
+   "lon": -82.53444444444445,
+   "extract": "Rigby's La Plaza Historic District is a U.S. historic district (designated as such on April 25, 1994) located in Sarasota, Florida. The district runs from 1002 through 1038 South Osprey Avenue, 1744 and 1776 Alta Vista Street and 1777 Irving Avenue. It contains 8 historic buildings and 2 objects.",
+   "url": "https://en.wikipedia.org/wiki/Rigby's_La_Plaza_Historic_District"
+  },
+  {
+   "name": "Hi Hat Ranch, Florida",
+   "lat": 27.289444444444445,
+   "lon": -82.35722222222222,
+   "extract": "Hi Hat Ranch is a planned community located in eastern Sarasota County Florida consisting of approximately 10,000 acres (4,000 ha).",
+   "url": "https://en.wikipedia.org/wiki/Hi_Hat_Ranch%2C_Florida"
+  },
+  {
+   "name": "El Patio Apartments",
+   "lat": 27.340277777777775,
+   "lon": -82.52694444444444,
+   "extract": "The El Patio Apartments is a historic site in Sarasota, Florida. It is located at 500 North Audubon Place. On May 6, 1993, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/El_Patio_Apartments"
+  },
+  {
+   "name": "Sarasota National Cemetery",
+   "lat": 27.24527777777778,
+   "lon": -82.3786111111111,
+   "extract": "Sarasota National Cemetery is a 295-acre (119 ha) United States National Cemetery located in Sarasota County, Florida. Administered by the United States Department of Veterans Affairs, it is the sixth national cemetery developed in Florida.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_National_Cemetery"
+  },
+  {
+   "name": "Field Estate",
+   "lat": 27.28638888888889,
+   "lon": -82.53888888888889,
+   "extract": "The Field Estate (also known as the Wealake or Field Club of Sarasota) is a historic site in Sarasota, Florida, United States. It is located at Field Road and Camino Real. On June 5, 1986, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Field_Estate"
+  },
+  {
+   "name": "Mote Marine Laboratory",
+   "lat": 27.3805,
+   "lon": -82.45188888888889,
+   "extract": "Mote Marine Laboratory is an independent, nonprofit, marine research organization based on City Island in Sarasota, Florida, with additional campuses in eastern Sarasota County, Boca Grande, Florida, and the Florida Keys. Founded in 1955 by Eugenie Clark in Placida, Florida, it was known as the Cape Haze Marine Laboratory until 1967. The laboratory aims to advance marine science and education, supporting conservation and sustainable use of marine resources. The laboratory also runs the Mote Scie…",
+   "url": "https://en.wikipedia.org/wiki/Mote_Marine_Laboratory"
+  },
+  {
+   "name": "Sarasota County Courthouse",
+   "lat": 27.335555555555555,
+   "lon": -82.53055555555555,
+   "extract": "The Old Sarasota County Courthouse is a historic courthouse building located in Sarasota, Florida, United States. Designed by architect Dwight James Baum in the Mediterranean Revival style, it was built in 1926–1927 by Stevenson and Cameron, Inc. of New York.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_County_Courthouse"
+  },
+  {
+   "name": "Dr. Walter Kennedy House",
+   "lat": 27.33138888888889,
+   "lon": -82.53305555555555,
+   "extract": "The Dr. Walter Kennedy House is a historic home in Sarasota, Florida. It is located at 1876 Oak Street. On April 14, 1994, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Dr._Walter_Kennedy_House"
+  },
+  {
+   "name": "H. B. William House",
+   "lat": 27.319444444444443,
+   "lon": -82.53777777777778,
+   "extract": "The H.B. William House is a historic house located at 1509 South Orange Avenue in Sarasota, Florida.",
+   "url": "https://en.wikipedia.org/wiki/H._B._William_House"
+  },
+  {
+   "name": "William Martin Armistead House",
+   "lat": 27.31527777777778,
+   "lon": -82.53944444444444,
+   "extract": "The William Martin Armistead House is a historic building at 1510 Hyde Park Street in Sarasota, Florida, United States. It was owned by William Martin Armistead who was prominent in the advertising industry. On March 30, 2009, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/William_Martin_Armistead_House"
+  },
+  {
+   "name": "Crisp Building",
+   "lat": 27.33633,
+   "lon": -82.53158,
+   "extract": "The Crisp Building is a historic office building at 1970 Main St. in Sarasota, Florida. The T. H. Crisp Company, a developer led by Thomas H. Crisp, constructed the building in 1926. The Crisp Company built many of Sarasota's homes and residential developments in the 1920s and 1930s. The building has also served as a meeting hall for Sarasota's chapter of the Loyal Order of Moose. The building was designed in the Mediterranean Revival style and is one of the best-preserved examples of the style …",
+   "url": "https://en.wikipedia.org/wiki/Crisp_Building"
+  },
+  {
+   "name": "Laurel Park Historic District",
+   "lat": 27.33111111111111,
+   "lon": -82.53472222222221,
+   "extract": "Laurel Park Historic District is a historic district in Sarasota, Florida, United States. It is bounded by Morrill Street, Orange Avenue, Brother Geenen Way, Julia Place and Lafayette Court. On March 11, 2008, it was added to the U.S. National Register of Historic Places.",
+   "url": "https://en.wikipedia.org/wiki/Laurel_Park_Historic_District"
+  },
+  {
+   "name": "Phillippi Creek",
+   "lat": 27.27111111111111,
+   "lon": -82.53805555555556,
+   "extract": "Phillippi Creek is a 7.2-mile (11.6 km) tidal creek in Sarasota, Florida. In 2026 it is being dredged to prevent flooding during storms. A railroad trestle is being removed next to a Legacy Trail crossing. Named for Phillippi Bermudez who had a fishing rancho in the area, Phillippi Creek is used for fishing and paddlesports including kayaking and stand-up paddleboarding. Phillippi Estate Park, including the Edson Keith Estate, are along the creek. A seasonal farmers' market event is held there o…",
+   "url": "https://en.wikipedia.org/wiki/Phillippi_Creek"
+  },
+  {
+   "name": "Mall at University Town Center",
+   "lat": 27.3844,
+   "lon": -82.4529,
+   "extract": "The Mall at University Town Center is a shopping mall located in Sarasota County, Florida, United States, just south of the Manatee County line near the planned community of Lakewood Ranch. It opened on October 16, 2014 and is anchored by Saks Fifth Avenue, Macy's, and Dillard's, with Dick's House of Sport expected to open as the fourth anchor in 2027.",
+   "url": "https://en.wikipedia.org/wiki/Mall_at_University_Town_Center"
+  },
+  {
+   "name": "Marcan Tiger Preserve",
+   "lat": 27.3299,
+   "lon": -82.5382,
+   "extract": "The Marcan Tiger Preserve is located in the panhandle of Florida, and covers 78 acres (320,000 m2). It was created by Dr. Josip Marcan, an expert on tigers. The preserve is mainly dedicated to the critically endangered Bengal tiger.",
+   "url": "https://en.wikipedia.org/wiki/Marcan_Tiger_Preserve"
+  },
+  {
+   "name": "Downtown Sarasota Historic District",
+   "lat": 27.33277777777778,
+   "lon": -82.53722222222223,
+   "extract": "Downtown Sarasota Historic District is a 19 acres (7.7 ha) historic district in Sarasota, Florida. It is bound by 1st Street, Orange Avenue, State Street, Gulf Stream Avenue and North Pineapple Avenue. On April 9, 2009, it was added to the U.S. National Register of Historic Places. The historic district consists of 51 buildings. Six contributing properties in the district have been listed individually on the National Register: American National Bank Building DeMarcay Hotel Kress Building Roth Ci…",
+   "url": "https://en.wikipedia.org/wiki/Downtown_Sarasota_Historic_District"
+  },
+  {
+   "name": "Sarasota MRA",
+   "lat": 27.33722222222222,
+   "lon": -82.53527777777778,
+   "extract": "The following buildings were added to the National Register of Historic Places (NRHP) as part of the Sarasota Multiple Resource Area MRA.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_MRA"
+  },
+  {
+   "name": "Sarasota Herald Building",
+   "lat": 27.33138888888889,
+   "lon": -82.53861111111111,
+   "extract": "The Sarasota Herald Building is a historic structure located at 539 South Orange Avenue in Sarasota, Florida. The building served as the headquarters for Sarasota Herald-Tribune from 1925 to 1969.",
+   "url": "https://en.wikipedia.org/wiki/Sarasota_Herald_Building"
+  },
+  {
+   "name": "Marie Selby Botanical Gardens",
+   "lat": 27.32777777777778,
+   "lon": -82.54027777777777,
+   "extract": "The Marie Selby Botanical Gardens is a 15-acre (6.1 ha) botanical garden located at 900 South Palm Avenue in Sarasota, Florida. The Gardens are located on the grounds of the former home of Marie and William Selby. The Marie Selby Botanical Gardens is a Smithsonian affiliate and accredited by the American Alliance of Museums.",
+   "url": "https://en.wikipedia.org/wiki/Marie_Selby_Botanical_Gardens"
+  },
+  {
+   "name": "Lime Lake (Sarasota, Florida)",
+   "lat": 27.355,
+   "lon": -82.52361111111111,
+   "extract": "Whitehead Pond, known as Lime Lake, is an artificial 3-acre (1.2 ha) freshwater pond initially built as a stormwater pond to reduce flooding in the surrounding area. The pond lies at the easternmost edge of 22nd Street in Sarasota, Florida. The pond and its surrounding acreage were originally purchased by Wilmon Whitehead after he returned from World War II in 1947, where he raised his family. Wilmon Whitehead sold the pond and many other acres to Sarasota County. The county redeveloped much of …",
+   "url": "https://en.wikipedia.org/wiki/Lime_Lake_(Sarasota%2C_Florida)"
+  },
+  {
+   "name": "Scott Commercial Building",
+   "lat": 27.334,
+   "lon": -82.5383,
+   "extract": "The Scott Commercial Building is a historic building located in Sarasota, Florida at 261 South Orange Avenue.",
+   "url": "https://en.wikipedia.org/wiki/Scott_Commercial_Building"
+  }
+ ]
+}

@@ -48,7 +48,7 @@ export function plateFor(world,car){
   const {home,local,states,weights}=regionMix(world,car.home)
   const key=world.id+'|'+car.id+'|'+Math.round(car.home.x)+'|'+Math.round(car.home.z)
   let state=home
-  if(world.id==='country')state='Cedar Hollow USA'
+  if(world.id==='country')state='Anytown USA'
   else if(!car.owned&&!car.police&&hash(key+'origin')/4294967296>=local){
     let r=hash(key+'guest')/4294967296*weights.reduce((sum,x)=>sum+x,0)
     for(let i=0;i<weights.length;i++)if((r-=weights[i])<=0){state=states[i][0];break}

@@ -13,7 +13,7 @@ try{
   page.on('pageerror',err=>{console.error(err);errors.push(String(err))})
   page.on('console',msg=>{if(msg.type()==='error'){console.error(msg.text().slice(0,2200));errors.push(msg.text())}})
   const now=performance.now()
-  const url=pathToFileURL(resolve('dist/out-on-parole.html'))
+  const url=pathToFileURL(resolve('dist/anytown.html'))
   url.searchParams.set('qa','1')
   url.searchParams.set('quality',process.env.QUALITY||'auto')
   await page.goto(url.href,{timeout:90000})
@@ -52,7 +52,7 @@ try{
   }
   if(process.argv.includes('gear')){
     await page.keyboard.press('f')
-    await page.evaluate(()=>{const q=window.CountyQA;q.game.setTarget(q.game.destinations().find(p=>p.name==='Calloway Farm'));q.frame(.16)})
+    await page.evaluate(()=>{const q=window.CountyQA;q.game.setTarget(q.game.destinations().find(p=>p.name==='Anytown Farm'));q.frame(.16)})
     await shot('dashboard')
     await page.keyboard.press('b')
     await page.evaluate(()=>window.CountyQA.frame(.03))
@@ -84,7 +84,7 @@ try{
     await page.keyboard.up('w')
     if(!await page.evaluate(()=>window.CountyQA.game.vehicle?.speed>0))throw Error('Car did not move')
     await page.keyboard.press('m')
-    await page.locator('#panel select').selectOption({label:'Calloway Farm'})
+    await page.locator('#panel select').selectOption({label:'Anytown Farm'})
     await page.getByText('Start driverless').click()
     if(!await page.evaluate(()=>window.CountyQA.game.autopilot))throw Error('Driverless did not start')
     await page.keyboard.press('Escape')

@@ -20,7 +20,6 @@ import {distance,clamp} from './math.js'
 import {startSurvey,capture,rearView,guidance,parkingGuides} from './instruments.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
-import {pulse} from './encounters.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
 import {search,scan,km,position,mapPoint} from './geography.js'
@@ -80,14 +79,8 @@ function emit(key,value){
   if(key==='talk'){
     show(value.name,'chat')
     node('p',value.line)
-    if(value.name==='June')node('small','Cash on hand · $'+profile.money)
+    if(value.name==='June')node('small','Funds on hand · $'+profile.money)
     replies(value.choices)
-  }
-  if(key==='flash'){
-    const a=cam.mode==='first'?{x:canvas.clientWidth*.52,y:canvas.clientHeight*.8}:screenPoint(game.body),b=screenPoint(value),beam=$('pulse')
-    const dx=b.x-a.x,dy=b.y-a.y
-    Object.assign(beam.style,{left:a.x+'px',top:a.y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
-    beam.animate([{opacity:1},{opacity:0}],{duration:190})
   }
   if(key==='place')place(value)
 }
@@ -102,7 +95,6 @@ function scenery(){
 function load(data,stream=null){
   const world=prepare(data)
   const next=new Simulation(world,profile,emit)
-  if(game?.heat)game.recover('Busted')
   liveWeather.stop()
   if(profile.liveWeather)liveWeather.update(next,true)
   trip?.stop()
@@ -188,12 +180,12 @@ function menu(){
   node('p',game.world.name+'  ·  $'+profile.money+'  ·  '+profile.jobs+'/5 jobs complete')
   go('Resume',()=>{},true)
   const mode=node('label','Play mode')
-  options(mode,[walkingMode,'Explore','Action'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
+  options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
   if(game.walking){
     node('small','No cars. Walk with WASD, fly with F5 and press T to walk below the drone.')
     go(game.drone?'Return to walker':'Launch drone',()=>act('drone'))
   }else{
-    node('small',game.action?'Action includes injuries, fines and police chases.':'Explore without injuries or fines. Choose Walk & drone for car-free streets.')
+    node('small','Explore a living town — drive, walk, fly and take gigs. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
   if(game.world.terrainHeight)options(node('label','Terrain'),['Level','USGS elevation'],v=>{
@@ -201,7 +193,7 @@ function menu(){
     game.world.relief=v==='Level'?undefined:game.world.terrainHeight
     scenery();save()
   },game.world.relief?'USGS elevation':'Level')
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Work & repairs','work'],['Sky & weather','sky'],['Live flyovers','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Work & repairs','work'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
     button(game.walking&&action==='work'?'Drone survey':label,()=>act(action))
   }
@@ -211,7 +203,7 @@ function menu(){
   const l=node('label','Graphics')
   options(l,['auto','low','medium','high'],v=>view.configure(v),view.quality)
   if(game.walking)go('Return to starting point',()=>game.recover('Back at the starting point',false))
-  else go(game.heat?'Surrender · up to $45':'Return to starting car',()=>game.recover('Back at the car',false))
+  else go('Return to starting car',()=>game.recover('Back at the car'))
 }
 function replies(choices){
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -249,7 +241,7 @@ function work(){
     if(job){
       node('p',job.name+'  ·  $'+job.pay)
       node('p',job.start)
-      go('Take Walt’s job',()=>game.startJob('story'),true)
+      go('Take a gig',()=>game.startJob('gig'),true)
     }
     if(!game.walking){
       node('p','Take a passenger in a car for a paid fare.')
@@ -274,14 +266,13 @@ function place(o){
     go('Watch Last Train West',()=>{
       if(!profile.unlocked.includes('roadster'))profile.unlocked.push('roadster')
       game.shiftHour(2)
-      game.say('Cash','Two hours of train whistles, and all I remember is that red roadster. It’ll be here next time I come to town.')
+      game.say('Guide','Two hours of train whistles, and that red roadster by the curb. It’ll be here next time you come to town.')
     },true)
   }
   if(!atHome && !game.world.osm){
-    go('Have a meal · $6',()=>{if(game.spend(6)){game.health=1;game.buzz=0;game.say('Cash','Just like my uncle used to make. Except edible.')}})
+    go('Have a meal · $6',()=>{if(game.spend(6)){game.health=1;game.buzz=0;game.say('Cook','Just like Sunday dinner. Except edible.')}})
     go('Beer · $4',()=>game.drink('beer'))
     go('Smoke · $4',()=>game.drink('smoke'))
-    go('Take the till',()=>game.takeTill(o))
   }
   go('Back to the street',()=>{})
 }
@@ -359,7 +350,7 @@ function landmarks(at=game.body){
   const localName=at===game.body?game.world.name:at.name
   if(!game.world.osm){
     show('Wikipedia landmarks','wiki')
-    node('p','Cedar Hollow is fictional. Choose a real town, then press L to see nearby articles.')
+    node('p','Anytown is fictional — learn the ropes here, then choose a real town and press L for nearby articles.')
     button('Choose a town',towns,true)
     return
   }
@@ -399,6 +390,15 @@ function article(p){
     close()
   },true)
   button('Nearby landmarks',()=>landmarks())
+  if(p.extract){
+    intro.textContent=p.extract
+    for(const [label,url] of [['Read on Wikipedia · Article contributors',p.url],['Excerpt · CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/']]){
+      const link=node('a',label,source);link.href=url;link.target='_blank';link.rel='noopener'
+    }
+    node('small','Offline pack copy · may lag the current article.',source)
+    if(window.speechSynthesis)button('Read aloud',()=>{sound(true);audio.speak({name:'Guide',line:p.extract},true)},false,source)
+    return
+  }
   summary(wikiKey(p),signal).then(a=>{
     if(signal.aborted)return
     title.textContent=a.title
@@ -423,7 +423,7 @@ function mapPage(){
   const info=node('p','',area)
   function draw(){
     map.render(big,game,cam,false)
-    info.textContent=game.target?game.target.name+' · '+lengthText(distance(game.focus,game.target))+' away':game.walking?'Choose a destination to walk or fly to.':'M marks the Mazda. W marks Walt.'
+    info.textContent=game.target?game.target.name+' · '+lengthText(distance(game.focus,game.target))+' away':game.walking?'Choose a destination to walk or fly to.':'M marks your Mazda.'
   }
   function refresh(){
     select.replaceChildren()
@@ -504,7 +504,6 @@ function towns(){
   status.setAttribute('role','status')
   const results=node('div','',box,'stack')
   if(trip&&!game.walking)button('Drive to another town',planner)
-  if(game.heat)node('small','Switching towns during a chase counts as surrender. The fine is up to $45.')
   function choose(place){
     button(place.name,()=>{
       loading?.stop()
@@ -541,7 +540,7 @@ function towns(){
   }
   node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap')
   node('h3','Offline maps')
-  button('Cedar Hollow · Countryside',()=>{profile.seed=seed.value.trim()||'Calloway';save();load(countryside(profile.seed))})
+  button('Anytown · Countryside',()=>{profile.seed=seed.value.trim()||'Anytown';save();load(countryside(profile.seed))})
   button('Lower Manhattan · New York',async()=>load(await embeddedMap('manhattan')))
   const details=node('details')
   node('summary','County seed & local maps',details)
@@ -562,41 +561,62 @@ function towns(){
   node('small','Map data © OpenStreetMap contributors · ODbL')
 }
 function flights(){
-  show('Live flyovers','flights')
-  if(location.hostname.endsWith('github.io')){
-    node('p','Live aircraft need the local game server. GitHub Pages serves the static edition.')
-    const a=node('a','Get the local edition')
-    a.href='https://github.com/tweakyourpc/ditchlight-county#local-play'
-    return
-  }
-  const {signal}=abort
-  node('p','Real aircraft above '+game.world.name+'. The game server checks adsb.lol every 45 seconds using a rounded map position.')
-  const state=node('p',air.message)
+  show('Flights','flights')
+  const liveBlocked=location.hostname.endsWith('github.io')
+  node('p','Two skies: live traffic (local server relay) and projected typical-day traffic (works anywhere, including this page).')
+  const state=node('p','',box)
   state.setAttribute('role','status')
-  if(air.active){
-    button('Turn off flyovers',()=>{air.stop();flights()})
-    for(const a of air.rows){
-      if(Date.now()-a.time>95000)continue
-      const {x,z}=offset(game,a)
-      go(a.name+' · '+lengthText(Math.hypot(x,z))+' · '+fmt.altitude(a.alt)+' altitude',()=>{
-        const {x,y,z}=offset(game,a)
-        if(!game.drone)cam.switch(game,'first')
-        cam.heading=Math.atan2(x,z)
-        cam.alt=-Math.atan2(y,Math.hypot(x,z))
-        cam.zoom=.55;cam.lookUntil=game.time+15
-        game.message(a.name+' · '+fmt.altitude(a.alt)+' · Estimated position',9)
-      })
+  const list=node('div','',box,'stack')
+  function lookup(a){
+    const {x,y,z}=offset(game,a)
+    if(!game.drone)cam.switch(game,'first')
+    cam.heading=Math.atan2(x,z)
+    cam.alt=-Math.atan2(y,Math.hypot(x,z))
+    cam.zoom=.55;cam.lookUntil=game.time+15
+    game.message(a.name+' · '+lengthText(Math.hypot(x,z))+' · '+fmt.altitude(a.alt)+' · '+(air.mode==='projected'?'Projected':'Estimated position'),9)
+  }
+  function rowsNow(){
+    return air.mode==='projected'?air.projectedRows(game):air.rows
+  }
+  function drawRows(){
+    list.replaceChildren()
+    let shown=0
+    for(const a of rowsNow()){
+      if(air.mode!=='projected'&&Date.now()-a.time>95000)continue
+      const o=offset(game,a);go(a.name+' · '+lengthText(Math.hypot(o.x,o.z))+' · '+fmt.altitude(a.alt)+' altitude',()=>lookup(a),false,list)
+      shown++
     }
-    if(!air.rows.length)button('Check again',async()=>{await air.refresh(game);if(!signal.aborted)flights()})
+    return shown
+  }
+  if(air.mode==='projected'){
+    node('p',air.pack?.notice||'Projected traffic — recorded flight paths replayed by time of day. Not live data.',list)
+    if(!drawRows())node('small','No projected flights near this time of day in the recording window.',list)
+    go('Turn off projected traffic',()=>{air.setProjected(false);flights()},true)
   }else{
-    const enable=button('Turn on flyovers',async()=>{
-      enable.disabled=true;state.textContent='Checking the sky…'
-      await air.refresh(game)
-      if(!signal.aborted)flights()
+    go('Projected traffic (typical day)',async()=>{
+      state.textContent='Loading projected pack…'
+      try{await air.loadPack();air.setProjected(true);state.textContent=air.pack.notice||'';flights()}
+      catch{state.textContent='No projected pack here yet. Record one with scripts/record-flights.mjs (see README).'}
     },true)
   }
-  node('small','Positions between observations are estimated. Aircraft appear enlarged for visibility. For play only.')
-  const link=node('a','Flight data © adsb.lol · ODbL 1.0')
+  if(liveBlocked){
+    node('p','Live flyovers need the local game server — GitHub Pages is static. Projected traffic above works everywhere.',list)
+    const a=node('a','Get the local edition',list)
+    a.href='https://github.com/tweakyourpc/anytown#local-play'
+  }else if(air.active&&air.mode==='live'){
+    node('p','Real aircraft above '+game.world.name+'. The game server checks adsb.lol every 45 seconds using a rounded map position.',list)
+    if(!drawRows())node('small','No recent airborne positions within 47 km.',list)
+    go('Turn off live flyovers',()=>{air.stop();flights()},false,list)
+    if(!air.rows.length)go('Check again',async()=>{await air.refresh(game);flights()},false,list)
+  }else if(air.mode!=='projected'){
+    go('Turn on live flyovers',async()=>{
+      state.textContent='Checking the sky…'
+      await air.refresh(game)
+      flights()
+    },false,list)
+  }
+  node('small','Aircraft appear enlarged for visibility. Live positions are estimated between reports; projected positions replay a recorded typical day. For play only.',list)
+  const link=node('a','Flight data © adsb.lol · ODbL 1.0',list)
   link.href='https://www.adsb.lol/';link.target='_blank';link.rel='noopener'
 }
 function sky(){
@@ -739,7 +759,7 @@ function voices(){
     else synth.cancel()
     save();voices()
   })
-  const character=options(node('label','Speaker'),[...new Set(['Cash','Walt','June','Dispatch','Guide',...game.people.map(p=>p.name)])],refresh,'Cash')
+  const character=options(node('label','Speaker'),[...new Set(['Guide','June','Marv',...game.people.map(p=>p.name)])],refresh,'Guide')
   const slot=node('div','',box,'stack')
   function refresh(){
     slot.replaceChildren()
@@ -765,18 +785,18 @@ function voices(){
 function help(){
   show('Controls','help')
   for(const text of [
-    'Cash is out on parole. Talk to Walt outside the hardware store or open Work in the pause menu for your first job.',
+    'Welcome to Anytown, USA. There is no score to chase and no clock running out — learn the ropes here, then open the map and explore the real country. Talk to Marv outside the hardware store, or open Work for a first gig.',
     'Choose Walk & drone in the pause menu for car-free streets. F5 launches the drone. T starts walking below it.',
     'WASD moves or drives. Shift runs. Space brakes. F enters a car, talks or uses the nearest shop. H sounds the horn.',
-    'Choose Explore or Action in the pause menu. In Action, press Q on foot or tap a person or car to fire a pulse. Injuries, fines and a lost job can follow. F lets you offer help.',
-    'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and Ctrl descends.',
+    'F talks to people. Friendly errands, fares and drone surveys pay in cash you can spend on meals, repairs and nights out — or just explore for free.',
+    'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and Ctrl descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/Ctrl change height.',
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
     'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
     'P opens live flyovers. Pick a flight to look up. R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
-    'Ditchlight County · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
+    'Anytown, USA · Christopher Davis. A fork of Ditchlight County. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
     'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · OpenMapTiles · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
@@ -792,6 +812,7 @@ function act(k){
     if(!game.drone)cam.switch(game,'first')
     return
   }
+  if(k==='orbit'){cam.godsEye(game);return}
   if(['block','first','street','drone'].includes(k)){
     cam.switch(game,k==='drone'&&game.drone?null:k)
     return
@@ -814,24 +835,13 @@ function screenPoint(p){
   const v=new Vector3(p.x,levelOf(game.world,p)+1.04+(p.lift||0),p.z).project(view.eye)
   return {x:(v.x+1)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2,visible:Math.abs(v.z)<1}
 }
-function fireAt(e){
-  if(profile.mode!=='Action'||game.vehicle||game.drone)return
-  let target=null,best=Infinity
-  for(const p of [...game.people,...game.cars]){
-    if(p.animal||p.police||distance(p,game.player)>26)continue
-    const {x,y,visible}=screenPoint(p)
-    const d=Math.hypot(x-e.clientX,y-e.clientY)
-    if(visible&&d<(p.type?45:30)&&d<best){target=p;best=d}
-  }
-  if(target)pulse(game,target)
-}
 function controls(){
   $('back').onclick=menu;$('close').onclick=close
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
   const hotkeys={Escape:'menu',KeyF:'interact',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
-    KeyT:'land',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
+    KeyT:'land',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
     if(e.code==='Space'&&e.target.tagName==='BUTTON')return
@@ -839,8 +849,6 @@ function controls(){
     if(hotkeys[e.code]||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
     if(e.repeat)return
     seq=(seq+({ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[e.code]||e.key.toLowerCase())).slice(-10)
-    if(seq==='uuddlrlrba')game.secret()
-    if(e.code==='KeyQ')pulse(game)
     if(hotkeys[e.code])act(hotkeys[e.code])
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
@@ -848,13 +856,8 @@ function controls(){
   window.addEventListener('pagehide',save)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map')mapPage()})
   document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
-  let down
-  canvas.onpointerdown=e=>{down=e;canvas.setPointerCapture(e.pointerId);canvas.focus()}
-  canvas.onpointerup=e=>{
-    if(down?.pointerId===e.pointerId&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)<6)fireAt(e)
-    down=null
-  }
-  canvas.onpointermove=e=>{
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);canvas.focus()}
+    canvas.onpointermove=e=>{
     if(!canvas.hasPointerCapture(e.pointerId))return
     const x=['Invert X','Invert both'].includes(profile.look)?1:-1
     const y=['Invert Y','Invert both'].includes(profile.look)?-1:1
@@ -935,17 +938,9 @@ function hud(){
   $('run').textContent=v||d?'Boost':'Run'
   for(const el of document.querySelectorAll('#views button'))el.setAttribute('aria-pressed',String(cam.mode===el.dataset.act))
   const msg=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''}
-  if($('wanted').dataset.level!==String(g.heat)){
-    $('wanted').dataset.level=g.heat
-    $('wanted').setAttribute('aria-label','Wanted level '+g.heat+' out of 5')
-    document.querySelector('#wanted b').textContent='★'.repeat(g.heat)+'☆'.repeat(5-g.heat)
-  }
-  $('arrest').hidden=g.arrest<=0
-  if(g.arrest)document.querySelector('#arrest progress').value=g.arrest
   msg('notice',g.notice?.text)
   msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
-  canvas.classList.toggle('action',profile.mode==='Action'&&!v&&!d)
-  msg('vitals',[profile.mode==='Action'?'Action':'',g.health<1?'Health '+Math.ceil(g.health*100)+'%':'',g.buzz?'Buzz · '+Math.ceil(g.buzz):''].filter(Boolean).join(' · '))
+  msg('vitals',[g.health<1?'Health '+Math.ceil(g.health*100)+'%':'',g.buzz?'Buzz · '+Math.ceil(g.buzz):''].filter(Boolean).join(' · '))
   msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
   $('dialogue').hidden=!g.subtitle
   if(g.subtitle){
@@ -998,6 +993,6 @@ try{
   if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }catch(e){
-  status.textContent='Could not open Ditchlight County. Enable WebGL 2 and reload. '+e.message
+  status.textContent='Could not open Anytown, USA. Enable WebGL 2 and reload. '+e.message
   console.error(e)
 }

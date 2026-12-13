@@ -1,11 +1,11 @@
 import {conversation,impacts} from './encounters.js'
-import {clamp,random,forward,turn,direction,distance,lerp,mod} from './math.js'
+import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
-import {population,moveNPCs,ride,trafficLevel,walkingMode} from './traffic.js'
+import {population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
-import {twilight,atHour,utcOffset,sunAt} from './sky.js'
+import {twilight,atHour,utcOffset} from './sky.js'
 import {beginJob,checkJob,cancelJob,jobLabel} from './jobs.js'
 
 import {weather,manual} from './climate.js'
@@ -15,17 +15,16 @@ export const styles=['Auto','Normal','Pixel','ASCII','Cyber','Cinema']
 export const sayings=[
   'The county put in a stoplight. Now our rush hour lasts a full minute.',
   'They’re showing a western at the Rialto. Stay through the credits.',
-  'If you’re looking for Walt, try the hardware store. If he’s looking for me, you never saw me.',
-  'Your uncle used to give us sweet corn in July. He never could count change.',
+  'If you’re looking for Marv, try the hardware store. He knows everyone’s order by heart.',
+  'Old Pete used to give us sweet corn in July. He never could count change.',
   'See that water tower? Folks used to climb it to hear the ball game on the radio.',
   'I hear the old combine still runs. Head south past the lights, then hang a right by the barn.',
-  'The sheriff finally got a new car. Somebody ought to tell him he left his lights on.',
   'June makes the pie. Her dog handles quality control.',
   'Keep an eye on the clouds. Cows don’t usually travel by air.',
-  'You can still see the dent in that pickup where your uncle met a mailbox.'
+  'You can still see the dent in that pickup where somebody met a mailbox.'
 ]
 export function newProfile(){
-  return {money:85,jobs:0,harvest:0,metres:0,fares:0,arrests:0,unlocked:[],color:'#16716f',seed:'Calloway',flags:{}}
+  return {money:85,jobs:0,harvest:0,metres:0,fares:0,unlocked:[],color:'#16716f',seed:'Anytown',flags:{}}
 }
 
 export class Simulation{
@@ -41,10 +40,10 @@ export class Simulation{
     this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
     this.tornado=null
-    this.heat=0;this.arrest=0;this.health=1;this.boost=1;this.buzz=0;this.shield=0;this.felony=0
-    this.lastCrime=-100;this.accidentUntil=0
+    this.health=1;this.boost=1;this.buzz=0
+    this.accidentUntil=0
     this.styleIndex=0
-    this.rng=random(world.seed+'-cash')
+    this.rng=random(world.seed+'-anytown')
     Object.assign(this,population(world,profile))
     this.vehicle=null;this.drone=null
     this.onRoad=true;this.street=''
@@ -60,11 +59,6 @@ export class Simulation{
     const previous=trafficLevel(this.profile),wasWalking=this.walking
     this.profile.mode=mode
     this.profile.traffic=traffic
-    if(!this.action){
-      this.heat=this.arrest=this.felony=0
-      this.dispatchAt=this.scene=null
-      this.cars=this.cars.filter(v=>!v.police)
-    }
     if(previous!==trafficLevel(this.profile)||wasWalking!==this.walking){
       if(this.walking){
         if(!this.drone)this.endTrip(false)
@@ -106,7 +100,6 @@ export class Simulation{
   get objective(){
     if(this.autopilot)return this.drone?'Flying to '+this.target.name:'Driving to '+this.target.name
     if(this.job)return jobLabel(this)
-    if(this.heat)return 'Lose the sheriff'
     if(this.target)return this.target.name
     return ''
   }
@@ -156,7 +149,6 @@ export class Simulation{
     if(this.walking&&!this.drone)return 'Launch the drone to fly this route.'
     if(!this.drone && (!this.vehicle ||this.vehicle.animal))return 'Get in a car or switch to the drone first.'
     if(this.target.town&&this.drone)return 'Return to your car to follow a road trip.'
-    if(this.heat && !this.drone)return 'The driverless system is off during a chase.'
     this.setTarget(this.target)
     if(this.drone&&!this.target.town)this.path=[{x:this.focus.x,z:this.focus.z},this.target]
     if(this.path.length<2){
@@ -228,7 +220,7 @@ export class Simulation{
     this.message(this.rate?'Clock · '+this.rate+'×':'Clock paused')
   }
   prompt(){
-    if(this.drone)return {label:'Return to Cash',kind:'return'}
+    if(this.drone)return {label:'Return to you',kind:'return'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
     let best,score=Infinity
@@ -239,7 +231,7 @@ export class Simulation{
       best={object,kind,label}
     }
     for(const v of this.cars){
-      if(v.police || v.lift || v.ai&&Math.abs(v.speed)>1.59)continue
+      if(v.lift || v.ai&&Math.abs(v.speed)>1.59)continue
       const verb=v.animal?'Ride ':v.owned?'Enter ':'Take '
       const range=v.type==='combine'?4.7:v.animal?2.3:3.38
       consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
@@ -275,10 +267,7 @@ export class Simulation{
   enter(v){
     if(this.walking || this.vehicle || !v || this.drone)return
     this.vehicle=v
-    if(!v.owned && !v.borrowed){
-      v.borrowed=true
-      this.crime('Vehicle theft')
-    }
+    if(!v.owned)v.borrowed=true
     v.ai=false;v.tamed=true;v.speed=0;v.heading=v.yaw
     this.player.speed=0;this.player.crouch=false
     Object.assign(this.player,{x:v.x,z:v.z,yaw:v.yaw})
@@ -331,145 +320,20 @@ export class Simulation{
     this.buzz=clamp(this.buzz+(kind==='smoke'?1.32:.93),0,kind==='smoke'?3:Math.max(this.buzz,2))
     this.message(this.buzz>2?'Super stoned':this.buzz>1?'Drunk or high':'Buzzed')
   }
-  secret(){
-    if(this.walking)return
-    if(!this.cars.some(v=>v.type==='interceptor')){
-      const road=closestRoad(this.world,this.body,120)
-      if(!road){this.message('Try that closer to a road.');return}
-      let p
-      for(const d of [7,-7,12,-12,17,-17]){
-        const q=forward(road,road.yaw,d,-1.54)
-        if(!blocked(this.world,q,1.5) && this.cars.every(v=>distance(v,q)>5.1)){p=q;break}
-      }
-      if(!p){this.message('The Interceptor needs a clear stretch of road.');return}
-      this.cars.push(ride('interceptor',{...p,yaw:road.yaw},'secret','#141923',true))
-    }
-    this.shield=86400
-    this.message('Midnight Interceptor · Protected for 24 game hours',5)
-  }
-  takeTill(spot){
-    if(this.time<this.holdUntil){this.message('The till is empty.');return}
-    this.profile.money+=95;this.holdUntil=this.time+70
-    this.crime('Reported at '+spot.name,2)
-    this.message('Took $95 · Lose the sheriff')
-  }
   startJob(kind){beginJob(this,kind)}
   cancelJob(){cancelJob(this)}
 
 
-  // Explore is consequence-free: the law, injuries and fines only exist in Action.
-  get action(){return this.profile.mode==='Action'}
-  crime(reason,amount=1){
-    if(!this.action)return
-    const fresh=!this.heat
-    this.heat=clamp(this.heat+amount,1,5)
-    this.endTrip(false)
-    this.lastCrime=this.time
-    this.scene={x:this.body.x,z:this.body.z}
-    this.lastSeen={...this.scene}
-    const units=this.cars.some(v=>v.police)
-    if(fresh||!units){
-      const busy=[...this.world.streets.near(this.body,180)].length
-      const base=busy>40?30:busy>12?42:62
-      const delay=this.time+Math.max(9,base-this.heat*6+this.rng.range(-5,6))
-      this.dispatchAt=fresh?delay:Math.min(this.dispatchAt??Infinity,delay)
-    }
-    this.say('Dispatch',reason+' near '+(this.street||'the last known location')+'. Nearest unit responding.')
-    this.message('Wanted · '+this.heat+(units?'':' · Deputies on the way'))
-    this.emit('save')
-  }
-  summon(){
-    if(this.walking)return
-    const count=this.cars.filter(v=>v.police).length
-    if(count>=Math.min(3,this.heat))return
-    const from=this.lastSeen||this.body
-    const ranked=this.world.segments.map(seg=>({seg,d:distance(seg,from)}))
-      .filter(r=>r.d>150 && r.d<340 && r.seg.width>=5 && distance(r.seg,this.body)>120)
-    const picked=this.rng.pick(ranked)||this.rng.pick(this.world.segments.filter(r=>distance(r,this.body)>90))
-    const a=picked || closestRoad(this.world,this.body)?.road
-    if(!a)return
-    const car=ride('police',{...a,yaw:a.yaw},'sheriff'+count+'-'+Math.round(this.time),'#202637',true)
-    car.police=true;car.refresh=0;car.route=[]
-    this.cars.push(car)
-    this.dispatchAt=this.time+Math.max(12,24-this.heat*3)
-  }
-  police(dt){
-    if(!this.heat)return
-    const p=this.body
-    const night=Number.isFinite(this.world.lat)&&sunAt(this.ms,this.world.lat,this.world.lon).alt<0
-    const sight=(night?42:68)*(1-.45*this.fog)
-    if(this.time>=(this.dispatchAt??Infinity))this.summon()
-    let gap=Infinity,seen=false
-    for(const v of this.cars){
-      if(!v.police)continue
-      const d=distance(p,v)
-      gap=Math.min(d,gap)
-      if(d<sight){seen=true;this.lastSeen={x:p.x,z:p.z}}
-      if(v.knock)continue
-      const target=d<sight?p:(this.lastSeen||p)
-      const far=distance(v,target)
-      if(far>12 && v.refresh<=this.time){
-        v.refresh=this.time+2.34
-        v.route=route(this.world,v,target).slice(1)
-      }
-      if(v.route.length && distance(v,v.route[0])<4.13)v.route.shift()
-      const goal=far>16&&v.route.length?v.route[0]:target
-      const heading=direction(v,goal)
-      v.yaw+=turn(v.yaw,heading)*Math.min(1,dt*4.864)
-      const wanted=target===p?(d-2.88)*1.47:far<6?0:far*1.2
-      v.speed=lerp(v.speed,clamp(wanted,0,15.7+this.heat*1.51),dt*2)
-      const point=forward(v,v.yaw,dt*v.speed)
-      if(!blocked(this.world,point,1.031)){
-        Object.assign(v,point);v.odo+=v.speed*dt
-      }else{
-        v.speed=0;v.route=[];v.refresh=this.time+.53
-      }
-    }
-    if(seen)this.seenAt=this.time
-    const safe=this.time-this.lastCrime
-    const caught=safe>4 && gap<5.08 && Math.abs(p.speed)<2.85
-    this.arrest=clamp(this.arrest+(caught?dt*.324:-dt*.713))
-    if(this.arrest>=1){
-      this.recover('Busted')
-      return
-    }
-    const hidden=this.time-Math.max(this.seenAt??-Infinity,this.lastCrime)
-    const away=this.scene?distance(p,this.scene):0
-    const arrived=this.cars.some(v=>v.police)
-    let cool=false
-    if(!arrived&&away>240&&safe>12){
-      this.heat=0
-      this.message('You slipped away before the deputies arrived.',4)
-    }else if(arrived&&!seen&&hidden>(14+this.heat*3)){cool=true}
-    else if(!arrived&&safe>70)cool=true
-    if(cool){
-      this.heat--
-      this.lastCrime=this.seenAt=this.time
-    }
-    if(!this.heat){
-      this.dispatchAt=null;this.scene=null
-      if(arrived){
-        this.cars=this.cars.filter(v=>!v.police)
-        this.message('The heat is off.')
-      }
-    }
-  }
-  recover(reason='Back on Main Street',charge=true){
-    if(this.heat&&this.felony)return this.jail()
-    if(this.heat){reason='Busted';charge=true}
-    if(reason==='Busted')this.profile.arrests++
-    const bill=charge?Math.min(45,this.profile.money):0
-    this.profile.money-=bill
-    this.release(reason==='Busted'?this.facility('jail'):null)
-    this.message(reason+(bill?'   −$'+bill:''),4)
+  recover(reason='Back on Main Street'){
+    this.release(null)
+    this.message(reason,4)
   }
   release(place,hours=0){
     const wasFlying=!!this.drone
     this.endTrip(false)
     this.vehicle=null;this.drone=null
     if(this.job)this.cancelJob()
-    this.heat=this.arrest=this.buzz=0;this.health=1;this.felony=0;this.dispatchAt=null;this.scene=null
-    this.cars=this.cars.filter(c=>!c.police)
+    this.buzz=0;this.health=1
     const car=this.cars[0],fresh={speed:0,condition:1,lift:0,roll:0,pitch:0,slide:null,spin:0,knock:null}
     const road=place&&closestRoad(this.world,place,60)
     const kerb=road&&clearSpot(this.world,forward(road,road.yaw,0,road.road.width/2+.9),1.3,14)
@@ -499,11 +363,10 @@ export class Simulation{
       .sort((a,b)=>distance(a,this.body)-distance(b,this.body))[0]
     return nearest(wanted)||nearest(fallback)||null
   }
-  injure(amount,cause='crash'){
-    if(this.shield||amount<=0||!this.action)return
+  injure(amount){
+    if(amount<=0)return
     this.health=clamp(this.health-amount)
     if(amount>.12)this.message(this.health>0?'Hurt · Health '+Math.ceil(this.health*100)+'%':'Badly hurt',2.4)
-    this.lastInjury=cause
   }
   collision(mine,other,hit){
     other.condition=clamp(other.condition-hit.closing*.016)
@@ -513,68 +376,16 @@ export class Simulation{
     this.emit('sound','bump')
     if(hit.closing<3.2||this.time<this.accidentUntil)return
     this.accidentUntil=this.time+6
-    if(other.police){
-      if(hit.closing>7&&hit.fault>=.8)this.crime('Rammed a sheriff’s cruiser',2)
-      return
-    }
-    if(hit.fault<.8)return
-    if(this.heat){this.lastCrime=this.time;return}
-    const deputy=this.cars.some(v=>v.police&&distance(v,this.body)<140)
-    if(!deputy){
-      if(hit.closing>=4.5)this.message(other.ai?'The other driver leans on the horn. No deputy saw it.':'No deputy around to see that.',3)
-      return
-    }
-    const reckless=hit.closing>13
-    this.ticket(reckless?'Reckless driving':other.ai?'Failure to yield':'Careless driving',
-      Math.min(160,Math.round((reckless?70:35)+hit.closing*3.5)))
-  }
-  ticket(reason,fine){
-    if(!this.action)return
-    const paid=Math.min(fine,this.profile.money)
-    this.profile.money-=paid
-    const count=this.profile.tickets=(this.profile.tickets||0)+1
-    this.message('Ticket · '+reason+' · −$'+paid+(paid<fine?' (all you had)':''),5)
-    const lines=[
-      'Saw that one myself, Cash. Ticket’s written. So is a note to your parole officer.',
-      'Fender-bender on '+(this.street||'the county road')+'. Citation issued. Drive like your parole depends on it.',
-      'Another one, Cash? The county’s going to name a pothole after you.',
-      'Insurance adjuster’s on the way. Try not to hit him too.'
-    ]
-    this.say('Deputy Rhodes',lines[(count-1)%lines.length])
-    this.emit('save')
-  }
-  jail(){
-    const counts=this.felony||1
-    const days=Math.min(4,counts)
-    const bail=Math.min(this.profile.money,90*counts)
-    this.profile.money-=bail
-    this.profile.arrests++
-    this.profile.jailed=(this.profile.jailed||0)+1
-    const place=this.facility('jail')
-    this.release(place,days*24)
-    this.say('Parole office','Hitting a pedestrian is a violation, Cash. '+days+(days>1?' nights':' night')+' inside. Next time it’s the full sentence.')
-    this.emit('card',{title:'County lockup',lines:[days+(days>1?' nights':' night')+' · Bail $'+bail,'Released at '+(place?.name||'the county line')]})
-    this.message('Released · −$'+bail,5)
+    if(hit.fault>=.8 && hit.closing>=4.5)this.message(other.ai?'The other driver leans on the horn.':'Fenders met — check the damage.',3)
   }
   hospital(){
-    const pending=this.heat&&this.felony
-    const bill=Math.min(this.profile.money,pending?60:120)
-    this.profile.money-=bill
     this.profile.hospital=(this.profile.hospital||0)+1
     const place=this.facility('hospital')
     const name=place?.name||'the county clinic'
-    if(pending){
-      const counts=this.felony
-      this.release(place,10)
-      this.felony=counts;this.heat=1
-      this.say('Deputy Rhodes','Doc says you’ll live. Good. You’re coming with me.')
-      this.jail()
-      return
-    }
     this.release(place,8)
-    this.say(/pharmacy/i.test(name)?'Doc Hale':'Nurse','You came in hot, Cash. Stitches, a sling and a lecture. The bill’s on the counter.')
-    this.emit('card',{title:'Patched up',lines:['Eight hours at '+name,'Hospital bill $'+bill]})
-    this.message('Discharged · −$'+bill,5)
+    this.say(/pharmacy/i.test(name)?'Doc Hale':'Nurse','Stitches, a sling and a lecture. Take it easy out there.')
+    this.emit('card',{title:'Patched up',lines:['Eight hours at '+name,'No charge — Anytown looks after its own.']})
+    this.message('Discharged',5)
   }
   cut(p,reach,paid){
     const near=this.world.terrain.near(p,reach+2)
@@ -615,7 +426,7 @@ export class Simulation{
     for(const v of [...this.cars,this.player]){
       if(v===this.player&&this.vehicle)continue
       const d=t?distance(t,v):Infinity
-      if(d<14 && (!this.shield||v!==this.body)){
+      if(d<14){
         v.ai=false
         const a=direction(t,v)
         const step=forward(v,a,dt*(6.3-d)*.7,dt*11)
@@ -626,7 +437,7 @@ export class Simulation{
         v.fall=(v.fall||0)+dt*16
         v.lift=Math.max(0,v.lift-dt*v.fall)
         v.flip=v.lift>1?(v.flip||0)+dt*2.78:0
-        if(!v.lift && v===this.body && !this.shield){
+        if(!v.lift && v===this.body){
           this.health-=.38
           if(this.vehicle)this.vehicle.condition=clamp(this.vehicle.condition-.22)
         }
@@ -638,7 +449,6 @@ export class Simulation{
     if(this.liveClock)this.ms=Date.now()
     else this.ms+=this.rate*dt*1000
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
-    this.shield=Math.max(0,this.shield-this.rate*dt)
     this.buzz=Math.max(0,this.buzz-dt/71)
     const values=this.conditions.values
     for(const [i,key] of ['cloud','rain','fog','wet'].entries())this[key]=lerp(this[key],values[i],dt*(i===3?.166:.879))
@@ -650,7 +460,6 @@ export class Simulation{
       const combine=this.vehicle.type==='combine'
       this.cut(this.vehicle,combine?2.953:1.38,combine)
     }
-    this.police(dt)
     crashes(this)
     if(this.health<=0)this.hospital()
     checkJob(this)

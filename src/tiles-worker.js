@@ -11,7 +11,7 @@ let db
 async function cache(key,value){
   try{
     db??=await new Promise((resolve,reject)=>{
-      const req=indexedDB.open('ditchlight-map',1)
+      const req=indexedDB.open('anytown-map',1)
       req.onupgradeneeded=()=>req.result.createObjectStore('tiles').createIndex('time','time')
       req.onerror=()=>reject(req.error)
       req.onsuccess=()=>resolve(req.result)

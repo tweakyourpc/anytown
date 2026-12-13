@@ -21,7 +21,7 @@ async function page(url){
   try{return JSON.parse(await readFile(file,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
   if(!process.argv.includes('--fetch'))throw Error('Missing cached page. Add --fetch to read public GIS data.')
   await delay(1200)
-  const res=await fetch(url,{signal:AbortSignal.timeout(60000),headers:{'User-Agent':'DitchlightCounty/0.1 (+https://github.com/tweakyourpc/ditchlight-county)'}})
+  const res=await fetch(url,{signal:AbortSignal.timeout(60000),headers:{'User-Agent':'AnytownUSA/0.1 (+https://github.com/tweakyourpc/anytown)'}})
   if(!res.ok)throw Error('GIS request failed: '+res.status)
   const data=await res.json()
   if(!data.features)throw Error(JSON.stringify(data.error))

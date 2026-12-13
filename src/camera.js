@@ -61,6 +61,11 @@ export class CameraRig{
     this.alt=mode==='first'?.036:mode==='street'?.178:.283
     this.zoom=1
   }
+  godsEye(game){
+    if(!game.drone)this.switch(game,'drone')
+    if(game.drone)game.drone.y=315
+    this.mode='drone';this.alt=1.42;this.cut=true
+  }
   cycle(game){
     if(game.drone){this.phone=!this.phone;return}
     this.switch(game,modes[(modes.indexOf(this.mode)+1)%modes.length])

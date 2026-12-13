@@ -136,8 +136,6 @@ input,select{min-width:0;width:100%}
 #contents summary{padding:12px 0;cursor:pointer}
 #contents input,#contents select{min-width:0;max-width:100%}
 #contents .stack:empty{display:none}
-#game.action{cursor:crosshair}
-#pulse{position:absolute;transform-origin:0 50%;height:3px;opacity:0;background:#ddffff;box-shadow:0 0 8px 2px #18e8ff}
 #contents button{overflow-wrap:anywhere}
 #contents .row button{flex:1 1 auto;justify-content:center}
 #contents .stack{min-width:0}
@@ -198,10 +196,4 @@ input,select{min-width:0;width:100%}
  .phone #dialogue{display:none}
 }
 #law{position:absolute;top:calc(var(--edge) + 56px);right:var(--edge);display:grid;gap:5px;justify-items:end}
-#wanted,#arrest{padding:5px 12px;display:flex;gap:9px;align-items:center;border-radius:11px;background:var(--panel);border:1px solid #ffffff30;font-weight:700}
-#wanted b{font-size:20px;letter-spacing:2px;color:var(--orange);line-height:1}
-#wanted[data-level="0"]{color:#dce2e5}
-#wanted[data-level="0"] b{color:#c7d1d4}
 #law #vitals{position:static;max-width:100%}
-#arrest progress{width:90px;accent-color:#f65}
-@media(max-width:760px){#law{left:10px;top:165px;right:auto;justify-items:start}#wanted,#arrest{padding:4px 7px;font-size:11px}#wanted b{font-size:15px}.mazda #law{top:226px}.phone #law{display:none}}
