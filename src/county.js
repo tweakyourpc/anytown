@@ -132,6 +132,8 @@ export function countryside(seed='Anytown'){
       const x=(xs[i]+xs[i-1])/2,z=(zs[j]+zs[j-1])/2
       if(nearTown(x,z) || (j===7&&i===4) || (i===8 && (j===2||j===5)) || (i===2 && j===8)) continue
       const w=xs[i]-xs[i-1]-18, d=zs[j]-zs[j-1]-18
+      const hitsBuilding=world.buildings.some(b=>b.name&&Math.abs(b.x-x)<w/2+Math.max(b.w,b.d)/2+3&&Math.abs(b.z-z)<d/2+Math.max(b.w,b.d)/2+3)
+      if(hitsBuilding)continue
       const crop=(i===5 && j===7)?'corn':rng.pick(['corn','corn','wheat','pasture','tilled'])
       world.fields.push({x,z,w,d,crop,seed:hash(world.seed+':'+i+','+j)})
       if(crop==='pasture') for(let b=0;b<6;b++)prop('bale',x+(rng()-.5)*w,z+(rng()-.5)*d,rng()*Math.PI)
@@ -156,7 +158,7 @@ export function countryside(seed='Anytown'){
   ride('sedan',6.6,-4.03,-S,'#e4bf81')
   ride('van',-25,4.05,S,'#cebe98')
   ride('compact',31,-4.06,-S,'#5287a3')
-  ride('pickup',43,12,Math.PI,'#8f382d')
+  ride('pickup',37,11.5,-S,'#8f382d')
   ride('tractor',-12.4,272,1.2,'#bf3424',true)
   ride('combine',30,277,2.5,'#d19828',true)
   ride('tractor',-73,-12,-S,'#3f864f')

@@ -539,3 +539,17 @@ test('Driving lanes clear the divider and mirrored parking lines follow steering
   assert.ok(center(-.25)>400&&center(.25)<400)
   assert.equal(center(0),400)
 })
+test('Countryside fields never swallow a named building, and the gas-station truck is clear of the garage',()=>{
+  const w=countryside()
+  for(const f of w.fields){
+    for(const b of w.buildings){
+      if(!b.name)continue
+      const overlap=Math.abs(b.x-f.x)<f.w/2+Math.max(b.w,b.d)/2+3&&Math.abs(b.z-f.z)<f.d/2+Math.max(b.w,b.d)/2+3
+      assert.ok(!overlap,`${b.name} inside field at ${f.x},${f.z}`)
+    }
+  }
+  const truck=w.rides.find(r=>r.type==='pickup'&&Math.abs(r.x-37)<.1)
+  assert.ok(truck,'gas-station pickup present')
+  assert.ok(Math.abs(Math.sin(truck.yaw))>.9,'truck parked parallel to the street')
+  assert.ok(truck.z+1.2<14,'truck clear of Dale\u2019s Motors south wall')
+})
