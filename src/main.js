@@ -883,7 +883,7 @@ function help(){
     'P opens live flyovers. Pick a flight to look up. R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
-    'Anytown, USA · Christopher Davis. A fork of Ditchlight County. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
+    'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
     'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · OpenMapTiles · Wikipedia contributors · Wikidata']){
     node('p',text)
   }

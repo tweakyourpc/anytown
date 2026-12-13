@@ -2,11 +2,10 @@
 
 ![Anytown at sundown](docs/hero.png)
 
-A fork of [Ditchlight County](https://github.com/tweakyourpc/ditchlight-county) with the
-parole storyline removed: no wanted level, no arrests, no pulses, just a living
-American town you can explore from orbit down to boot leather, built from real map
-data, real radio, real weather and real flight paths, remixed into a place that
-feels familiar but fictional.
+Anytown, USA is a living American town you can explore from orbit down to boot
+leather, built from real map data, real radio, real weather and real flight
+paths, remixed into a place that feels familiar but fictional. No wanted level,
+no arrests, no score to chase, just explore.
 
 Start in **Anytown**, a fictional heartland town, where a short welcome walks you
 through the basics. Then open the map, pick a real place in the US, and watch it
@@ -14,8 +13,7 @@ download as a playable district, your real I-75 exit, your real main street,
 with chain stores that look like themselves. Outside the US may unlock later;
 the flavor stays American for now (right-hand traffic, imperial units, local radio).
 
-[**Play the local edition**](https://github.com/tweakyourpc/anytown#local-play) ·
-[Parent project: Ditchlight County](https://github.com/tweakyourpc/ditchlight-county/)
+[**Play the local edition**](https://github.com/tweakyourpc/anytown#local-play)
 
 ## First drive
 
@@ -102,7 +100,7 @@ counts: iteration cost is zero and every render is reproducible.
 - Radio Browser lists third-party streams. Station coordinates approximate tower positions. Flight observations come from [adsb.lol](https://www.adsb.lol/) under ODbL 1.0. Availability varies.
 - Progress and preferences stay in browser storage. Map tiles use a bounded local cache. Network features send relevant search terms or game coordinates to providers. The game never requests device GPS. Optional speech recognition may send audio to the browser's speech service. Voice quality depends on installed voices.
 
-The road graph is for play. Long trips use local road segments toward each stop. The renderer may pause briefly when swapping districts. This is an early fork, with no large-scale load test yet.
+The road graph is for play. Long trips use local road segments toward each stop. The renderer may pause briefly when swapping districts. This is an early build, with no large-scale load test yet.
 
 ## Walking and checkpoint notes
 
@@ -111,9 +109,8 @@ F5 flies, T walks below the drone, F2 opens the Washington, DC offline sample.
 Explore defaults to Light traffic. Off removes ambient traffic. In the Mazda,
 select Driver and use B to preview the backup camera on the nav screen.
 
-Forked from Ditchlight County `f2fa2b2`. The parent game (with its parole
-storyline) is frozen and still published separately; Anytown is the sim-first
-line: God's-eye exploration of real places, remixed. District hitches, phone
+Anytown is the sim-first line: God's-eye exploration of real places, remixed.
+District hitches, phone
 layout and natural character variation remain open polish items inherited from
 the parent. Run `npm run build`, copy `dist/anytown.html` to `docs/index.html`
 and run the quality gate before publishing.
