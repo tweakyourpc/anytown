@@ -65,7 +65,7 @@ export class Actors {
         effects.glows.push({pos:[rear.x,1+y,rear.z],color:'#ff6633',size:2.8,intensity:.55+.36*Math.sin(time*9)})
         obj.rotation.z+=.07*(1-p.condition)
       }
-      if(car && !p.animal && (p.ai || p===vehicle || p.police)){
+      if(car && !p.animal && (p.ai || p===vehicle)){
         const beams=forward(p,p.yaw,l*.47)
         if(p===vehicle)effects.beams={...beams,y,yaw:p.yaw}
         const front=forward(p,p.yaw,l*.5+1.47)
@@ -79,11 +79,6 @@ export class Actors {
             effects.glows.push({pos:[light.x,y+.769+(p.lift||0),light.z],color:'#ff9a1f',size:2.5,intensity:1.6})
             effects.glows.push({pos:[back.x,y+.762+(p.lift||0),back.z],color:'#ff9a1f',size:2.5,intensity:1.6})
           }
-        }
-        if(p.police){
-          const color=Math.sin(time*15)>0?'#186aff':'#ff2414'
-          effects.glows.push({pos:[p.x,y+1.737,p.z],color,size:5,intensity:1.51})
-          effects.pools.push({x:p.x,z:p.z,color,r:6,amount:.95})
         }
       }
     }

@@ -10,7 +10,6 @@ uniform float night;
 uniform float quality;
 uniform float time;
 uniform float style;
-uniform float intoxicated;
 uniform sampler2D glyphs;
 uniform float glyphCount;
 varying vec2 uvp;
@@ -31,7 +30,6 @@ void main(){
     }
   }
   vec2 p=uvp;
-  if(intoxicated>.0)p.x+=sin(uvp.y*6.+time*1.57)*.005*intoxicated;
   if(style==1.)p=(floor(uvp/px/4.)*4.+2.)*px;
   if(style==2.)p=(floor(uvp/px/vec2(8.,12.))+.5)*px*vec2(8.,12.);
   vec3 color=texture2D(image,p).rgb;

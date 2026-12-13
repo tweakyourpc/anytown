@@ -15,7 +15,7 @@ export function touchesVehicle(p,v,r=.28){
 function canWalk(game,p){
   if(blocked(game.world,p,.27))return false
   for(const c of game.cars){
-    if(c.lift>1.45 || c.ai || c.police)continue
+    if(c.lift>1.45 || c.ai)continue
     if(touchesVehicle(p,c,.205))return false
   }
   return true
@@ -25,11 +25,11 @@ export function walk(game,input,dt){
   const p=game.player
   p.crouch=input.crouch
   const x=input.x||0,z=input.z||0,spd=p.crouch?1.62:input.sprint?5.65:2.47
-  const ease=1-Math.exp(-dt*(game.buzz>1?4:16))
+  const ease=1-Math.exp(-dt*16)
   p.speed=lerp(p.speed,Math.min(1,Math.hypot(x,z))*spd,ease)
   if(Math.abs(p.speed)<.028){p.speed=0;return}
   if(x||z)p.wantedYaw=input.heading-Math.atan2(x,z)
-  const angle=(p.wantedYaw??p.yaw)+.059*game.buzz*Math.sin(game.time*3.24)
+  const angle=p.wantedYaw??p.yaw
   p.yaw+=turn(p.yaw,angle)*ease
   const before={x:p.x,z:p.z}
   const dest=forward(p,angle,p.speed*dt)
@@ -52,15 +52,12 @@ function canDrive(game,v,p,heading){
 
 function drive(game,input,dt){
   const v=game.vehicle,animal=v.animal
-  const tractor=v.type==='tractor',combine=v.type==='combine',fast=['interceptor','roadster'].includes(v.type)
+  const tractor=v.type==='tractor',combine=v.type==='combine',fast=v.type==='roadster'
   const assist=game.profile.driving!=='Classic'&&!animal
   const axial=input.z||0
   const dirt=!game.onRoad
-  const boost=input.sprint && v.type==='interceptor' && game.boost>.01
-  if(boost)game.boost=clamp(game.boost-dt*.23)
-  else game.boost=clamp(game.boost+dt*.074)
   const max=animal?(v.type==='horse'?12.74:6.7):tractor?11.6:combine?8.89:fast?48:32.1
-  const effective=(boost?max*1.37:assist&&!input.sprint?Math.min(max,19.5):max)*clamp(v.condition*1.9,.22,1)*(game.buzz>2?.63:1)*
+  const effective=(assist&&!input.sprint?Math.min(max,19.5):max)*clamp(v.condition*1.9,.22,1)*
     (dirt && !animal && !tractor && !combine?.624:1)
   const throttle=v.condition<=0?0:axial
   const {depth,ice}=game.conditions
@@ -75,13 +72,13 @@ function drive(game,input,dt){
   }else if(back){
     v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-dt*13.4*grip)
   }else{
-    const accel=animal?6:combine?3.14:tractor?4.15:boost?19:fast?11.38:7.784
+    const accel=animal?6:combine?3.14:tractor?4.15:fast?11.38:7.784
     v.speed+=throttle*dt*accel*Math.sqrt(grip)*(1-.61*clamp(Math.abs(v.speed)/effective))
   }
   if(v.speed>effective)v.speed=Math.max(effective,v.speed-dt*4.23)
   v.speed=Math.max(v.speed,-Math.min(assist?4.6:8.38,effective*.59))
   const maxAngle=assist?Math.min(.62,Math.atan(2.675*1.04/Math.max(.1,Math.abs(v.speed)))):lerp(.653,.16,clamp(Math.abs(v.speed)/22))
-  const steering=-(input.x||0)+game.buzz*.037*Math.sin(game.time*2.106)
+  const steering=-(input.x||0)
   // Keyboard lane hold (assisted only): with no steer input, gently align with the road.
   let steerTarget=steering
   if(assist&&!steering&&Math.abs(v.speed)>3&&game.onRoad){
@@ -92,7 +89,7 @@ function drive(game,input,dt){
       steerTarget=clamp(turn(v.yaw,travel)*.9,-.18,.18)
     }
   }
-  v.steer=lerp(v.steer,steerTarget*maxAngle,1-Math.exp(-dt*(game.buzz?4.03:assist?(input.x?(input.keysSteer?3.4:5.4):10):9.4)))
+  v.steer=lerp(v.steer,steerTarget*maxAngle,1-Math.exp(-dt*(assist?(input.x?(input.keysSteer?3.4:5.4):10):9.4)))
   const yawRate=Math.tan(v.steer)*v.speed/2.675*Math.sqrt(grip)
   v.yawRate=lerp(v.yawRate||0,yawRate,1-Math.exp(-dt*(36*(1-ice)+2.5)))
   const change=(animal?steering*1.671*dt:v.yawRate*dt)+(v.spin||0)*dt

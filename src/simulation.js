@@ -12,7 +12,7 @@ import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {weather,manual} from './climate.js'
 export {weather}
 export const clockRates=[0,1,12,60,600,6000]
-export const styles=['Auto','Normal','Pixel','ASCII','Cyber','Cinema']
+export const styles=['Normal','Pixel','ASCII','Cyber','Cinema']
 export const sayings=[
   'The county put in a stoplight. Now our rush hour lasts a full minute.',
   'They’re showing a western at the Rialto. Stay through the credits.',
@@ -41,7 +41,6 @@ export class Simulation{
     this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
     this.tornado=null
-    this.boost=1;this.buzz=0
     this.accidentUntil=0
     this.styleIndex=0
     this.rng=random(world.seed+'-anytown')
@@ -70,7 +69,7 @@ export class Simulation{
           v.speed=0
           this.vehicle=null
         }
-        this.garage=this.cars.filter(c=>c.owned&&!c.police)
+        this.garage=this.cars.filter(c=>c.owned)
       }
       const fresh=population(this.world,this.profile,this.body).cars
       const keep=wasWalking?this.garage||[]:this.cars.filter(c=>c===this.vehicle||c.owned||c.id===this.job?.vehicle)
@@ -146,7 +145,7 @@ export class Simulation{
     Object.assign(this.player,spot,{yaw,wantedYaw:yaw,deck:0,speed:0})
     this.emit('camera','return')
   }
-  get style(){return this.styleIndex?this.styleIndex-1:Math.min(3,Math.ceil(this.buzz))}
+  get style(){return this.styleIndex}
   get timeText(){
     const t=new Date(this.ms+this.zoneOffset),h=t.getUTCHours()
     return (h%12||12)+':'+String(t.getUTCMinutes()).padStart(2,'0')+(h<12?' AM':' PM')
@@ -350,7 +349,6 @@ export class Simulation{
     this.emit('sound',v.animal?'step':'door')
     this.emit('save')
   }
-  spend(){return true} // Anytown has no money: meals, drinks and repairs are simply part of being there.
   repair(){
     if(this.walking)return
     const v=this.vehicle||this.cars[0]
@@ -358,11 +356,6 @@ export class Simulation{
     v.condition=1
     this.say('Dale','Patched up. On the house — Anytown looks after its own.')
     this.emit('save')
-  }
-  drink(kind){
-    if(!this.spend(4))return
-    this.buzz=clamp(this.buzz+(kind==='smoke'?1.32:.93),0,kind==='smoke'?3:Math.max(this.buzz,2))
-    this.message(this.buzz>2?'Super stoned':this.buzz>1?'Drunk or high':'Buzzed')
   }
   cancelJob(){cancelJob(this)}
 
@@ -376,7 +369,6 @@ export class Simulation{
     this.endTrip(false)
     this.vehicle=null;this.drone=null
     if(this.job)this.cancelJob()
-    this.buzz=0
     const car=this.cars[0],fresh={speed:0,condition:1,lift:0,roll:0,pitch:0,slide:null,spin:0,knock:null}
     const road=place&&closestRoad(this.world,place,60)
     const kerb=road&&clearSpot(this.world,forward(road,road.yaw,0,road.road.width/2+.9),1.3,14)
@@ -463,7 +455,6 @@ export class Simulation{
     if(this.liveClock)this.ms=Date.now()
     else this.ms+=this.rate*dt*1000
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
-    this.buzz=Math.max(0,this.buzz-dt/71)
     const values=this.conditions.values
     for(const [i,key] of ['cloud','rain','fog','wet'].entries())this[key]=lerp(this[key],values[i],dt*(i===3?.166:.879))
     if(this.vehicle&&!this.vehicle.animal&&Math.abs(this.vehicle.speed)<.05&&!this.autopilot){

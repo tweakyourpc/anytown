@@ -151,7 +151,7 @@ export class Renderer {
     const atlas=glyphAtlas()
     this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
       rearImage:null,rearRect:new Float32Array(4),
-      night:0,quality:1,time:0,style:0,intoxicated:0,glyphs:atlas.tex,glyphCount:atlas.count}))
+      night:0,quality:1,time:0,style:0,glyphs:atlas.tex,glyphCount:atlas.count}))
     this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
       void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
     this.frames=0
@@ -381,7 +381,7 @@ export class Renderer {
     q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
     q.nearPlane.value=eye.near;q.farPlane.value=eye.far
     q.quality.value=s.post;q.time.value=game.time;q.night.value=1-day
-    q.style.value=game.style||0;q.intoxicated.value=game.buzz||0
+    q.style.value=game.style||0
     r.setRenderTarget(null)
     r.render(this.output,this.blank)
     this.frames++;this.dirty=false

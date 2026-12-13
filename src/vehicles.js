@@ -15,9 +15,7 @@ export const models={
   wagon:{name:'County wagon',size:[1.928,4.787,1.68],wheels:[.886,1.432,-1.391,.392]},
   van:{name:'Panel van',size:[2.065,5.422,2.327],wheels:[.951,1.71,-1.657,.41]},
   taxi:{name:'Yellow cab',size:[1.892,4.813,1.53],wheels:[.882,1.441,-1.425,.364]},
-  police:{name:'Sheriff',size:[1.924,4.937,1.539],wheels:[.892,1.514,-1.436,.383]},
   roadster:{name:'Marigold',size:[1.794,4.377,1.237],wheels:[.815,1.328,-1.332,.33]},
-  interceptor:{name:'Midnight Interceptor',size:[1.927,4.679,1.258],wheels:[.892,1.483,-1.356,.365]},
   tractor:{name:'Tractor',size:[2.23,3.94,2.76],wheels:[.966,1.344,-1.023,.521,.826]},
   combine:{name:'Combine',size:[3.04,6.4,3.87],wheels:[1.341,1.364,-1.771,.89,.546]},
   horse:{name:'Horse',animal:true,size:[.72,2.26,1.9]},
@@ -71,8 +69,8 @@ function roadCar(f,vehicle,spec,book,detail){
   const {type,color}=vehicle
   const [w,l,h]=spec.size,[axle,front,back,r]=spec.wheels
   const d=l/2,x=w/2,paint=surface(color,K.paint),tinted=surface(tint(color,.71),K.paint)
-  const van=type==='van',pickup=type==='pickup',wagon=type==='wagon',cop=type==='police'
-  const low=type==='roadster'||type==='interceptor'
+  const van=type==='van',pickup=type==='pickup',wagon=type==='wagon'
+  const low=type==='roadster'
   const classic=type==='roadster'
   const hatch=type==='compact',square=van||pickup||wagon
   const base=r*.625,waist=van?1.29:pickup?1.172:wagon?1.067:low?.818:.935
@@ -187,21 +185,6 @@ function roadCar(f,vehicle,spec,book,detail){
   if(type==='taxi'){
     f.box(0,h+.108,-.32,.673,.203,.324,lit('#ffe198',.78))
     for(const side of [-1,1])book.write(f.at(0,h+.111,-.32,side>0?0:Math.PI),0,0,.169,.65,.2,'TAXI','#ffd85d','#171717','bold','',.89,true)
-  }
-  if(cop){
-    for(const s of [-1,1]){
-      const p=f.at(s*(x+.012),.678,0,s*half)
-      p.box(0,0,0,1.617,.464,.047,'#e5dcc1')
-      book.write(p,0,.02,.03,1.542,.354,'SHERIFF','#e4e1c8','#272524','bold','',.37,true)
-      f.box(s*.259,h+.123,0,.47,.142,.291,surface(s>0?'#ff1511':'#206bff',K.beacon,s>0?0:Math.PI))
-    }
-  }
-  if(type==='interceptor'){
-    f.box(0,waist+.231,-d+.198,1.847,.076,.369,black)
-    for(const s of [-1,1]){
-      f.box(s*.583,waist+.117,-d+.169,.083,.25,.22,black)
-      f.box(s*.401,waist+.016,d-.821,.134,.018,1.088,'#752f22')
-    }
   }
 }
 

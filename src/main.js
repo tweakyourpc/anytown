@@ -53,6 +53,7 @@ function unitPicker(){
   options(node('label','Units'),['Metric','Imperial'],v=>{
     profile.units=v;fmt=units(v);save()
     if(panelPage==='sky')sky()
+    else if(panelPage==='display')display()
   },profile.units)
 }
 audio.music=profile.music??true
@@ -219,6 +220,22 @@ function options(parent,list,fn,value){
   s.value=value;s.onchange=()=>fn(s.value)
   return s
 }
+function display(){
+  show('Display & controls','display')
+  if(game.world.terrainHeight)options(node('label','Terrain'),['Level','USGS elevation'],v=>{
+    profile.terrain=v
+    game.world.relief=v==='Level'?undefined:game.world.terrainHeight
+    scenery();save()
+  },game.world.relief?'USGS elevation':'Level')
+  if(!game.walking)options(node('label','Driving'),['Assisted','Classic'],v=>{profile.driving=v;save()},profile.driving||'Assisted')
+  options(node('label','Mouse look'),['Standard','Invert Y','Invert X','Invert both'],v=>{profile.look=v;save()},profile.look||'Standard')
+  unitPicker()
+  const look=node('label','View filter')
+  options(look,styles,v=>{game.styleIndex=styles.indexOf(v)},styles[game.styleIndex])
+  const l=node('label','Graphics')
+  options(l,['auto','low','medium','high'],v=>view.configure(v),view.quality)
+  go('Back',menu,true)
+}
 function menu(){
   show('Game paused','menu')
   node('p',game.world.name)
@@ -229,23 +246,13 @@ function menu(){
     node('small','No cars. Walk with WASD, fly with F5 and press T to walk below the drone.')
     go(game.drone?'Return to walker':'Launch drone',()=>act('drone'))
   }else{
-    node('small','Explore a living town — drive, walk, fly and take gigs. Choose Walk & drone for car-free streets.')
+    node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  if(game.world.terrainHeight)options(node('label','Terrain'),['Level','USGS elevation'],v=>{
-    profile.terrain=v
-    game.world.relief=v==='Level'?undefined:game.world.terrainHeight
-    scenery();save()
-  },game.world.relief?'USGS elevation':'Level')
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
     button(label,()=>act(action))
   }
-  if(!game.walking)options(node('label','Driving'),['Assisted','Classic'],v=>{profile.driving=v;save()},profile.driving||'Assisted')
-  options(node('label','Mouse look'),['Standard','Invert Y','Invert X','Invert both'],v=>{profile.look=v;save()},profile.look||'Standard')
-  unitPicker()
-  const l=node('label','Graphics')
-  options(l,['auto','low','medium','high'],v=>view.configure(v),view.quality)
   if(game.walking)go('Return to starting point',()=>game.recover('Back at the starting point',false))
   else go('Return to starting car',()=>game.recover('Back at the car'))
 }
@@ -331,7 +338,7 @@ function place(o){
   show(o.name,'visit')
   const atHome=o.role==='house'
   if(atHome){
-    go('Rest until morning',()=>{game.buzz=0;game.setHour(8)})
+    go('Rest until morning',()=>{game.setHour(8)})
   }
   if(atHome||o.role==='cinema'){
     go('Watch Last Train West',()=>{
@@ -341,9 +348,7 @@ function place(o){
     },true)
   }
   if(!atHome && !game.world.osm){
-    go('Have a meal',()=>{game.buzz=0;game.say('Cook','Just like Sunday dinner. Except edible.')})
-    go('Beer',()=>game.drink('beer'))
-    go('Smoke',()=>game.drink('smoke'))
+    go('Have a meal',()=>{game.say('Cook','Just like Sunday dinner. Except edible.')})
   }
   go('Back to the street',()=>{})
 }
@@ -780,6 +785,7 @@ function sky(){
     sky()
     await request
     if(panelPage==='sky')sky()
+    else if(panelPage==='display')display()
   },profile.liveWeather?'Live at game location':'Manual')
   if(profile.liveWeather){
     node('small','Open-Meteo model estimates for '+game.world.name+'. Updates every 15 minutes or after '+lengthText(5000)+' of travel. Road ice is simulated.')
@@ -795,8 +801,6 @@ function sky(){
       },fmt.snow(current.depth))
     }
   }
-  const look=node('label','View filter')
-  options(look,styles,v=>{game.styleIndex=styles.indexOf(v)},styles[game.styleIndex])
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
 }
@@ -949,7 +953,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -1106,8 +1110,8 @@ function hud(){
   const msg=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''}
   msg('notice',g.notice?.text)
   msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
-  msg('vitals',[g.buzz?'Buzz · '+Math.ceil(g.buzz):''].filter(Boolean).join(' · '))
   $('hazard').hidden=!v?.hazards
+  $('filterBtn').title='View filter: '+styles[g.styleIndex]+' (F6)'
   msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
   $('dialogue').hidden=!g.subtitle
   if(g.subtitle){

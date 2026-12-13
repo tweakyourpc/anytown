@@ -3,7 +3,7 @@ import {clamp,lerp} from './math.js'
 import {models} from './vehicles.js'
 import {blocked} from './world.js'
 
-const weights={compact:1.15,sedan:1.45,taxi:1.45,wagon:1.5,pickup:1.95,van:2.05,police:1.75,roadster:1.2,interceptor:1.6,tractor:3.6,combine:8}
+const weights={compact:1.15,sedan:1.45,taxi:1.45,wagon:1.5,pickup:1.95,van:2.05,roadster:1.2,tractor:3.6,combine:8}
 export const mass=v=>weights[v.type]||1.5
 
 function frame(v){
@@ -93,7 +93,7 @@ export function drift(game,v,dt){
   if(slow<.12&&Math.abs(v.spin)<.08){
     v.knock=null;v.spin=0
     if(v.ai&&v.condition>.05)v.rejoin={x:0,z:0,from:{x:v.x,z:v.z,yaw:v.yaw},t:0}
-    else if(!v.owned&&!v.police)v.towAt=game.time+40
+    else if(!v.owned)v.towAt=game.time+40
   }
 }
 

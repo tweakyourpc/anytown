@@ -673,3 +673,16 @@ test('Portals trigger on raised terrain too (height gate only applies to the dro
   g.tick(1/60,{heading:0})
   assert.equal(g.portal,null,'drone through the ring at ring height triggers it')
 })
+
+import {models} from '../src/vehicles.js'
+import {styles} from '../src/simulation.js'
+test('View filter is plain styles with no Auto or intoxication legacy, and dead vehicles are gone',()=>{
+  assert.deepEqual(styles,['Normal','Pixel','ASCII','Cyber','Cinema'])
+  const g=new Simulation(prepare(countryside()))
+  assert.equal(g.style,0)
+  assert.equal(g.buzz,undefined)
+  assert.equal(typeof g.drink,'undefined')
+  assert.equal(typeof g.spend,'undefined')
+  assert.equal(models.police,undefined)
+  assert.equal(models.interceptor,undefined)
+})

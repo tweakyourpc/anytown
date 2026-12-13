@@ -34,14 +34,12 @@ export function conversation(game,npc,greeting){
       }else if(state==='coffee'){
         line='The Rialto has a western on tonight. Care to join me?'
         reply('Dinner and the late show',()=>{
-          if(!game.spend(24))return
           game.shiftHour(2)
           respond('movie','We missed half the film talking. Next time, let’s just stay for coffee.')
         })
       }else if(state==='movie'){
         line='You pick next time. Where to?'
         reply('A drive out to the county line',()=>{
-          if(!game.spend(10))return
           game.shiftHour(1)
           respond('steady','Funny how the car radio always finds a good station out there.')
         })

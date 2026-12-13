@@ -89,7 +89,7 @@ export class CameraRig{
     if(car && !fly && game.time>=this.lookUntil && (Math.abs(car.speed)>.45||first)){
       this.heading+=turn(this.heading,p.yaw)*(1-Math.exp(-dt*(first?10:game.profile.driving==='Classic'?2.99:6.1)))
     }
-    const h=this.heading+(game.buzz>0?.017*game.buzz*Math.sin(game.time*1.11):0)
+    const h=this.heading
     const up=p.lift||0
     let fov, pos, target,hide=first
     if(fly || first){

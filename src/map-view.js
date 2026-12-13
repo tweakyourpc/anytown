@@ -101,8 +101,7 @@ export class RoadMap {
     }
     for(const car of game.cars){
       if(car===game.vehicle)continue
-      if(car.police)mark(car,6,'#ff5743','!')
-      else if(car.id==='mazda' || car.id==='secret' || (!mini&&['tractor','combine','horse','pickup'].includes(car.type) && car.owned)){
+      if(car.id==='mazda' || car.id==='secret' || (!mini&&['tractor','combine','horse','pickup'].includes(car.type) && car.owned)){
         if(car.animal && car.id!=='park10')continue
         mark(car,6.7,'#43b8bf',car.type==='combine'?'C':car.type==='pickup'?'P':car.type==='horse'?'H':car.type==='tractor'?'T':car.id==='secret'?'I':'M')
       }
