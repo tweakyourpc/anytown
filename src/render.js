@@ -33,8 +33,8 @@ function starfield(){
   g.setAttribute('position',new Float32BufferAttribute(new Float32Array(36*3),3))
   g.setAttribute('mag',new Float32BufferAttribute(new Float32Array(36),1))
   const s=new Points(g,new ShaderMaterial({
-    vertexShader:'attribute float mag; varying float power; void main(){power=mag;gl_PointSize=1.3+mag*1.55;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position*480.,1.);}',
-    fragmentShader:'varying float power; void main(){float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.82,.85,1.,a*power);}',
+    vertexShader:'attribute float mag; varying float power; void main(){power=mag;gl_PointSize=1.7+mag*2.3;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position*480.,1.);}',
+    fragmentShader:'varying float power; void main(){float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.85,.88,1.,min(1.,a*power*1.3));}',
     blending:AdditiveBlending,transparent:true,depthWrite:false}))
   s.frustumCulled=false
   return s
@@ -211,21 +211,21 @@ export class Renderer {
       const stars=this.stars.geometry.attributes
       for(const [i,s] of this.lighting.stars.entries()){
         stars.position.setXYZ(i,...s)
-        stars.mag.setX(i,s[1]>.01?s[3]:0)
+        stars.mag.setX(i,s[1]>.01?Math.min(1,s[3]*1.5):0)
       }
       stars.position.needsUpdate=stars.mag.needsUpdate=true
     }
     const {sun,moon}=this.lighting
-    const day=clamp((sun.alt+8)/24),dusk=clamp(1-Math.abs(sun.alt+2)/12)
+    const day=clamp((sun.alt+6)/15),dusk=clamp(1-Math.abs(sun.alt+2)/12)
     const pale=clamp(fog*.96+cloud*.38)
     u.daylight.value=day;u.dusk.value=dusk
     u.time.value=time;u.wet.value=wet;u.cloud.value=cloud
     u.fog.value=.00156+fog*.028+cloud*.00135
     u.mist.value=this.settings.range*.98
     u.wind.value=.47+game.conditions.wind*.24
-    u.zenith.value.copy(pick([.027,.066,.148],[.21,.49,.798],day)).addScaledVector(new Vector3(.038,.052,.121),dusk)
-    u.horizon.value.copy(pick([.084,.146,.247],[.823,.87,.871],day)).addScaledVector(new Vector3(.086,.047,.088),dusk)
-    const haze=pick([.167,.19,.24],[.688,.741,.784],day)
+    u.zenith.value.copy(pick([.006,.014,.038],[.21,.49,.798],day)).addScaledVector(new Vector3(.038,.052,.121),dusk)
+    u.horizon.value.copy(pick([.028,.05,.1],[.823,.87,.871],day)).addScaledVector(new Vector3(.086,.047,.088),dusk)
+    const haze=pick([.045,.06,.1],[.688,.741,.784],day)
     u.horizon.value.lerp(haze,pale)
     u.zenith.value.lerp(haze,pale)
     u.sunDir.value.fromArray(sun.dir)
