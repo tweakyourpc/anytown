@@ -33,3 +33,16 @@ Live aircraft require a server. GitHub Pages hosts the static edition. On a host
 - Progress and preferences stay in browser storage. Map tiles use a bounded local cache. Network features send relevant search terms or game coordinates to providers. The game never requests device GPS. Optional speech recognition may send audio to the browser’s speech service. Voice quality depends on installed voices.
 
 The road graph is for play. Long trips use local road segments toward each stop. The renderer may pause briefly when swapping districts. This is an early public build, with no large-scale load test yet.
+
+## Walking and checkpoint notes
+
+Select **Esc → Play mode → Walk & drone** or open the game with `?walk=1`.
+F5 flies, T walks below the drone, and F2 opens the Webber Street sample.
+Explore defaults to Light traffic. Off removes ambient traffic. In the Mazda,
+select Driver and use B to preview the backup camera on the nav screen.
+
+The previous published checkpoint is `a04879d`. For further work, branch from
+the current version. Check Webber on foot, drone landing and both steering
+directions in reverse. Bridge transitions and intersections still need play
+testing. Run `npm run build`, copy `dist/out-on-parole.html` to `docs/index.html`
+and run `workspace-quality-gate` before publishing.

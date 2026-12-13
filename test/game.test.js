@@ -494,3 +494,27 @@ test('Elevated carriageways meet their approaches and pass above separate traffi
   assert.ok(deck(approach,.4)>0)
   assert.ok(!sameLevel({deck:deck(bridge,.5)},{deck:deck(lower,.5)}))
 })
+
+import {parkingGuides} from '../src/instruments.js'
+import {clearOfPavement,crossSection} from '../src/lanes.js'
+
+test('Walk and drone removes cars, keeps the player and restores driving',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.interact()
+  g.configurePlay('Walk & drone')
+  assert.equal(g.vehicle,null)
+  assert.equal(g.cars.length,0)
+  g.fly(true);g.tick(1/60,{heading:0,z:1});g.fly(false)
+  g.recover('Home',false)
+  g.configurePlay('Explore','Off')
+  assert.equal(g.cars[0].id,'mazda')
+  assert.ok(!g.cars.some(c=>c.ai))
+  assert.ok(g.world.props.filter(p=>p.type==='tree').every(p=>clearOfPavement(g.world,p)))
+})
+test('Driving lanes clear the divider and mirrored parking lines follow steering',()=>{
+  assert.equal(crossSection({width:8,oneway:1}).offset,2)
+  assert.ok(Math.abs(crossSection({width:13.2,aadt:37000}).offset-4.95)<.001)
+  const center=s=>parkingGuides(s).reduce((n,line)=>n+line[10][0]/2,0)
+  assert.ok(center(-.25)>400&&center(.25)<400)
+  assert.equal(center(0),400)
+})

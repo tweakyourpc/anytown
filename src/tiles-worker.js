@@ -76,6 +76,10 @@ function decode(buffer,x,y,world){
   }
   const key=p=>Math.round(p.x)+','+Math.round(p.z)
   visit('transportation_name',(pts,t)=>{
+    if(t.subclass==='junction'){
+      if(t.class==='motorway'&&t.ref&&pts.length===1)world.exitRefs.push({...pts[0],ref:t.ref})
+      return
+    }
     if(t.name)for(const p of pts)names.set(key(p),t.name)
     if(t.ref&&t.network)for(const p of pts)refs.set(key(p),{ref:t.ref,network:t.network})
   })
@@ -134,7 +138,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],addresses:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],addresses:[],exitRefs:[],pois:[],towns:[]}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')

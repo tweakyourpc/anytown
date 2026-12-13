@@ -1,6 +1,6 @@
 import {deck,sameLevel} from './elevation.js'
 import {random,clamp,distance,direction,forward,turn,lerp,project} from './math.js'
-import {blocked,greenLeft,stopSign} from './world.js'
+import {blocked,greenLeft,setParking,stopSign} from './world.js'
 import {sidewalkPath} from './roads.js'
 import {models} from './vehicles.js'
 import {contact,drift,rejoin} from './collisions.js'
@@ -8,6 +8,9 @@ import {contact,drift,rejoin} from './collisions.js'
 const coats=['#d2ac67','#4b6675','#276460','#494252','#e0d8c6','#762f2a','#28658e','#b34522','#8e8c88']
 const kinds=['compact','compact','pickup','sedan','sedan','sedan','van','wagon']
 const names=['Jo','Sam','Eddie','Lin','Gwen','Edna','Mack','Al','Ruth','Lena','Pat','Dan','Tess','Emmett','Jules','Rae','Bill','Mae','Casey','Gus','June','Vern','Les','Sunny']
+export const walkingMode='Walk & drone'
+export const trafficLevel=profile=>profile.mode===walkingMode?'Off':profile.traffic||'Light'
+export const trafficCap=profile=>({Light:10,Busy:40,Off:0})[trafficLevel(profile)]
 export function ride(type,p,id,color,owned=false){
   return {type,id,x:p.x,z:p.z,yaw:p.yaw||0,phase:random(id)()*9,color,owned,speed:0,steer:0,
     odo:0,roll:0,pitch:0,condition:1,home:{x:p.x,z:p.z},animal:!!models[type].animal,ai:false}
@@ -33,14 +36,19 @@ export function urbanity(world,origin){
 }
 export function population(world,profile,origin=world.spawn){
   const rng=random(world.seed+'-life'),busy=urbanity(world,origin)
-  const cars=[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
+  const walking=profile.mode===walkingMode,level=trafficLevel(profile),light=level==='Light'
+  setParking(world,level)
+  world.relief=profile.terrain==='Level'||(!profile.terrain&&walking)?undefined:world.terrainHeight
+  const start=walking&&world.walkSpawn||world.spawn
+  const cars=walking?[]:[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
-  const player=pedestrian('cash','Cash',world.spawn,world.spawn.yaw,rng,{player:true,scale:1.047,build:1})
-  if(profile.unlocked?.includes('roadster')){
+  const player=pedestrian('cash','Cash',start,start.yaw,rng,{player:true,scale:1.047,build:1})
+  if(!walking&&profile.unlocked?.includes('roadster')){
     const p=forward(world.startCar,world.startCar.yaw,6.39)
     if(!blocked(world,p,1.07))cars.push(ride('roadster',{...p,yaw:world.startCar.yaw},'movie-roadster','#d72719',true))
   }
   for(const [i,v] of world.rides.entries()){
+    if(walking||world.osm&&(level==='Off'||light&&i%3))continue
     if(!v.animal && cars.some(other=>distance(other,v)<5))continue
     if(blocked(world,v,v.animal?.5:1))continue
     cars.push(ride(v.type,v,'park'+i,v.color,v.owned))
@@ -90,16 +98,20 @@ export function population(world,profile,origin=world.spawn){
       if(rng()<.38&&!median(seg,-1))addWalker(seg,-1,1-f)
     }
   }
+  if(level==='Off')return {player,people,cars}
+  let moving=0
   function addTraffic(seg,ahead,fraction,model,paint){
+    if(moving>=trafficCap(profile))return
     const from=ahead?seg.a:seg.b
     const edge=from.exits.find(it=>it.seg===seg)
     if(!edge)return
     const p=lane(edge,fraction*seg.len)
-    if(blocked(world,p,1) || cars.some(c=>distance(p,c)<4.3) || distance(p,player)<5)return
+    if(blocked(world,p,1) || cars.some(c=>distance(p,c)<(light&&c.ai?23:4.3)) || distance(p,origin)<(light?18:5))return
     const type=model || (busy>.55&&rng()<.14?'taxi':rng.pick(kinds))
     const car=ride(type,{...p,yaw:edge.yaw},'traffic'+cars.length,type==='taxi'?'#efa821':paint||rng.pick(coats))
-    Object.assign(car,{deck:deck(edge.seg,fraction),ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),pace:rng.range(6.8,10.2),rng:random(car.id)})
+    Object.assign(car,{deck:deck(edge.seg,ahead?fraction:1-fraction),ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),pace:rng.range(6.8,10.2),rng:random(car.id)})
     cars.push(car)
+    moving++
   }
   // Convert daily counts to a daytime spacing, with a bounded local budget.
   // A divided street carries half the two-way volume on each carriageway.
@@ -108,12 +120,12 @@ export function population(world,profile,origin=world.spawn){
   for(const seg of arterial){
     const freeway=seg.kind==='motorway'
     const speed=freeway?26:(seg.mph||35)*.39
-    const spacing=freeway?72:clamp(3600*speed/(seg.aadt*.074)*(seg.oneway?2:1),23,140)
+    const spacing=(freeway?72:clamp(3600*speed/(seg.aadt*.074)*(seg.oneway?2:1),23,140))*(light?3.4:1)
     const originAt=project(origin,seg.a,seg.b).t*seg.len
     const start=Math.max(8,originAt-225),stop=Math.min(seg.len-8,originAt+225)
     if(stop<=start)continue
     density+=(stop-start)/spacing
-    for(let d=start+rng()*spacing;d<stop&&cars.filter(c=>c.ai).length<26;d+=spacing){
+    for(let d=start+rng()*spacing;d<stop&&moving<(light?7:26);d+=spacing){
       const count=cars.length
       addTraffic(seg,seg.oneway?seg.oneway>0:rng()<.5,d/seg.len)
       if(cars.length>count){
@@ -124,9 +136,10 @@ export function population(world,profile,origin=world.spawn){
     }
   }
   const budget=Math.min(32,Math.round(6+31*busy+density*.72))
+  const target=world.osm?(arterial.length?budget:Math.round(8+31*busy)):12
   for(const seg of segments){
     if(seg.aadt||seg.kind==='motorway')continue
-    if(cars.filter(c=>c.ai).length>=(world.osm?(arterial.length?budget:Math.round(8+31*busy)):12))break
+    if(moving>=(light?Math.ceil(target*.3):target))break
     if(seg.len<15 ||seg.width<5.5)continue
     if(/^(residential|living_street|unclassified|service)$/.test(seg.kind||'')&&rng()>.3+.7*busy)continue
     if(!world.osm && seg.name==='Main Street' && seg.b.x===16){
@@ -142,8 +155,7 @@ export function population(world,profile,origin=world.spawn){
 }
 
 export function lane(edge,progress){
-  const offset=edge.seg.kind==='motorway'?3.05:edge.seg.oneway?0:Math.min(1.565,edge.seg.width*.218)
-  return forward(edge.from,edge.yaw,progress,-offset)
+  return forward(edge.from,edge.yaw,progress,-edge.seg.laneOffset)
 }
 function chooseEdge(car){
   const exits=car.edge.to.exits, ways=exits.filter(q=>q.to!==car.edge.from)
@@ -268,7 +280,8 @@ function cruise(game,v,dt){
   p=rejoin(v,p,dt)
   if(!v.stuck)v.yaw=yaw
   v.x=p.x;v.z=p.z
-  v.deck=deck(v.edge.seg,v.progress/v.edge.len)
+  const t=clamp(v.progress/v.edge.len)
+  v.deck=deck(v.edge.seg,v.edge.from===v.edge.seg.a?t:1-t)
 }
 
 function walk(game,p,dt){

@@ -100,6 +100,11 @@ function shield(ref,network){
 
 export function exitSigns(world,blocked){
   const signs=[]
+  const refs=new Grid(20)
+  for(const p of world.exitRefs||[]){
+    const ref=String(p.ref).trim().toUpperCase()
+    if(/^\d{1,4}[A-Z]?(?:-[A-Z])?$/.test(ref))refs.add({...p,ref})
+  }
   const ramps=world.roads.filter(r=>r.kind==='ramp'&&r.points.length>1)
   for(const ramp of ramps){
     if(signs.length>=150)break
@@ -113,8 +118,11 @@ export function exitSigns(world,blocked){
       if(!next)break
       chain.push(next);end=next.oneway<0?next.points[0]:next.points.at(-1)
     }
+    // A junction reference belongs to the split, not the nearest cross street.
+    const matches=[...refs.near(start,7)].filter(p=>distance(p,start)<7)
+    const ref=matches.length&&matches.every(p=>p.ref===matches[0].ref)?matches[0].ref:''
     const name=destination(world,chain,end)
-    if(!name)continue
+    if(!name&&!ref)continue
     const travel=main.travel
     let walked=0,gore=null
     for(let i=1;i<pts.length&&!gore&&walked<240;i++){
@@ -133,20 +141,21 @@ export function exitSigns(world,blocked){
     const side=Math.sign((p.x-start.x)*Math.cos(travel)-(p.z-start.z)*Math.sin(travel))||-1
     const mark=shield(main.seg.ref,main.seg.network)
     const location=world.projection&&position(world,start)
-    const exit=location&&mark?.kind==='interstate'&&mark.number==='75'&&name==='Bee Ridge Road'&&
-      Math.abs(location.lon+82.448)<.002&&Math.abs(location.lat-27.2988)<.006?'207':''
+    const beeRidge=location&&mark?.kind==='interstate'&&mark.number==='75'&&name==='Bee Ridge Road'&&
+      Math.abs(location.lon+82.448)<.002&&Math.abs(location.lat-27.2988)<.006
+    const exit=ref||(beeRidge?'207':'')
     const place=(back,sub,kind)=>{
       const q=forward(start,travel,-back)
       const road=motorwayAt(world,q,travel,30)
       if(!road)return false
       const at=forward(road.hit,road.travel,0,side*(road.seg.width/2+3.4))
       if(blocked(world,at,.6)||signs.some(s=>distance(s,at)<40))return false
-      signs.push({...at,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,exit,left:side>0,span:road.seg.width,shield:mark,arrow:kind==='now'})
+      signs.push({...at,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,exit,beeRidge,left:side>0,span:road.seg.width,shield:mark,arrow:kind==='now'})
       return true
     }
     place(402,'1/4 MILE','ahead')
     place(70,'','now')
-    if(gore&&!blocked(world,gore,.4))signs.push({...gore,type:'gore',exit,yaw:travel+Math.PI,size:1})
+    if(gore&&!blocked(world,gore,.4))signs.push({...gore,type:'gore',exit,left:side>0,yaw:travel+Math.PI,size:1})
   }
   return signs
 }
@@ -207,7 +216,7 @@ export function mailboxes(world,blocked,closestRoad){
         ![...near.near(q,3)].some(v=>distance(q,v)<(v.type==='parked'||v.color?3:1.55)))
     if(!p)continue
     const [body,post]=rng.pick(boxes)
-    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,flag:rng()<.18,number,street:b.street}
+    const box={...p,type:'mailbox',yaw:toHouse+Math.PI,body,post,flag:rng()<.02,number,street:b.street}
     near.add(box);out.push(box)
   }
   return out

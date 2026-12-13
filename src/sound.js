@@ -13,13 +13,13 @@ export class Sound {
     if(on&&!this.ctx){
       const a=this.ctx=new AudioContext(),node=this.master=a.createGain()
       node.gain.value=.37;node.connect(a.destination)
-      const wind=a.createBuffer(1,a.sampleRate*3,a.sampleRate)
-      const ch=wind.getChannelData(0)
+      // Noise is exclusively a tire effect. The environment has no always-on bed.
+      const skid=a.createBuffer(1,a.sampleRate*3,a.sampleRate)
+      const ch=skid.getChannelData(0)
       let k=0
       for(let i=0;i<ch.length;i++){k=k*.96+Math.random()*.08-.04;ch[i]=k}
       const loop=a.createBufferSource()
-      this.air=a.createGain()
-      loop.buffer=wind;loop.loop=true;loop.connect(this.air);this.air.connect(node);loop.start()
+      loop.buffer=skid;loop.loop=true
       this.engine=a.createOscillator();this.engine.type='triangle'
       this.volume=a.createGain();this.engine.connect(this.volume);this.volume.connect(node)
       this.volume.gain.value=0;this.engine.start()
@@ -29,7 +29,7 @@ export class Sound {
       this.alert=a.createGain();this.alert.gain.value=0
       this.siren.connect(this.alert);this.alert.connect(node);this.siren.start()
       this.gravel=a.createGain();this.gravel.gain.value=0
-      loop.connect(this.gravel);this.gravel.connect(node)
+      loop.connect(this.gravel);this.gravel.connect(node);loop.start()
       const chips=a.createBuffer(1,a.sampleRate,a.sampleRate),samples=chips.getChannelData(0)
       for(let i=0;i<410;i++){
         const start=Math.floor(Math.random()*(samples.length-320))
@@ -42,6 +42,14 @@ export class Sound {
     this.enabled=on
     if(on){this.ctx.resume();this.play('step')}
     else{this.ctx?.suspend();this.stream.pause();window.speechSynthesis?.cancel()}
+  }
+  quiet(){
+    if(!this.ctx)return
+    const t=this.ctx.currentTime
+    for(const node of [this.volume,this.gravel,this.crunch,this.alert,this.score]){
+      node.gain.cancelScheduledValues(t)
+      node.gain.setTargetAtTime(0,t,.012)
+    }
   }
   tone(from,to,length,vol=.17){
     if(!this.enabled)return
@@ -115,16 +123,15 @@ export class Sound {
     if(!this.enabled)return
     const t=this.ctx.currentTime
     this.musicStep(g,t)
-    this.air.gain.setTargetAtTime(.36+g.conditions.wind*.086+g.rain*2.24,t,.12)
     const v=g.vehicle
     this.alert.gain.setTargetAtTime(g.heat?.062:0,t,.14)
     this.siren.frequency.setTargetAtTime(733+Math.sin(t*4.5)*287,t,.04)
-    const slip=v&&!v.animal?clamp(Math.abs(v.speed)*(v.braking?.058:Math.abs(v.steer)*.12)):0
+    const slip=v&&!v.animal?clamp(Math.abs(v.speed)*(v.braking?.058:Math.abs(v.steer)*.12)-.4):0
     const rolling=g.gravel&&v&&!v.animal?clamp(Math.abs(v.speed)/12):0
     this.stones.playbackRate.setTargetAtTime(.4+rolling*.87,t,.08)
     this.crunch.gain.setTargetAtTime(rolling*(1-clamp(g.conditions.depth*7))*.62,t,.066)
-    this.gravel.gain.setTargetAtTime(slip*2.52,t,.043)
-    this.volume.gain.setTargetAtTime(g.drone?.074:v&&!v.animal?.179:0,t,.06)
+    this.gravel.gain.setTargetAtTime(slip*.68,t,.043)
+    this.volume.gain.setTargetAtTime(g.drone?.026:v&&!v.animal?.145:0,t,.06)
     this.engine.frequency.setTargetAtTime(g.drone?148+Math.sin(t*4)*6:42+Math.abs(v?.speed||0)*4.26,t,.08)
     if(g.time>this.chirp){
       this.chirp=g.time+3.3+Math.random()*6.3

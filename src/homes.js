@@ -1,4 +1,5 @@
 import {liveOak,palm,shrub} from './gulf.js'
+import {clearOfPavement} from './lanes.js'
 import {ShapeUtils,Vector2} from 'three'
 import {bounds,clamp,forward,random} from './math.js'
 import {sidesOf} from './frontage.js'
@@ -154,13 +155,13 @@ function apartments(q,book,w,floors,r,lod,accent){
   }
 }
 
-export function home(f,b,book,lod){
+export function home(f,b,book,lod,world){
   const r=random(b.seed),walls=sidesOf(b.points),h=b.height-b.rise
   const [color,accent,tiles]=b.street==='WEBBER ST'&&webber[b.address]||
     [r.pick(paint),r.pick(trim),b.style[1]==='m'?'#a5b2ae':b.style[1]==='t'?'#ae6447':r.pick(['#716355','#696869','#5e5348','#7a7770'])]
   const wall=surface(color,b.style[2]==='w'?K.wood:b.style[2]==='b'?K.brick:K.stone)
   roof(f,b,walls,h,b.design==='carport'?surface(color,K.stone):wall,tiles,lod)
-  if(b.kind===1&&b.plan?.drive)yard(f,b,walls,lod)
+  if(b.kind===1&&b.plan?.drive)yard(f,b,walls,lod,world)
   if(b.kind===2&&lod<2){
     const s=walls.reduce((a,s)=>a.w>s.w?a:s)
     const face=f.at(s.x,0,s.z,s.yaw)
@@ -244,7 +245,7 @@ function portico(f,door,garage,width,wall){
     }
   }
 }
-function yard(f,b,walls,lod){
+function yard(f,b,walls,lod,world){
   const plan=b.plan,d=plan.drive,wall=walls[plan.door],r=random('yard'+b.seed)
   const walk=f.at(d.x,0,d.z,d.yaw),len=d.length,half=d.width/2
   const q=f.at(wall.x,0,wall.z,wall.yaw)
@@ -252,6 +253,7 @@ function yard(f,b,walls,lod){
   const x=plan.entry
   const tree=(x,z,h,oak=false)=>{
     const p=walk.at(x,0,z)
+    if(!clearOfPavement(world,p))return
     if(oak)liveOak(p,h,r,lod)
     else palm(p,h,r,lod)
   }

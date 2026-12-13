@@ -174,6 +174,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='gas'){gas(f,book);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}
+  if(type==='mile'){mileSign(f.at(0,o.deck,0),o.mile,book);return}
   if(type==='silo'){
     f.cyl(0,6.6,0,3.418,13.2,surface('#aab2b3',K.roof),24)
     f.ball(0,13.13,0,3.43,2.54,3.43,metal('#8d9599'),18,10)
@@ -204,8 +205,15 @@ export function drawProp(batch,o,book,lod){
     f.box(0,.6,0,.13,1.19,.134,o.post?surface(o.post,K.wood,1):wood)
     f.box(0,1.29,0,.351,.242,.61,box)
     f.box(0,1.41,0,.35,.06,.58,box)
-    if(o.flag)f.box(.21,1.6,.12,.025,.26,.05,'#d83829')
-    else{f.box(.21,1.431,0,.025,.23,.047,'#d83829');f.box(.21,1.53,.066,.031,.118,.166,'#d83829')}
+    // The pivot sits above the street number. Fold the arm toward the back.
+    f.box(.188,1.36,.144,.035,.038,.038,zinc)
+    if(o.flag){
+      f.box(.207,1.49,.144,.024,.28,.032,'#c83124')
+      f.box(.207,1.593,.082,.025,.084,.135,'#d83829')
+    }else{
+      f.box(.207,1.36,.014,.024,.027,.28,'#a32e22')
+      f.box(.207,1.387,-.09,.025,.076,.078,'#bf3829')
+    }
     if(o.number){
       const light=/^#(ee|b8)/.test(o.body||''),fg=light?'#141516':'#f1ead2',bg=o.body||'#1b1d1f'
       for(const s of [-1,1])book.digits(f.at(s*.186,0,0,s*Math.PI/2),-s*.07,1.28,0,.085,o.number,bg,fg)
@@ -232,7 +240,7 @@ export function drawProp(batch,o,book,lod){
   }else if(type==='gore'){
     f.box(0,1.15,0,.09,2.3,.09,metal('#9aa09d'))
     f.box(0,2.08,0,1.89,.65,.07,'#0b5d36')
-    book.write(f,0,2.08,.04,1.82,.59,o.exit?'EXIT '+o.exit+' ↗':'EXIT ↗','#0b6b3d','#f6f7f2','bold','',.6,true)
+    book.write(f,0,2.08,.04,1.82,.59,'EXIT '+(o.exit?o.exit+' ':'')+(o.left?'↖':'↗'),'#0b6b3d','#f6f7f2','bold','',.6,true)
   }else if(type==='limit'){
     f.box(0,1.2,0,.07,2.4,.07,metal('#9aa09d'))
     if(o.metric)f.box(0,2.15,0,.66,.66,.04,'#c3232b')
@@ -305,6 +313,25 @@ function parkedCar(f,o,lod){
   f.shade(0,0,long+.5,2.2,.55)
 }
 
+function mileSign(f,mile,book){
+  const [whole,part]=String(mile).split('.')
+  const rows=[...whole]
+  if(part)rows.push('.'+part)
+  const w=.64,h=.4+rows.length*.42,y=1.04+h/2
+  f.box(0,y,0,.076,y*2,.064,zinc)
+  f.box(0,y,.058,w,h,.048,metal('#afb5af'))
+  const uv=book.tile('mile|'+mile,96,60+rows.length*63,(c,W,H)=>{
+    c.fillStyle='#006044';c.fillRect(0,0,W,H)
+    c.strokeStyle=c.fillStyle='#fffef4';c.lineWidth=3
+    c.beginPath();c.roundRect(6,6,W-12,H-12,8);c.stroke()
+    c.textAlign='center';c.textBaseline='middle';c.font='bold 31px Arial'
+    c.fillText('MILE',W/2,32,W-23)
+    c.font='bold 62px Arial'
+    rows.forEach((v,i)=>c.fillText(v,W/2,85+63*i,W-28))
+  })
+  f.panel(0,y,.087,w,h,surface(0xffffff,K.sign,.8),uv)
+}
+
 function exitSign(f,o,book,lod){
   const steel=metal('#aaaead'),dir=o.left?-1:1,w=8.2,h=3.38,y=7.74
   const x=-dir*(3.4+o.span*.24),end=x-dir*w*.49
@@ -314,26 +341,26 @@ function exitSign(f,o,book,lod){
   if(lod<2)for(let i=0;i<8;i++)f.tube([end*i/8,7+(i%2)*1.41,0],[end*(i+1)/8,8.41-(i%2)*1.41,0],.055,steel,4)
   const green='#006348',white='#faf9ee'
   f.box(x,y,.18,w,h,.21,green)
-  const uv=book.tile(['exit',o.exit,o.text,o.arrow,o.left].join('|'),512,208,(c,W,H)=>{
+  const uv=book.tile(['exit',o.exit,o.text,o.arrow,o.left,o.beeRidge].join('|'),512,208,(c,W,H)=>{
     c.fillStyle=green;c.fillRect(0,0,W,H)
     c.strokeStyle=c.fillStyle=white;c.lineWidth=4
     c.beginPath();c.roundRect(8,8,W-16,H-16,11);c.stroke()
     c.textAlign='center';c.textBaseline='middle'
-    if(o.exit){
+    if(o.beeRidge){
       c.fillRect(100,18,98,48)
       c.fillStyle='#192824';c.font='900 44px Arial';c.fillText('758',149,45);c.fillStyle=white;c.font='bold 38px Arial';c.fillText('Sarasota',318,45)
     }
     c.fillStyle=white;c.font='bold 57px Arial'
-    c.fillText(o.text,256,o.exit?103:77,462)
+    c.fillText(o.text||'EXIT '+o.exit,256,o.beeRidge?103:77,462)
     c.font='bold 40px Arial'
     if(o.arrow){
-      c.save();c.translate(256,o.exit?158:145);c.scale(dir,1)
+      c.save();c.translate(256,o.beeRidge?158:145);c.scale(dir,1)
       c.beginPath();c.moveTo(-29,19);c.lineTo(27,-17);c.lineTo(-6,-17);c.moveTo(27,-17);c.lineTo(27,12)
       c.lineWidth=10;c.stroke();c.restore()
-    }else c.fillText(o.sub,256,o.exit?165:145,446)
+    }else c.fillText(o.sub,256,o.beeRidge?165:145,446)
   })
   f.panel(x,y,.299,w,h,surface(0xffffff,K.sign,.78),uv)
-  if(o.exit){
+  if(o.exit&&o.text){
     const tx=x+dir*2.36
     f.box(tx,y+2.11,.18,3.48,.84,.2,green)
     book.write(f,tx,y+2.11,.292,3.48,.84,'EXIT '+o.exit,green,white,'bold','',.86,true)

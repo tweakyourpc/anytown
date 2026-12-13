@@ -1,6 +1,5 @@
 import {levelOf} from './elevation.js'
 import {clamp,forward,lerp,turn,inside} from './math.js'
-import {rearView} from './instruments.js'
 const modes=['block','street','first']
 
 function obstruction(game,origin,goal){
@@ -46,7 +45,7 @@ export class CameraRig{
       if(!game.drone){
         game.fly(true)
         this.ground={mode:this.mode,heading:this.heading,alt:this.alt,zoom:this.zoom}
-        this.alt=.59;this.mode=mode;this.phone=true
+        this.alt=.59;this.mode=mode;this.phone=!game.walking
         this.cut=true
       }
       return
@@ -81,11 +80,6 @@ export class CameraRig{
     const p=game.focus,car=game.vehicle,fly=!!game.drone
     const ground=levelOf(game.world,p)
     const block=this.mode==='block',first=this.mode==='first',riding=!!car?.animal
-    if(rearView(game)){
-      const pos={...forward(p,p.yaw,-2.04),y:.96+ground}
-      this.previous=null;this.cut=true
-      return {pos,target:{...forward(pos,p.yaw,-5),y:ground-.43},focus:{x:p.x,z:p.z},fov:74,hide:true}
-    }
     const aspect=window.innerWidth/window.innerHeight
     if(car && !fly && game.time>=this.lookUntil && (Math.abs(car.speed)>.45||first)){
       this.heading+=turn(this.heading,p.yaw)*(1-Math.exp(-dt*(first?10:game.profile.driving==='Classic'?2.99:6.1)))

@@ -1,0 +1,22 @@
+import {project} from './math.js'
+
+// Road paint, spawn points and both kinds of automatic driving use the same
+// cross-section. Positive offset is measured to the driver's right.
+export function crossSection(s){
+  const w=s.width,ramp=s.kind==='ramp',freeway=s.kind==='motorway'
+  const parking=!ramp&&!freeway&&!s.bridge&&w>8.8&&s.sidewalk&&!s.aadt
+  const paved=w-(ramp?2:freeway?3.2:parking?3.68:0)
+  const lanes=ramp?1:freeway?Math.max(2,Math.round(paved/3.6)):
+    s.oneway&&paved<5.8?1:s.aadt&&w>12&&!s.oneway?4:2
+  const lane=paved/lanes,shift=freeway&&s.oneway?.55:0
+  return {paved,parking,lanes,lane,shift,offset:(paved-lane)/2-shift}
+}
+
+export const sidewalkWidth=(world,s)=>s.sidewalk?(world.osm?1.95:4.07):0
+
+export function clearOfPavement(world,p,margin=.6){
+  for(const s of world.streets.near(p,18)){
+    if(project(p,s.a,s.b).d<s.width/2+sidewalkWidth(world,s)+margin)return false
+  }
+  return true
+}

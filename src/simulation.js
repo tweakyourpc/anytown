@@ -1,7 +1,7 @@
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,turn,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
-import {population,moveNPCs,ride} from './traffic.js'
+import {population,moveNPCs,ride,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
@@ -55,6 +55,49 @@ export class Simulation{
   }
   get body(){return this.vehicle||this.player}
   get focus(){return this.drone||this.body}
+  get walking(){return this.profile.mode===walkingMode}
+  configurePlay(mode,traffic=this.profile.traffic||'Light'){
+    const previous=trafficLevel(this.profile),wasWalking=this.walking
+    this.profile.mode=mode
+    this.profile.traffic=traffic
+    if(!this.action){
+      this.heat=this.arrest=this.felony=0
+      this.dispatchAt=this.scene=null
+      this.cars=this.cars.filter(v=>!v.police)
+    }
+    if(previous!==trafficLevel(this.profile)||wasWalking!==this.walking){
+      if(this.walking){
+        if(!this.drone)this.endTrip(false)
+        if(this.job?.vehicle)this.cancelJob()
+        const v=this.vehicle
+        if(v){
+          Object.assign(this.player,{x:v.x,z:v.z,yaw:v.yaw,wantedYaw:v.yaw,speed:0,deck:v.deck||0})
+          v.speed=0
+          this.vehicle=null
+        }
+        this.garage=this.cars.filter(c=>c.owned&&!c.police)
+      }
+      const fresh=population(this.world,this.profile,this.body).cars
+      const keep=wasWalking?this.garage||[]:this.cars.filter(c=>c===this.vehicle||c.owned||c.id===this.job?.vehicle)
+      const cars=fresh.map(c=>keep.find(v=>v.id===c.id)||c)
+      for(const v of keep)if(!cars.includes(v))cars.push(v)
+      this.cars=this.walking?[]:cars.filter(c=>keep.includes(c)||!keep.some(v=>distance(v,c)<5))
+      if(!this.walking&&!this.vehicle){
+        const spot=clearSpot(this.world,this.player,.36,10,this.cars.find(c=>touchesVehicle(this.player,c)))
+        if(spot)Object.assign(this.player,spot)
+      }
+      this.emit('scenery')
+      if(this.walking&&!this.drone)this.emit('camera','first')
+    }
+    this.emit('save')
+  }
+  walkHere(yaw){
+    if(!this.walking||!this.drone)return
+    const spot=clearSpot(this.world,this.drone,.45,20)
+    if(!spot){this.message('Fly over open ground to start walking.');return}
+    Object.assign(this.player,spot,{yaw,wantedYaw:yaw,deck:0,speed:0})
+    this.emit('camera','return')
+  }
   get style(){return this.styleIndex?this.styleIndex-1:Math.min(3,Math.ceil(this.buzz))}
   get timeText(){
     const t=new Date(this.ms+this.zoneOffset),h=t.getUTCHours()
@@ -110,6 +153,7 @@ export class Simulation{
   }
   startTrip(){
     if(!this.target)return 'Choose a destination first.'
+    if(this.walking&&!this.drone)return 'Launch the drone to fly this route.'
     if(!this.drone && (!this.vehicle ||this.vehicle.animal))return 'Get in a car or switch to the drone first.'
     if(this.target.town&&this.drone)return 'Return to your car to follow a road trip.'
     if(this.heat && !this.drone)return 'The driverless system is off during a chase.'
@@ -138,7 +182,7 @@ export class Simulation{
   }
   fly(enabled){
     this.endTrip(false)
-    this.drone=enabled?{x:this.body.x,z:this.body.z,y:29,yaw:this.body.yaw,speed:0}:null
+    this.drone=enabled?{x:this.body.x,z:this.body.z,y:29,deck:0,yaw:this.body.yaw,speed:0}:null
     if(this.vehicle)this.vehicle.speed=0
     if(this.target)this.setTarget(this.target)
   }
@@ -206,7 +250,7 @@ export class Simulation{
   }
   interact(action=this.prompt()){
     if(!action){
-      this.message('Step closer to a car, a neighbor or a storefront.')
+      this.message(this.walking?'Step closer to a neighbor or storefront.':'Step closer to a car, a neighbor or a storefront.')
       return
     }
     const o=action.object
@@ -229,7 +273,7 @@ export class Simulation{
     }
   }
   enter(v){
-    if(this.vehicle || !v || this.drone)return
+    if(this.walking || this.vehicle || !v || this.drone)return
     this.vehicle=v
     if(!v.owned && !v.borrowed){
       v.borrowed=true
@@ -269,6 +313,7 @@ export class Simulation{
     return true
   }
   repair(){
+    if(this.walking)return
     const v=this.vehicle||this.cars[0]
     if(v.animal || v.condition>.994){this.message('No repairs needed.');return}
     const bill=Math.min(this.profile.money,Math.ceil((1-v.condition)*110))
@@ -287,6 +332,7 @@ export class Simulation{
     this.message(this.buzz>2?'Super stoned':this.buzz>1?'Drunk or high':'Buzzed')
   }
   secret(){
+    if(this.walking)return
     if(!this.cars.some(v=>v.type==='interceptor')){
       const road=closestRoad(this.world,this.body,120)
       if(!road){this.message('Try that closer to a road.');return}
@@ -333,6 +379,7 @@ export class Simulation{
     this.emit('save')
   }
   summon(){
+    if(this.walking)return
     const count=this.cars.filter(v=>v.police).length
     if(count>=Math.min(3,this.heat))return
     const from=this.lastSeen||this.body
@@ -427,12 +474,13 @@ export class Simulation{
     const road=place&&closestRoad(this.world,place,60)
     const kerb=road&&clearSpot(this.world,forward(road,road.yaw,0,road.road.width/2+.9),1.3,14)
     const foot=place&&clearSpot(this.world,place,.4,14)
-    if(kerb&&foot){
+    if(car&&kerb&&foot){
       Object.assign(car,fresh,kerb,{yaw:road.yaw,heading:road.yaw})
       Object.assign(this.player,foot,{speed:0,crouch:false,yaw:direction(foot,kerb),wantedYaw:direction(foot,kerb),lift:0})
     }else{
-      Object.assign(car,this.world.startCar,fresh,{heading:this.world.startCar.yaw})
-      Object.assign(this.player,this.world.spawn,{speed:0,crouch:false,wantedYaw:this.world.spawn.yaw,lift:0})
+      if(car)Object.assign(car,this.world.startCar,fresh,{heading:this.world.startCar.yaw})
+      const spawn=this.walking&&this.world.walkSpawn||this.world.spawn
+      Object.assign(this.player,spawn,{speed:0,crouch:false,wantedYaw:spawn.yaw,lift:0})
     }
     if(hours){
       this.liveClock=false
@@ -440,7 +488,7 @@ export class Simulation{
       this.zoneOffset=utcOffset(this.ms,this.world)
     }
     this.setTarget(null)
-    this.emit('camera',wasFlying?'reset':'block')
+    this.emit('camera',this.walking?'first':wasFlying?'reset':'block')
     this.emit('save')
   }
   facility(kind){

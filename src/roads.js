@@ -1,6 +1,7 @@
 import {K,metal,surface} from './mesh.js'
 import {forward,random} from './math.js'
 import {stopSign} from './world.js'
+import {crossSection,sidewalkWidth} from './lanes.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
 const yellow=surface('#e8ad44',K.line), iron=metal('#343c3c')
@@ -40,7 +41,7 @@ export function roadStrip(batch,r,world,lod){
       ridge(.39,.65,.54,0)
     }
     if(curb){
-      const sw=world.osm?1.95:4.07
+      const sw=sidewalkWidth(world,r)
       f.box(s*(hw+sw/2),.063,z,sw,.121,length,concrete,true)
       f.box(s*(hw+.086),.0834,z,.175,.15,length,surface('#d9d2bf',K.stone),true)
       if(!lod) {
@@ -61,15 +62,16 @@ export function roadStrip(batch,r,world,lod){
   if(r.gravel)return
   const left=start+(start?3.2:0),right=r.len-end-(end?3.2:0), span=right-left
   if(span<=0)return
+  const {lanes,parking}=crossSection(r)
   if(w>=7.7&&!r.oneway){
     for(const s of [-1,1])f.flat(s*.109,.036,(left+right)/2,.097,span,yellow)
-  }else if(w>5.8){
+  }else if(w>5.8&&lanes>1){
     for(let n=left;n<right-2;n+=6.25) f.flat(0,.035,n+1.175,.104,2.35,r.oneway?cream:yellow)
   }
-  if(r.aadt&&w>12&&!r.oneway){
+  if(lanes===4){
     for(let n=left;n<right-2.8;n+=10)for(const s of [-1,1])f.flat(s*w/4,.044,n+1.4,.12,2.8,cream)
   }
-  if(!lod && w>8.8 && curb&&!r.aadt){
+  if(!lod && parking){
     for(let n=left+2.5;n<right-.8;n+=6.4)
       for(const s of [-1,1]){
         f.flat(s*(hw-1.06),.035,n,1.63,.086,cream)
@@ -192,7 +194,7 @@ export function walkHeight(world,p){
     if(t<0 || t>seg.len)continue
     const d=Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))-seg.width/2
     if(d<=0)floor=.026
-    if(seg.sidewalk && d>0 && d<(world.osm?1.95:4.07) && t>edgeTrim(seg.a,seg.width)
+    if(d>0 && d<sidewalkWidth(world,seg) && t>edgeTrim(seg.a,seg.width)
       && t<seg.len-edgeTrim(seg.b,seg.width))return .124
   }
   return floor
@@ -208,11 +210,10 @@ export function sidewalkPath(seg,side,osm=false){
 // seams, and keep the outside shoulder open at ramp junctions.
 function freeway(f,r,lod){
   const half=r.width/2,mid=r.len/2,sign=r.oneway<0?-1:1
-  const lanes=r.kind==='ramp'?1:Math.max(2,Math.round((r.width-3)/3.6))
-  const paved=r.width-(lanes===1?2:3.2),lane=paved/lanes
-  const shift=lanes===1?0:.55*sign
+  const {lanes,paved,lane,shift:inset}=crossSection(r)
+  const shift=inset*sign
   for(const side of [-1,1]){
-    const inside=side===sign,x=side*(half-.22)
+    const inside=r.oneway&&side===sign,x=side*(half-.22)
     f.flat(shift+side*paved/2,.045,mid,.155,r.len,inside?yellow:cream)
     if(r.bridge){
       f.box(x,.46,mid,.41,.91,r.len+.08,concrete)
@@ -224,7 +225,7 @@ function freeway(f,r,lod){
   }
   for(let i=1;i<lanes;i++)for(let t=0;t<r.len;t+=12.2){
     const l=Math.min(3.05,r.len-t)
-    f.flat(shift+i*lane-paved/2,.043,t+l/2,.147,l,cream)
+    f.flat(shift+i*lane-paved/2,.043,t+l/2,.147,l,!r.oneway&&i===lanes/2?yellow:cream)
   }
   if(r.bridge){
     f.box(0,-.38,mid,r.width,.79,r.len+.09,'#ada89d')

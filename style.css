@@ -159,8 +159,21 @@ input,select{min-width:0;width:100%}
 .grip{position:absolute;top:77%;left:50%;transform:translateX(-50%);width:min(54vw,620px);height:24%;display:flex;justify-content:space-between;align-items:center;padding:0 3%;border-radius:80px 80px 34px 34px;background:linear-gradient(165deg,#4a5259,#22282d 44%,#11191d);border:3px solid #626c73;box-shadow:inset 0 2px 4px #899099,0 4px 16px #020609}
 .grip i{width:min(7.3vw,92px);aspect-ratio:1;border-radius:50%;background:radial-gradient(#343b40 20%,#080a0c 25%,#495159 30%,#171d21 54%,#080c10 62%,#606b70 65%,#282c32);box-shadow:1px 2px 8px #06080d}
 .grip span{align-self:flex-start;text-align:center;margin-top:10px;color:#97dfcd;font:600 10px monospace;letter-spacing:2px}
-.backing #game{transform:scaleX(-1)}
-#reverse{position:absolute;inset:0;width:100%;height:100%}
+#dashboard,#reverse{display:none}
+#dashboard{position:absolute;inset:0;overflow:hidden}
+.cockpit #dashboard{display:block}
+.cockpit.backing #dashboard{mask-image:linear-gradient(black,black),linear-gradient(black,black);mask-repeat:no-repeat;mask-composite:exclude}
+.dashShell{position:absolute;bottom:0;width:100%;height:31%}
+.cluster{position:absolute;height:auto;bottom:6%;left:36%;transform:translateX(-50%);width:min(45vw,63vh);fill:#f1f8fa;font:bold 14px Arial;text-anchor:middle}
+.cockpit #meter,.cockpit #hint{display:none}
+.cockpit #middle{bottom:8px;flex-direction:row;gap:6px}
+.cockpit #mapwrap{top:auto;left:69%;transform:translateX(-50%);bottom:clamp(56px,8vh,82px);gap:0;box-shadow:0 0 0 7px #10161c,0 0 0 9px #79818b;border-radius:6px;overflow:hidden}
+.cockpit.mazda #mini,.backing.mazda #mini{position:relative;width:clamp(165px,min(25vw,30vh),345px);aspect-ratio:16/9;border:0;border-radius:0;padding:0}
+.cockpit #nav,.cockpit #rear{width:100%;border:0;border-radius:0;font-size:12px;padding:5px 2px;background:#10171d}
+.backing #mini{background:transparent;outline:none}
+.backing #radar{visibility:hidden}
+.backing #reverse{display:block;position:absolute;inset:0;width:100%;height:100%}
+#radar{display:block}
 #nav,#rear{background:#101920ee;border:1px solid #86959a;border-radius:9px;color:#b4e5e4}
 .mazda #mini{border-radius:12px;width:155px}
 .mazda .maplabel{display:none}
@@ -170,7 +183,13 @@ input,select{min-width:0;width:100%}
  .phone #game{transform:translateY(-7%) scale(.87,.56)}
  .phone #dronebar{bottom:15%}
  .phone .task{top:17%;width:68%}
- #dronebar{bottom:29%}
+ #dronebar{bottom:29%;max-width:98vw;flex-wrap:wrap;justify-content:center}
+ #dronebar button{font-size:12px;padding:6px}
+ .cockpit #middle{flex-direction:column}
+ .cockpit #mapwrap{left:73%;bottom:109px}
+ .cockpit #mini,.cockpit.mazda #mini,.backing.mazda #mini{width:min(43vw,37vh)}
+ .cockpit .cluster{left:26%;bottom:115px;width:50vw}
+ .cockpit .dashShell{height:33%;bottom:55px}
  #telemetry{left:10%;font-size:10px}
  .mazda #mini{width:79px}
  #nav,#rear{padding:6px;font-size:11px}

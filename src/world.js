@@ -3,6 +3,8 @@ import {grades,relief} from './elevation.js'
 import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
+import {mileSigns} from './mileposts.js'
+import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
@@ -34,6 +36,7 @@ function network(world){
         bridge:road.bridge||road.layer>0&&road.kind==='motorway',
         sidewalk:world.osm?road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       corridor(world,seg)
+      seg.laneOffset=crossSection(seg).offset
       segments.push(seg)
       streets.add(seg,seg,seg.width/2)
       for(const [from,to,side] of [[a,b,1],[b,a,-1]]){
@@ -207,10 +210,12 @@ function osmDetails(world){
     if(world.freeway&&seg.kind!=='motorway'&&candidates[0]?.kind==='motorway')continue
     const yaw=seg.oneway===-1?seg.yaw+Math.PI:seg.yaw
     const anchor=world.freeway?project(world.center,seg.a,seg.b):seg
-    const car=forward(anchor,yaw,0,seg.kind==='motorway'?-3.05:-Math.max(0,seg.width/2-1.25))
+    const car=forward(anchor,yaw,0,-seg.laneOffset)
     const foot=forward(car,yaw,0,-1.55)
     if(blocked(world,car,1.3)||blocked(world,foot,.4))continue
     world.spawn={...foot,yaw,deck:deck(seg,anchor.t??.5)}
+    const walk=forward(anchor,yaw,0,-seg.width/2-.9)
+    if(seg.sidewalk&&!blocked(world,walk,.4))world.walkSpawn={...walk,yaw,deck:world.spawn.deck}
     world.startCar={...car,yaw,deck:world.spawn.deck}
     break
   }
@@ -261,10 +266,13 @@ function osmDetails(world){
     }
     if(r.graded||r.kind==='motorway'||r.kind==='ramp'||r.len<16 || world.props.length>=2600) continue
     for(let n=9;n<r.len-7;n+=17){
-      const p=forward(r.a,r.yaw,n,(r.width/2+.84)*(rng()<.5?1:-1))
+      const side=rng()<.5?1:-1
+      const feature=rng()<.5?'lamp':'tree'
+      const pad=feature==='tree'?sidewalkWidth(world,r)+.92:.32
+      const p=forward(r.a,r.yaw,n,(r.width/2+pad)*side)
       if(blocked(world,p,.6) || onRoad(world,p,.6,r) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
       if(surveyed(world,p)&&rng()<.7)continue
-      const feature=rng()<.5?'lamp':'tree'
+      if(feature==='tree'&&!clearOfPavement(world,p))continue
       const obj={...p,gulf:world.gulf,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
       reserved.add(obj);world.props.push(obj)
     }
@@ -329,12 +337,30 @@ function infill(world){
   world.estimatedHomes=added
 }
 
+// Remove parked cars from both the scenery and the collision index. Keep the
+// original placements so changing modes doesn't move buildings or mailboxes.
+export function setParking(world,level){
+  if(!world.parkingSpots||world.parkingLevel===level)return
+  world.parkingLevel=level
+  world.props=world.props.filter(p=>p.type!=='parked')
+  for(const [key,items] of world.solids.cells){
+    if(items.some(p=>p.parked))world.solids.cells.set(key,items.filter(p=>!p.parked))
+  }
+  if(level==='Off')return
+  for(const car of world.parkingSpots){
+    if(level==='Light'&&hash(car.x+','+car.z)%100>=40)continue
+    world.props.push(car)
+    const box=bounds(car.shape)
+    world.solids.add({points:car.shape,...box,parked:true,height:1.5},box)
+  }
+}
+
 export function prepare(data){
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
   if(world.osm){
     world.gulf=world.lat>=25.1&&world.lat<28.8&&world.lon> -82.85&&world.lon< -81.7
-    world.relief=relief(world)
+    world.terrainHeight=world.relief=relief(world)
     grades(world)
   }
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
@@ -368,14 +394,13 @@ export function prepare(data){
   }
   if(world.osm){
     osmDetails(world)
-    const parked=parkedCars(world,blocked)
-    for(const car of parked){
-      const box=bounds(car.shape)
-      world.solids.add({points:car.shape,...box,parked:true,height:1.5},box)
-    }
-    world.props.push(...parked,...exitSigns(world,blocked),...speedSigns(world,blocked))
+    world.parkingSpots=parkedCars(world,blocked)
+    setParking(world,'Busy')
+    world.props.push(...exitSigns(world,blocked),...speedSigns(world,blocked))
+    world.props.push(...mileSigns(world,blocked))
     world.props.push(...mailboxes(world,blocked,closestRoad),...flagpoles(world,blocked))
   }
+  if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]

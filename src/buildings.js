@@ -403,7 +403,7 @@ function mapped(f,world,b,book,r,lod){
 
 export function drawBuilding(batch,b,book,world,lod){
   const r=random(b.seed)
-  if(b.style){home(batch.at(),b,book,lod);return}
+  if(b.style){home(batch.at(),b,book,lod,world);return}
   if(world.osm){ mapped(batch.at(),world,b,book,r,lod);return }
   const f=batch.at(b.x,0,b.z,b.yaw)
   if(lod===2){

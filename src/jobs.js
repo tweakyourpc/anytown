@@ -20,14 +20,14 @@ export const contracts=[
 ]
 
 export function workOffer(game){
-  if(game.world.osm || game.profile.jobs>=contracts.length)return null
+  if(game.walking || game.world.osm || game.profile.jobs>=contracts.length)return null
   return contracts[game.profile.jobs]
 }
 
 function spot(world,name){return world.places.find(p=>p.name===name)}
 
 export function beginJob(game,kind='story'){
-  if(game.job || game.drone)return
+  if(game.walking || game.job || game.drone)return
   if(kind==='story'){
     const contract=workOffer(game)
     if(!contract)return

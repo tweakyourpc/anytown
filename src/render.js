@@ -6,7 +6,8 @@ import {
   Vector3, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
   Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
 } from 'three'
-import {clamp, distance, DEG} from './math.js'
+import {clamp, distance, DEG,forward} from './math.js'
+import {backup} from './instruments.js'
 import {WeatherFX} from './precipitation.js'
 import {District, ground} from './tiles.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
@@ -126,6 +127,7 @@ export class Renderer {
     this.software=/swiftshader|llvmpipe|softpipe/i.test(this.device)
     this.scene=new Scene()
     this.eye=new PerspectiveCamera(39,1,.16,650)
+    this.rearEye=new PerspectiveCamera(backup.fov,16/9,.08,155)
     this.reflected=new PerspectiveCamera()
     this.light=new OrthographicCamera(-46,46,46,-46,.1,260)
     this.depth=new MeshDepthMaterial({side:DoubleSide})
@@ -148,6 +150,7 @@ export class Renderer {
     this.scene.add(this.atmosphere,this.stars,this.fx)
     const atlas=glyphAtlas()
     this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
+      rearImage:null,rearRect:new Float32Array(4),
       night:0,quality:1,time:0,style:0,intoxicated:0,glyphs:atlas.tex,glyphCount:atlas.count}))
     this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
       void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
@@ -316,7 +319,25 @@ export class Renderer {
     this.land.visible=true
     u.reflection.value=1;u.mirrorTex.value=this.reflection.texture
   }
-  render(game,camera){
+  rearPass(game,rect){
+    const q=this.output.material.uniforms
+    if(!rect){q.rearRect.value[2]=0;return}
+    this.rearFrame??=new WebGLRenderTarget(384,216)
+    const v=game.vehicle,c=this.rearEye,p=forward(v,v.yaw,-backup.behind)
+    const target=forward(p,v.yaw,-1),y=levelOf(game.world,v)+backup.height
+    c.position.set(p.x,y,p.z)
+    c.lookAt(target.x,y-Math.tan(backup.tilt),target.z)
+    const reflection=this.uniforms.reflection
+    const previous=reflection.value
+    reflection.value=.35
+    this.r.setRenderTarget(this.rearFrame)
+    this.r.render(this.scene,c)
+    reflection.value=previous
+    q.rearImage.value=this.rearFrame.texture
+    const w=window.innerWidth,h=window.innerHeight
+    q.rearRect.value.set([rect.left/w,1-rect.bottom/h,rect.width/w,rect.height/h])
+  }
+  render(game,camera,rearRect){
     const {eye,r,scene,settings:s}=this
     const {target,focus,pos,fov}=camera
     eye.position.set(pos.x,pos.y,pos.z)
@@ -356,6 +377,7 @@ export class Renderer {
       r.render(this.threshold,this.blank)
     }
     const q=this.output.material.uniforms
+    this.rearPass(game,rearRect)
     q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
     q.nearPlane.value=eye.near;q.farPlane.value=eye.far
     q.quality.value=s.post;q.time.value=game.time;q.night.value=1-day

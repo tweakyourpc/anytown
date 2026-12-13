@@ -185,10 +185,17 @@ export function fromOverpass(data,meta){
   const convert=p=>({x:(p.lon-lon)*111320*Math.cos(lat*Math.PI/180),z:(lat-p.lat)*111132})
   const index=new Grid(64), occupants=[]
   world.addresses=[]
+  world.exitRefs=[]
+  world.mileposts=[]
   for(const el of data.elements){
     const t=el.tags || {}
     if(el.type==='node' && validLocation(el)){
       const p=convert(el)
+      if(t.highway==='motorway_junction'&&t.ref)world.exitRefs.push({...p,ref:t.ref})
+      if(t.highway==='milestone'){
+        const match=/^(\d{1,3}(?:\.\d)?)\s*(mi|miles?)?$/i.exec(String(t.distance??'').trim())
+        if(match&&(match[2]||world.country==='United States'))world.mileposts.push({...p,mile:+match[1]})
+      }
       if(/^[1-9]\d{0,4}$/.test(t['addr:housenumber']))world.addresses.push({...p,number:String(t['addr:housenumber'])})
       if(t.highway==='traffic_signals') world.signals.push({...p,phase:0})
       if(label(t) && [3,5].includes(kindOf(t))) occupants.push({p,t})

@@ -1,4 +1,6 @@
 uniform sampler2D image;
+uniform sampler2D rearImage;
+uniform vec4 rearRect;
 uniform sampler2D depthImage;
 uniform sampler2D blur;
 uniform vec2 px;
@@ -21,6 +23,13 @@ float occlusion(vec2 p,vec2 dir,float z){
   return (.5*clamp((a+b)/scale-.05,0.,1.)+.5*clamp(min(a,b)/scale,0.,1.))*(1.-smoothstep(1.1,4.,max(abs(a),abs(b))));
 }
 void main(){
+  if(rearRect.z>0.){
+    vec2 monitor=(uvp-rearRect.xy)/rearRect.zw;
+    if(all(greaterThanEqual(monitor,vec2(0.)))&&all(lessThanEqual(monitor,vec2(1.)))){
+      gl_FragColor=vec4(texture2D(rearImage,vec2(1.-monitor.x,monitor.y)).rgb,1.);
+      return;
+    }
+  }
   vec2 p=uvp;
   if(intoxicated>.0)p.x+=sin(uvp.y*6.+time*1.57)*.005*intoxicated;
   if(style==1.)p=(floor(uvp/px/4.)*4.+2.)*px;

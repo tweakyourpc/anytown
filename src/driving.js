@@ -124,7 +124,7 @@ function lanes(game){
     if(len<.05)continue
     const yaw=direction(a,b),from=world.nodes.get(keyOf(a)),to=world.nodes.get(keyOf(b))
     const seg=from?.links.find(e=>e.to===to)?.seg||closestRoad(world,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},20)?.road
-    const off=seg?.kind==='motorway'?3.05:seg?.oneway?0:seg?Math.min(1.565,seg.width*.218):1.3
+    const off=seg?.laneOffset??1.3
     legs.push({a:forward(a,yaw,0,-off),b:forward(b,yaw,0,-off),yaw,len,seg,node:to&&(to.links.length>=3||to.signal!==undefined)?to:null,end:to||null})
   }
   const car=game.focus
@@ -266,8 +266,8 @@ export function updateMovement(game,input,dt){
   else if(game.vehicle)drive(game,input,dt)
   else walk(game,input,dt)
   if(game.vehicle)Object.assign(game.player,{x:game.vehicle.x,z:game.vehicle.z,yaw:game.vehicle.yaw})
-  const layer=roadAtHeight(game.world,game.focus)
-  if(game.world.bridges)game.focus.deck=layer?.y||0
+  const layer=game.drone?null:roadAtHeight(game.world,game.focus)
+  if(game.world.bridges&&!game.drone)game.focus.deck=layer?.y||0
   const road=layer||closestRoad(game.world,game.focus,24)
   game.onRoad=road && road.d<road.road.width/2+.458
   game.gravel=!!(game.onRoad&&road.road.gravel)

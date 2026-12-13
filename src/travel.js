@@ -1,4 +1,4 @@
-import {population} from './traffic.js'
+import {population,trafficCap} from './traffic.js'
 import {prepare} from './world.js'
 import {distance} from './math.js'
 
@@ -38,7 +38,8 @@ export class Districts{
       if(!v.ai)v.edge=v.previous=null
       if(v.police&&world!==game.world){v.route=[];v.refresh=0}
     }
-    const fresh=cars.filter(v=>!v.owned&&!keep.some(k=>distance(k,v)<5)&&distance(v,game.body)>7)
+    let room=trafficCap(game.profile)-keep.filter(v=>v.ai).length
+    const fresh=cars.filter(v=>!v.owned&&!keep.some(k=>distance(k,v)<5)&&distance(v,game.body)>7&&(!v.ai||room-->0))
     for(const car of fresh)car.id+='-'+Math.floor(game.time)
     game.cars=keep.concat(fresh)
     const locals=game.people.filter(p=>distance(p,game.body)<55)

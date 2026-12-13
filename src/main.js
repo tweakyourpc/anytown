@@ -10,13 +10,14 @@ import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
+import {walkingMode} from './traffic.js'
 import {workOffer} from './jobs.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
 import {distance,clamp} from './math.js'
 
-import {startSurvey,capture,rearView,guidance} from './instruments.js'
+import {startSurvey,capture,rearView,guidance,parkingGuides} from './instruments.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
 import {pulse} from './encounters.js'
@@ -45,6 +46,7 @@ const held=key=>keys.has(key)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const storageKey='county-line-v1'
 try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{ /* Local file storage can be unavailable. */ }
+if(params.get('walk')==='1')profile.mode=walkingMode
 profile.units??=defaultUnits(navigator.language)
 if(!profile.liveDefaults)Object.assign(profile,{liveWeather:true,liveClock:true,liveDefaults:1})
 let fmt=units(profile.units)
@@ -60,6 +62,7 @@ audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
+  if(key==='scenery')scenery()
   if(key==='sound')audio.play(value)
   if(key==='step')audio.play('step')
   if(key==='save')save()
@@ -107,12 +110,13 @@ function load(data,stream=null){
   trip=stream
   loading=null
   game=next
-  if(world.freeway)game.enter(game.cars[0])
+  if(world.freeway&&!game.walking)game.enter(game.cars[0])
   if(profile.liveClock)game.setHour('live')
   if(world.survey)game.message('Sarasota County GIS · Buildings and traffic are stylized',5)
   else if(world.estimatedHomes>150)game.message('Homes estimated where OpenStreetMap has no building outlines',5)
   cam=new CameraRig()
-  if(world.freeway)cam.switch(game,'first')
+  if(world.freeway||game.walking)cam.switch(game,'first')
+  if(game.walking)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
   scenery()
   $('edge').hidden=true
   $('providers').hidden=!stream
@@ -143,6 +147,7 @@ function close(){
   canvas.focus({preventScroll:true})
 }
 function show(title,id){
+  audio.quiet()
   cancelPanel()
   clear()
   panelPage=id
@@ -183,17 +188,30 @@ function menu(){
   node('p',game.world.name+'  ·  $'+profile.money+'  ·  '+profile.jobs+'/5 jobs complete')
   go('Resume',()=>{},true)
   const mode=node('label','Play mode')
-  options(mode,['Explore','Action'],v=>{profile.mode=v;save()},profile.mode||'Explore')
-  node('small','In Action, tap a person or car on foot, or press Q to fire a pulse ahead. An at-fault crash in front of a deputy earns a ticket, hitting a pedestrian brings the sheriff and jail, and a bad injury means the hospital. Explore has no law or injuries.')
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Work & repairs','work'],['Sky & weather','sky'],['Live flyovers','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
-    button(label,()=>act(action))
+  options(mode,[walkingMode,'Explore','Action'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
+  if(game.walking){
+    node('small','No cars. Walk with WASD, fly with F5 and press T to walk below the drone.')
+    go(game.drone?'Return to walker':'Launch drone',()=>act('drone'))
+  }else{
+    node('small',game.action?'Action includes injuries, fines and police chases.':'Explore without injuries or fines. Choose Walk & drone for car-free streets.')
+    options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  options(node('label','Driving'),['Assisted','Classic'],v=>{profile.driving=v;save()},profile.driving||'Assisted')
+  if(game.world.terrainHeight)options(node('label','Terrain'),['Level','USGS elevation'],v=>{
+    profile.terrain=v
+    game.world.relief=v==='Level'?undefined:game.world.terrainHeight
+    scenery();save()
+  },game.world.relief?'USGS elevation':'Level')
+  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Work & repairs','work'],['Sky & weather','sky'],['Live flyovers','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
+    if(game.walking&&action==='planner')continue
+    button(game.walking&&action==='work'?'Drone survey':label,()=>act(action))
+  }
+  if(!game.walking)options(node('label','Driving'),['Assisted','Classic'],v=>{profile.driving=v;save()},profile.driving||'Assisted')
   options(node('label','Mouse look'),['Standard','Invert Y','Invert X','Invert both'],v=>{profile.look=v;save()},profile.look||'Standard')
   unitPicker()
   const l=node('label','Graphics')
   options(l,['auto','low','medium','high'],v=>view.configure(v),view.quality)
-  go(game.heat?'Surrender · up to $45':'Return to starting car',()=>game.recover('Back at the car',false))
+  if(game.walking)go('Return to starting point',()=>game.recover('Back at the starting point',false))
+  else go(game.heat?'Surrender · up to $45':'Return to starting car',()=>game.recover('Back at the car',false))
 }
 function replies(choices){
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -222,7 +240,7 @@ function replies(choices){
   node('small','Your browser may send microphone audio to its speech service when you use this option.')
 }
 function work(){
-  show('Work & repairs','work')
+  show(game.walking?'Drone survey':'Work & repairs','work')
   const job=workOffer(game)
   if(game.job){
     node('p',game.job.name+' · '+game.objective)
@@ -233,10 +251,13 @@ function work(){
       node('p',job.start)
       go('Take Walt’s job',()=>game.startJob('story'),true)
     }
-    node('p','Take a passenger in a car for a paid fare.')
-    go('Pick up a fare',()=>game.startJob('fare'))
+    if(!game.walking){
+      node('p','Take a passenger in a car for a paid fare.')
+      go('Pick up a fare',()=>game.startJob('fare'))
+    }
     go('Drone survey · $40 per site',()=>startSurvey(game))
   }
+  if(game.walking)return
   go('Roadside repair',()=>game.repair())
   node('p',profile.harvest+' patches harvested  ·  '+profile.fares+' fares  ·  '+lengthText(profile.metres))
 }
@@ -402,7 +423,7 @@ function mapPage(){
   const info=node('p','',area)
   function draw(){
     map.render(big,game,cam,false)
-    info.textContent=game.target?game.target.name+' · '+lengthText(distance(game.focus,game.target))+' away':'M marks the Mazda. W marks Walt.'
+    info.textContent=game.target?game.target.name+' · '+lengthText(distance(game.focus,game.target))+' away':game.walking?'Choose a destination to walk or fly to.':'M marks the Mazda. W marks Walt.'
   }
   function refresh(){
     select.replaceChildren()
@@ -452,19 +473,20 @@ function mapPage(){
     if(points.delete(e.pointerId)&&!drag){game.setTarget(map.point(e.offsetX,e.offsetY));draw()}
   }
   draw()
-  button(game.autopilot?'Stop autopilot':game.drone?'Fly route':'Start driverless',()=>{
+  button(game.autopilot?'Stop autopilot':game.drone||game.walking?'Fly route':'Start driverless',()=>{
     if(game.autopilot){game.endTrip(false);close();return}
+    if(game.walking&&game.target&&!game.drone)act('drone')
     const problem=game.startTrip()
     if(problem)error(problem)
     else close()
   },true,area)
   go('Follow on my own',()=>{},false,area)
-  button('Road trip',planner,false,area)
+  if(!game.walking)button('Road trip',planner,false,area)
   button('Wikipedia landmarks',()=>landmarks(),false,area)
   go('Clear route',()=>game.roadTrip([]),false,area)
-  button('Work & repairs',work,false,area)
+  button(game.walking?'Drone survey':'Work & repairs',work,false,area)
   button('Choose a town',towns,false,area)
-  node('small','Autopilot stops at the nearest mapped road. Steer to take over.',area)
+  node('small',game.walking?'Fly to a pin, then press T to walk there.':'Autopilot stops at the nearest mapped road. Steer to take over.',area)
 }
 function towns(){
   show('Choose a town','towns')
@@ -481,7 +503,7 @@ function towns(){
   const status=node('p','New streets download as you travel. Switching towns ends the current trip.')
   status.setAttribute('role','status')
   const results=node('div','',box,'stack')
-  if(trip)button('Drive to another town',planner)
+  if(trip&&!game.walking)button('Drive to another town',planner)
   if(game.heat)node('small','Switching towns during a chase counts as surrender. The fine is up to $45.')
   function choose(place){
     button(place.name,()=>{
@@ -744,11 +766,12 @@ function help(){
   show('Controls','help')
   for(const text of [
     'Cash is out on parole. Talk to Walt outside the hardware store or open Work in the pause menu for your first job.',
+    'Choose Walk & drone in the pause menu for car-free streets. F5 launches the drone. T starts walking below it.',
     'WASD moves or drives. Shift runs. Space brakes. F enters a car, talks or uses the nearest shop. H sounds the horn.',
     'Choose Explore or Action in the pause menu. In Action, press Q on foot or tap a person or car to fire a pulse. Injuries, fines and a lost job can follow. F lets you offer help.',
     'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and Ctrl descends.',
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
-    'In the Mazda, B toggles the rear camera. Reverse activates it automatically. Assisted driving limits steering at speed. Hold Shift to accelerate past cruising speed.',
+    'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
     'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
     'P opens live flyovers. Pick a flight to look up. R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
@@ -764,6 +787,11 @@ function help(){
   go('Resume',()=>{},true)
 }
 function act(k){
+  if(k==='land'&&game.walking&&game.drone){
+    game.walkHere(cam.heading)
+    if(!game.drone)cam.switch(game,'first')
+    return
+  }
   if(['block','first','street','drone'].includes(k)){
     cam.switch(game,k==='drone'&&game.drone?null:k)
     return
@@ -777,7 +805,7 @@ function act(k){
   const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,work,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
-    cycle:()=>cam.cycle(game),horn:()=>audio.play('horn'),filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
+    cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
   actions[k]?.()
 }
 
@@ -803,7 +831,7 @@ function controls(){
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
   const hotkeys={Escape:'menu',KeyF:'interact',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
-    F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
+    KeyT:'land',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
     if(e.code==='Space'&&e.target.tagName==='BUTTON')return
@@ -819,7 +847,7 @@ function controls(){
   window.addEventListener('blur',clear)
   window.addEventListener('pagehide',save)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map')mapPage()})
-  document.addEventListener('visibilitychange',()=>{clear();last=0})
+  document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
   let down
   canvas.onpointerdown=e=>{down=e;canvas.setPointerCapture(e.pointerId);canvas.focus()}
   canvas.onpointerup=e=>{
@@ -849,25 +877,46 @@ function controls(){
     b.onlostpointercapture=()=>keys.delete(b.dataset.key)
   }
 }
-function hud(){
+function instruments(){
   const g=game,v=g.vehicle,d=g.drone
   const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
+  const cockpit=mazda&&cam.mode==='first'
   document.body.classList.toggle('phone',phone)
   document.body.classList.toggle('backing',rear)
   document.body.classList.toggle('mazda',mazda)
+  document.body.classList.toggle('cockpit',cockpit)
   $('controller').hidden=!phone
   $('dronebar').hidden=!d
+  $('land').hidden=!g.walking
   $('nav').hidden=$('rear').hidden=!mazda
-  $('reverse').style.display=rear?'block':'none'
-  $('reverse').toggleAttribute('hidden',!rear)
-  if(mazda){
-    $('nav').textContent=guidance(g)
-    $('rear').textContent=v.rear?'Front cam · B':'Rear cam · B'
-    if(rear){
-      const b=clamp(v.steer*350,-145,145)
-      $('guides').setAttribute('d',[-1,1].map(s=>'M '+(400+230*s)+' 401 Q '+(400+s*145+b*.22)+' 278 '+(400+s*73+b)+' 215').join(' '))
-    }
+  if(!mazda)return
+  $('nav').textContent=rear?(v.speed<-.27?'R  ·  Reverse':'Rear view'):guidance(g)
+  $('rear').textContent=v.rear?'Auto cam · B':'Rear cam · B'
+  if(cockpit){
+    const speed=Math.abs(v.speed),[digits,unit]=fmt.speed(speed).split(' ')
+    $('gear').textContent=v.speed<-.27?'R':'D'
+    $('dashSpeed').textContent=digits
+    $('dashUnit').textContent=unit.toUpperCase()
+    $('rpmNeedle').setAttribute('transform','rotate('+(-110+Math.min(214,5*speed))+')')
+    $('speedNeedle').setAttribute('transform','rotate('+(-135+Math.min(270,6*speed))+')')
+    $('wheel').setAttribute('transform','rotate('+(-v.steer*110)+' 310 308)')
   }
+  if(!rear)return
+  const lines=parkingGuides(v.steer)
+  const path=points=>'M'+points.map(([x,y])=>Math.round(x)+' '+Math.round(y)).join('L')
+  $('guides').setAttribute('d',lines.map(path).join(''))
+  $('nearGuide').setAttribute('d',path(lines.map(l=>l[0])))
+  $('farGuide').setAttribute('d',path(lines.map(l=>l[13])))
+  const rect=$('reverse').getBoundingClientRect()
+  if(cockpit){
+    $('dashboard').style.maskPosition='0 0,'+rect.left+'px '+rect.top+'px'
+    $('dashboard').style.maskSize='100% 100%,'+rect.width+'px '+rect.height+'px'
+  }
+  return rect
+}
+function hud(){
+  const g=game,v=g.vehicle,d=g.drone
+  const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
   if(d){
     $('feed').textContent=phone?'V · Full feed':'V · Phone'
     $('survey').textContent=g.job?.kind==='survey'?'G · Record site':'G · Start survey'
@@ -897,20 +946,20 @@ function hud(){
   msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
   canvas.classList.toggle('action',profile.mode==='Action'&&!v&&!d)
   msg('vitals',[profile.mode==='Action'?'Action':'',g.health<1?'Health '+Math.ceil(g.health*100)+'%':'',g.buzz?'Buzz · '+Math.ceil(g.buzz):''].filter(Boolean).join(' · '))
-  msg('meter',rear?'REVERSE':d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
+  msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
   $('dialogue').hidden=!g.subtitle
   if(g.subtitle){
     document.querySelector('#dialogue b').textContent=g.subtitle.name
     document.querySelector('#dialogue span').textContent=g.subtitle.line
   }
   const pos=new Vector3(g.body.x,v?2.53:2.15,g.body.z).project(view.eye)
-  $('mark').hidden=rear||cam.mode!=='block'||pos.z>1
+  $('mark').hidden=cam.mode!=='block'||pos.z>1
   $('mark').style.left=(50+pos.x*50)+'%';$('mark').style.top=(50-pos.y*50)+'%'
   if(mazda&&!g.autopilot&&g.target&&g.time>(g.routeCheck||0)){
     g.routeCheck=g.time+2
     if(guidance(g).includes('Recalculate'))g.setTarget(g.target)
   }
-  if(g.time>=radar||!last){map.render($('radar'),g,cam,true);radar=g.time+.085}
+  if(!rear&&(g.time>=radar||!last)){map.render($('radar'),g,cam,true);radar=g.time+.085}
 }
 function follow(){
   trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
@@ -929,7 +978,7 @@ function frame(dt){
   actors.update(camera.hide);corn.update(game.focus);audio.update(game)
   air.draw(game,camera)
   flags.update(game,view,dt||.016)
-  view.render(game,camera)
+  view.render(game,camera,instruments())
   reception()
   hud()
 }

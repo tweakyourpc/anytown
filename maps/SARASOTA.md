@@ -24,3 +24,12 @@ stories. Missing characteristics use defaults. No number interpolation.
 
 For terrain save the [3DEP float export](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-82.52,27.27,-82.41,27.34&bboxSR=4326&imageSR=4326&size=352,224&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&compression=LZ77&f=image) and run
 `python3 scripts/terrain.py /tmp/terrain.tif` with Pillow installed. Then run `npm run build`.
+
+## Interstate markers
+
+The [FDOT sign inventory](https://services1.arcgis.com/O1JpcwDW8sjYuddV/ArcGIS/rest/services/Mile_Markers_TDA/FeatureServer/0)
+and [interstate sections](https://services1.arcgis.com/O1JpcwDW8sjYuddV/ArcGIS/rest/services/Interstates_TDA/FeatureServer/0)
+provide 1,664 mile stations on seven Florida interstates. Run
+`node scripts/mileposts.mjs /tmp/fdot-cache --fetch` to rebuild. Signs snap
+to matching carriageways. Coverage is incomplete. Exit numbers can also
+come from mapped motorway junctions outside Florida.

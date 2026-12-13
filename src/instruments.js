@@ -21,6 +21,23 @@ export function guidance(g){
 export function rearView(g){
   return !!(!g.drone&&g.vehicle?.id==='mazda'&&(g.vehicle.rear||g.vehicle.speed<-.27))
 }
+export const backup={height:1.02,behind:2.13,tilt:25*Math.PI/180,fov:74}
+
+// Project the swept rear corners of the car into the mirrored 16:9 monitor.
+// Right steering has a negative angle in the driving model.
+export function parkingGuides(steer){
+  const {tilt,fov,behind,height}=backup
+  const f=225/Math.tan(fov*Math.PI/360),k=Math.tan(steer)/2.675
+  const sin=Math.sin(tilt),cos=Math.cos(tilt)
+  function point(d,side){
+    const angle=-d*k,s=Math.sin(angle),c=Math.cos(angle)
+    const x=(Math.abs(k)<1e-6?0:(1-c)/k)-behind*s-side*c
+    const z=(Math.abs(k)<1e-6?d:-s/k)+behind*(c-1)-side*s
+    const depth=Math.max(.1,z*cos+height*sin)
+    return [400-f*x/depth,225+f*(height*cos-z*sin)/depth]
+  }
+  return [-1,1].map(side=>Array.from({length:24},(_,i)=>point(.85+i*.17,side)))
+}
 export function startSurvey(g){
   if(g.job){g.message('Finish or cancel your current job first.');return}
   if(g.heat){g.message('Lose the sheriff first.');return}

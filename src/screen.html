@@ -23,12 +23,64 @@
     <span id="telemetry"></span>
   </div>
   <div id="dronebar" hidden>
+    <button class="pill" data-act="land" id="land">T · Walk here</button>
     <button class="pill" data-act="feed" id="feed"></button>
     <button class="pill" data-act="survey" id="survey"></button>
   </div>
-  <svg id="reverse" hidden viewBox="0 0 800 450" preserveAspectRatio="none" fill="none" stroke-width="3">
-    <path id="guides" stroke="#ffe366"/><path d="M190 386h68m284 0h68" stroke="#fe5251" stroke-width="5"/>
-  </svg>
+  <div id="dashboard" aria-hidden="true">
+    <svg class="dashShell" viewBox="0 0 1440 280" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="leather" x2="0" y2="1">
+          <stop stop-color="#626b71"/><stop offset=".27" stop-color="#30363e"/><stop offset=".31" stop-color="#1e2429"/><stop offset="1" stop-color="#0a1015"/>
+        </linearGradient>
+        <linearGradient id="alloy" x2="0" y2="1">
+          <stop stop-color="#d5d9dc"/><stop offset=".45" stop-color="#777f86"/><stop offset="1" stop-color="#303742"/>
+        </linearGradient>
+        <pattern id="slats" width="8" height="10" patternUnits="userSpaceOnUse">
+          <rect width="8" height="10" fill="#0b0f12"/><rect width="8" height="2" fill="#454c52"/>
+        </pattern>
+      </defs>
+      <path fill="url(#leather)" stroke="#14181c" stroke-width="4" d="M-8 69 Q125 44 300 50 Q521 -28 760 45 Q1200 31 1448 68 V290 H-8Z"/>
+      <path d="M0 91 Q132 67 280 74 M795 68 Q1210 56 1440 92" stroke="#b9a88f" fill="none" stroke-dasharray="5 5" opacity=".67"/>
+      <path d="M-8 120 L224 115 L184 186 H-8 M815 111 L1460 131 V197 L854 182Z" fill="url(#slats)" stroke="url(#alloy)" stroke-width="7"/>
+      <path d="M-4 213 L243 210 M834 206 L1450 225" fill="none" stroke="#67b5bc" stroke-width="3" opacity=".7"/>
+      <path fill="#0b0f13" stroke="#343c42" stroke-width="10" d="M200 299 Q232 50 379 40 Q529 12 686 40 Q830 64 852 299Z"/>
+    </svg>
+    <svg class="cluster" viewBox="0 0 620 270">
+      <defs>
+        <radialGradient id="dial"><stop stop-color="#202b32"/><stop offset=".86" stop-color="#0e1519"/><stop offset="1" stop-color="#263139"/></radialGradient>
+        <g id="dialFace">
+          <circle r="85" fill="url(#dial)" stroke="url(#alloy)" stroke-width="6"/>
+          <circle r="69" fill="none" stroke="#a1b7bf" stroke-dasharray="2 5.225" stroke-width="6"/>
+          <circle r="65" fill="none" stroke="#f7f5e7" stroke-dasharray="3 31.03" stroke-width="12"/>
+          <path d="M-54 52 L0 0 L54 52 V74 H-54Z" fill="#10171b"/>
+        </g>
+      </defs>
+      <g transform="translate(187,133)">
+        <use href="#dialFace"/>
+        <path d="M36 -67 A76 76 0 0 1 60 46" fill="none" stroke="#d35a42" stroke-width="5"/>
+        <path id="rpmNeedle" d="M-4 10 L0 -64 L4 10Z" fill="#ff9152"/>
+        <circle r="8" fill="#88959c"/><text y="40">×1000</text>
+      </g>
+      <g transform="translate(433,133)">
+        <use href="#dialFace"/>
+        <path id="speedNeedle" d="M-4 10 L0 -64 L4 10Z" fill="#ff9152"/>
+        <circle r="8" fill="#88959c"/><text y="40">SPEED</text>
+      </g>
+      <rect x="257" y="81" width="106" height="111" rx="12" fill="#0b1115" stroke="#52616a" stroke-width="2"/>
+      <text id="gear" x="310" y="108" style="font-size:20px;fill:#ffb963">D</text>
+      <text id="dashSpeed" x="310" y="153" style="font-size:44px">0</text>
+      <text id="dashUnit" x="310" y="176">MPH</text>
+      <g id="wheel">
+        <circle cx="310" cy="308" r="278" fill="none" stroke="#101418" stroke-width="58"/>
+        <circle cx="310" cy="308" r="284" fill="none" stroke="#31383f" stroke-width="34"/>
+        <circle cx="310" cy="308" r="295" fill="none" stroke="#68737a" stroke-width="3"/>
+        <circle cx="310" cy="308" r="262" fill="none" stroke="#997965" stroke-dasharray="5 4" stroke-width="2"/>
+        <path d="M302 6 H318 V54 H302Z" fill="#bc7948"/>
+        <path d="M42 230 Q310 270 578 230 L578 301 L310 350 L42 301Z" fill="url(#alloy)" stroke="#1c2328" stroke-width="17"/>
+      </g>
+    </svg>
+  </div>
   <div id="meter" hidden></div>
   <div class="task"><button data-act="map" id="objective" hidden></button><p id="notice" hidden></p></div>
   <aside id="law">
@@ -43,7 +95,12 @@
   <p id="dialogue" hidden><b></b> <span></span></p>
   <div id="mapwrap">
     <button id="nav" hidden data-act="map"></button>
-    <button id="mini" data-act="map" aria-label="Open map and directions" title="Map and directions (M)"><canvas id="radar"></canvas></button>
+    <button id="mini" data-act="map" aria-label="Open map and directions" title="Map and directions (M)">
+      <canvas id="radar"></canvas>
+      <svg id="reverse" viewBox="0 0 800 450" fill="none" stroke-width="8" stroke-linejoin="round">
+        <path id="guides" stroke="#ffe366"/><path id="nearGuide" stroke="#ff5447"/><path id="farGuide" stroke="#79ecaa"/>
+      </svg>
+    </button>
     <button id="rear" hidden data-act="rear">Rear cam · B</button>
     <button class="maplabel" data-act="map"><kbd>M</kbd> Map</button>
   </div>
