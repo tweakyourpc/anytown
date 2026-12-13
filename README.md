@@ -19,8 +19,8 @@ the flavor stays American for now (right-hand traffic, imperial units, local rad
 
 ## First drive
 
-- F2 opens **Webber Street · Sarasota Springs** and **I-75 · Bee Ridge Road · Exit 207**. Use **Sky & weather** to choose a local date and Evening. [Sample sources and limits](maps/SARASOTA.md).
-- You start in Anytown with a teal hatchback, $85 and neighbors who know your name. Talk to Marv outside the hardware store, or open **Work** for a first gig: deliveries, harvest runs, fares and drone surveys.
+- F2 opens **Choose a town**. Offline built-ins include **Washington, DC · National Mall** (monuments, museums and Metro). Use **Sky & weather** to choose a local date and Evening.
+- You start in Anytown among neighbors who know your name. Talk to Marv outside the hardware store; people may ask small favors along the way, and drone surveys record sites worth visiting.
 - WASD moves or drives. F talks, enters or exits. Space brakes. Drag to look, V changes camera, **O rises to Orbit** (top-down God's-eye; WASD pans, Space/Ctrl change height). B checks the Mazda's rear camera on the dash screen.
 - Press F2, search for a town and choose a result to download a map. M opens directions. Use **Road trip** to queue towns on a downloaded map. Take over any time.
 - Press L in a real town to read nearby Wikipedia articles, offline pack copies where available (see below).
@@ -107,7 +107,7 @@ The road graph is for play. Long trips use local road segments toward each stop.
 ## Walking and checkpoint notes
 
 Select **Esc → Play mode → Walk & drone** or open the game with `?walk=1`.
-F5 flies, T walks below the drone, F2 opens the Webber Street sample.
+F5 flies, T walks below the drone, F2 opens the Washington, DC offline sample.
 Explore defaults to Light traffic. Off removes ambient traffic. In the Mazda,
 select Driver and use B to preview the backup camera on the nav screen.
 
