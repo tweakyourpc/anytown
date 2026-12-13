@@ -1,0 +1,14 @@
+{
+ "voice": "bm_george",
+ "speed": 0.92,
+ "items": [
+  {
+   "text": "Portal out back? Step through, you're in Chicago. Don't ask how. Nobody around here does.",
+   "out": "line1.wav"
+  },
+  {
+   "text": "One file. Under three megabytes. Whole country's a search box away.",
+   "out": "line6.wav"
+  }
+ ]
+}

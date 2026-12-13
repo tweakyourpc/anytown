@@ -1,0 +1,44 @@
+[
+ {
+  "line": 1,
+  "voice": "bm_george",
+  "speed": 0.92,
+  "text": "Portal out back? Step through, you're in Chicago. Don't ask how. Nobody around here does."
+ },
+ {
+  "line": 2,
+  "voice": "bf_emma",
+  "speed": 1.0,
+  "text": "Rain's coming in off the lake tonight. Roads'll shine like glass \u2014 take the Mazda, hon."
+ },
+ {
+  "line": 3,
+  "voice": "am_michael",
+  "speed": 0.98,
+  "text": "Same street. Six ways of seeing it. The last one's my favorite."
+ },
+ {
+  "line": 4,
+  "voice": "bf_emma",
+  "speed": 0.96,
+  "text": "Snow day. Soup's on at the diner, and the whole town sounds different under it."
+ },
+ {
+  "line": 5,
+  "voice": "af_bella",
+  "speed": 1.02,
+  "text": "Wherever this road takes you, we'll be on the dial. Planes overhead, trains below \u2014 this town never really sleeps."
+ },
+ {
+  "line": 6,
+  "voice": "bm_george",
+  "speed": 0.92,
+  "text": "One file. Under three megabytes. Whole country's a search box away."
+ },
+ {
+  "line": 7,
+  "voice": "am_michael",
+  "speed": 0.98,
+  "text": "Three.js. OpenStreetMap. OpenFreeMap. The Weather Service, adsb.lol, Radio Browser, Wikipedia. And Blender \u2014 that last one's ours. Thanks for stopping by Anytown."
+ }
+]

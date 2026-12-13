@@ -1,0 +1,10 @@
+{
+ "voice": "af_bella",
+ "speed": 1.02,
+ "items": [
+  {
+   "text": "Wherever this road takes you, we'll be on the dial. Planes overhead, trains below \u2014 this town never really sleeps.",
+   "out": "line5.wav"
+  }
+ ]
+}

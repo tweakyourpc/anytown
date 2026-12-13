@@ -1,0 +1,14 @@
+{
+ "voice": "am_michael",
+ "speed": 0.98,
+ "items": [
+  {
+   "text": "Same street. Six ways of seeing it. The last one's my favorite.",
+   "out": "line3.wav"
+  },
+  {
+   "text": "Three.js. OpenStreetMap. OpenFreeMap. The Weather Service, adsb.lol, Radio Browser, Wikipedia. And Blender \u2014 that last one's ours. Thanks for stopping by Anytown.",
+   "out": "line7.wav"
+  }
+ ]
+}

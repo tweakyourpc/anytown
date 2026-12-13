@@ -1,0 +1,14 @@
+{
+ "voice": "bf_emma",
+ "speed": 1.0,
+ "items": [
+  {
+   "text": "Rain's coming in off the lake tonight. Roads'll shine like glass \u2014 take the Mazda, hon.",
+   "out": "line2.wav"
+  },
+  {
+   "text": "Snow day. Soup's on at the diner, and the whole town sounds different under it.",
+   "out": "line4.wav"
+  }
+ ]
+}
