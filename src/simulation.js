@@ -95,7 +95,16 @@ export class Simulation{
       this.portal=null
     }
     const focus=this.focus
-    const at=dest.kind==='local'?{x:dest.x,z:dest.z,yaw:dest.yaw??focus.yaw}:{...forward(focus,focus.yaw,7),yaw:focus.yaw}
+    let at=null
+    if(dest.kind==='local')at={x:dest.x,z:dest.z,yaw:dest.yaw??focus.yaw}
+    else{
+      // Place the ring where you can actually reach it: ahead, on open ground.
+      for(const d of [7,5,10,13,4,16]){
+        const p=forward(focus,focus.yaw,d)
+        if(!blocked(this.world,p,1.1)){at={...p,yaw:focus.yaw};break}
+      }
+      if(!at)at={...forward(focus,focus.yaw,7),yaw:focus.yaw}
+    }
     const prop={type:'portal',x:at.x,z:at.z,yaw:at.yaw,size:1}
     this.world.props.push(prop)
     this.portal={...at,prop,kind:dest.kind,meta:dest.meta,name:dest.name||'Portal',groundY:groundY(this.world,at)}
@@ -108,13 +117,17 @@ export class Simulation{
     const focus=this.focus
     const dx=focus.x-p.x,dz=focus.z-p.z
     const along=dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw),lat=dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw)
-    const dy=(focus.y||1.2)-(p.groundY+2)
-    if(Math.abs(along)<1&&Math.abs(lat)<1.7&&Math.abs(dy)<1.9)this.usePortal()
+    // Ground-bound travelers are always at ring height by construction; only
+    // the drone has a real altitude to gate on (its y is height above ground).
+    const heightOk=!this.drone||Math.abs((focus.y||2)-p.groundY-2)<2.2
+    const crossed=this._portalAlong!==undefined&&this._portalAlong*along<=0
+    this._portalAlong=along
+    if(heightOk&&Math.abs(lat)<1.9&&(crossed||Math.abs(along)<1.2))this.usePortal()
   }
   usePortal(){
     const p=this.portal
     if(!p)return
-    this.portal=null
+    this.portal=null;this._portalAlong=undefined
     const i=this.world.props.indexOf(p.prop)
     if(i>=0)this.world.props.splice(i,1)
     if(p.kind==='local'){
