@@ -1,0 +1,1048 @@
+{
+ "source": "Statue/memorial nodes from OpenStreetMap contributors, ODbL; heights from OSM height tags where present, defaults otherwise.",
+ "statues": [
+  {
+   "name": "AMOR",
+   "lat": 38.891679,
+   "lon": -77.022304,
+   "kind": "abstract",
+   "height": 2.4
+  },
+  {
+   "name": "Abraham Lincoln",
+   "lat": 38.889276,
+   "lon": -77.050265,
+   "kind": "figure",
+   "height": 16.0
+  },
+  {
+   "name": "Abraham Lincoln Statue",
+   "lat": 38.895036,
+   "lon": -77.017563,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Acacia Griffins",
+   "lat": 38.89389,
+   "lon": -77.011316,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Albert Einstein Memorial",
+   "lat": 38.892397,
+   "lon": -77.048445,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Alexander Pushkin",
+   "lat": 38.899763,
+   "lon": -77.048634,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Alexander Robey Shepherd Statue",
+   "lat": 38.895273,
+   "lon": -77.031637,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "America",
+   "lat": 38.890957,
+   "lon": -77.022245,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "American Meridian Monument",
+   "lat": 38.899475,
+   "lon": -77.051321,
+   "kind": "obelisk",
+   "height": 5
+  },
+  {
+   "name": "Amerika",
+   "lat": 38.896703,
+   "lon": -77.054705,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "An Entrance to the Paris M\u00e9tropolitain",
+   "lat": 38.89105,
+   "lon": -77.023492,
+   "kind": "abstract",
+   "height": 4.5
+  },
+  {
+   "name": "Apollo Statue",
+   "lat": 38.897035,
+   "lon": -77.006289,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Archimedes Statue",
+   "lat": 38.896986,
+   "lon": -77.006075,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Armenian Earthquake",
+   "lat": 38.895172,
+   "lon": -77.040003,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Around the Void, 1969",
+   "lat": 38.899487,
+   "lon": -77.043307,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Arthur Vining Downing Statue",
+   "lat": 38.888607,
+   "lon": -77.025274,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Arts of Peace: Aspiration and Literature",
+   "lat": 38.889791,
+   "lon": -77.052179,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Arts of Peace: Music and Harvest",
+   "lat": 38.890043,
+   "lon": -77.052048,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Arts of War: Sacrifice",
+   "lat": 38.888708,
+   "lon": -77.052151,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Arts of War: Valor",
+   "lat": 38.88846,
+   "lon": -77.052006,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Ashes to Answers",
+   "lat": 38.897163,
+   "lon": -77.01914,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Aurora",
+   "lat": 38.891622,
+   "lon": -77.022591,
+   "kind": "abstract",
+   "height": 5.0
+  },
+  {
+   "name": "Authority of Law",
+   "lat": 38.890494,
+   "lon": -77.005221,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Benjamin Franklin Statue",
+   "lat": 38.894669,
+   "lon": -77.027846,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Bernardo de Galvez",
+   "lat": 38.895687,
+   "lon": -77.048565,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Brigadier General Albert Pike Statue",
+   "lat": 38.89454,
+   "lon": -77.015742,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Brushstroke",
+   "lat": 38.894155,
+   "lon": -77.054917,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Buffalo Dancer II",
+   "lat": 38.888639,
+   "lon": -77.016115,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Buffaloes Statue",
+   "lat": 38.910719,
+   "lon": -77.051706,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Canova Lions",
+   "lat": 38.895893,
+   "lon": -77.039613,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Captain Nathan Hale Sculpture",
+   "lat": 38.892354,
+   "lon": -77.024674,
+   "kind": "figure",
+   "height": 1.9
+  },
+  {
+   "name": "Centurion Statue",
+   "lat": 38.897334,
+   "lon": -77.006643,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Ceres Statue",
+   "lat": 38.897003,
+   "lon": -77.006148,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Chair Transformation Number 20B",
+   "lat": 38.890743,
+   "lon": -77.022548,
+   "kind": "abstract",
+   "height": 3.6
+  },
+  {
+   "name": "Cheval Rouge",
+   "lat": 38.890921,
+   "lon": -77.023241,
+   "kind": "abstract",
+   "height": 5.0
+  },
+  {
+   "name": "Chief Justice John Marshall Statue",
+   "lat": 38.890548,
+   "lon": -77.004405,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Commodore John Barry Statue",
+   "lat": 38.901923,
+   "lon": -77.031675,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Contemplation of Justice",
+   "lat": 38.890742,
+   "lon": -77.005225,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Cubi XI",
+   "lat": 38.891438,
+   "lon": -77.016519,
+   "kind": "abstract",
+   "height": 2.3
+  },
+  {
+   "name": "Cubi XXVI",
+   "lat": 38.890785,
+   "lon": -77.022986,
+   "kind": "abstract",
+   "height": 3.0
+  },
+  {
+   "name": "Curve",
+   "lat": 38.909107,
+   "lon": -77.005748,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Daguerre Memorial",
+   "lat": 38.89762,
+   "lon": -77.022127,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Daniel Webster Memorial",
+   "lat": 38.907247,
+   "lon": -77.037306,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Delta Solar",
+   "lat": 38.887944,
+   "lon": -77.021553,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Doctor Benjamin Rush Statue",
+   "lat": 38.895352,
+   "lon": -77.051443,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Don Quixote",
+   "lat": 38.89694,
+   "lon": -77.054583,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "East Pediment",
+   "lat": 38.890615,
+   "lon": -77.003763,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Edmund Burke Statue",
+   "lat": 38.903885,
+   "lon": -77.027444,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "English Renaissance Sculpture",
+   "lat": 38.894271,
+   "lon": -77.026158,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Fala Statue",
+   "lat": 38.886779,
+   "lon": -77.049977,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Figure for Landscape",
+   "lat": 38.889176,
+   "lon": -77.022081,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Flash Point",
+   "lat": 38.869603,
+   "lon": -77.01237,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Floor Frame",
+   "lat": 38.897473,
+   "lon": -77.036887,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Future Sculpture",
+   "lat": 38.893238,
+   "lon": -77.022679,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Gateway Wings",
+   "lat": 38.909785,
+   "lon": -77.002055,
+   "kind": "abstract",
+   "height": 15.8
+  },
+  {
+   "name": "General Jose Gervasio Artigas Statue",
+   "lat": 38.892322,
+   "lon": -77.041501,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "General Jose de San Martin Memorial",
+   "lat": 38.895006,
+   "lon": -77.045241,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "General Winfield Scott Hancock",
+   "lat": 38.893727,
+   "lon": -77.022212,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "George Mason Memorial",
+   "lat": 38.879457,
+   "lon": -77.038931,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "George Washington",
+   "lat": 38.910889,
+   "lon": -77.047614,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Goddess of Democracy replica",
+   "lat": 38.898527,
+   "lon": -77.012086,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Golden Cranes",
+   "lat": 38.894522,
+   "lon": -77.010493,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Gothic Personage, Bird-Flash",
+   "lat": 38.891805,
+   "lon": -77.023392,
+   "kind": "abstract",
+   "height": 4.0
+  },
+  {
+   "name": "Graft",
+   "lat": 38.890884,
+   "lon": -77.023473,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Grand Army of the Republic Monument",
+   "lat": 38.893593,
+   "lon": -77.021567,
+   "kind": "obelisk",
+   "height": 5
+  },
+  {
+   "name": "Guardianship Sculpture",
+   "lat": 38.892304,
+   "lon": -77.02266,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Hahnemann Monument",
+   "lat": 38.907246,
+   "lon": -77.035702,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Henry Wadsworth Longfellow Statue",
+   "lat": 38.905857,
+   "lon": -77.041515,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Heritage Sculpture",
+   "lat": 38.892301,
+   "lon": -77.023206,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Heroic Shore Points I",
+   "lat": 38.887197,
+   "lon": -77.013979,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "High Water Mark",
+   "lat": 38.881287,
+   "lon": -77.027862,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Homeless Jesus",
+   "lat": 38.898223,
+   "lon": -77.025377,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "House I",
+   "lat": 38.890734,
+   "lon": -77.023351,
+   "kind": "abstract",
+   "height": 2.9
+  },
+  {
+   "name": "Infinity",
+   "lat": 38.890822,
+   "lon": -77.030036,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Inuksuk",
+   "lat": 38.892413,
+   "lon": -77.040166,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "John Witherspoon Statue",
+   "lat": 38.907165,
+   "lon": -77.041778,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Joseph Darlington Memorial Fountain",
+   "lat": 38.895263,
+   "lon": -77.018481,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Joseph Henry",
+   "lat": 38.889164,
+   "lon": -77.025975,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Joyce Sculpture",
+   "lat": 38.899087,
+   "lon": -77.046997,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Liberty Bell Replica",
+   "lat": 38.897588,
+   "lon": -77.034937,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Lieutenant General Winfield Brevet Scott Statue",
+   "lat": 38.907243,
+   "lon": -77.036526,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Light Tower",
+   "lat": 38.872759,
+   "lon": -77.00175,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Lone Sailor Statue",
+   "lat": 38.894186,
+   "lon": -77.023055,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Loss And Regeneration, 1993",
+   "lat": 38.88683,
+   "lon": -77.033127,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Maine Lobsterman",
+   "lat": 38.880723,
+   "lon": -77.027348,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Major General George Thomas Statue",
+   "lat": 38.905661,
+   "lon": -77.031954,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Major General James B. McPherson",
+   "lat": 38.901961,
+   "lon": -77.034114,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Major General John A. Logan Monument",
+   "lat": 38.909649,
+   "lon": -77.029623,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Major General John A. Rawlins Statue",
+   "lat": 38.895691,
+   "lon": -77.041966,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Man Controlling Trade",
+   "lat": 38.892357,
+   "lon": -77.020631,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Martin Luther Statue",
+   "lat": 38.906575,
+   "lon": -77.031704,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Minute Man Statue",
+   "lat": 38.898167,
+   "lon": -77.009698,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Mohandas K. Gandhi Statue",
+   "lat": 38.911028,
+   "lon": -77.046977,
+   "kind": "obelisk",
+   "height": 2.6
+  },
+  {
+   "name": "Moondog",
+   "lat": 38.891033,
+   "lon": -77.017328,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Moondog",
+   "lat": 38.890932,
+   "lon": -77.022717,
+   "kind": "abstract",
+   "height": 5.2
+  },
+  {
+   "name": "Mustafa Kemal Ataturk Statue",
+   "lat": 38.911735,
+   "lon": -77.050781,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Past Sculpture",
+   "lat": 38.893238,
+   "lon": -77.023198,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Prometheus Statue",
+   "lat": 38.897115,
+   "lon": -77.006649,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Puck from William Shakespeare",
+   "lat": 38.889396,
+   "lon": -77.003282,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Queen Isabella I Memorial",
+   "lat": 38.892856,
+   "lon": -77.039672,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Red Cross Men and Women Killed in Service",
+   "lat": 38.894699,
+   "lon": -77.040781,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.887343,
+   "lon": -77.009203,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.887124,
+   "lon": -77.009199,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.886436,
+   "lon": -77.009197,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.886217,
+   "lon": -77.009197,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.886225,
+   "lon": -77.0119,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.886436,
+   "lon": -77.0119,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.88713,
+   "lon": -77.011902,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Rhyton",
+   "lat": 38.88735,
+   "lon": -77.011902,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "River Horse Statue",
+   "lat": 38.899493,
+   "lon": -77.046769,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Robert A. Taft",
+   "lat": 38.892737,
+   "lon": -77.011006,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Samuel Gompers Statute",
+   "lat": 38.904009,
+   "lon": -77.026507,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "She Who Must Be Obeyed",
+   "lat": 38.893994,
+   "lon": -77.015704,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Six-Part Seating",
+   "lat": 38.89179,
+   "lon": -77.022479,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Sky Column",
+   "lat": 38.869032,
+   "lon": -77.044066,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Spatial Concept: Nature",
+   "lat": 38.888492,
+   "lon": -77.023293,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Spencer Fullerton Baird",
+   "lat": 38.888185,
+   "lon": -77.025131,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Spider",
+   "lat": 38.891624,
+   "lon": -77.023229,
+   "kind": "abstract",
+   "height": 2.8
+  },
+  {
+   "name": "Spirit of Justice",
+   "lat": 38.88746,
+   "lon": -77.010364,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Stele II",
+   "lat": 38.891538,
+   "lon": -77.022334,
+   "kind": "abstract",
+   "height": 3.0
+  },
+  {
+   "name": "Suffusion",
+   "lat": 38.899083,
+   "lon": -77.047177,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Taras Shevchenko Statue",
+   "lat": 38.910056,
+   "lon": -77.04896,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Thales Statue",
+   "lat": 38.897099,
+   "lon": -77.006574,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "The Court of Neptune Fountain",
+   "lat": 38.88869,
+   "lon": -77.005737,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "The Disc Thrower",
+   "lat": 38.894866,
+   "lon": -77.046402,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "The Gwenfritz Sculpture",
+   "lat": 38.891204,
+   "lon": -77.03132,
+   "kind": "abstract",
+   "height": 10.5
+  },
+  {
+   "name": "The Liberator Simon Bolivar Memorial",
+   "lat": 38.89313,
+   "lon": -77.04203,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "The Majesty of Law",
+   "lat": 38.887461,
+   "lon": -77.010734,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "The Observer",
+   "lat": 38.903198,
+   "lon": -77.043607,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "The Young Man",
+   "lat": 38.887264,
+   "lon": -77.019704,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Themis Statue",
+   "lat": 38.897066,
+   "lon": -77.006432,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Thinker on a Rock",
+   "lat": 38.89107,
+   "lon": -77.022315,
+   "kind": "abstract",
+   "height": 3.3
+  },
+  {
+   "name": "Thomas Jefferson",
+   "lat": 38.881387,
+   "lon": -77.036559,
+   "kind": "figure",
+   "height": 11.3
+  },
+  {
+   "name": "Three Servicemen Statue",
+   "lat": 38.892613,
+   "lon": -77.049783,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Titanic Monument",
+   "lat": 38.871887,
+   "lon": -77.019296,
+   "kind": "obelisk",
+   "height": 5
+  },
+  {
+   "name": "Tom's, 1974",
+   "lat": 38.891292,
+   "lon": -77.021575,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Tom\u00e1\u0161 Garrigue Masaryk Statue",
+   "lat": 38.911284,
+   "lon": -77.048593,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Totem Poles",
+   "lat": 38.888663,
+   "lon": -77.017015,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Trigadilly",
+   "lat": 38.900724,
+   "lon": -77.00742,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Two-Piece Reclining Figure: Points",
+   "lat": 38.889056,
+   "lon": -77.022075,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Typewriter Eraser, Scale X",
+   "lat": 38.891715,
+   "lon": -77.023603,
+   "kind": "abstract",
+   "height": 3.5
+  },
+  {
+   "name": "Unity Perch",
+   "lat": 38.900377,
+   "lon": -77.01318,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Untitled",
+   "lat": 38.891062,
+   "lon": -77.02246,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "Untitled (abstract dancer)",
+   "lat": 38.891579,
+   "lon": -77.022436,
+   "kind": "abstract",
+   "height": 2.0
+  },
+  {
+   "name": "Upright Motive No. 1: Glenkiln Cross",
+   "lat": 38.888924,
+   "lon": -77.022081,
+   "kind": "abstract",
+   "height": 3.3
+  },
+  {
+   "name": "Vaquero",
+   "lat": 38.898345,
+   "lon": -77.02316,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "Wandering Rocks",
+   "lat": 38.891789,
+   "lon": -77.022916,
+   "kind": "figure",
+   "height": 5
+  },
+  {
+   "name": "War or Peace",
+   "lat": 38.895191,
+   "lon": -77.054706,
+   "kind": "abstract",
+   "height": 3.2
+  },
+  {
+   "name": "West Pediment",
+   "lat": 38.890625,
+   "lon": -77.005083,
+   "kind": "figure",
+   "height": 5
+  }
+ ]
+}

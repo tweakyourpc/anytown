@@ -130,7 +130,7 @@ export function downtownCrossing(world,node){
   if(node.signal!==undefined)return true
   const arterial=node.links.some(e=>['primary','secondary','tertiary','trunk'].includes(e.seg.kind||''))
   if(!arterial)return false
-  return (world.solids?.near(node,55).length||0)>=12
+  return [...(world.solids?.near(node,55)||[])].length>=12
 }
 export function intersection(batch,node,book,world,lod){
   if(node.links.length<3)return

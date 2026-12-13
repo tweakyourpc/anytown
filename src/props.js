@@ -163,6 +163,71 @@ function gas(f,book){
 }
 
 
+// Hero monuments: stacked prism tiers scaled about the footprint centroid
+// (obelisk taper, dome steps, memorial podium) plus optional perimeter columns.
+function drawHero(f,o){
+  const ring0=[...o.footprint]
+  // OSM rings flip winding when latitude becomes game -z; prism faces match the
+  // rect() convention (positive shoelace area in xz), so normalize to that.
+  let area=0
+  for(let i=0;i<ring0.length;i++){const p=ring0[i],q=ring0[(i+1)%ring0.length];area+=p[0]*q[1]-q[0]*p[1]}
+  if(area<0)ring0.reverse()
+  if(!ring0?.length)return
+  const cx=ring0.reduce((s,p)=>s+p[0],0)/ring0.length,cz=ring0.reduce((s,p)=>s+p[1],0)/ring0.length
+  const at=scale=>ring0.map(([x,z])=>({x:cx+(x-cx)*scale,z:cz+(z-cz)*scale}))
+  const mat=surface(o.color||'#cfc8b8',K.paint),roof=surface(o.roof||o.color||'#a89a7e',K.roof)
+  let y=0
+  for(const seg of o.segments||[]){
+    const h=seg.to-y
+    if(h<=0)continue
+    f.prism(at(seg.scale??1),y,h,mat,roof)
+    y=seg.to
+  }
+  if(o.columns){
+    const pts=ring0.map(([x,z])=>[cx+(x-cx)*.94,cz+(z-cz)*.94])
+    const edges=[];let total=0
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+      edges.push([a,b,len]);total+=len
+    }
+    const {count,from,to,r}=o.columns,mid=(from+to)/2,hh=to-from
+    for(let k=0;k<count;k++){
+      let d=total*k/count
+      for(const [a,b,len] of edges){
+        if(d<=len){
+          const t=len?d/len:0
+          f.cyl(a[0]+(b[0]-a[0])*t,mid,a[1]+(b[1]-a[1])*t,r,hh,mat,10)
+          break
+        }
+        d-=len
+      }
+    }
+  }
+}
+function drawStatue(f,o){
+  const h=o.height||5,u=h/5
+  const stone=surface('#8f8a7d',K.paint),bronze=surface('#4c3d2c',K.metal)
+  if(o.kind==='obelisk'){
+    f.box(0,.45*u,0,1.9*u,.9*u,1.9*u,stone)
+    f.box(0,1.35*u,0,1.3*u,.9*u,1.3*u,stone)
+    f.at(0,0,0,Math.PI/4).cyl(0,2.75*u,0,.62*u,1.9*u,stone,4,.07*u)
+    return
+  }
+  if(o.kind==='abstract'){
+    f.box(0,.5*u,0,1.5*u,1*u,1.5*u,stone)
+    f.at(0,1*u,0,.6).box(0,.7*u,0,1.5*u,1.4*u,.7*u,bronze)
+    f.at(0,2*u,0,-.4).box(0,.6*u,0,.9*u,1.2*u,.5*u,bronze)
+    return
+  }
+  f.box(0,.5*u,0,1.7*u,1*u,1.7*u,stone)
+  f.box(0,1.15*u,0,1.1*u,.3*u,1.1*u,stone)
+  f.box(-.18*u,2.05*u,0,.24*u,1.5*u,.3*u,bronze)
+  f.box(.18*u,2.05*u,0,.24*u,1.5*u,.3*u,bronze)
+  f.box(0,3.05*u,0,.72*u,1.05*u,.4*u,bronze)
+  f.at(-.5*u,3.3*u,0,.5).box(0,.55*u,0,.18*u,1.1*u,.18*u,bronze)
+  f.box(.5*u,3.05*u,0,.18*u,1.1*u,.18*u,bronze)
+  f.ball(0,3.82*u,0,.2*u,.25*u,.2*u,bronze,8,6)
+}
 export function drawProp(batch,o,book,lod){
   const {x,z,type,yaw=0,size=1}=o
   const f=batch.at(x,0,z,yaw),r=random(x+':'+z)
@@ -172,6 +237,8 @@ export function drawProp(batch,o,book,lod){
   if(type==='windmill'){windmill(f);return}
   if(type==='bike'){bicycle(f);return}
   if(type==='gas'){gas(f,book);return}
+  if(type==='hero'){drawHero(f,o);return}
+  if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}
   if(type==='mile'){mileSign(f.at(0,o.deck,0),o.mile,book);return}

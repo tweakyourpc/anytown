@@ -606,3 +606,23 @@ test('Fallback relief is gentle, bounded and deterministic, and downtown crosswa
   assert.equal(downtownCrossing(dense,{links:[{seg:{kind:'residential'}}]}),false)
   assert.equal(downtownCrossing({solids:{near:()=>[]}},{links:[{seg:{kind:'primary'}}]}),false)
 })
+
+test('DC hero monuments and statues packs are complete and sane',()=>{
+  const heroes=JSON.parse(readFileSync('maps/dc-monuments.json','utf8'))
+  const names=heroes.heroes.map(h=>h.name)
+  for(const n of ['Washington Monument','Lincoln Memorial','Jefferson Memorial','United States Capitol','White House','World War II Memorial','Vietnam Veterans Memorial'])
+    assert.ok(names.includes(n),n)
+  const monument=heroes.heroes.find(h=>h.name==='Washington Monument')
+  assert.ok(monument.segments.at(-1).to>=169,'obelisk reaches 169 m')
+  assert.ok(monument.segments.at(-1).scale<.1,'and tapers to a point')
+  for(const h of heroes.heroes){
+    assert.ok(h.footprint.length>=4&&h.segments.length>=1&&h.segments.at(-1).to>0,h.name)
+  }
+  const statues=JSON.parse(readFileSync('maps/dc-statues.json','utf8'))
+  assert.ok(statues.statues.length>=100,'statues: '+statues.statues.length)
+  for(const s of statues.statues){
+    assert.ok(['figure','abstract','obelisk'].includes(s.kind),s.name)
+    assert.ok(s.height>=1&&s.height<=60,s.name+' height '+s.height)
+    assert.ok(Math.abs(s.lat-38.89)<.1&&Math.abs(s.lon+77.03)<.1,s.name)
+  }
+})

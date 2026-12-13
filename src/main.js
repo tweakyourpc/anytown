@@ -14,7 +14,7 @@ import {walkingMode} from './traffic.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
-import {distance,clamp} from './math.js'
+import {distance,clamp,inside} from './math.js'
 
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines} from './instruments.js'
 import {identifySky} from './sky.js'
@@ -111,6 +111,27 @@ function load(data,stream=null){
         world.places.push({name:'Metro · '+st.name,role:'station',x:p.x,z:p.z,metro:{station:st.name,lines:st.lines||[]}})
       }
     }catch{ /* Metro is garnish on the DC pack; the mall still loads without it */ }
+    try{
+      const heroes=JSON.parse(__DCMONUMENTS__||'{}').heroes||[]
+      const polys=[]
+      for(const hero of heroes){
+        const pts=hero.footprint.map(([lon,lat])=>mapPoint(world,{lat,lon}))
+        const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cz=pts.reduce((s,p)=>s+p.z,0)/pts.length
+        polys.push(pts)
+        world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,color:hero.color,segments:hero.segments,columns:hero.columns,
+          footprint:pts.map(p=>[p.x-cx,p.z-cz])})
+      }
+      if(polys.length)world.buildings=world.buildings.filter(b=>!polys.some(poly=>inside(b,poly)))
+    }catch{ /* Hero monuments are garnish; plain footprints still draw */ }
+    try{
+      const statues=JSON.parse(__DCSTATUES__||'{}').statues||[]
+      for(const st of statues){
+        const p=mapPoint(world,st)
+        if(p.x<world.limit.x0||p.x>world.limit.x1||p.z<world.limit.z0||p.z>world.limit.z1)continue
+        if([...world.solids.near(p,30)].some(q=>q.points&&inside(p,q.points)))continue
+        world.props.push({type:'statue',x:p.x,z:p.z,yaw:((st.name.length*37)%628)/100,kind:st.kind,height:st.height,name:st.name})
+      }
+    }catch{ /* Statues are garnish too */ }
   }
   if(world.freeway&&!game.walking)game.enter(game.cars[0])
   if(profile.liveClock)game.setHour('live')
