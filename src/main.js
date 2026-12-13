@@ -5,7 +5,7 @@ import {Renderer} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare,stopSign} from './world.js'
+import {prepare,stopSign,closestRoad} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
@@ -62,6 +62,18 @@ audio.voice=profile.voice??true
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
   if(key==='scenery')scenery()
+  if(key==='portal'){
+    const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
+    if(value.kind==='district'){
+      loading?.stop()
+      const worker=loading=new Districts(value.meta,1600)
+      worker.request({x:0,z:0},()=>{},world=>{
+        if(worker!==loading)return
+        load(world,worker)
+        game.message('Stepped through to '+value.name,6)
+      },message=>game.message(message,5))
+    }
+  }
   if(key==='sound')audio.play(value)
   if(key==='step')audio.play('step')
   if(key==='save')save()
@@ -481,7 +493,6 @@ function introPlace(){
 }
 function mapPage(){
   show('County map','map')
-  const {signal}=abort
   const big=node('canvas');big.id='bigmap';big.setAttribute('aria-label','Select a point for directions or use the destination list.')
   const area=node('div','',box,'stack')
   node('p',game.world.name+' · Pick a stop or tap the map.',area)
@@ -496,24 +507,23 @@ function mapPage(){
   portalBtn.type='button';portalBtn.className='pill'
   area.appendChild(portalBtn)
   portalBtn.onclick=()=>{
-    if(!game.target||signal.aborted)return
-    const here=position(game.world,game.target)
-    const meta={name:'Portal · '+formatLatLon(here),lat:here.lat,lon:here.lon}
-    loading?.stop()
-    const worker=loading=new Districts(meta,1600)
-    const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
+    if(!game.target)return
+    const road=closestRoad(game.world,game.target,30)
+    game.openPortal({kind:'local',x:game.target.x,z:game.target.z,yaw:road?.yaw??game.body.yaw,
+      name:game.target.name||formatLatLon(position(game.world,game.target))})
     close()
-    worker.request({x:0,z:0},()=>{},world=>{
-      if(signal.aborted||worker!==loading)return
-      load(world,worker)
-      game.message('Stepped through to '+formatLatLon(here),6)
-    },message=>game.message(message,5))
+  }
+  const famous=[...(game.world.landmarks||[]),...game.world.places.filter(p=>p.name&&p.role!=='station')]
+    .sort((a,b)=>distance(game.focus,a)-distance(game.focus,b)).slice(0,3)
+  if(famous.length){
+    node('small','Famous nearby — tap to pin a portal:',area)
+    for(const p of famous)button('◎ '+p.name+' · '+lengthText(distance(game.focus,p)),()=>{game.setTarget({x:p.x,z:p.z,name:p.name});draw()},false,area)
   }
   function draw(){
     map.render(big,game,cam,false)
     info.textContent=game.target?game.target.name+' · '+lengthText(distance(game.focus,game.target))+' away':game.walking?'Choose a destination to walk or fly to.':'M marks your Mazda.'
     portalBtn.disabled=!game.target
-    portalBtn.textContent=game.target?'◎ Step through portal to '+formatLatLon(position(game.world,game.target)):'Tap the map to pin a portal destination'
+    portalBtn.textContent=game.target?'◎ Open portal at '+game.target.name:'Tap the map to pin a portal destination'
   }
   function refresh(){
     select.replaceChildren()
@@ -606,6 +616,10 @@ function towns(){
         profile.recent=[place,...(profile.recent||[]).filter(p=>p.name!==place.name)].slice(0,3)
         save()
       },message=>{worker.stop();status.textContent=message})
+    },false,container)
+    if(place.lat!==undefined)button('◎ Portal to '+place.name,()=>{
+      close()
+      game.openPortal({kind:'district',meta:{name:place.name,lat:place.lat,lon:place.lon,id:place.id,zone:place.zone},name:place.name})
     },false,container)
   }
   for(const place of profile.recent||[])if(!/^tipton,/i.test(place.name))choose(place)

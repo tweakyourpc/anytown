@@ -1,6 +1,7 @@
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
+import {groundY} from './elevation.js'
 import {population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
@@ -48,7 +49,7 @@ export class Simulation{
     this.vehicle=null;this.drone=null
     this.onRoad=true;this.street=''
     this.target=null;this.path=[];this.autopilot=false;this.next=0
-    this.job=null;this.holdUntil=0;this.itinerary=[]
+    this.job=null;this.holdUntil=0;this.itinerary=[];this.portal=null
     this.radarTime=0
     this.cruiseHeight=Math.min(455,world.buildings.reduce((h,b)=>Math.max(h,b.height+9),39))
   }
@@ -84,6 +85,46 @@ export class Simulation{
       if(this.walking&&!this.drone)this.emit('camera','first')
     }
     this.emit('save')
+  }
+  // A physical ring you walk, drive or fly through. kind:'local' teleports to
+  // another point in this world; kind:'district' loads a new district on exit.
+  openPortal(dest){
+    if(this.portal){
+      const i=this.world.props.indexOf(this.portal.prop)
+      if(i>=0)this.world.props.splice(i,1)
+      this.portal=null
+    }
+    const focus=this.focus
+    const at=dest.kind==='local'?{x:dest.x,z:dest.z,yaw:dest.yaw??focus.yaw}:{...forward(focus,focus.yaw,7),yaw:focus.yaw}
+    const prop={type:'portal',x:at.x,z:at.z,yaw:at.yaw,size:1}
+    this.world.props.push(prop)
+    this.portal={...at,prop,kind:dest.kind,meta:dest.meta,name:dest.name||'Portal',groundY:groundY(this.world,at)}
+    this.message('Portal open — through the ring to '+this.portal.name+'.',5)
+    this.emit('scenery')
+  }
+  checkPortal(){
+    const p=this.portal
+    if(!p)return
+    const focus=this.focus
+    const dx=focus.x-p.x,dz=focus.z-p.z
+    const along=dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw),lat=dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw)
+    const dy=(focus.y||1.2)-(p.groundY+2)
+    if(Math.abs(along)<1&&Math.abs(lat)<1.7&&Math.abs(dy)<1.9)this.usePortal()
+  }
+  usePortal(){
+    const p=this.portal
+    if(!p)return
+    this.portal=null
+    const i=this.world.props.indexOf(p.prop)
+    if(i>=0)this.world.props.splice(i,1)
+    if(p.kind==='local'){
+      const dx=p.x-this.focus.x,dz=p.z-this.focus.z
+      for(const o of [this.player,this.vehicle,this.drone])if(o){o.x+=dx;o.z+=dz}
+      this.setTarget(null)
+      this.message('Through the portal · '+p.name,5)
+    }
+    this.emit('portal',p)
+    this.emit('scenery')
   }
   walkHere(yaw){
     if(!this.walking||!this.drone)return
@@ -423,6 +464,7 @@ export class Simulation{
       if(this.vehicle)this.vehicle.hazards=false
     }
     updateMovement(this,input,dt)
+    this.checkPortal()
     impacts(this,dt)
     moveNPCs(this,dt)
     this.storm(dt)
