@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {prepare,route} from '../src/world.js'
 import {countryside} from '../src/county.js'
-import {Simulation} from '../src/simulation.js'
+import {Simulation,newProfile} from '../src/simulation.js'
 import {readPack} from '../src/maps.js'
 import {sunAt,moonAt,skyAt,identifySky} from '../src/sky.js'
 import {distance} from '../src/math.js'
@@ -685,4 +685,28 @@ test('View filter is plain styles with no Auto or intoxication legacy, and dead 
   assert.equal(typeof g.spend,'undefined')
   assert.equal(models.police,undefined)
   assert.equal(models.interceptor,undefined)
+})
+
+import {personMesh,defaultAppearance} from '../src/people.js'
+import {Sound} from '../src/sound.js'
+test('Character builder defaults and player appearance build a person',()=>{
+  const A=defaultAppearance()
+  assert.deepEqual(Object.keys(A).sort(),['beard','buildG','eye','hair','hairStyle','jacket','name','presentation','skin','trousers'])
+  const g=new Simulation(prepare(countryside()))
+  assert.equal(g.player.name,'Traveler')
+  const mesh=personMesh({id:'player',player:true,appearance:{...A,name:'Robin',presentation:'female',hairStyle:'bun',eye:'#2c4f7c',jacket:'#2c4f7c'},speed:0,stride:0,phase:1},undefined,true)
+  assert.ok(mesh.geometry.attributes.position.count>200)
+  assert.ok(mesh.skeleton.bones.some(b=>b.name==='armL'))
+  const named=new Simulation(prepare(countryside()),{...newProfile(),appearance:{...A,name:'Robin'}})
+  assert.equal(named.player.name,'Robin')
+})
+test('Sound channels have independent levels that clamp',()=>{
+  const s=new Sound()
+  s.setLevel('music',2)
+  assert.equal(s.levels.music,1)
+  s.setLevel('voice',-.5)
+  assert.equal(s.levels.voice,0)
+  s.setLevel('radio',.4)
+  assert.equal(s.levels.radio,.4)
+  assert.equal(s.levels.ambience,.9)
 })

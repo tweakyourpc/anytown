@@ -59,18 +59,24 @@ export function gait(stride,speed,crouch=0){
     return {thigh,knee,foot:-thigh-knee,reach}
   }}
 }
-function head(f,s,hairColor,cap,hat,long,beard,detail,hero){
+export function defaultAppearance(){
+  return {name:'Traveler',presentation:'male',buildG:1,skin:'#d39767',hair:'#38231a',hairStyle:'short',beard:true,eye:'#3b2314',jacket:'#c47834',trousers:'#22354b'}
+}
+function head(f,s,hairColor,cap,hat,long,beard,detail,hero,look={}){
   f.loft([[-.104,.123,.14,.042,.044],[-.053,.168,.183,.015,.051],
     [.049,.191,.209,-.002,.074],[.121,.161,.185,-.006,.054],[.144,.107,.137,0,.044]],s,detail?3:1)
-  f.ball(0,.093,-.022,.105,.078,.115,hairColor,detail?10:6,5)
-  f.ball(0,.03,-.075,.089,.105,.067,hairColor,7,5)
+  if(!look.bald){
+    f.ball(0,.093,-.022,.105,.078,.115,hairColor,detail?10:6,5)
+    f.ball(0,.03,-.075,.089,.105,.067,hairColor,7,5)
+    if(look.bun)f.ball(0,.2,-.07,.065,.065,.065,hairColor,7,5)
+  }
   if(long)f.loft([[-.215,.237,.117,-.089,.041],[-.066,.241,.187,-.072,.073],[.076,.203,.165,-.04,.058]],hairColor,2)
   if(beard)f.loft([[-.119,.106,.124,.052,.043],[-.093,.153,.177,.031,.021],[-.046,.178,.183,.021,.041]],tint(hairColor,1.34),2)
   if(detail){
     for(const k of [-1,1]){
       f.ball(k*.093,-.009,.005,.017,.034,.021,s,7,5)
       f.ball(k*.041,.014,.098,.016,.0065,.0065,'#e2d8c6',7,4)
-      f.ball(k*.041,.014,.104,.006,.006,.003,'#301e15',6,4)
+      f.ball(k*.041,.014,.104,.006,.006,.003,look.eye||'#301e15',6,4)
       f.ball(k*.053,-.016,.081,.026,.019,.013,tint(s,.97),7,4)
       f.box(k*.041,.036,.101,.041,.009,.012,hairColor)
       f.box(k*.088,.038,-.023,.021,.081,.075,hairColor)
@@ -95,19 +101,20 @@ function head(f,s,hairColor,cap,hat,long,beard,detail,hero){
 }
 export function personMesh(p,mat,detail=true){
   const player=!!p.player,rand=random(p.id),rig=new Rig()
-  const feminine=!player&&rand()<.49
-  const flesh=player?'#c58b61':rand.pick(skin)
-  const hairColor=player?'#342421':rand.pick(hair)
+  const A=player?(p.appearance||{}):null
+  const feminine=A?A.presentation==='female':(!player&&rand()<.49)
+  const flesh=A?.skin||(player?'#c58b61':rand.pick(skin))
+  const hairColor=A?.hair||(player?'#342421':rand.pick(hair))
   const shady=p.kind==='shady'
-  const g=p.build||1,fat=Math.max(0,g-1),thin=Math.min(1,g)
+  const g=A?A.buildG||1:p.build||1,fat=Math.max(0,g-1),thin=Math.min(1,g)
   const R=(row,kw,kd,kz=0)=>[row[0],row[1]*thin*(1+kw*fat),row[2]*thin*(1+kd*fat),(row[3]||0)+kz*fat,row[4]]
-  const jacket=player?'#c47834':shady?rand.pick(['#1d1f24','#2a2b30','#33291f','#262f2a','#3a2228']):rand.pick(fabric)
+  const jacket=A?.jacket||(player?'#c47834':shady?rand.pick(['#1d1f24','#2a2b30','#33291f','#262f2a','#3a2228']):rand.pick(fabric))
   const jacketMat=cloth(jacket)
-  const trousers=cloth(player?'#22354b':rand.pick(['#394455','#394f68','#23252e','#62574b','#a38b69']))
-  const cap=player?'#b94123':shady?rand.pick(['#141518','#23252b','#3b3530']):rand()<.34?rand.pick(fabric):null
-  const hat=!!cap && !player&&rand()<.25
-  const beard=player||(!feminine&&rand()<.33)
-  const long=feminine&&rand()<.72,bag=!player&&rand()<.21
+  const trousers=cloth(A?.trousers||(player?'#22354b':rand.pick(['#394455','#394f68','#23252e','#62574b','#a38b69'])))
+  const cap=A?(A.hairStyle==='cap'?A.jacket:null):player?'#b94123':shady?rand.pick(['#141518','#23252b','#3b3530']):rand()<.34?rand.pick(fabric):null
+  const hat=A?false:!!cap && !player&&rand()<.25
+  const beard=A?A.presentation==='male'&&A.beard:(player||(!feminine&&rand()<.33))
+  const long=A?['long','bun'].includes(A.hairStyle):feminine&&rand()<.72,bag=!player&&rand()<.21
   const coat=!!p.coat||shady||(!player&&rand()<.23), shorts=!player&&!shady&&rand()<.14
   const fitted=feminine?.926:1
   const hip=rig.part(null,0,.921,0,f=>{
@@ -141,7 +148,7 @@ export function personMesh(p,mat,detail=true){
       for(const k of [-1,1])f.tube([k*.131,.42,-.119],[k*.14,.169,.106],.028,shoe,5)
     }
   })
-  const neck=rig.part(torso,0,.618,.009,f=>head(f,flesh,hairColor,cap,hat,long,beard,detail,player))
+  const neck=rig.part(torso,0,.618,.009,f=>head(f,flesh,hairColor,cap,hat,long,beard,detail,player,{bald:A?.hairStyle==='bald',bun:A?.hairStyle==='bun',eye:A?.eye}))
   const joints=[]
   for(const side of [-1,1]){
     const width=.074*fitted*thin*(1+.6*fat)

@@ -18,11 +18,12 @@ import {distance,clamp,inside} from './math.js'
 
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
+import {defaultAppearance} from './people.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
-import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon} from './geography.js'
+import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
 const liveWeather=new LiveWeather()
@@ -57,6 +58,7 @@ function unitPicker(){
   },profile.units)
 }
 audio.music=profile.music??true
+if(profile.volumes)Object.assign(audio.levels,profile.volumes)
 audio.cast=profile.cast||={}
 audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
@@ -249,7 +251,7 @@ function menu(){
     node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
     button(label,()=>act(action))
   }
@@ -281,6 +283,47 @@ function replies(choices){
     try{listener.start()}catch{listener.onend();listener.onerror()}
   })
   node('small','Your browser may send microphone audio to its speech service when you use this option.')
+}
+const BUILDER={
+  presentation:[['Female appearance','female'],['Male appearance','male']],
+  build:[['Slender',.85],['Standard',1],['Heavy',1.28]],
+  skin:[['Fair','#f0bc92'],['Light','#d9a074'],['Medium','#d39767'],['Tan','#ae6d49'],['Brown','#924e31'],['Deep','#78432b'],['Rich','#5d3620']],
+  hair:[['Black','#1b1511'],['Dark brown','#38231a'],['Brown','#725137'],['Auburn','#9f552e'],['Blond','#bd8b56'],['Grey','#aba08d'],['White','#e8e4da']],
+  hairStyle:[['Short','short'],['Long','long'],['Bun','bun'],['Bald','bald'],['Cap','cap']],
+  eye:[['Brown','#3b2314'],['Blue','#2c4f7c'],['Green','#3f6b4f'],['Hazel','#7a5a2e'],['Grey','#6b7280']],
+  jacket:[['Rust','#c47834'],['Denim','#2c4f7c'],['Sage','#7d8264'],['Charcoal','#33363d'],['Burgundy','#70465a'],['Mustard','#cc9b46'],['Olive','#5a6142'],['Navy','#2c3a55']],
+  trousers:[['Navy','#22354b'],['Charcoal','#33363d'],['Khaki','#a38b69'],['Black','#23252e'],['Stone','#b8b0a0'],['Denim','#394f68']],
+}
+function builder(){
+  show('Character','builder')
+  const A=profile.appearance||(profile.appearance=defaultAppearance())
+  node('p','You are the traveler who just stepped off the train into Anytown. Make them yours — this look travels with you to every town, and locals will use your name.')
+  const nameRow=node('label','Name')
+  const nameInput=node('input','',nameRow);nameInput.value=A.name||'';nameInput.maxLength=24
+  nameInput.setAttribute('aria-label','Character name')
+  const pick=(label,list,key,current,convert=v=>v)=>{
+    const row=node('label',label)
+    const found=list.find(x=>x[1]===current)
+    const sel=options(row,list.map(x=>x[0]),()=>{A[key]=convert(list[sel.selectedIndex][1])},found?found[0]:list[0][0])
+    return sel
+  }
+  pick('Appearance',BUILDER.presentation,'presentation',A.presentation)
+  pick('Build',BUILDER.build,'buildG',A.buildG,v=>+v)
+  pick('Skin',BUILDER.skin,'skin',A.skin)
+  pick('Hair colour',BUILDER.hair,'hair',A.hair)
+  pick('Hair style',BUILDER.hairStyle,'hairStyle',A.hairStyle)
+  pick('Beard',[['Beard','yes'],['Clean-shaven','no']],'beard',A.beard?'yes':'no',v=>v==='yes')
+  pick('Eyes',BUILDER.eye,'eye',A.eye)
+  pick('Jacket',BUILDER.jacket,'jacket',A.jacket)
+  pick('Trousers',BUILDER.trousers,'trousers',A.trousers)
+  go('Apply look',()=>{
+    A.name=nameInput.value.trim()||'Traveler'
+    profile.appearance=A
+    if(game.player)game.player.name=A.name
+    save();scenery()
+    game.message('Look applied · '+A.name,4)
+  },true)
+  go('Back',menu,false)
 }
 function buildingPanel(b){
   const place=game.world.places.find(p=>p.building===b)||(b.name?game.world.places.find(p=>p.name===b.name):null)
@@ -746,6 +789,7 @@ function flights(){
 }
 function sky(){
   show('Sky & weather','sky')
+  const {signal}=abort
   node('p',game.timeText+(game.liveClock?' · Real time':'')+' · '+(game.conditions.label||game.weather)+' · '+game.rate+'× clock')
   const date=node('input','',node('label','Local date',box))
   date.type='date';date.value=game.dateText
@@ -801,6 +845,14 @@ function sky(){
       },fmt.snow(current.depth))
     }
   }
+  node('h3','Weather alerts')
+  const alertsBox=node('div','',box,'stack')
+  node('small','Live from the National Weather Service for where you are now.',alertsBox)
+  weatherAlerts(position(game.world,game.body),signal).then(list=>{
+    if(signal.aborted)return
+    if(!list.length)node('small','No active alerts here right now.',alertsBox)
+    for(const a of list){node('p',a.headline,alertsBox);node('small',a.description,alertsBox)}
+  }).catch(()=>{if(!signal.aborted)node('small','Weather alerts unavailable here (US only).',alertsBox)})
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
 }
@@ -817,7 +869,7 @@ function reception(){
     stopRadio();game.message('Out of radio range. Press R to scan again.')
     return
   }
-  audio.stream.volume=.48*clamp((1-d/range)*3,.04,1)
+  audio.stream.volume=.48*clamp((1-d/range)*3,.04,1)*audio.levels.radio
   $('station').hidden=!audio.enabled
   $('station').textContent=station.name+' · '+lengthText(1000*d)
 }
@@ -830,6 +882,17 @@ function radio(){
   button(audio.enabled?'Mute sound':'Turn on sound',()=>{sound(!audio.enabled);radio()},false,row)
   if(station)button('Stop '+station.name,()=>{stopRadio();radio()},false,row)
   button('Dialogue voices',voices,false,row)
+  for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Procedural music'],['radio','Radio']]){
+    const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
+    const input=node('input','',row)
+    input.type='range';input.min=0;input.max=100;input.value=Math.round(audio.levels[key]*100)
+    input.setAttribute('aria-label',label+' volume')
+    input.oninput=()=>{
+      audio.setLevel(key,input.value/100)
+      profile.volumes={...audio.levels};save()
+      row.firstChild.textContent=label+' · '+input.value+'%'
+    }
+  }
   button(audio.music?'Mood music · On':'Mood music · Off',()=>{
     profile.music=audio.music=!audio.music
     if(audio.music)sound(true)
@@ -953,7 +1016,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}

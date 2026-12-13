@@ -1,6 +1,6 @@
 import {politeFetch} from './polite.js'
 import {clamp,DEG} from './math.js'
-import {km,position} from './geography.js'
+import {km,position,weatherAlerts} from './geography.js'
 
 export function defaultUnits(locale){
   try{return ['US','GB','LR','MM'].includes(new Intl.Locale(locale).maximize().region)?'Imperial':'Metric'}
@@ -80,6 +80,16 @@ export class LiveWeather{
       if(controller.signal.aborted)return
       g.changeWeather(data.kind,{...data,point,at:Date.now()})
       this.failed=false;this.strikes=0
+      try{
+        const alerts=await weatherAlerts(point,controller.signal)
+        if(controller.signal.aborted)return
+        for(const a of alerts){
+          const key=a.id||a.headline
+          if(this.seenAlerts?.has(key))continue
+          ;(this.seenAlerts??=new Set()).add(key)
+          g.message('Weather alert: '+a.event,8)
+        }
+      }catch{ /* alerts are garnish on live weather */ }
     }catch{
       if(controller.signal.aborted)return
       this.strikes=(this.strikes||0)+1

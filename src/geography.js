@@ -90,3 +90,24 @@ export function formatLatLon({lat,lon}){
   const f=(v,ns,ew)=>Math.abs(v).toFixed(5)+'° '+(v>=0?ns:ew)
   return f(lat,'N','S')+'  '+f(lon,'E','W')
 }
+
+// Live US weather alerts (National Weather Service), cached 15 min per rounded
+// cell and fetched only through the polite gate. Non-US points simply fail.
+const alertCache=new Map()
+export async function weatherAlerts(point,signal){
+  const key=point.lat.toFixed(2)+','+point.lon.toFixed(2)
+  const hit=alertCache.get(key)
+  if(hit&&Date.now()-hit.at<900000)return hit.value
+  const res=await politeFetch('https://api.weather.gov/alerts/active?point='+key,
+    {signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})
+  if(!res.ok)throw Error('Weather alerts unavailable.')
+  const data=await res.json()
+  const value=(data.features||[]).map(f=>{
+    const p=f.properties||{}
+    return {id:f.id,event:p.event||'Weather alert',severity:p.severity||'',
+      headline:p.headline||p.event||'Weather alert',description:(p.description||'').replace(/\s+/g,' ').slice(0,400)}
+  })
+  alertCache.set(key,{at:Date.now(),value})
+  if(alertCache.size>24)alertCache.delete(alertCache.keys().next().value)
+  return value
+}

@@ -8,7 +8,16 @@ export function voiceSettings(name,voices=[],pitch=1){
   return {voice:cast[seed%cast.length],pitch:clamp(base*pitch,.55,1.55),rate:.89+(seed%16)/100}
 }
 export class Sound {
-  constructor(){this.enabled=false;this.voice=true;this.tuning={};this.stream=new Audio()}
+  constructor(){
+    this.enabled=false;this.voice=true;this.tuning={}
+    this.stream=typeof Audio!=='undefined'?new Audio():{paused:true,pause(){}}
+    this.levels={voice:.9,ambience:.9,music:.85,radio:1}
+  }
+  setLevel(name,value){
+    this.levels[name]=clamp(value,0,1)
+    if(this.ctx&&name==='ambience'&&this.ambGain)this.ambGain.gain.value=this.levels.ambience
+    if(this.ctx&&name==='music'&&this.musicGain)this.musicGain.gain.value=this.levels.music
+  }
   enable(on){
     if(on&&!this.ctx){
       const a=this.ctx=new AudioContext(),node=this.master=a.createGain()
@@ -21,15 +30,17 @@ export class Sound {
       const loop=a.createBufferSource()
       loop.buffer=skid;loop.loop=true
       this.engine=a.createOscillator();this.engine.type='triangle'
-      this.volume=a.createGain();this.engine.connect(this.volume);this.volume.connect(node)
+      this.ambGain=a.createGain();this.ambGain.gain.value=this.levels.ambience;this.ambGain.connect(node)
+      this.musicGain=a.createGain();this.musicGain.gain.value=this.levels.music;this.musicGain.connect(node)
+      this.volume=a.createGain();this.engine.connect(this.volume);this.volume.connect(this.ambGain)
       this.volume.gain.value=0;this.engine.start()
       this.chirp=1;this.beat=0;this.nextNote=0
-      this.score=a.createGain();this.score.gain.value=0;this.score.connect(node)
+      this.score=a.createGain();this.score.gain.value=0;this.score.connect(this.musicGain)
       this.siren=a.createOscillator()
       this.alert=a.createGain();this.alert.gain.value=0
-      this.siren.connect(this.alert);this.alert.connect(node);this.siren.start()
+      this.siren.connect(this.alert);this.alert.connect(this.ambGain);this.siren.start()
       this.gravel=a.createGain();this.gravel.gain.value=0
-      loop.connect(this.gravel);this.gravel.connect(node);loop.start()
+      loop.connect(this.gravel);this.gravel.connect(this.ambGain);loop.start()
       const chips=a.createBuffer(1,a.sampleRate,a.sampleRate),samples=chips.getChannelData(0)
       for(let i=0;i<410;i++){
         const start=Math.floor(Math.random()*(samples.length-320))
@@ -37,7 +48,7 @@ export class Sound {
       }
       this.stones=a.createBufferSource();this.stones.buffer=chips;this.stones.loop=true
       this.crunch=a.createGain();this.crunch.gain.value=0
-      this.stones.connect(this.crunch);this.crunch.connect(node);this.stones.start()
+      this.stones.connect(this.crunch);this.crunch.connect(this.ambGain);this.stones.start()
     }
     this.enabled=on
     if(on){this.ctx.resume();this.play('step')}
@@ -54,7 +65,7 @@ export class Sound {
   tone(from,to,length,vol=.17){
     if(!this.enabled)return
     const a=this.ctx,t=a.currentTime,o=a.createOscillator(),g=a.createGain()
-    o.connect(g);g.connect(this.master)
+    o.connect(g);g.connect(this.ambGain||this.master)
     o.frequency.value=from;o.frequency.exponentialRampToValueAtTime(to,t+length)
     g.gain.value=vol;g.gain.exponentialRampToValueAtTime(.001,t+length)
     o.start();o.stop(t+length)
@@ -75,7 +86,7 @@ export class Sound {
       const {voice,pitch,rate}=voiceSettings(name,voices,this.tuning[name]||1)
       const chosen=voices.find(v=>v.voiceURI===this.cast?.[name])||voice
       if(chosen)u.voice=chosen
-      u.lang=chosen?.lang||'en-US';u.pitch=pitch;u.rate=rate
+      u.lang=chosen?.lang||'en-US';u.pitch=pitch;u.rate=rate;u.volume=this.levels.voice
       window.speechSynthesis.cancel();window.speechSynthesis.speak(u)
     }
   }
@@ -96,9 +107,12 @@ export class Sound {
     const hour=new Date(g.ms+g.zoneOffset).getUTCHours()
     const mood=g.rain>.45||hour>=19||hour<6?'night':'day'
     if(this.mood!==mood){this.mood=mood;this.beat=0;this.nextNote=t+.025}
+    // Americana progression (G-C-D-Em by day, Em-C-G-Am after dark): folk
+    // bones under the triangle pluck, the procedural equivalent of a roots
+    // soundtrack — real local streams stay on the radio dial where they belong.
     const chords={
-      day:[[50,54,57,64],[45,52,57,61],[47,54,57,62],[43,50,57,59]],
-      night:[[47,54,57,62],[43,50,54,59],[50,53,57,64],[45,52,55,62]]
+      day:[[55,59,62,67],[48,52,55,60],[50,54,57,62],[52,55,59,64]],
+      night:[[52,55,59,62],[48,52,55,59],[55,59,62,67],[45,52,57,60]]
     }[mood]
     const step=mood==='night'?.478:.394
     this.nextNote=Math.max(t+.012,this.nextNote)

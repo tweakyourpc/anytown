@@ -8,6 +8,7 @@ import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
+import {defaultAppearance} from './people.js'
 
 import {weather,manual} from './climate.js'
 export {weather}
@@ -25,7 +26,7 @@ export const sayings=[
   'You can still see the dent in that pickup where somebody met a mailbox.'
 ]
 export function newProfile(){
-  return {harvest:0,metres:0,surveys:0,unlocked:[],color:'#16716f',seed:'Anytown',flags:{}}
+  return {harvest:0,metres:0,surveys:0,unlocked:[],appearance:defaultAppearance(),color:'#16716f',seed:'Anytown',flags:{}}
 }
 
 export class Simulation{
