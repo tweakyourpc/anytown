@@ -4,7 +4,7 @@
 
 **Real America, remixed, in a single 2.7 MB HTML file.**
 
-**[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended)
+**[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://tweakyourpc.github.io/anytown/trailer.mp4)** (2:24)
 
 Anytown is a small American town you can explore from orbit down to boot
 leather. Then you open the map, type the name of a real place, and drive there.
