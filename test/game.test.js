@@ -450,7 +450,7 @@ test('Seasonal participation, removal and local midnight are repeatable',()=>{
 test('Elevated carriageways meet their approaches and pass above separate traffic',()=>{
   const a={links:[]},b={links:[]},c={links:[]}
   const bridge={a,b,bridge:true,len:60},approach={a:b,b:c,len:200},lower={a:{},b:{},len:50}
-  b.links.push({to:c,len:200})
+  b.links.push({to:c,len:200,seg:approach,yaw:0})
   grades({segments:[bridge,approach,lower]})
   assert.equal(deck(bridge,1),deck(approach,0))
   assert.equal(deck(approach,1),0)
@@ -570,4 +570,39 @@ test('Locals can guide you to nearby places',()=>{
   assert.ok(guide,'a nearby sight is offered')
   guide.run()
   assert.ok(g.target&&g.path.length,'route set to the sight')
+})
+
+import {grades as bridgeGrades,relief} from '../src/elevation.js'
+import {downtownCrossing} from '../src/roads.js'
+test('Bridge grades stay on their own carriageway, never the street underneath',()=>{
+  const N=(x,z)=>({x,z,links:[]})
+  const seg=(p,q,name,kind,bridge=false)=>{
+    const yaw=Math.atan2(q.x-p.x,q.z-p.z)
+    const s={a:p,b:q,len:Math.hypot(q.x-p.x,q.z-p.z),yaw,name,kind,bridge}
+    p.links.push({to:q,seg:s,yaw,len:s.len});q.links.push({to:p,seg:s,yaw:yaw+Math.PI,len:s.len})
+    return s
+  }
+  const west=N(-120,0),a=N(-20,0),b=N(20,0),east=N(120,0),south=N(-20,60),north=N(-20,-60)
+  const bridge=seg(a,b,'Motorway','motorway',true)
+  const appW=seg(west,a,'Motorway','motorway'),appE=seg(b,east,'Motorway','motorway')
+  const crossS=seg(south,a,'Local Street','residential'),crossN=seg(a,north,'Local Street','residential')
+  bridgeGrades({segments:[bridge,appW,appE,crossS,crossN]})
+  assert.ok(appW.graded&&appE.graded,'approaches grade up to the bridge')
+  assert.ok(!crossS.graded&&!crossN.graded,'crossing street stays at ground level')
+  assert.equal(deck(crossS,.5),0)
+  assert.ok(deck(bridge,.5)>6)
+})
+test('Fallback relief is gentle, bounded and deterministic, and downtown crosswalks are gated',()=>{
+  const world={projection:{scale:100,ox:8192,oy:8192},lat:38.89,lon:-77.03,limit:{x0:-1000,z0:-1000,x1:1000,z1:1000}}
+  const r1=relief(world),r2=relief(world)
+  assert.equal(typeof r1,'function')
+  for(const [x,z] of [[0,0],[137,-88],[-400,250],[999,999]]){
+    assert.ok(Math.abs(r1(x,z))<=3.2,'bounded '+r1(x,z))
+    assert.equal(r1(x,z),r2(x,z),'deterministic')
+  }
+  assert.equal(downtownCrossing({},{signal:0,links:[{seg:{kind:'residential'}}]}),true)
+  const dense={solids:{near:()=>Array(15).fill({})}}
+  assert.equal(downtownCrossing(dense,{links:[{seg:{kind:'primary'}}]}),true)
+  assert.equal(downtownCrossing(dense,{links:[{seg:{kind:'residential'}}]}),false)
+  assert.equal(downtownCrossing({solids:{near:()=>[]}},{links:[{seg:{kind:'primary'}}]}),false)
 })

@@ -1,4 +1,4 @@
-import {clamp,project} from './math.js'
+import {clamp,project,hash} from './math.js'
 import {mapPoint} from './geography.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
 
@@ -9,7 +9,7 @@ export function relief(world){
   const {lat,lon,step,grid}=heights
   const a=mapPoint(world,{lat,lon}),b=mapPoint(world,{lat:lat-step,lon:lon+step})
   const dx=b.x-a.x,dz=b.z-a.z,w=grid[0].length,h=grid.length
-  if(a.x>world.limit.x1||a.z>world.limit.z1||a.x+w*dx<world.limit.x0||a.z+h*dz<world.limit.z0)return
+  if(a.x>world.limit.x1||a.z>world.limit.z1||a.x+w*dx<world.limit.x0||a.z+h*dz<world.limit.z0)return fallbackRelief(world)
   const sample=(i,j)=>grid[clamp(j,0,h-1)][clamp(i,0,w-1)]*.1
   const cubic=(a,b,c,d,t)=>(((-a+3*b-3*c+d)*t+3*a-6*b+3*c)*t+3*c-3*a)*t/6+(a+4*b+c)/6
   return (x,z)=>{
@@ -20,6 +20,21 @@ export function relief(world){
     return (cubic(row(j-1),row(j),row(j+1),row(j+2),v-j)-8)*fade
   }
 }
+// Gentle seeded rolling terrain for districts without a surveyed height grid.
+// Deterministic per place (same coords, same hills), amplitude kept small so
+// roads conform without turning city blocks into switchbacks.
+function fallbackRelief(world){
+  const seed=(world.lat?.toFixed(2)||'0')+','+(world.lon?.toFixed(2)||'0')
+  const lattice=(i,j,cell)=>((hash(seed+':'+cell+':'+i+','+j)%10000)/10000)
+  const noise=(x,z,cell)=>{
+    const i=Math.floor(x/cell),j=Math.floor(z/cell)
+    let u=(x/cell-i),v=(z/cell-j)
+    u=u*u*(3-2*u);v=v*v*(3-2*v)
+    const a=lattice(i,j,cell),b=lattice(i+1,j,cell),c=lattice(i,j+1,cell),d=lattice(i+1,j+1,cell)
+    return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v
+  }
+  return (x,z)=>(noise(x,z,210)-.5)*4.6+(noise(x,z,63)-.5)*1.1
+}
 export const groundY=(world,p)=>world.relief?.(p.x,p.z)||0
 
 // OSM layers indicate ordering, not measured clearance. Carry a smooth grade
@@ -27,17 +42,33 @@ export const groundY=(world,p)=>world.relief?.(p.x,p.z)||0
 const approach=155,clearance=6.9
 export function grades(world){
   const queue=[]
-  const offer=(n,d)=>{
+  const keyOf=s=>s?.name||s?.kind||''
+  const offer=(n,d,key,inYaw)=>{
     if(d>=approach||d>=(n.deckDistance??Infinity))return
-    n.deckDistance=d;queue.push(n)
+    if(n.deckKey&&n.deckKey!==key)return
+    n.deckDistance=d;n.deckKey=key;queue.push([n,d,key,inYaw])
   }
+  const gradedSegs=new Set()
   for(const s of world.segments)if(s.bridge){
-    offer(s.a,0);offer(s.b,0)
+    gradedSegs.add(s)
+    offer(s.a,0,keyOf(s),s.yaw+Math.PI);offer(s.b,0,keyOf(s),s.yaw)
   }
   if(!queue.length)return
   world.bridges=true
-  for(const n of queue)for(const e of n.links)offer(e.to,n.deckDistance+e.len)
-  for(const s of world.segments)s.graded=s.a.deckDistance!=null||s.b.deckDistance!=null
+  // Carry the grade only along the same carriageway: same road name/kind, or a
+  // straight-through continuation on an arterial. Never across to the street
+  // passing underneath — that painted fake overpasses all over town.
+  for(let i=0;i<queue.length;i++){
+    const [n,d,key,inYaw]=queue[i]
+    for(const e of n.links){
+      const same=keyOf(e.seg)===key
+      const straight=Math.abs(Math.atan2(Math.sin(e.yaw-inYaw),Math.cos(e.yaw-inYaw)))<.6
+      if(!same&&!straight)continue
+      if(!same&&!['motorway','trunk','primary'].includes(e.seg.kind||''))continue
+      gradedSegs.add(e.seg);offer(e.to,d+e.len,keyOf(e.seg),e.yaw)
+    }
+  }
+  for(const s of world.segments)s.graded=gradedSegs.has(s)
 }
 export function deck(s,t){
   if(!s?.graded)return 0

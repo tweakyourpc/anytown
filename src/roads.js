@@ -124,11 +124,20 @@ export function nameSign(world,node,named){
   return true
 }
 
+// Crosswalks are downtown paint: signalised junctions, or dense blocks on an
+// arterial. Everywhere else the stripes just become visual noise.
+export function downtownCrossing(world,node){
+  if(node.signal!==undefined)return true
+  const arterial=node.links.some(e=>['primary','secondary','tertiary','trunk'].includes(e.seg.kind||''))
+  if(!arterial)return false
+  return (world.solids?.near(node,55).length||0)>=12
+}
 export function intersection(batch,node,book,world,lod){
   if(node.links.length<3)return
   const f=batch.at(node.x,0,node.z)
   const town=world.osm||Math.max(Math.abs(node.x),Math.abs(node.z))<160
   if(!town || lod===2)return
+  const downtown=downtownCrossing(world,node)
   const rng=random(node.id)
   // Street-name blades ride on top of the stop sign where there is one, as in Florida; otherwise one post.
   const named=node.links.filter(e=>e.seg.name&&!/^(service|ramp|motorway)$/.test(e.seg.kind||''))
@@ -143,8 +152,10 @@ export function intersection(batch,node,book,world,lod){
     const p=f.at(0,0,0,yaw).at(0,0,node.radius)
     const w=seg.width/2
     if(seg.sidewalk || node.signal!==undefined){
-      for(let x=-w+.44;x<w-.17;x+=.678)p.flat(x,.043,1.24,.394,2.08,cream)
-      p.flat(w/2,.042,2.87,w-.24,.209,cream)
+      if(seg.sidewalk&&downtown){
+        for(let x=-w+.44;x<w-.17;x+=.678)p.flat(x,.043,1.24,.394,2.08,cream)
+      }
+      if(node.signal!==undefined||stopSign(world,node,seg))p.flat(w/2,.042,2.87,w-.24,.209,cream)
       if(!lod){
         p.flat(w+.545,.134,.984,.7,1.55,surface('#ce9552',K.stone))
         if(node.signal!==undefined){
