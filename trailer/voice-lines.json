@@ -1,0 +1,9 @@
+{"voice":"am_michael","speed":0.96,"items":[
+ {"text":"Most games invent a city, then work hard to make it feel real. This one... starts with the real one.","out":"line1.wav"},
+ {"text":"Anytown is a small town that doesn't exist, built out of a place that does. Same streets, same stores. Familiar — but not quite yours.","out":"line2.wav"},
+ {"text":"Same street, six ways of seeing it. Including the one that might become your favorite.","out":"line3.wav"},
+ {"text":"When it rains, the town goes dark and glossy. When it snows, it goes quiet. And the sky over your head is the sky over the real town it's drawn from. Right now. Tonight.","out":"line4.wav"},
+ {"text":"The radio plays actual stations from wherever you're standing. The planes overhead are actual flights. Ask someone on the street where to go. Or just hop the Metro.","out":"line5.wav"},
+ {"text":"One file. Under three megabytes. And the whole country is a search box away.","out":"line6.wav"},
+ {"text":"Made with Three.js, OpenStreetMap, OpenFreeMap, the National Weather Service, adsb.lol, Radio Browser, Wikipedia... and a handful of generous open-source projects, all named in the credits. Thanks for stopping by Anytown.","out":"line7.wav"}
+]}
