@@ -1,7 +1,7 @@
 import {units} from './climate.js'
 import {position,formatLatLon} from './geography.js'
 import {closestRoad} from './world.js'
-import {distance,direction,turn,project} from './math.js'
+import {distance,direction,turn,project,inside} from './math.js'
 
 export function guidance(g){
   if(!g.target)return 'NAV  ·  Set destination'
@@ -94,4 +94,53 @@ export function locatorLines(game,heading=game.body.yaw){
   const bearing=((180-heading*180/Math.PI)%360+360)%360
   lines.push('Heading '+dirs[Math.round(bearing/22.5)%16]+' '+Math.round(bearing)+'°')
   return lines
+}
+
+// Smallest building footprint containing a ground point (click-to-identify).
+export function buildingAtPoint(world,x,z){
+  for(const p of world.props||[]){
+    if(p.type!=='hero')continue
+    const local={x:x-p.x,z:z-p.z}
+    if(inside(local,p.footprint.map(([px,pz])=>({x:px,z:pz}))))return {...p,height:p.segments?.at(-1)?.to}
+  }
+  let best=null,bd=Infinity
+  for(const b of world.buildings){
+    const x0=b.x0??Math.min(...b.points.map(p=>p.x)),x1=b.x1??Math.max(...b.points.map(p=>p.x))
+    const z0=b.z0??Math.min(...b.points.map(p=>p.z)),z1=b.z1??Math.max(...b.points.map(p=>p.z))
+    if(x<x0||x>x1||z<z0||z>z1)continue
+    if(!inside({x,z},b.points))continue
+    const area=(x1-x0)*(z1-z0)
+    if(area<bd){bd=area;best=b}
+  }
+  return best
+}
+
+// Ray vs. building boxes: first building the view ray actually passes through.
+export function buildingAlongRay(world,pos,ray,maxDist=600){
+  let best=null,bt=Infinity
+  const consider=(b,x0,x1,z0,z1,h)=>{
+    let t0=0,t1=maxDist
+    for(const [p0,d,lo,hi] of [[pos.x,ray[0],x0,x1],[pos.z,ray[2],z0,z1]]){
+      if(Math.abs(d)<1e-9){if(p0<lo||p0>hi)return}
+      else{
+        let ta=(lo-p0)/d,tb=(hi-p0)/d
+        if(ta>tb)[ta,tb]=[tb,ta]
+        t0=Math.max(t0,ta);t1=Math.min(t1,tb)
+      }
+    }
+    if(t1<t0||t0>maxDist)return
+    if(pos.y+ray[1]*t0>h+1)return
+    if(t0<bt){bt=t0;best=b}
+  }
+  for(const b of world.buildings){
+    const x0=b.x0??Math.min(...b.points.map(p=>p.x)),x1=b.x1??Math.max(...b.points.map(p=>p.x))
+    const z0=b.z0??Math.min(...b.points.map(p=>p.z)),z1=b.z1??Math.max(...b.points.map(p=>p.z))
+    consider(b,x0,x1,z0,z1,b.height||10)
+  }
+  for(const p of world.props||[]){
+    if(p.type!=='hero')continue
+    const ext=Math.max(...p.footprint.map(([x,z])=>Math.max(Math.abs(x),Math.abs(z))))
+    consider({...p,height:p.segments?.at(-1)?.to||10},p.x-ext,p.x+ext,p.z-ext,p.z+ext,p.segments?.at(-1)?.to||10)
+  }
+  return best
 }

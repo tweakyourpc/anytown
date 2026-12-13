@@ -16,7 +16,7 @@ import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
 import {distance,clamp,inside} from './math.js'
 
-import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines} from './instruments.js'
+import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
@@ -118,7 +118,7 @@ function load(data,stream=null){
         const pts=hero.footprint.map(([lon,lat])=>mapPoint(world,{lat,lon}))
         const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cz=pts.reduce((s,p)=>s+p.z,0)/pts.length
         polys.push(pts)
-        world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,color:hero.color,segments:hero.segments,columns:hero.columns,
+        world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
           footprint:pts.map(p=>[p.x-cx,p.z-cz])})
       }
       if(polys.length)world.buildings=world.buildings.filter(b=>!polys.some(poly=>inside(b,poly)))
@@ -262,6 +262,25 @@ function replies(choices){
     try{listener.start()}catch{listener.onend();listener.onerror()}
   })
   node('small','Your browser may send microphone audio to its speech service when you use this option.')
+}
+function buildingPanel(b){
+  const place=game.world.places.find(p=>p.building===b)||(b.name?game.world.places.find(p=>p.name===b.name):null)
+  const name=b.name||place?.name||'Building'
+  show(name,'building')
+  const facts=[]
+  if(b.address)facts.push('Address '+b.address)
+  if(b.height)facts.push(Math.round(b.height)+' m tall')
+  if(b.floors)facts.push(b.floors+' floors')
+  if(facts.length)node('p',facts.join(' · '))
+  const lm=[...(game.world.landmarks||[])].sort((a,c)=>distance(b,a)-distance(b,c)).find(p=>distance(b,p)<80)
+  const wiki=(place&&wikiKey(place))?place:(b.wikipedia||b.wikidata)?{...b,wikipedia:b.wikipedia,wikidata:b.wikidata,x:b.x,z:b.z}:null
+  if(wiki)go('Read on Wikipedia',()=>article(place||wiki),true)
+  else if(lm){
+    node('p',lm.extract||'')
+    go('Read the full article',()=>article({...lm}),true)
+  }else node('p','No Wikipedia article is linked to this building yet.')
+  go('Directions',()=>{game.setTarget({x:b.x,z:b.z,name});close()},false)
+  go('Nearby landmarks',()=>landmarks({x:b.x,z:b.z,name}),false)
 }
 function metroPanel(o){
   show(o.name,'metro')
@@ -880,7 +899,7 @@ function help(){
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
     'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
-    'P opens live flyovers. Pick a flight to look up. R opens radio, music and voices.',
+    'Click a star, the Moon, a plane — or any building — to identify it. P opens flyovers; R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
     'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
@@ -950,8 +969,12 @@ function identifyAt(cx,cy){
     const angle=Math.acos(Math.max(-1,Math.min(1,v[0]*ray[0]+v[1]*ray[1]+v[2]*ray[2])))
     if(angle<.05&&(!best||angle<best.angle))best={angle,text:`${a.name}${a.type?' · '+a.type:''} — ${fmt.altitude(a.alt)} · ${lengthText(Math.hypot(o.x,o.z))} away · ${air.mode==='projected'?'projected path':'live estimate'}`}
   }
-  if(best){game.say('Telescope',best.text);game.message(best.text,5)}
-  else game.message('Nothing catalogued that way — try a bright star, the Moon, or a plane.',3)
+  if(best){game.say('Telescope',best.text);game.message(best.text,5);return}
+  if(ray[1]<.35){
+    const b=buildingAlongRay(game.world,pos,ray)
+    if(b){buildingPanel(b);return}
+  }
+  game.message('Nothing catalogued that way — try a bright star, the Moon, a plane, or a building.',3)
 }
 function controls(){
   $('back').onclick=menu;$('close').onclick=close
@@ -976,7 +999,7 @@ function controls(){
   document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
   canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
     canvas.onpointerup=e=>{
-    if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6&&(game.drone||cam.mode==='first'))identifyAt(e.clientX,e.clientY)
+    if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6)identifyAt(e.clientX,e.clientY)
     downAt=null
   }
   canvas.onpointermove=e=>{

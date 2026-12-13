@@ -138,7 +138,7 @@ test('Map tiles connect crossings and quantized T junctions, preserving overpass
 })
 
 import {gait} from '../src/people.js'
-import {guidance,rearView,startSurvey,capture,locatorLines} from '../src/instruments.js'
+import {guidance,rearView,startSurvey,capture,locatorLines,buildingAtPoint,buildingAlongRay} from '../src/instruments.js'
 import {mapPoint} from '../src/geography.js'
 import {observations} from '../src/aircraft.js'
 import {wikiKey} from '../src/wiki.js'
@@ -625,4 +625,18 @@ test('DC hero monuments and statues packs are complete and sane',()=>{
     assert.ok(s.height>=1&&s.height<=60,s.name+' height '+s.height)
     assert.ok(Math.abs(s.lat-38.89)<.1&&Math.abs(s.lon+77.03)<.1,s.name)
   }
+})
+test('Clicking a building resolves to the smallest footprint under the point',()=>{
+  const w=prepare(countryside())
+  const shop=w.buildings.find(b=>b.name==='Hardware Store')
+  assert.ok(shop)
+  assert.equal(buildingAtPoint(w,shop.x,shop.z),shop)
+  assert.equal(buildingAtPoint(w,5000,5000),null)
+  const heroWorld={buildings:[],props:[{type:'hero',x:0,z:0,name:'Test Monument',footprint:[[-5,-5],[5,-5],[5,5],[-5,5]],segments:[{to:42}]}]}
+  const heroHit=buildingAtPoint(heroWorld,1,1)
+  assert.equal(heroHit.name,'Test Monument')
+  assert.equal(heroHit.height,42)
+  const hit=buildingAlongRay(w,{x:shop.x,y:5,z:shop.z+18},[0,0,-1])
+  assert.equal(hit,shop)
+  assert.equal(buildingAlongRay(w,{x:shop.x,y:500,z:shop.z+18},[0,0,-1]),null)
 })

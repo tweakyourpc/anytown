@@ -60,7 +60,8 @@
      "scale": 0.04
     }
    ],
-   "columns": null
+   "columns": null,
+   "wiki": "en:Washington Monument"
   },
   {
    "name": "Lincoln Memorial",
@@ -122,7 +123,8 @@
     "from": 3,
     "to": 19,
     "r": 0.45
-   }
+   },
+   "wiki": "en:Lincoln Memorial"
   },
   {
    "name": "Jefferson Memorial",
@@ -384,7 +386,8 @@
     "from": 2.5,
     "to": 12,
     "r": 0.34
-   }
+   },
+   "wiki": "en:Jefferson Memorial"
   },
   {
    "name": "United States Capitol",
@@ -997,7 +1000,8 @@
      "scale": 0.12
     }
    ],
-   "columns": null
+   "columns": null,
+   "wiki": "en:United States Capitol"
   },
   {
    "name": "White House",
@@ -1254,7 +1258,8 @@
      "scale": 0.8
     }
    ],
-   "columns": null
+   "columns": null,
+   "wiki": "en:White House"
   },
   {
    "name": "World War II Memorial",
@@ -1604,7 +1609,8 @@
     "from": 1.2,
     "to": 6.2,
     "r": 0.3
-   }
+   },
+   "wiki": "en:World War II Memorial"
   },
   {
    "name": "Vietnam Veterans Memorial",
@@ -1649,7 +1655,8 @@
      "scale": 1
     }
    ],
-   "columns": null
+   "columns": null,
+   "wiki": "en:Vietnam Veterans Memorial"
   },
   {
    "name": "National Archives",
@@ -1822,7 +1829,8 @@
      "scale": 0.7
     }
    ],
-   "columns": null
+   "columns": null,
+   "wiki": "en:National Archives Building"
   }
  ]
 }
