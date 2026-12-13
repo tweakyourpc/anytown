@@ -170,6 +170,11 @@ export function personMesh(p,mat,detail=true){
     })
     joints.push({side,arm,elbow,thigh,knee,foot})
   }
+  hip.name='hip';torso.name='torso';neck.name='neck'
+  for(const {side,arm,elbow,thigh,knee,foot} of joints){
+    const s=side<0?'L':'R'
+    arm.name='arm'+s;elbow.name='elbow'+s;thigh.name='leg'+s;knee.name='knee'+s;foot.name='foot'+s
+  }
   return rig.finish(mat,(time)=>{
     const a=p.stride||0,s=clamp(Math.abs(p.speed||0)/1.1),run=clamp((Math.abs(p.speed||0)-1.7)/3.3)
     const crouch=p.crouch?.24:0

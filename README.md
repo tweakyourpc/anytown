@@ -72,6 +72,28 @@ the remix. To keep that polite, no IP bans, no hammering free services:
 - Aircraft positions come only through the shared relay (rounded 0.1° cells, 40 s shared snapshots, one upstream call at a time), or from the projected pack, which makes no requests at all.
 - Coordinates sent anywhere are rounded; the game never requests device GPS.
 
+## Characters in Blender (the local studio)
+
+Game characters are seeded procedural figures (`src/people.js`): the same id
+always builds the same person, skin, hair, clothes, build, with a real bone
+rig and gait. Export any of them and render locally, unlimited, no credits:
+
+    node scripts/export-character.mjs --id town7 --speed 1.1   # glTF + pose keyframes
+    blender -b --factory-startup -P scripts/apply-pose.py, characters/town7.glb characters/town7.pose.json
+    blender -b --factory-startup -P scripts/studio.py, characters/town7.glb characters/town7.pose.json --preset orbit --out renders/town7-orbit
+
+`studio.py` lights the character from its own vertex colors, keys the walk
+cycle, flies a camera preset (orbit / hero push-in / fpv spiral / portrait),
+and writes a PNG sequence plus MP4 when ffmpeg is available. On a GPU host
+(legion) frames render in well under a second; CPU Eevee is slower but works.
+
+This is the owned, offline alternative to credit-based AI video tools for
+*this* game's look: exact character consistency (seeded, zero drift), true 3D
+assets you can re-angle and re-pose forever, and identical characters in game
+and film. It will not do photoreal human video, nothing local at this scale
+does, but for stylized low-poly people it is strictly more capable where it
+counts: iteration cost is zero and every render is reproducible.
+
 ## Data and credits
 
 - [Three.js](https://threejs.org/), Mapbox Vector Tile and Point Geometry, pbf and esbuild. License notices ship inside the HTML. Sky, article lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city) under its [MIT license](VERTEX-CITY.md).
