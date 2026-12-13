@@ -4,6 +4,8 @@
 
 **Real America, remixed, in a single 2.7 MB HTML file.**
 
+**[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended)
+
 Anytown is a small American town you can explore from orbit down to boot
 leather. Then you open the map, type the name of a real place, and drive there.
 The streets come from OpenStreetMap, the sky over your head is tonight's real sky,
@@ -98,7 +100,7 @@ moment.
 
 ## Play it locally
 
-Open [`docs/index.html`](docs/index.html) in Chrome. It's the whole game.
+Play at [tweakyourpc.github.io/anytown](https://tweakyourpc.github.io/anytown/), or download [`docs/index.html`](docs/index.html) and open it in Chrome. It's the whole game.
 Search, map extensions, live weather, landmarks beyond the offline pack and radio
 need a connection.
 
