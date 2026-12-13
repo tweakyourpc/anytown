@@ -710,3 +710,11 @@ test('Sound channels have independent levels that clamp',()=>{
   assert.equal(s.levels.radio,.4)
   assert.equal(s.levels.ambience,.9)
 })
+
+test('Radio static level clamps and stores without an audio context',()=>{
+  const s=new Sound()
+  s.setStatic(2)
+  assert.equal(s.staticAmt,1)
+  s.setStatic(.25)
+  assert.equal(s.staticAmt,.25)
+})

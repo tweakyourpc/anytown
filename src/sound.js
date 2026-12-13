@@ -13,6 +13,10 @@ export class Sound {
     this.stream=typeof Audio!=='undefined'?new Audio():{paused:true,pause(){}}
     this.levels={voice:.9,ambience:.9,music:.85,radio:1}
   }
+  setStatic(amount){
+    this.staticAmt=clamp(amount,0,1)
+    if(this.ctx&&this.staticGain)this.staticGain.gain.setTargetAtTime(this.staticAmt*.2,this.ctx.currentTime,.18)
+  }
   setLevel(name,value){
     this.levels[name]=clamp(value,0,1)
     if(this.ctx&&name==='ambience'&&this.ambGain)this.ambGain.gain.value=this.levels.ambience
@@ -49,6 +53,9 @@ export class Sound {
       this.stones=a.createBufferSource();this.stones.buffer=chips;this.stones.loop=true
       this.crunch=a.createGain();this.crunch.gain.value=0
       this.stones.connect(this.crunch);this.crunch.connect(this.ambGain);this.stones.start()
+      // Radio static: a noise bed whose level follows reception fade.
+      this.staticGain=a.createGain();this.staticGain.gain.value=0;this.staticGain.connect(this.ambGain)
+      const hush=a.createBufferSource();hush.buffer=skid;hush.loop=true;hush.connect(this.staticGain);hush.start()
     }
     this.enabled=on
     if(on){this.ctx.resume();this.play('step')}
@@ -57,7 +64,7 @@ export class Sound {
   quiet(){
     if(!this.ctx)return
     const t=this.ctx.currentTime
-    for(const node of [this.volume,this.gravel,this.crunch,this.alert,this.score]){
+    for(const node of [this.volume,this.gravel,this.crunch,this.alert,this.score,this.staticGain]){
       node.gain.cancelScheduledValues(t)
       node.gain.setTargetAtTime(0,t,.012)
     }

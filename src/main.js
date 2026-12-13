@@ -856,20 +856,36 @@ function sky(){
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
 }
-let station
+let station,stationList=[]
 function stopRadio(){
   station=null
   audio.stream.pause();audio.stream.removeAttribute('src');audio.stream.load()
+  audio.setStatic(0)
   $('station').hidden=true
 }
 function reception(){
   if(!station)return
-  const d=km(position(game.world,game.body),station),range=profile.radius||100
+  const here=position(game.world,game.body),d=km(here,station),range=profile.radius||100
   if(d>range){
-    stopRadio();game.message('Out of radio range. Press R to scan again.')
+    // Out of range: hiss up, then auto-pick the next station in reach (road-trip style).
+    audio.setStatic(1)
+    const next=stationList.map(s=>({s,d:km(here,s)})).filter(x=>x.s!==station&&x.d<=range).sort((a,b)=>a.d-b.d)[0]
+    if(next&&next.s.url!==station.url){
+      const from=station
+      station=next.s
+      audio.stream.src=station.url
+      audio.stream.play().catch(()=>stopRadio())
+      profile.lastStation=station;save()
+      game.message('Losing '+from.name+' — picking up '+station.name+'.',4)
+      return
+    }
+    stopRadio();audio.setStatic(0)
+    game.message('Out of radio range. Press R to scan again.')
     return
   }
-  audio.stream.volume=.48*clamp((1-d/range)*3,.04,1)*audio.levels.radio
+  const fade=clamp((1-d/range)*3,.04,1)
+  audio.stream.volume=.48*fade*audio.levels.radio
+  audio.setStatic((1-fade)*.9)
   $('station').hidden=!audio.enabled
   $('station').textContent=station.name+' · '+lengthText(1000*d)
 }
@@ -898,7 +914,7 @@ function radio(){
     if(audio.music)sound(true)
     save();radio()
   },false,row)
-  node('small','Music follows the time, weather and sheriff. Tuning a station fades it out.')
+  node('small','Music follows the time of day and the weather. Tuning a station fades it out, and static creeps in as you drive away from the tower.')
   const radius=node('label','Station radius from '+game.world.name)
   const ranges=[25,50,100,150,300],labels=ranges.map(r=>lengthText(1000*r))
   options(radius,labels,value=>{
@@ -930,6 +946,7 @@ function radio(){
   const saved=profile.lastStation
   if(saved&&km(here,saved)<=range&&/^https:\/\//i.test(saved.url))button('Last station · '+saved.name,()=>tune(saved),false,list)
   scan(here,range,signal).then(rows=>{
+    stationList=rows
     if(signal.aborted)return
     info.textContent=rows.length?rows.length+' stations · nearest first':'No stations found. Increase the radius or try another town.'
     for(const s of rows)button(s.name+' · '+lengthText(s.d*1000),()=>tune(s),false,list)
