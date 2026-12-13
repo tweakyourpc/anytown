@@ -2,5 +2,5 @@ set -eu
 npm run lint
 npm test
 PORT= npm run build
-cmp dist/out-on-parole.html docs/index.html
+cmp dist/anytown.html docs/index.html
 git diff --cached --check

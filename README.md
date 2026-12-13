@@ -1,116 +1,177 @@
 # Anytown, USA
 
-![Anytown at sundown](docs/hero.png)
+![Anytown, USA: real America, remixed](docs/hero.jpg)
 
-Anytown, USA is a living American town you can explore from orbit down to boot
-leather, built from real map data, real radio, real weather and real flight
-paths, remixed into a place that feels familiar but fictional. No wanted level,
-no arrests, no score to chase, just explore.
+**Real America, remixed, in a single 2.7 MB HTML file.**
 
-Start in **Anytown**, a fictional heartland town, where a short welcome walks you
-through the basics. Then open the map, pick a real place in the US, and watch it
-download as a playable district, your real I-75 exit, your real main street,
-with chain stores that look like themselves. Outside the US may unlock later;
-the flavor stays American for now (right-hand traffic, imperial units, local radio).
+Anytown is a small American town you can explore from orbit down to boot
+leather. Then you open the map, type the name of a real place, and drive there.
+The streets come from OpenStreetMap, the sky over your head is tonight's real sky,
+the weather is the weather outside right now, the radio plays real local stations
+and the planes overhead are real flights.
 
-[**Play the local edition**](https://github.com/tweakyourpc/anytown#local-play)
+There is no wanted level, no wallet and no score. Neighbors remember you, ask
+small favors and point you somewhere worth seeing. The point is to look around.
+
+The whole game, including its renderer, characters, cars, chain-store signs,
+music, the Washington, DC sample and the National Mall, is
+**2,788,664 bytes**. About the size of one photo from your phone.
+
+## What makes it different
+
+### The real world is the input
+
+- **Any town in the US.** Search a place and it downloads as a playable district
+  as you drive into it: your real main street, your real interstate exit, with
+  chain stores that look like themselves.
+- **Live weather.** If it's raining there, it's raining here. Ten conditions,
+  from fog and ice to snow cover and a tornado that will absolutely pick up a cow.
+  National Weather Service alerts appear in game.
+- **The real sky.** The sun, the moon's phase and the stars are computed for the
+  date and place you're standing in.
+- **Local radio.** Tune real stations near you. Drive out of range and the signal
+  fades into static, then scans for the next station.
+- **Real flights overhead.** Live aircraft through a shared relay, or a recorded
+  "typical day" pack that needs no connection at all.
+- **Wikipedia on the street.** Press L for nearby landmarks, or click any building
+  to identify it, with Wikipedia where it's linked and a Read aloud button.
+
+### A town that lives
+
+- **Neighbors who know your name.** People remember how you've treated them, ask
+  small favors and keep a journal of the ones you've done. Nothing is
+  wallet-shaped.
+- **Seasons and holidays.** Houses decorate themselves for Halloween and the
+  winter holidays, each household on its own schedule.
+- **Plates that match the state.** Licence plates follow the state you're
+  driving in.
+- **77 chain-store signs drawn in code.** No logos are downloaded; every sign is
+  vector-drawn and shared across storefronts.
+- **A character builder** for build, skin, hair, eyes and clothes, with real
+  skeletal rigs and walk cycles.
+
+### Every way to get around
+
+- Drive the Mazda (its rear camera shows on the nav screen), a pickup, a tractor
+  or a combine, ride a horse or, yes, a cow.
+- Harvest actual rows of corn.
+- Launch a drone, fly survey missions and record sites worth visiting.
+- Rise into **Orbit**, a God's-eye view over the whole district.
+- Ride the **Metro** between stations on the National Mall.
+- Step through a **portal**: physical rings you walk, drive or fly through to
+  jump between places and cities.
+
+### Five ways to see it
+
+Switch the whole world between **Normal, Pixel, ASCII, Cyber and Cinema** at any
+moment.
+
+### Small on purpose
+
+- **One file.** Open it in Chrome and play. Anytown, Washington, DC and a bundled
+  Tipton, Iowa map work offline.
+- **Polite by design.** Every request goes through one gate: at most four at a
+  time per host, with backoff that honors `Retry-After`. Map tiles are cached for
+  14 days, weather refreshes at most every 15 minutes, coordinates are rounded and
+  the game never asks for your GPS.
+- **Procedural everything.** People, cars, buildings, crops, flags and the score
+  are generated, not shipped as assets. The same seed always builds the same
+  neighbor.
+- **Survey-grade sample.** A Sarasota County sample is built from county GIS
+  address points and building footprints, USGS 3DEP terrain and real I-75
+  mileposts.
 
 ## First drive
 
-- F2 opens **Choose a town**. Offline built-ins include **Washington, DC · National Mall** (monuments, museums and Metro). Use **Sky & weather** to choose a local date and Evening.
-- You start in Anytown among neighbors who know your name. Talk to Marv outside the hardware store; people may ask small favors along the way, and drone surveys record sites worth visiting.
-- WASD moves or drives. F talks, enters or exits. Space brakes. Drag to look, V changes camera, **O rises to Orbit** (top-down God's-eye; WASD pans, Space/Ctrl change height). B checks the Mazda's rear camera on the dash screen.
-- Press F2, search for a town and choose a result to download a map. M opens directions. Use **Road trip** to queue towns on a downloaded map. Take over any time.
-- Press L in a real town to read nearby Wikipedia articles, offline pack copies where available (see below).
-- F5 launches the drone. V switches between phone and full feed. G starts a survey and records a site within 32 m, at 20-170 m altitude.
-- Esc opens settings. **Explore** is the default; **Walk & drone** removes cars entirely.
+- You start in Anytown. Talk to Marv outside the hardware store.
+- **WASD** moves or drives. **F** talks, enters or exits. **Space** brakes. Drag
+  to look, **V** changes camera.
+- **O** rises to Orbit (WASD pans, Space/Ctrl change height).
+- **F2** opens **Choose a town**. Search a town and pick a result to download it.
+  **M** opens directions; **Road trip** queues several towns.
+- **F5** launches the drone. **G** starts a survey and records a site within
+  32 m, at 20 to 170 m altitude.
+- **P** opens Flights. **L** lists nearby Wikipedia landmarks. **B** pins the
+  Mazda's rear camera.
+- **Esc** opens settings: **Explore** is the default; **Walk & drone** removes
+  cars entirely (or open the game with `?walk=1`).
 
-## Flights: live and projected
+## Play it locally
 
-Open **Flights** (P) for two skies:
+Open [`docs/index.html`](docs/index.html) in Chrome. It's the whole game.
+Search, map extensions, live weather, landmarks beyond the offline pack and radio
+need a connection.
 
-- **Live flyovers** need the local game server (below). The server checks adsb.lol every 45 seconds using a rounded map position and shares one snapshot among nearby clients, so upstream load stays tiny.
-- **Projected traffic (typical day)** replays recorded ADS-B tracks by time of day. It works in the single-file edition and on static hosting, with zero live requests. It is *not* live data, delays and diversions are not reflected, and the panel says so.
+To build: Node 22, `npm ci`, `npm run build`, then open `dist/anytown.html`.
+`npm run lint` and `npm test` run the local checks; the optional Playwright checks
+need Chrome.
 
-Record or refresh a projected pack (one request per 45 s, polite by design):
+Live aircraft need the small local server: on a host with portbroker, run
+`PORT=$(portbroker get --name anytown-web) npm start` and press P. It listens on
+all interfaces and is meant for local use. Projected traffic needs no server.
 
-    node scripts/record-flights.mjs 27.2988 -82.448 --minutes 1440
-    # writes maps/flights-pack.json; run it on a homelab host for a full typical day
+### Flights: live and projected
 
-Rebuild afterwards so the pack embeds in the single file (`npm run build`).
+- **Live flyovers** come through the local server, which checks adsb.lol every
+  45 seconds for a rounded map position and shares one snapshot among nearby
+  players.
+- **Projected traffic** replays recorded ADS-B tracks by time of day. It's not
+  live, and the panel says so. Record a pack with
+  `node scripts/record-flights.mjs 27.2988 -82.448 --minutes 1440`, then rebuild.
 
-## Offline landmarks
+### Offline landmarks
 
-Wikipedia previews normally fetch on demand (cached 24 h). For a fully offline
-feel, bake a district pack of short extracts at build time:
+`node scripts/landmarks.mjs 27.2988 -82.448 10` bakes short Wikipedia extracts
+into `maps/landmarks.json` for the next build. Extracts are CC BY-SA 4.0 and
+link to the full article.
 
-    node scripts/landmarks.mjs 27.2988 -82.448 10
-    # writes maps/landmarks.json; embedded by npm run build
+## Characters in Blender
 
-Entries appear in the landmark list without any network. Extracts are
-(c) Wikipedia contributors, CC BY-SA 4.0; each links to the full article.
-Re-run monthly to refresh.
+Game characters are seeded procedural figures (`src/people.js`) with a real bone
+rig. Export any of them and render them locally, unlimited, with identical
+characters in game and film:
 
-## Local play
-
-Download the [standalone HTML](https://github.com/tweakyourpc/anytown/raw/main/docs/index.html) and open it in Chrome. Anytown and Washington, DC are built in. Searching for Tipton also offers a bundled map. Online search, map extensions, landmarks (beyond the offline pack) and radio need a connection.
-
-For development use Node 22, run `npm ci` and `npm run build`, then open `dist/anytown.html`. Run `npm run lint` and `npm test` for local checks. The optional Playwright checks need Chrome.
-
-Live aircraft require a server. On a host with portbroker, run `PORT=$(portbroker get --name anytown-web) npm start`, then visit the address printed by the server and press P. The optional server listens on all interfaces. The aircraft layer asks for a rounded map location and estimates motion between reports. The shared relay is intended for local use. Projected traffic needs no server.
-
-## Data etiquette
-
-Most games simulate the real world; this one *inputs* it and lets you play inside
-the remix. To keep that polite, no IP bans, no hammering free services:
-
-- Map data comes from OpenFreeMap vector tiles (never Overpass at runtime), bounded per district and cached locally for 14 days.
-- Every browser request goes through one gate (`src/polite.js`): max 4 concurrent per host, exponential cooldown on 429/5xx honoring `Retry-After`.
-- Weather (Open-Meteo) refreshes at most every 15 minutes and after moving >5 km. Radio Browser station lists are cached; streams play direct from each station.
-- Aircraft positions come only through the shared relay (rounded 0.1° cells, 40 s shared snapshots, one upstream call at a time), or from the projected pack, which makes no requests at all.
-- Coordinates sent anywhere are rounded; the game never requests device GPS.
-
-## Characters in Blender (the local studio)
-
-Game characters are seeded procedural figures (`src/people.js`): the same id
-always builds the same person, skin, hair, clothes, build, with a real bone
-rig and gait. Export any of them and render locally, unlimited, no credits:
-
-    node scripts/export-character.mjs --id town7 --speed 1.1   # glTF + pose keyframes
+    node scripts/export-character.mjs --id town7 --speed 1.1
     blender -b --factory-startup -P scripts/apply-pose.py, characters/town7.glb characters/town7.pose.json
     blender -b --factory-startup -P scripts/studio.py, characters/town7.glb characters/town7.pose.json --preset orbit --out renders/town7-orbit
 
-`studio.py` lights the character from its own vertex colors, keys the walk
-cycle, flies a camera preset (orbit / hero push-in / fpv spiral / portrait),
-and writes a PNG sequence plus MP4 when ffmpeg is available. On a GPU host
-(legion) frames render in well under a second; CPU Eevee is slower but works.
+`studio.py` lights the figure, keys the walk cycle, flies an orbit, hero push-in,
+FPV spiral or portrait camera, and writes PNGs plus an MP4.
 
-This is the owned, offline alternative to credit-based AI video tools for
-*this* game's look: exact character consistency (seeded, zero drift), true 3D
-assets you can re-angle and re-pose forever, and identical characters in game
-and film. It will not do photoreal human video, nothing local at this scale
-does, but for stylized low-poly people it is strictly more capable where it
-counts: iteration cost is zero and every render is reproducible.
+## Credits and thanks
 
-## Data and credits
+Anytown stands on the work of a lot of generous people.
 
-- [Three.js](https://threejs.org/), Mapbox Vector Tile and Point Geometry, pbf and esbuild. License notices ship inside the HTML. Sky, article lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city) under its [MIT license](VERTEX-CITY.md).
-- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL, [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). See [Washington attribution](maps/OSM-ATTRIBUTION.md) and [Tipton metadata](maps/tipton.json).
-- City search uses [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) and [GeoNames](https://www.geonames.org/) under CC BY 4.0. Nearby articles use Wikipedia contributors under CC BY-SA 4.0 and Wikidata. Each excerpt links to its article.
-- Radio Browser lists third-party streams. Station coordinates approximate tower positions. Flight observations come from [adsb.lol](https://www.adsb.lol/) under ODbL 1.0. Availability varies.
-- Progress and preferences stay in browser storage. Map tiles use a bounded local cache. Network features send relevant search terms or game coordinates to providers. The game never requests device GPS. Optional speech recognition may send audio to the browser's speech service. Voice quality depends on installed voices.
+- **Engine:** [Three.js](https://threejs.org/), Mapbox Vector Tile and Point
+  Geometry, pbf and esbuild. License notices ship inside the HTML. Sky, article
+  lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city)
+  under its [MIT license](VERTEX-CITY.md).
+- **Maps:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+  (ODbL), [OpenFreeMap](https://openfreemap.org/) and
+  [OpenMapTiles](https://openmaptiles.org/). See the
+  [Washington attribution](maps/OSM-ATTRIBUTION.md),
+  [Tipton metadata](maps/tipton.json) and [Sarasota sources](maps/SARASOTA.md)
+  (Sarasota County GIS and USGS 3DEP).
+- **The live world:** [Open-Meteo](https://open-meteo.com/) and
+  [GeoNames](https://www.geonames.org/) (CC BY 4.0), the National Weather
+  Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
+  Wikipedia and Wikidata contributors (CC BY-SA 4.0).
+- **Trailer and art:** cut and finished in ArtCraft's FilmCraft, with
+  establishing shots in [Blender](https://www.blender.org/), the byte counter in
+  [Manim](https://www.manim.community/), narration by Kokoro-82M, and FFmpeg
+  throughout.
 
-The road graph is for play. Long trips use local road segments toward each stop. The renderer may pause briefly when swapping districts. This is an early build, with no large-scale load test yet.
+Thank you to everyone who builds in the open.
 
-## Walking and checkpoint notes
+## Privacy
 
-Select **Esc → Play mode → Walk & drone** or open the game with `?walk=1`.
-F5 flies, T walks below the drone, F2 opens the Washington, DC offline sample.
-Explore defaults to Light traffic. Off removes ambient traffic. In the Mazda,
-select Driver and use B to preview the backup camera on the nav screen.
+Progress and preferences stay in browser storage. Network features send search
+terms or rounded game coordinates to the providers above. The game never requests
+device GPS. Optional speech recognition may send audio to the browser's speech
+service.
 
-Anytown is the sim-first line: God's-eye exploration of real places, remixed.
-District hitches, phone
-layout and natural character variation remain open polish items inherited from
-the parent. Run `npm run build`, copy `dist/anytown.html` to `docs/index.html`
-and run the quality gate before publishing.
+## Status
+
+Early build. The road graph is for play, the renderer can pause briefly while it
+swaps districts, and there's no large-scale load test yet. Phone layout and touch
+onboarding still need work on real devices.
