@@ -202,3 +202,6 @@ input,select{min-width:0;width:100%}
 #portal{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 0 12%,#7df9ff55 28%,#4169e155 55%,transparent 75%);z-index:60}
 #portal.on{animation:portalspin 1.1s ease-out}
 @keyframes portalspin{0%{opacity:0;transform:scale(.6) rotate(0deg)}35%{opacity:1}100%{opacity:0;transform:scale(1.5) rotate(160deg)}}
+
+#hazard{padding:5px 12px;border-radius:11px;background:#3a2a08;color:#ffb02e;border:1px solid #ffb02e66;font-weight:700;animation:hazblink 1s steps(2,start) infinite}
+@keyframes hazblink{50%{opacity:.25}}

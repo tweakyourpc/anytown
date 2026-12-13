@@ -75,6 +75,10 @@ export class Actors {
           effects.glows.push({pos:[light.x,y+.769+(p.lift||0),light.z],color:'#ffedc6',size:2.142,intensity:.69})
           const back=forward(p,p.yaw,-l*.5-.052,.321*w*s)
           effects.glows.push({pos:[back.x,y+.762+(p.lift||0),back.z],color:'#ff1c0c',size:1.53,intensity:.51})
+          if(p.hazards&&(time*1.4)%1<.5){
+            effects.glows.push({pos:[light.x,y+.769+(p.lift||0),light.z],color:'#ff9a1f',size:2.5,intensity:1.6})
+            effects.glows.push({pos:[back.x,y+.762+(p.lift||0),back.z],color:'#ff9a1f',size:2.5,intensity:1.6})
+          }
         }
         if(p.police){
           const color=Math.sin(time*15)>0?'#186aff':'#ff2414'

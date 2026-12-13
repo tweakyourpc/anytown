@@ -1,0 +1,305 @@
+{
+ "source": "Station list and coordinates from OpenStreetMap contributors, ODbL; line membership per WMATA published service (Red/Blue/Orange/Silver/Green/Yellow).",
+ "lines": [
+  {
+   "name": "Red Line",
+   "colour": "#C8102E",
+   "stations": [
+    "Dupont Circle",
+    "Farragut North",
+    "Metro Center",
+    "Gallery Place",
+    "Judiciary Square",
+    "Union Station",
+    "NoMa\u2013Gallaudet U"
+   ]
+  },
+  {
+   "name": "Blue Line",
+   "colour": "#0096D6",
+   "stations": [
+    "Pentagon",
+    "Foggy Bottom\u2013GWU",
+    "Farragut West",
+    "McPherson Square",
+    "Metro Center",
+    "Federal Triangle",
+    "Smithsonian",
+    "L'Enfant Plaza",
+    "Federal Center Southwest",
+    "Capitol South",
+    "Union Station",
+    "Eastern Market"
+   ]
+  },
+  {
+   "name": "Orange Line",
+   "colour": "#ED8B00",
+   "stations": [
+    "Foggy Bottom\u2013GWU",
+    "Farragut West",
+    "McPherson Square",
+    "Metro Center",
+    "Federal Triangle",
+    "Smithsonian",
+    "L'Enfant Plaza",
+    "Federal Center Southwest",
+    "Capitol South",
+    "Union Station",
+    "Eastern Market"
+   ]
+  },
+  {
+   "name": "Silver Line",
+   "colour": "#A2A4A1",
+   "stations": [
+    "Foggy Bottom\u2013GWU",
+    "Farragut West",
+    "McPherson Square",
+    "Metro Center",
+    "Federal Triangle",
+    "Smithsonian",
+    "L'Enfant Plaza",
+    "Federal Center Southwest",
+    "Capitol South",
+    "Union Station",
+    "Eastern Market"
+   ]
+  },
+  {
+   "name": "Green Line",
+   "colour": "#00A651",
+   "stations": [
+    "Shaw\u2013Howard University",
+    "Mount Vernon Square",
+    "Gallery Place",
+    "Archives",
+    "L'Enfant Plaza",
+    "Waterfront",
+    "Navy Yard\u2013Ballpark"
+   ]
+  },
+  {
+   "name": "Yellow Line",
+   "colour": "#FFD100",
+   "stations": [
+    "Shaw\u2013Howard University",
+    "Mount Vernon Square",
+    "Gallery Place",
+    "Archives",
+    "L'Enfant Plaza",
+    "Pentagon"
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "name": "Archives",
+   "lat": 38.893677,
+   "lon": -77.021917,
+   "lines": [
+    "Green Line",
+    "Yellow Line"
+   ]
+  },
+  {
+   "name": "Capitol South",
+   "lat": 38.885115,
+   "lon": -77.006039,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Dupont Circle",
+   "lat": 38.909758,
+   "lon": -77.043531,
+   "lines": [
+    "Red Line"
+   ]
+  },
+  {
+   "name": "Eastern Market",
+   "lat": 38.884491,
+   "lon": -76.995654,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Farragut North",
+   "lat": 38.903295,
+   "lon": -77.039735,
+   "lines": [
+    "Red Line"
+   ]
+  },
+  {
+   "name": "Farragut West",
+   "lat": 38.901398,
+   "lon": -77.0408,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Federal Center Southwest",
+   "lat": 38.885107,
+   "lon": -77.015104,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Federal Triangle",
+   "lat": 38.893429,
+   "lon": -77.028064,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Foggy Bottom\u2013GWU",
+   "lat": 38.900781,
+   "lon": -77.050362,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Gallery Place",
+   "lat": 38.898478,
+   "lon": -77.022062,
+   "lines": [
+    "Red Line",
+    "Green Line",
+    "Yellow Line"
+   ]
+  },
+  {
+   "name": "Judiciary Square",
+   "lat": 38.896085,
+   "lon": -77.016674,
+   "lines": [
+    "Red Line"
+   ]
+  },
+  {
+   "name": "L'Enfant Plaza",
+   "lat": 38.885001,
+   "lon": -77.022026,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line",
+    "Green Line",
+    "Yellow Line"
+   ]
+  },
+  {
+   "name": "McPherson Square",
+   "lat": 38.901366,
+   "lon": -77.032063,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Metro Center",
+   "lat": 38.898228,
+   "lon": -77.028093,
+   "lines": [
+    "Red Line",
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Mount Vernon Square",
+   "lat": 38.905529,
+   "lon": -77.021926,
+   "lines": [
+    "Green Line",
+    "Yellow Line"
+   ]
+  },
+  {
+   "name": "Navy Yard\u2013Ballpark",
+   "lat": 38.876477,
+   "lon": -77.006114,
+   "lines": [
+    "Green Line"
+   ]
+  },
+  {
+   "name": "NoMa\u2013Gallaudet U",
+   "lat": 38.906807,
+   "lon": -77.003233,
+   "lines": [
+    "Red Line"
+   ]
+  },
+  {
+   "name": "Pentagon",
+   "lat": 38.86913,
+   "lon": -77.054061,
+   "lines": [
+    "Blue Line",
+    "Yellow Line"
+   ]
+  },
+  {
+   "name": "Shaw\u2013Howard University",
+   "lat": 38.913478,
+   "lon": -77.021914,
+   "lines": [
+    "Green Line",
+    "Yellow Line"
+   ]
+  },
+  {
+   "name": "Smithsonian",
+   "lat": 38.888475,
+   "lon": -77.02856,
+   "lines": [
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Union Station",
+   "lat": 38.897766,
+   "lon": -77.007434,
+   "lines": [
+    "Red Line",
+    "Blue Line",
+    "Orange Line",
+    "Silver Line"
+   ]
+  },
+  {
+   "name": "Waterfront",
+   "lat": 38.876607,
+   "lon": -77.017488,
+   "lines": [
+    "Green Line"
+   ]
+  }
+ ]
+}

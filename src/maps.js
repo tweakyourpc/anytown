@@ -2,7 +2,7 @@ import {bounds, clamp, distance, Grid, inside} from './math.js'
 
 export const builtins = {
   tipton:{id:'tipton',name:'Tipton, Iowa',zone:'America/Chicago'},
-  manhattan:{id:'manhattan',name:'Lower Manhattan',zone:'America/New_York'}
+  washington:{id:'washington',name:'Washington, DC',zone:'America/New_York'}
 }
 
 function check(ok,reason='This map is incomplete or damaged.'){
@@ -100,8 +100,9 @@ export function readPack(buffer,meta={},focus=null){
   check(validLocation(origin) && ym>10000 && ym<120000 && xm>1000 && xm<120000)
   const {lat,lon}=focus || origin
   const dx=(lon-origin.lon)*xm,dz=(lat-origin.lat)*ym
-  const limit={x0:Math.max(-1500,(west-lon)*xm),z0:Math.max(-1500,(lat-north)*ym),
-    x1:Math.min(1500,(east-lon)*xm),z1:Math.min(1500,(lat-south)*ym)}
+  const R=Math.max(1500,Math.min(2300,Math.ceil(Math.max((east-west)*xm,(north-south)*ym)/2)))
+  const limit={x0:Math.max(-R,(west-lon)*xm),z0:Math.max(-R,(lat-north)*ym),
+    x1:Math.min(R,(east-lon)*xm),z1:Math.min(R,(lat-south)*ym)}
   check(limit.x0<=0 && limit.z0<=0 && limit.x1>=0 && limit.z1>=0,'Those coordinates are outside this file.')
   const world=empty(meta,lat,lon,limit)
   const nb=u32(), nr=u32(), ns=u32()

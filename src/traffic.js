@@ -243,7 +243,7 @@ function cruise(game,v,dt){
   }
   // Blocked by a stopped car (often the player): steer around it if a side is clear.
   if(!blocker&&!game.vehicle&&distance(v,game.player)<6&&Math.abs(turn(v.yaw,direction(v,game.player)))<.44)blocker=game.player
-  if(blocker&&Math.abs(v.speed)<1.2&&v.progress>1){
+  if(blocker&&(Math.abs(v.speed)<1.2||(blocker.hazards&&Math.abs(v.speed)<7))&&v.progress>1){
     if(!v.bypassSide){
       const clear=side=>{
         const q=forward(lane(v.edge,Math.min(v.edge.len,v.progress+4.5)),v.edge.yaw,0,side*2.15)

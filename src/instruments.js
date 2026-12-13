@@ -49,7 +49,7 @@ export function startSurvey(g){
     if(points.length===3)break
   }
   if(!points.length){g.message('Try a district with more named landmarks.');return}
-  g.job={kind:'survey',name:'County survey',points,step:0,pay:points.length*40}
+  g.job={kind:'survey',name:'County survey',points,step:0}
   if(!g.drone)g.emit('camera','drone')
   g.setTarget(points[0])
   g.say('Guide','Get aerial views of the marked spots. Fly over each one and record the site.')
@@ -66,11 +66,10 @@ export function capture(g){
     g.setTarget(job.points[job.step])
     g.message('Survey recorded · '+spot.name)
   }else{
-    g.profile.money+=job.pay
     g.profile.surveys=(g.profile.surveys||0)+1
     g.job=null
     g.setTarget(g.itinerary[0])
-    g.message('Survey complete · +$'+job.pay,5)
+    g.message('Survey complete',5)
     g.emit('save')
   }
 }

@@ -6,7 +6,7 @@ import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset} from './sky.js'
-import {beginJob,checkJob,cancelJob,jobLabel} from './jobs.js'
+import {checkJob,cancelJob,jobLabel} from './jobs.js'
 
 import {weather,manual} from './climate.js'
 export {weather}
@@ -24,7 +24,7 @@ export const sayings=[
   'You can still see the dent in that pickup where somebody met a mailbox.'
 ]
 export function newProfile(){
-  return {money:85,jobs:0,harvest:0,metres:0,fares:0,unlocked:[],color:'#16716f',seed:'Anytown',flags:{}}
+  return {harvest:0,metres:0,surveys:0,unlocked:[],color:'#16716f',seed:'Anytown',flags:{}}
 }
 
 export class Simulation{
@@ -40,7 +40,7 @@ export class Simulation{
     this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
     this.tornado=null
-    this.health=1;this.boost=1;this.buzz=0
+    this.boost=1;this.buzz=0
     this.accidentUntil=0
     this.styleIndex=0
     this.rng=random(world.seed+'-anytown')
@@ -296,23 +296,13 @@ export class Simulation{
     this.emit('sound',v.animal?'step':'door')
     this.emit('save')
   }
-  spend(cost){
-    if(this.profile.money<cost){this.message('You need $'+(cost-this.profile.money)+' more.');return false}
-    this.profile.money-=cost
-    return true
-  }
+  spend(){return true} // Anytown has no money: meals, drinks and repairs are simply part of being there.
   repair(){
     if(this.walking)return
     const v=this.vehicle||this.cars[0]
     if(v.animal || v.condition>.994){this.message('No repairs needed.');return}
-    const bill=Math.min(this.profile.money,Math.ceil((1-v.condition)*110))
-    if(!bill){
-      v.condition=Math.max(v.condition,.45)
-      this.say('Dale','I patched it up. Pay me when you can.')
-    }else{
-      this.profile.money-=bill;v.condition=1
-      this.message('Back on the road   −$'+bill)
-    }
+    v.condition=1
+    this.say('Dale','Patched up. On the house — Anytown looks after its own.')
     this.emit('save')
   }
   drink(kind){
@@ -320,7 +310,6 @@ export class Simulation{
     this.buzz=clamp(this.buzz+(kind==='smoke'?1.32:.93),0,kind==='smoke'?3:Math.max(this.buzz,2))
     this.message(this.buzz>2?'Super stoned':this.buzz>1?'Drunk or high':'Buzzed')
   }
-  startJob(kind){beginJob(this,kind)}
   cancelJob(){cancelJob(this)}
 
 
@@ -333,7 +322,7 @@ export class Simulation{
     this.endTrip(false)
     this.vehicle=null;this.drone=null
     if(this.job)this.cancelJob()
-    this.buzz=0;this.health=1
+    this.buzz=0
     const car=this.cars[0],fresh={speed:0,condition:1,lift:0,roll:0,pitch:0,slide:null,spin:0,knock:null}
     const road=place&&closestRoad(this.world,place,60)
     const kerb=road&&clearSpot(this.world,forward(road,road.yaw,0,road.road.width/2+.9),1.3,14)
@@ -355,37 +344,14 @@ export class Simulation{
     this.emit('camera',this.walking?'first':wasFlying?'reset':'block')
     this.emit('save')
   }
-  facility(kind){
-    const wanted=kind==='hospital'?/hospital|medical cent|health cent|clinic|urgent care|infirmary/i:
-      /sheriff|police|jail|detention|justice cent|public safety|correction/i
-    const fallback=kind==='hospital'?/pharmacy/i:/county hall|courthouse|city hall|town hall/i
-    const nearest=re=>this.world.places.filter(p=>re.test(p.name))
-      .sort((a,b)=>distance(a,this.body)-distance(b,this.body))[0]
-    return nearest(wanted)||nearest(fallback)||null
-  }
-  injure(amount){
-    if(amount<=0)return
-    this.health=clamp(this.health-amount)
-    if(amount>.12)this.message(this.health>0?'Hurt · Health '+Math.ceil(this.health*100)+'%':'Badly hurt',2.4)
-  }
   collision(mine,other,hit){
     other.condition=clamp(other.condition-hit.closing*.016)
     mine.condition=clamp(mine.condition-hit.change*.011)
     if(!other.condition){other.ai=false}
-    this.injure(Math.max(0,hit.change-4.5)*.034,'crash')
     this.emit('sound','bump')
     if(hit.closing<3.2||this.time<this.accidentUntil)return
     this.accidentUntil=this.time+6
     if(hit.fault>=.8 && hit.closing>=4.5)this.message(other.ai?'The other driver leans on the horn.':'Fenders met — check the damage.',3)
-  }
-  hospital(){
-    this.profile.hospital=(this.profile.hospital||0)+1
-    const place=this.facility('hospital')
-    const name=place?.name||'the county clinic'
-    this.release(place,8)
-    this.say(/pharmacy/i.test(name)?'Doc Hale':'Nurse','Stitches, a sling and a lecture. Take it easy out there.')
-    this.emit('card',{title:'Patched up',lines:['Eight hours at '+name,'No charge — Anytown looks after its own.']})
-    this.message('Discharged',5)
   }
   cut(p,reach,paid){
     const near=this.world.terrain.near(p,reach+2)
@@ -404,10 +370,7 @@ export class Simulation{
       }
     }
     if(paid && count){
-      const old=this.profile.harvest
       this.profile.harvest+=count
-      const reward=Math.floor(this.profile.harvest/12)-Math.floor(old/12)
-      if(reward)this.profile.money+=reward
       if(this.time>this.radarTime){
         this.radarTime=this.time+.8
         this.message('Corn cut · '+this.profile.harvest+' patches',1.44)
@@ -437,10 +400,7 @@ export class Simulation{
         v.fall=(v.fall||0)+dt*16
         v.lift=Math.max(0,v.lift-dt*v.fall)
         v.flip=v.lift>1?(v.flip||0)+dt*2.78:0
-        if(!v.lift && v===this.body){
-          this.health-=.38
-          if(this.vehicle)this.vehicle.condition=clamp(this.vehicle.condition-.22)
-        }
+        if(!v.lift && v===this.body && this.vehicle)this.vehicle.condition=clamp(this.vehicle.condition-.22)
       }
     }
   }
@@ -452,6 +412,16 @@ export class Simulation{
     this.buzz=Math.max(0,this.buzz-dt/71)
     const values=this.conditions.values
     for(const [i,key] of ['cloud','rain','fog','wet'].entries())this[key]=lerp(this[key],values[i],dt*(i===3?.166:.879))
+    if(this.vehicle&&!this.vehicle.animal&&Math.abs(this.vehicle.speed)<.05&&!this.autopilot){
+      this.stoppedFor=(this.stoppedFor||0)+dt
+      if(this.stoppedFor>20&&!this.vehicle.hazards){
+        this.vehicle.hazards=true
+        this.message('Hazards on — traffic can pass around you.',3)
+      }
+    }else{
+      this.stoppedFor=0
+      if(this.vehicle)this.vehicle.hazards=false
+    }
     updateMovement(this,input,dt)
     impacts(this,dt)
     moveNPCs(this,dt)
@@ -461,7 +431,6 @@ export class Simulation{
       this.cut(this.vehicle,combine?2.953:1.38,combine)
     }
     crashes(this)
-    if(this.health<=0)this.hospital()
     checkJob(this)
     this.checkTown()
     if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<3.4){

@@ -11,7 +11,6 @@ import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
 import {walkingMode} from './traffic.js'
-import {workOffer} from './jobs.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
@@ -80,7 +79,6 @@ function emit(key,value){
   if(key==='talk'){
     show(value.name,'chat')
     node('p',value.line)
-    if(value.name==='June')node('small','Funds on hand · $'+profile.money)
     replies(value.choices)
   }
   if(key==='place')place(value)
@@ -103,6 +101,17 @@ function load(data,stream=null){
   trip=stream
   loading=null
   game=next
+  if(world.id==='washington'){
+    try{
+      const metro=JSON.parse(__DCMETRO__||'{}')
+      game.metro=metro
+      for(const st of metro.stations||[]){
+        const p=mapPoint(world,st)
+        if(p.x<world.limit.x0||p.x>world.limit.x1||p.z<world.limit.z0||p.z>world.limit.z1)continue
+        world.places.push({name:'Metro · '+st.name,role:'station',x:p.x,z:p.z,metro:{station:st.name,lines:st.lines||[]}})
+      }
+    }catch{ /* Metro is garnish on the DC pack; the mall still loads without it */ }
+  }
   if(world.freeway&&!game.walking)game.enter(game.cars[0])
   if(profile.liveClock)game.setHour('live')
   if(world.survey)game.message('Sarasota County GIS · Buildings and traffic are stylized',5)
@@ -179,7 +188,7 @@ function options(parent,list,fn,value){
 }
 function menu(){
   show('Game paused','menu')
-  node('p',game.world.name+'  ·  $'+profile.money+'  ·  '+profile.jobs+'/5 jobs complete')
+  node('p',game.world.name)
   go('Resume',()=>{},true)
   const mode=node('label','Play mode')
   options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
@@ -195,9 +204,9 @@ function menu(){
     game.world.relief=v==='Level'?undefined:game.world.terrainHeight
     scenery();save()
   },game.world.relief?'USGS elevation':'Level')
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Work & repairs','work'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
-    button(game.walking&&action==='work'?'Drone survey':label,()=>act(action))
+    button(label,()=>act(action))
   }
   if(!game.walking)options(node('label','Driving'),['Assisted','Classic'],v=>{profile.driving=v;save()},profile.driving||'Assisted')
   options(node('label','Mouse look'),['Standard','Invert Y','Invert X','Invert both'],v=>{profile.look=v;save()},profile.look||'Standard')
@@ -233,36 +242,44 @@ function replies(choices){
   })
   node('small','Your browser may send microphone audio to its speech service when you use this option.')
 }
-function work(){
-  show(game.walking?'Drone survey':'Work & repairs','work')
-  const job=workOffer(game)
-  if(game.job){
-    node('p',game.job.name+' · '+game.objective)
-    go('Cancel job',()=>game.cancelJob())
-  }else{
-    if(job){
-      node('p',job.name+'  ·  $'+job.pay)
-      node('p',job.start)
-      go('Take a gig',()=>game.startJob('gig'),true)
-    }
-    if(!game.walking){
-      node('p','Take a passenger in a car for a paid fare.')
-      go('Pick up a fare',()=>game.startJob('fare'))
-    }
-    go('Drone survey · $40 per site',()=>startSurvey(game))
+function metroPanel(o){
+  show(o.name,'metro')
+  const metro=game.metro,here=o.metro.station
+  node('p',here+' · '+(o.metro.lines.join(', ')||'Washington Metro'))
+  if(!metro){node('p','Metro map unavailable in this build.');return}
+  const served=new Map()
+  for(const line of metro.lines.filter(l=>o.metro.lines.includes(l.name)))
+    for(const name of line.stations)if(name!==here&&!served.has(name))served.set(name,line)
+  const dests=[...served.entries()].sort((a,b)=>a[0].localeCompare(b[0]))
+  if(!dests.length)node('p','No other stations in this downloaded district yet. Explore further or step through a portal.')
+  for(const [name,line] of dests){
+    const dest=game.world.places.find(p=>p.role==='station'&&p.metro.station===name)
+    if(dest)go(`${line.name} → ${name}`,()=>rideMetro(o,dest,line),false)
   }
-  if(game.walking)return
-  go('Roadside repair',()=>game.repair())
-  node('p',profile.harvest+' patches harvested  ·  '+profile.fares+' fares  ·  '+lengthText(profile.metres))
+  node('small','Metro rides in this district: pick a station and ride. Times are approximate.')
+}
+function rideMetro(from,dest,line){
+  if(game.vehicle){game.message('Leave your car to ride Metro.');return}
+  const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
+  const mins=Math.max(2,Math.round(distance(from,dest)/580))
+  close()
+  setTimeout(()=>{
+    Object.assign(game.player,{x:dest.x,z:dest.z,speed:0})
+    if(game.drone)Object.assign(game.drone,{x:dest.x,z:dest.z})
+    game.setTarget(null)
+    game.say('Metro',`${line.name} · ${from.metro.station} to ${dest.metro.station} · about ${mins} minutes.`)
+    game.message(`${line.name} · ${dest.metro.station}`,5)
+    audio.play('success')
+  },650)
 }
 function place(o){
+  if(o.role==='station')return metroPanel(o)
   if(wikiKey(o))return article(o)
   if(o.role==='mapped')return landmarks(o)
-  if(o.role==='shop'||o.role==='garage')return work()
   show(o.name,'visit')
   const atHome=o.role==='house'
   if(atHome){
-    go('Rest until morning',()=>{game.health=1;game.buzz=0;game.setHour(8)})
+    go('Rest until morning',()=>{game.buzz=0;game.setHour(8)})
   }
   if(atHome||o.role==='cinema'){
     go('Watch Last Train West',()=>{
@@ -272,9 +289,9 @@ function place(o){
     },true)
   }
   if(!atHome && !game.world.osm){
-    go('Have a meal · $6',()=>{if(game.spend(6)){game.health=1;game.buzz=0;game.say('Cook','Just like Sunday dinner. Except edible.')}})
-    go('Beer · $4',()=>game.drink('beer'))
-    go('Smoke · $4',()=>game.drink('smoke'))
+    go('Have a meal',()=>{game.buzz=0;game.say('Cook','Just like Sunday dinner. Except edible.')})
+    go('Beer',()=>game.drink('beer'))
+    go('Smoke',()=>game.drink('smoke'))
   }
   go('Back to the street',()=>{})
 }
@@ -517,7 +534,7 @@ function mapPage(){
   if(!game.walking)button('Road trip',planner,false,area)
   button('Wikipedia landmarks',()=>landmarks(),false,area)
   go('Clear route',()=>game.roadTrip([]),false,area)
-  button(game.walking?'Drone survey':'Work & repairs',work,false,area)
+  button('Drone survey',()=>act('survey'),false,area)
   button('Choose a town',towns,false,area)
   node('small',game.walking?'Fly to a pin, then press T to walk there.':'Autopilot stops at the nearest mapped road. Steer to take over.',area)
 }
@@ -564,14 +581,14 @@ function towns(){
     try{
       const places=await search(q,signal)
       if(signal.aborted||id!==request)return
-      places.forEach(choose)
+      places.forEach(place=>choose(place))
       status.textContent=places.length?'Choose a city to download its map.':'No matches. Try the city name alone.'
     }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'Search unavailable. Enter coordinates or use an offline map.':e.message}
   }
   node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap')
   node('h3','Offline maps')
   button('Anytown · Countryside',()=>load(countryside('Anytown')))
-  button('Lower Manhattan · New York',async()=>load(await embeddedMap('manhattan')))
+  button('Washington, DC · National Mall',async()=>load(await embeddedMap('washington')))
   node('h3','Saved places & place codes')
   const hereNow=position(game.world,game.body)
   const myCode=placeCode(hereNow.lat,hereNow.lon)
@@ -837,7 +854,7 @@ function help(){
     'Welcome to Anytown, USA. There is no score to chase and no clock running out — learn the ropes here, then open the map and explore the real country. Talk to Marv outside the hardware store, or open Work for a first gig.',
     'Choose Walk & drone in the pause menu for car-free streets. F5 launches the drone. T starts walking below it.',
     'WASD moves or drives. Shift runs. Space brakes. F enters a car, talks or uses the nearest shop. H sounds the horn.',
-    'F talks to people. Friendly errands, fares and drone surveys pay in cash you can spend on meals, repairs and nights out — or just explore for free.',
+    'F talks to people. Neighbors may ask a small favor and drone surveys record sites along the way — nobody pays anybody in Anytown, and nothing is required.',
     'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and Ctrl descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/Ctrl change height.',
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
@@ -878,7 +895,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,work,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -1022,7 +1039,6 @@ function hud(){
   document.querySelector('#action span').textContent=prompt?.label||''
   $('location').textContent=[g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
   $('clock').textContent=g.timeText
-  $('money').textContent='$'+profile.money
   $('firstLabel').textContent=v?'Driver':'First person'
   $('move').textContent=d?'Fly':v?'Drive':'Move'
   $('brake').textContent=d?'Up':'Stop'
@@ -1032,7 +1048,8 @@ function hud(){
   const msg=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''}
   msg('notice',g.notice?.text)
   msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
-  msg('vitals',[g.health<1?'Health '+Math.ceil(g.health*100)+'%':'',g.buzz?'Buzz · '+Math.ceil(g.buzz):''].filter(Boolean).join(' · '))
+  msg('vitals',[g.buzz?'Buzz · '+Math.ceil(g.buzz):''].filter(Boolean).join(' · '))
+  $('hazard').hidden=!v?.hazards
   msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
   $('dialogue').hidden=!g.subtitle
   if(g.subtitle){

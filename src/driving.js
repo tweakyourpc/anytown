@@ -112,7 +112,6 @@ function drive(game,input,dt){
   }else{
     if(Math.abs(v.speed)>4 && !animal){
       v.condition=clamp(v.condition-Math.abs(v.speed)*.0123)
-      game.injure(Math.max(0,Math.abs(v.speed)-5)*.021,'wall')
       game.emit('sound','bump')
       if(v.condition<.01)game.message('Breakdown. Open the map for roadside repair.')
     }

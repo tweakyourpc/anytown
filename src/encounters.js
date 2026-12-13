@@ -33,14 +33,14 @@ export function conversation(game,npc,greeting){
         reply('Coffee sounds good.',()=>respond('coffee','Coming right up. Sugar?'))
       }else if(state==='coffee'){
         line='The Rialto has a western on tonight. Care to join me?'
-        reply('Dinner and the late show · $24',()=>{
+        reply('Dinner and the late show',()=>{
           if(!game.spend(24))return
           game.shiftHour(2)
           respond('movie','We missed half the film talking. Next time, let’s just stay for coffee.')
         })
       }else if(state==='movie'){
         line='You pick next time. Where to?'
-        reply('A drive out to the county line · $10',()=>{
+        reply('A drive out to the county line',()=>{
           if(!game.spend(10))return
           game.shiftHour(1)
           respond('steady','Funny how the car radio always finds a good station out there.')
@@ -48,7 +48,7 @@ export function conversation(game,npc,greeting){
         reply('How about a walk?',()=>{game.shiftHour(1);say('You bring the old radio. I’ll bring a blanket.')})
       }else if(state==='steady'){
         line='There’s that smile. I’ve got the evening off. Want to split a pie by the lake?'
-        reply('It’s a date · $8',()=>{if(game.spend(8)){game.shiftHour(2);say('Same time next week? You pick the music.')}})
+        reply('It’s a date',()=>{game.shiftHour(2);say('Same time next week? You pick the music.')})
       }else line='Hey, friend. I kept a slice of cherry pie back for you.'
       if(state!=='friends')reply('Let’s stay friends.',()=>respond('friends','Friends it is. Your window seat’s still yours.'))
       reply('Just the diner menu today.',()=>game.emit('place',world.places.find(p=>p.role==='diner')))
@@ -57,16 +57,35 @@ export function conversation(game,npc,greeting){
       reply(npc.vendor==='shop'?'What’s the job?':'Let’s see the menu.',()=>game.emit('place',world.places.find(p=>p.role===npc.vendor)))
     }else if(stop&&!game.job&&(npc.kind!=='grump'||trust>0)){
       line=trust?'You came through for me last time. Got time for another run?':greeting+' Can you drop off a parcel for me?'
-      const pay=trust?48:30
-      reply('I’ll take it to '+stop.name+' · $'+pay,()=>{
-        game.job={kind:'errand',name:'Parcel for '+npc.name,contact:npc.name,key,pay,step:1,stop,end:'Got the delivery slip. I’ll put in a good word for you.'}
+      reply('I’ll take it to '+stop.name,()=>{
+        game.job={kind:'errand',name:'Parcel for '+npc.name,contact:npc.name,key,step:1,stop,end:'Got the delivery slip. I’ll put in a good word for you.'}
         game.setTarget(stop)
-        say('Leave it at '+stop.name+'. I’ll pay when they sign for it.')
+        say('Leave it at '+stop.name+'. They’ll sign for it.')
       })
     }
     if(stop&&!game.job)reply('Just directions to '+stop.name+', thanks.',()=>{
       game.setTarget(stop);say('Here, I’ve marked it on your map.')
     })
+    // Locals as guides: nearby sights worth the walk, with a bearing you can follow.
+    if(npc.kind!=='grump'||trust>0){
+      const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
+      const fromNpc=p=>distance(npc,p)
+      const sights=[...(world.landmarks||[]),...world.places.filter(p=>p.name&&p.role!=='house')]
+        .filter(p=>fromNpc(p)>25&&fromNpc(p)<900)
+        .sort((a,b)=>fromNpc(a)-fromNpc(b))
+      const seen=new Set()
+      let offered=0
+      for(const s of sights){
+        if(seen.has(s.name)||offered>=2)continue
+        seen.add(s.name);offered++
+        const metres=Math.round(distance(game.body,s))
+        reply('Show me '+s.name+' · '+metres+' m',()=>{
+          game.setTarget(s)
+          const bearing=((Math.atan2(s.x-npc.x,-(s.z-npc.z))*180/Math.PI)+360)%360
+          say('Head '+dirs[Math.round(bearing/45)%8]+' — '+s.name+' is about '+metres+' meters. Follow the orange line on your map.')
+        })
+      }
+    }
     reply('Excuse me.',()=>{
       profile.flags[key]=-1
       npc.wait=0;npc.talk=0
@@ -112,11 +131,10 @@ export function impacts(game,dt){
   }else if(!v&&game.time>(game.hitUntil||0)){
     for(const car of game.cars){
       if(!car.ai||car.speed<3||!touchesVehicle(game.player,car,.22))continue
-      game.injure(car.speed*.047,'traffic')
       game.hitUntil=game.time+2
       car.speed=0
       game.emit('sound','bump')
-      if(game.health>0)game.message('Hit by traffic · Rest, eat or see a doctor to recover')
+      game.message('Hit by traffic — watch the crossing!')
       break
     }
   }

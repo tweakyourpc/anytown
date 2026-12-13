@@ -4,7 +4,8 @@ import {project} from './math.js'
 // cross-section. Positive offset is measured to the driver's right.
 export function crossSection(s){
   const w=s.width,ramp=s.kind==='ramp',freeway=s.kind==='motorway'
-  const parking=!ramp&&!freeway&&!s.bridge&&w>8.8&&s.sidewalk&&!s.aadt
+  const local=!s.kind||['minor','residential','living_street','unclassified'].includes(s.kind)
+  const parking=!ramp&&!freeway&&!s.bridge&&w>8.8&&w<=11.5&&s.sidewalk&&!s.aadt&&local
   const paved=w-(ramp?2:freeway?3.2:parking?3.68:0)
   const lanes=ramp?1:freeway?Math.max(2,Math.round(paved/3.6)):
     s.oneway&&paved<5.8?1:s.aadt&&w>12&&!s.oneway?4:2

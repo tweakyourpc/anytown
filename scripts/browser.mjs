@@ -98,13 +98,14 @@ try{
     await page.evaluate(()=>window.CountyQA.frame(.05))
     await shot('narrow')
     await page.keyboard.press('F2')
-    await page.getByText('Lower Manhattan · New York').click()
-    await page.waitForFunction(()=>window.CountyQA.game.world.id==='manhattan',null,{timeout:60000})
-    await shot('manhattan')
+    await page.getByText(/Washington, DC/).first().click()
+    await page.waitForFunction(()=>window.CountyQA.game.world.id==='washington',null,{timeout:60000})
+    await shot('washington')
   }
-  if(process.argv.includes('actions')){
+  if(process.argv.includes('explore')){
     await page.keyboard.press('Escape')
-    await page.getByLabel('Play mode').selectOption('Action')
+    const modes=await page.getByLabel('Play mode').locator('option').allTextContents()
+    if(modes.includes('Action'))throw Error('Action mode should not exist in the fork')
     await page.getByText('Resume',{exact:true}).click()
     await page.evaluate(()=>{
       const q=window.CountyQA,g=q.game
@@ -113,18 +114,7 @@ try{
     await shot('talk')
     await page.getByText(/I’ll take it to/).click()
     if(!await page.evaluate(()=>window.CountyQA.game.job?.kind==='errand'))throw Error('Missing errand')
-    const spot=await page.evaluate(()=>{
-      const q=window.CountyQA
-      q.frame(.03)
-      return q.screenPoint(q.game.cars[0])
-    })
-    await page.mouse.click(spot.x,spot.y)
-    if(!await page.evaluate(()=>window.CountyQA.game.cars[0].condition<1&&window.CountyQA.game.heat))throw Error('No pulse impact')
-    await page.evaluate(()=>window.CountyQA.frame(.1))
-    await shot('action')
-    await page.keyboard.press('Escape')
-    await page.getByText(/Surrender/).click()
-    if(!await page.evaluate(()=>window.CountyQA.game.profile.arrests===1&&!window.CountyQA.game.job))throw Error('Missed arrest')
+    await page.evaluate(()=>window.CountyQA.game.cancelJob())
     await page.setViewportSize({width:390,height:844})
     await page.keyboard.press('F2')
     await shot('picker')

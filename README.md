@@ -55,7 +55,7 @@ Re-run monthly to refresh.
 
 ## Local play
 
-Download the [standalone HTML](https://github.com/tweakyourpc/anytown/raw/main/docs/index.html) and open it in Chrome. Anytown and Lower Manhattan are built in. Searching for Tipton also offers a bundled map. Online search, map extensions, landmarks (beyond the offline pack) and radio need a connection.
+Download the [standalone HTML](https://github.com/tweakyourpc/anytown/raw/main/docs/index.html) and open it in Chrome. Anytown and Washington, DC are built in. Searching for Tipton also offers a bundled map. Online search, map extensions, landmarks (beyond the offline pack) and radio need a connection.
 
 For development use Node 22, run `npm ci` and `npm run build`, then open `dist/anytown.html`. Run `npm run lint` and `npm test` for local checks. The optional Playwright checks need Chrome.
 
@@ -75,7 +75,7 @@ the remix. To keep that polite, no IP bans, no hammering free services:
 ## Data and credits
 
 - [Three.js](https://threejs.org/), Mapbox Vector Tile and Point Geometry, pbf and esbuild. License notices ship inside the HTML. Sky, article lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city) under its [MIT license](VERTEX-CITY.md).
-- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL, [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). See [Manhattan attribution](maps/OSM-ATTRIBUTION.md) and [Tipton metadata](maps/tipton.json).
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL, [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). See [Washington attribution](maps/OSM-ATTRIBUTION.md) and [Tipton metadata](maps/tipton.json).
 - City search uses [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) and [GeoNames](https://www.geonames.org/) under CC BY 4.0. Nearby articles use Wikipedia contributors under CC BY-SA 4.0 and Wikidata. Each excerpt links to its article.
 - Radio Browser lists third-party streams. Station coordinates approximate tower positions. Flight observations come from [adsb.lol](https://www.adsb.lol/) under ODbL 1.0. Availability varies.
 - Progress and preferences stay in browser storage. Map tiles use a bounded local cache. Network features send relevant search terms or game coordinates to providers. The game never requests device GPS. Optional speech recognition may send audio to the browser's speech service. Voice quality depends on installed voices.

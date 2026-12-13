@@ -9,13 +9,13 @@ const read = path => readFile(path,'utf8')
 const pack = async path => gzipSync(await readFile(path),{level:9}).toString('base64')
 const maps = {
   tipton:await pack('maps/tipton.osmcity'),
-  manhattan:await pack('maps/manhattan.osmcity')
+  washington:await pack('maps/washington.osmcity')
 }
 const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify:true,write:false,define:{__MAPS__:JSON.stringify({sarasota:await pack('maps/sarasota.json'),landmarks:existsSync('maps/landmarks.json')?await pack('maps/landmarks.json'):''})}})
 const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
 const result=await build({
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
-  minify:true,legalComments:'none',define:{__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):'')}
+  minify:true,legalComments:'none',define:{__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):'')}
 })
 const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),
