@@ -211,11 +211,15 @@ export function obey(game,v,node,seg,yaw,left,desired,dt){
   return desired
 }
 
-function place(v){
+function place(v,game=null){
   const p=lane(v.edge,v.progress)
   if(v.previous && v.progress<4){
     const prior=lane(v.previous,v.previous.len)
     p.x=lerp(prior.x,p.x,.14+v.progress*.215);p.z=lerp(prior.z,p.z,.14+v.progress*.215)
+  }
+  if(game&&v.bypassSide){
+    const q=forward(p,v.edge.yaw,0,v.bypassSide*2.15)
+    if(!blocked(game.world,q,1.05))return q
   }
   return p
 }
@@ -226,7 +230,7 @@ function cruise(game,v,dt){
   if(left<6&&edge.seg.kind!=='motorway'&&edge.to.links.length>2)desired=Math.min(desired,5.7)
   desired=obey(game,v,signal,edge.seg,edge.yaw,left,desired,dt)
   const c=Math.cos(v.yaw),s=Math.sin(v.yaw)
-  let facing=null
+  let facing=null,blocker=null
   for(const other of game.cars){
     if(!sameLevel(v,other)||v===other || other.animal || Math.abs(v.x-other.x)>14 || Math.abs(v.z-other.z)>14)continue
     const dx=other.x-v.x,dz=other.z-v.z,x=dx*c-dz*s,z=dx*s+dz*c
@@ -234,14 +238,34 @@ function cruise(game,v,dt){
       if(other.ai && other.edge!==edge && other.id>v.id && Math.abs(turn(v.yaw,other.yaw))>.57)continue
       desired=Math.min(desired,Math.max(0,(z-5.24)*1.25))
       if(Math.abs(turn(v.yaw,other.yaw))>2.4&&Math.abs(other.speed)<.3&&z<9)facing=other
+      if(z<8&&Math.abs(other.speed)<.5)blocker=other
     }
+  }
+  // Blocked by a stopped car (often the player): steer around it if a side is clear.
+  if(!blocker&&!game.vehicle&&distance(v,game.player)<6&&Math.abs(turn(v.yaw,direction(v,game.player)))<.44)blocker=game.player
+  if(blocker&&Math.abs(v.speed)<1.2&&v.progress>1){
+    if(!v.bypassSide){
+      const clear=side=>{
+        const q=forward(lane(v.edge,Math.min(v.edge.len,v.progress+4.5)),v.edge.yaw,0,side*2.15)
+        return !blocked(game.world,q,1.05)&&game.cars.every(o=>o===v||o===blocker||distance(o,q)>2.2)
+      }
+      const l=clear(-1),r=clear(1)
+      v.bypassSide=l&&r?(v.rng()<.5?-1:1):l?-1:r?1:0
+      if(v.bypassSide)v.bypassBlocker=blocker
+    }
+    if(v.bypassSide)desired=Math.max(desired,Math.min(v.pace,3.4))
+  }
+  if(v.bypassSide&&v.bypassBlocker){
+    const bk=v.bypassBlocker
+    const rel=(bk.x-v.x)*Math.sin(v.edge.yaw)+(bk.z-v.z)*Math.cos(v.edge.yaw)
+    if(rel<-3||distance(bk,v)>16){v.bypassSide=0;v.bypassBlocker=null}
   }
   // Nose to nose with a stopped car: give way by backing up a little.
   v.faceoff=facing&&Math.abs(v.speed)<.3?(v.faceoff||0)+dt:0
   if(v.faceoff>2.5&&v.progress>1){
     const was=v.progress
     v.progress=Math.max(0,v.progress-dt*1.5)
-    const p=place(v)
+    const p=place(v,game)
     if(game.cars.some(o=>o!==v&&!o.animal&&Math.abs(o.x-v.x)+Math.abs(o.z-v.z)<9&&contact({...v,...p},o)&&!contact(v,o)))v.progress=was
     else{v.x=p.x;v.z=p.z}
     if(v.faceoff>6)v.faceoff=0
@@ -259,7 +283,7 @@ function cruise(game,v,dt){
     v.previous=edge
     v.waited=0
   }
-  let p=place(v)
+  let p=place(v,game)
   const yaw=v.yaw+turn(v.yaw,v.edge.yaw)*Math.min(1,(v.rejoin?2.2:4.4)*dt)
   const hits=q=>game.cars.some(o=>{
     if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>9)return false
@@ -269,13 +293,14 @@ function cruise(game,v,dt){
     return !now||next.depth>now.depth+.002
   })
   if(hits(p)){
+    if(v.bypassSide)v.bypassSide=0
     v.progress=was;v.edge=from;v.previous=before;v.speed=0
     v.stuck=(v.stuck||0)+dt
     if(v.stuck>4&&v.progress>.5){
       v.progress-=dt*1.4
-      if(hits(place(v)))v.progress=was
+      if(hits(place(v,game)))v.progress=was
     }
-    p=place(v)
+    p=place(v,game)
   }else v.stuck=0
   p=rejoin(v,p,dt)
   if(!v.stuck)v.yaw=yaw

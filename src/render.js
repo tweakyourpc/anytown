@@ -30,8 +30,8 @@ function quad(shader,uniforms){
 }
 function starfield(){
   const g=new BufferGeometry()
-  g.setAttribute('position',new Float32BufferAttribute(new Float32Array(36*3),3))
-  g.setAttribute('mag',new Float32BufferAttribute(new Float32Array(36),1))
+  g.setAttribute('position',new Float32BufferAttribute(new Float32Array(96*3),3))
+  g.setAttribute('mag',new Float32BufferAttribute(new Float32Array(96),1))
   const s=new Points(g,new ShaderMaterial({
     vertexShader:'attribute float mag; varying float power; void main(){power=mag;gl_PointSize=1.7+mag*2.3;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position*480.,1.);}',
     fragmentShader:'varying float power; void main(){float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.85,.88,1.,min(1.,a*power*1.3));}',

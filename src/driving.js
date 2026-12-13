@@ -82,7 +82,17 @@ function drive(game,input,dt){
   v.speed=Math.max(v.speed,-Math.min(assist?4.6:8.38,effective*.59))
   const maxAngle=assist?Math.min(.62,Math.atan(2.675*1.04/Math.max(.1,Math.abs(v.speed)))):lerp(.653,.16,clamp(Math.abs(v.speed)/22))
   const steering=-(input.x||0)+game.buzz*.037*Math.sin(game.time*2.106)
-  v.steer=lerp(v.steer,steering*maxAngle,1-Math.exp(-dt*(game.buzz?4.03:assist?(steering?5.4:14):9.4)))
+  // Keyboard lane hold (assisted only): with no steer input, gently align with the road.
+  let steerTarget=steering
+  if(assist&&!steering&&Math.abs(v.speed)>3&&game.onRoad){
+    const near=closestRoad(game.world,v,3.5)
+    if(near?.road&&near.road.len>25){
+      const seg=near.road
+      const travel=Math.abs(turn(v.yaw,seg.yaw))<=Math.abs(turn(v.yaw,seg.yaw+Math.PI))?seg.yaw:seg.yaw+Math.PI
+      steerTarget=clamp(turn(v.yaw,travel)*.9,-.18,.18)
+    }
+  }
+  v.steer=lerp(v.steer,steerTarget*maxAngle,1-Math.exp(-dt*(game.buzz?4.03:assist?(input.x?(input.keysSteer?3.4:5.4):10):9.4)))
   const yawRate=Math.tan(v.steer)*v.speed/2.675*Math.sqrt(grip)
   v.yawRate=lerp(v.yawRate||0,yawRate,1-Math.exp(-dt*(36*(1-ice)+2.5)))
   const change=(animal?steering*1.671*dt:v.yawRate*dt)+(v.spin||0)*dt
@@ -100,7 +110,7 @@ function drive(game,input,dt){
     v.odo+=v.speed*dt
     game.profile.metres+=Math.abs(v.speed)*dt
   }else{
-    if(Math.abs(v.speed)>4 && !animal && !game.shield){
+    if(Math.abs(v.speed)>4 && !animal){
       v.condition=clamp(v.condition-Math.abs(v.speed)*.0123)
       game.injure(Math.max(0,Math.abs(v.speed)-5)*.021,'wall')
       game.emit('sound','bump')

@@ -5,7 +5,7 @@ import {prepare,route} from '../src/world.js'
 import {countryside} from '../src/county.js'
 import {Simulation} from '../src/simulation.js'
 import {readPack} from '../src/maps.js'
-import {sunAt,moonAt} from '../src/sky.js'
+import {sunAt,moonAt,skyAt,identifySky} from '../src/sky.js'
 import {distance} from '../src/math.js'
 
 test('Repeatable county and reachable story stops',()=>{
@@ -55,7 +55,7 @@ test('Native real sky checks',()=>{
   assert.ok(moonAt(1711350000000,40.7,-74).phase>.99)
 })
 
-import {km,stations,position,search} from '../src/geography.js'
+import {km,stations,position,search,placeCode,decodePlace,formatLatLon} from '../src/geography.js'
 import {conversation,impacts} from '../src/encounters.js'
 import {voiceSettings} from '../src/sound.js'
 
@@ -139,7 +139,7 @@ test('Map tiles connect crossings and quantized T junctions, preserving overpass
 })
 
 import {gait} from '../src/people.js'
-import {guidance,rearView,startSurvey,capture} from '../src/instruments.js'
+import {guidance,rearView,startSurvey,capture,locatorLines} from '../src/instruments.js'
 import {mapPoint} from '../src/geography.js'
 import {observations} from '../src/aircraft.js'
 import {wikiKey} from '../src/wiki.js'
@@ -205,7 +205,7 @@ test('June remembers coffee and accepts friendship',()=>{
 import {ride} from '../src/traffic.js'
 import {contact} from '../src/collisions.js'
 import {forecast} from '../src/climate.js'
-import {forward} from '../src/math.js'
+import {forward,turn} from '../src/math.js'
 test('Cars collide instead of passing through, and crashes damage cars without fines',()=>{
   const g=new Simulation(prepare(countryside()))
   g.interact()
@@ -478,6 +478,59 @@ test('Walk and drone removes cars, keeps the player and restores driving',()=>{
   assert.equal(g.cars[0].id,'mazda')
   assert.ok(!g.cars.some(c=>c.ai))
   assert.ok(g.world.props.filter(p=>p.type==='tree').every(p=>clearOfPavement(g.world,p)))
+})
+test('Place codes roundtrip and reject junk',()=>{
+  const code=placeCode(27.2988,-82.448)
+  assert.equal(code.length,13)
+  const back=decodePlace(code)
+  assert.ok(Math.abs(back.lat-27.2988)<1e-9&&Math.abs(back.lon+82.448)<1e-9&&back.half===1600)
+  assert.equal(decodePlace('hello'),null)
+  assert.equal(decodePlace(''),null)
+  assert.match(formatLatLon({lat:27.2988,lon:-82.448}),/27\.29880° N\s+82\.44800° W/)
+})
+test('Telescope identifies named stars, Sun and Moon by direction',()=>{
+  const lighting=skyAt(Date.UTC(2026,11,13,2,0,0),27.2988,-82.448)
+  assert.ok(lighting.stars.filter(s=>s[4]).length>=25,'named catalog stars')
+  const vega=lighting.stars.find(s=>s[4]==='Vega')
+  assert.ok(vega)
+  assert.equal(identifySky(lighting,vega.slice(0,3)).name,'Vega')
+  assert.equal(identifySky(lighting,lighting.sun.dir).name,'The Sun')
+  assert.equal(identifySky(lighting,lighting.moon.dir).name,'The Moon')
+})
+test('Flying locator reports position, heading and nearby things',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.fly(true)
+  const lines=locatorLines(g,Math.PI)
+  assert.match(lines[0],/° [NS]\s+\d+\.\d+° [EW]/)
+  assert.ok(lines.some(l=>l.startsWith('Heading N ')),lines.join(' | '))
+  assert.ok(lines.some(l=>l.includes(' up')),lines.join(' | '))
+})
+test('Assisted lane hold straightens hands-off driving',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.interact()
+  const v=g.vehicle
+  const roadYaw=v.yaw
+  v.yaw+=.25;v.heading=v.yaw
+  for(let i=0;i<240;i++)g.tick(1/60,{z:1})
+  assert.ok(v.speed>5)
+  assert.ok(Math.abs(turn(v.yaw,roadYaw))<.08,'yaw error '+Math.abs(turn(v.yaw,roadYaw)).toFixed(2))
+})
+test('Traffic steers around a stopped car blocking its lane',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.interact()
+  const mine=g.vehicle
+  const ai=g.cars.find(c=>c.ai&&c.edge&&c!==mine)
+  assert.ok(ai)
+  const spot=forward(ai.edge.from,ai.edge.yaw,ai.progress+7,-ai.edge.seg.laneOffset)
+  Object.assign(mine,{x:spot.x,z:spot.z,yaw:ai.edge.yaw,speed:0,heading:ai.edge.yaw})
+  mine.ai=false
+  const base=ai.progress
+  let passed=false
+  for(let i=0;i<60*25&&!passed;i++){
+    g.tick(1/60,{})
+    passed=ai.progress>base+13
+  }
+  assert.ok(passed,'AI passed the blocker, delta '+(ai.progress-base).toFixed(1))
 })
 test('Driving lanes clear the divider and mirrored parking lines follow steering',()=>{
   assert.equal(crossSection({width:8,oneway:1}).offset,2)

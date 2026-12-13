@@ -197,3 +197,8 @@ input,select{min-width:0;width:100%}
 }
 #law{position:absolute;top:calc(var(--edge) + 56px);right:var(--edge);display:grid;gap:5px;justify-items:end}
 #law #vitals{position:static;max-width:100%}
+
+#flyhud{position:absolute;left:12px;top:86px;padding:9px 12px;border-radius:11px;background:var(--panel);color:#e8f0e9;font:600 12px/1.5 ui-monospace,monospace;pointer-events:none;max-width:46vw}
+#portal{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 0 12%,#7df9ff55 28%,#4169e155 55%,transparent 75%);z-index:60}
+#portal.on{animation:portalspin 1.1s ease-out}
+@keyframes portalspin{0%{opacity:0;transform:scale(.6) rotate(0deg)}35%{opacity:1}100%{opacity:0;transform:scale(1.5) rotate(160deg)}}

@@ -1,4 +1,6 @@
 import {units} from './climate.js'
+import {position,formatLatLon} from './geography.js'
+import {closestRoad} from './world.js'
 import {distance,direction,turn,project} from './math.js'
 
 export function guidance(g){
@@ -71,4 +73,26 @@ export function capture(g){
     g.message('Survey complete · +$'+job.pay,5)
     g.emit('save')
   }
+}
+
+// Flying locator: where you are over the ground, and what is near.
+export function locatorLines(game,heading=game.body.yaw){
+  const fmt=units(game.profile.units),focus=game.focus,world=game.world
+  const lines=[formatLatLon(position(world,focus))]
+  const road=closestRoad(world,focus,60)
+  if(road?.road?.name)lines.push('Over '+road.road.name)
+  const near=(list,max,text)=>{
+    let best=null,bd=max
+    for(const p of list||[]){const d=distance(focus,p);if(d<bd){bd=d;best=p}}
+    if(best)lines.push(text(best,bd))
+  }
+  near(world.towns,12000,(p,d)=>'Town center · '+p.name+' · '+fmt.length(d))
+  near(world.places,3000,(p,d)=>(p.name||'Place')+' · '+fmt.length(d))
+  near(world.landmarks,6000,(p,d)=>'★ '+p.name+' · '+fmt.length(d))
+  near((world.props||[]).filter(p=>p.type==='tower'),8000,(p,d)=>'Tower · '+fmt.length(d))
+  if(game.drone)lines.push(fmt.altitude(focus.y||0)+' up')
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
+  const bearing=((180-heading*180/Math.PI)%360+360)%360
+  lines.push('Heading '+dirs[Math.round(bearing/22.5)%16]+' '+Math.round(bearing)+'°')
+  return lines
 }

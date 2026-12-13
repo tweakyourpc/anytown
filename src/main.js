@@ -17,12 +17,13 @@ import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
 import {distance,clamp} from './math.js'
 
-import {startSurvey,capture,rearView,guidance,parkingGuides} from './instruments.js'
+import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines} from './instruments.js'
+import {identifySky} from './sky.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
-import {search,scan,km,position,mapPoint} from './geography.js'
+import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
 const liveWeather=new LiveWeather()
@@ -40,10 +41,10 @@ const panel=$('panel'),box=$('contents')
 for(const el of document.querySelectorAll('[data-i]'))el.innerHTML=icon(el.dataset.i)
 const params=new URLSearchParams(location.search),qa=params.has('qa')
 const audio=new Sound(),keys=new Set(),touch={x:0,z:0}
-let profile=newProfile(),game,view,actors,cam,map,corn,last=0,radar=0,then=0,seq='',panelPage=''
+let profile=newProfile(),game,view,actors,cam,map,corn,last=0,radar=0,then=0,seq='',panelPage='',lastCam=null,lastFlyHud=0,downAt=null
 const held=key=>keys.has(key)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-const storageKey='county-line-v1'
+const storageKey='anytown-v1'
 try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{ /* Local file storage can be unavailable. */ }
 if(params.get('walk')==='1')profile.mode=walkingMode
 profile.units??=defaultUnits(navigator.language)
@@ -115,6 +116,7 @@ function load(data,stream=null){
   $('osm').hidden=!world.osm
   last=radar=0
   close()
+  if(!qa&&!profile.introSeen)introPlace()
   frame(0)
   status.hidden=true
   document.body.dataset.ready='true'
@@ -409,8 +411,20 @@ function article(p){
     if(window.speechSynthesis)button('Read aloud',()=>{sound(true);audio.speak({name:'Guide',line:a.text},true)},false,source)
   }).catch(()=>{if(!signal.aborted)intro.textContent='No Wikipedia preview available. Directions still work.'})
 }
+function introPlace(){
+  show('Welcome to Anytown, USA','intro')
+  node('p','This place is fictional — but everything beyond it is the real country, remixed into a game you can drive, walk and fly.')
+  node('p','1 · Learn the ropes here: WASD moves, F talks and drives, M is the map, O rises to a top-down God’s-eye view.')
+  node('p','2 · Choose a real place: search any US town (or coordinates) and Anytown downloads it as a playable district.')
+  node('p','3 · Explore: in the drone, U toggles a locator HUD (where you are, nearest town, landmark, tower), and clicking a star, the Moon or a plane tells you what it is.')
+  const done=()=>{profile.introSeen=true;save()}
+  go('Stay in Anytown — learn the ropes',()=>{done();close()},true)
+  go('Choose a real place…',()=>{done();towns()},false)
+  go('Rise to Orbit and look around',()=>{done();close();act('orbit')},false)
+}
 function mapPage(){
   show('County map','map')
+  const {signal}=abort
   const big=node('canvas');big.id='bigmap';big.setAttribute('aria-label','Select a point for directions or use the destination list.')
   const area=node('div','',box,'stack')
   node('p',game.world.name+' · Pick a stop or tap the map.',area)
@@ -421,9 +435,28 @@ function mapPage(){
   const select=node('select','',area)
   select.setAttribute('aria-label','Destination')
   const info=node('p','',area)
+  const portalBtn=document.createElement('button')
+  portalBtn.type='button';portalBtn.className='pill'
+  area.appendChild(portalBtn)
+  portalBtn.onclick=()=>{
+    if(!game.target||signal.aborted)return
+    const here=position(game.world,game.target)
+    const meta={name:'Portal · '+formatLatLon(here),lat:here.lat,lon:here.lon}
+    loading?.stop()
+    const worker=loading=new Districts(meta,1600)
+    const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
+    close()
+    worker.request({x:0,z:0},()=>{},world=>{
+      if(signal.aborted||worker!==loading)return
+      load(world,worker)
+      game.message('Stepped through to '+formatLatLon(here),6)
+    },message=>game.message(message,5))
+  }
   function draw(){
     map.render(big,game,cam,false)
     info.textContent=game.target?game.target.name+' · '+lengthText(distance(game.focus,game.target))+' away':game.walking?'Choose a destination to walk or fly to.':'M marks your Mazda.'
+    portalBtn.disabled=!game.target
+    portalBtn.textContent=game.target?'◎ Step through portal to '+formatLatLon(position(game.world,game.target)):'Tap the map to pin a portal destination'
   }
   function refresh(){
     select.replaceChildren()
@@ -504,7 +537,7 @@ function towns(){
   status.setAttribute('role','status')
   const results=node('div','',box,'stack')
   if(trip&&!game.walking)button('Drive to another town',planner)
-  function choose(place){
+  function choose(place,container=results){
     button(place.name,()=>{
       loading?.stop()
       const worker=loading=new Districts(place,[1600,2400,800][size.selectedIndex])
@@ -516,13 +549,10 @@ function towns(){
         profile.recent=[place,...(profile.recent||[]).filter(p=>p.name!==place.name)].slice(0,3)
         save()
       },message=>{worker.stop();status.textContent=message})
-    },false,results)
+    },false,container)
   }
-  const webber={name:'Webber Street · Sarasota Springs',lat:27.3083,lon:-82.48,region:'Florida',country:'United States',zone:'America/New_York'}
-  const freeway={...webber,name:'I-75 · Bee Ridge Road · Exit 207',lat:27.30803,lon:-82.4482,freeway:true}
-  choose(webber)
-  choose(freeway)
-  for(const place of profile.recent||[])if(place.name!==webber.name&&place.name!==freeway.name&&!/^tipton,/i.test(place.name))choose(place)
+  for(const place of profile.recent||[])if(!/^tipton,/i.test(place.name))choose(place)
+  for(const place of profile.savedPlaces||[])choose(place)
   let request=0
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -540,13 +570,32 @@ function towns(){
   }
   node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap')
   node('h3','Offline maps')
-  button('Anytown · Countryside',()=>{profile.seed=seed.value.trim()||'Anytown';save();load(countryside(profile.seed))})
+  button('Anytown · Countryside',()=>load(countryside('Anytown')))
   button('Lower Manhattan · New York',async()=>load(await embeddedMap('manhattan')))
+  node('h3','Saved places & place codes')
+  const hereNow=position(game.world,game.body)
+  const myCode=placeCode(hereNow.lat,hereNow.lon)
+  node('small','You are at '+formatLatLon(hereNow)+' · code '+myCode,box)
+  button('Copy my place code',()=>{navigator.clipboard?.writeText(myCode).then(()=>status.textContent='Place code copied: '+myCode,()=>status.textContent='Your code: '+myCode)},false,box)
+  button('Save this place',()=>{
+    const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
+    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+hereNow.lat.toFixed(5),lon:+hereNow.lon.toFixed(5)}
+    profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
+    save();status.textContent='Saved '+saved.name
+    choose(saved)
+  },false,box)
+  const codeRow=node('div','',box,'stack')
+  const codeInput=node('input','',codeRow);codeInput.placeholder='Paste a place code e.g. '+myCode;codeInput.setAttribute('aria-label','Place code')
+  button('Go to code',()=>{
+    const decoded=decodePlace(codeInput.value)
+    if(!decoded){status.textContent='That is not a valid place code. Format looks like 6ZEU0-5T35S-0.';return}
+    size.selectedIndex=[1600,2400,800].indexOf(decoded.half)
+    choose({name:'Place '+formatLatLon(decoded),lat:decoded.lat,lon:decoded.lon})
+  },false,codeRow)
   const details=node('details')
-  node('summary','County seed & local maps',details)
+  node('summary','Offline & imported maps',details)
   const extra=node('div','',details,'stack')
-  const seed=node('input','',node('label','County seed',extra));seed.value=profile.seed;seed.maxLength=40
-  node('p','Choose a .osmcity map or Overpass JSON. Enter a center for large regions.',extra)
+  node('p','Bring your own district: an Anytown map pack (.osmcity — our compact offline format; the bundled Manhattan and Tipton maps use it) or an Overpass JSON export (.json) from overpass-turbo. Enter a center for large regions.',extra)
   const center=node('input','',extra);center.placeholder='Optional latitude, longitude';center.setAttribute('aria-label',center.placeholder)
   const file=node('input','',extra);file.type='file';file.accept='.osmcity,.json';file.setAttribute('aria-label','Map file')
   button('Open local map',async()=>{
@@ -817,6 +866,12 @@ function act(k){
     cam.switch(game,k==='drone'&&game.drone?null:k)
     return
   }
+  if(k==='flyhud'){profile.flyHud=!profile.flyHud;save();game.message('Locator '+(profile.flyHud?'on':'off'),2);return}
+  if(k==='telescope'){
+    cam.zoom=cam.zoom<.5?1:.37
+    game.message(cam.zoom<.5?'Telescope on — click a star, the Moon, or a plane to identify it.':'Telescope off',3)
+    return
+  }
   if(k==='rear'&&game.vehicle?.id==='mazda'){game.vehicle.rear=!game.vehicle.rear;return}
   if(k==='survey'){
     if(game.job?.kind==='survey')capture(game)
@@ -835,12 +890,37 @@ function screenPoint(p){
   const v=new Vector3(p.x,levelOf(game.world,p)+1.04+(p.lift||0),p.z).project(view.eye)
   return {x:(v.x+1)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2,visible:Math.abs(v.z)<1}
 }
+function identifyAt(cx,cy){
+  if(!lastCam||!game)return
+  const w=canvas.clientWidth,h=canvas.clientHeight,{pos,target,fov}=lastCam
+  const sub=(a,b)=>[a.x-b.x,a.y-b.y,a.z-b.z]
+  const norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)}
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+  const fwd=norm(sub(target,pos))
+  let right=cross(fwd,[0,1,0])
+  if(Math.hypot(...right)<.01)right=[1,0,0];else right=norm(right)
+  const upv=cross(right,fwd),tan=Math.tan(fov*Math.PI/360)
+  const ray=norm(fwd.map((v,i)=>v+right[i]*((2*cx/w-1)*tan*w/h)+upv[i]*((1-2*cy/h)*tan)))
+  let best=null
+  const skyId=view.lighting?identifySky(view.lighting,ray):null
+  if(skyId)best={angle:skyId.angle,text:`${skyId.name} — ${skyId.detail}`}
+  const rows=air.mode==='projected'?air.projectedRows(game):air.rows
+  for(const a of rows){
+    if(air.mode!=='projected'&&Date.now()-a.time>95000)continue
+    const o=offset(game,a),focus=game.focus
+    const v=norm([focus.x+o.x-pos.x,(focus.y||0)+o.y-pos.y,focus.z+o.z-pos.z])
+    const angle=Math.acos(Math.max(-1,Math.min(1,v[0]*ray[0]+v[1]*ray[1]+v[2]*ray[2])))
+    if(angle<.05&&(!best||angle<best.angle))best={angle,text:`${a.name}${a.type?' · '+a.type:''} — ${fmt.altitude(a.alt)} · ${lengthText(Math.hypot(o.x,o.z))} away · ${air.mode==='projected'?'projected path':'live estimate'}`}
+  }
+  if(best){game.say('Telescope',best.text);game.message(best.text,5)}
+  else game.message('Nothing catalogued that way — try a bright star, the Moon, or a plane.',3)
+}
 function controls(){
   $('back').onclick=menu;$('close').onclick=close
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
-  const hotkeys={Escape:'menu',KeyF:'interact',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
+  const hotkeys={Escape:'menu',KeyF:'interact',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
     KeyT:'land',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
@@ -856,8 +936,12 @@ function controls(){
   window.addEventListener('pagehide',save)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map')mapPage()})
   document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);canvas.focus()}
-    canvas.onpointermove=e=>{
+  canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
+    canvas.onpointerup=e=>{
+    if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6&&(game.drone||cam.mode==='first'))identifyAt(e.clientX,e.clientY)
+    downAt=null
+  }
+  canvas.onpointermove=e=>{
     if(!canvas.hasPointerCapture(e.pointerId))return
     const x=['Invert X','Invert both'].includes(profile.look)?1:-1
     const y=['Invert Y','Invert both'].includes(profile.look)?-1:1
@@ -925,6 +1009,14 @@ function hud(){
     $('survey').textContent=g.job?.kind==='survey'?'G · Record site':'G · Start survey'
     $('telemetry').textContent='● LIVE   /   '+fmt.altitude(d.y)+' ALT   /   '+lengthText(distance(d,g.body))+' HOME'
   }
+  const flyEl=$('flyhud')
+  if(d&&profile.flyHud){
+    flyEl.hidden=false
+    if(g.time>lastFlyHud+.25){
+      lastFlyHud=g.time
+      flyEl.replaceChildren(...locatorLines(g,cam.heading).map(line=>{const div=document.createElement('div');div.textContent=line;return div}))
+    }
+  }else flyEl.hidden=true
   const prompt=g.prompt()
   $('action').hidden=!prompt
   document.querySelector('#action span').textContent=prompt?.label||''
@@ -962,14 +1054,14 @@ function follow(){
 function frame(dt){
   if(dt>0){
     const input={x:touch.x+Number(held('KeyD'))-Number(held('KeyA')),z:touch.z+Number(held('KeyW'))-Number(held('KeyS')),
-      sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('ControlLeft')||held('crouch'),heading:cam.heading}
+      sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('ControlLeft')||held('crouch'),heading:cam.heading,keysSteer:held('KeyA')||held('KeyD')||held('ArrowLeft')||held('ArrowRight')}
     if(held('ArrowRight')||held('ArrowLeft'))cam.orbit((held('ArrowRight')?-1:1)*dt*292,0,game)
     then+=dt
     while(then>=1/60){game.tick(1/60,input);then-=1/60}
   }
   if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){liveWeather.update(game);game.weatherCheck=game.time+4}
   follow()
-  const camera=cam.frame(game,dt||.016,reduced)
+  const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
   actors.update(camera.hide);corn.update(game.focus);audio.update(game)
   air.draw(game,camera)
   flags.update(game,view,dt||.016)

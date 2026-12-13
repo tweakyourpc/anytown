@@ -66,3 +66,27 @@ export function mapPoint(world,{lat,lon}){
   const {scale,ox,oy}=world.projection
   return {x:((lon+180)*16384/360-ox)*scale,z:((1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192-oy)*scale}
 }
+
+function validPlace(lat,lon){return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<85&&Math.abs(lon)<=180}
+// Short place codes: lat/lon at 5dp (~1 m) in base36 plus district-size digit.
+//   e.g. "7J3QK-2Q9XZ-1" — 11 meaningful chars, no account or save-file bloat.
+const placeSizes=[1600,2400,800]
+export function placeCode(lat,lon,half=1600){
+  if(!validPlace(lat,lon))return null
+  const enc=v=>Math.round(v).toString(36).toUpperCase().padStart(5,'0')
+  const size=placeSizes.indexOf(half)
+  return enc((lat+90)*1e5)+'-'+enc((lon+180)*1e5)+'-'+(size<0?0:size)
+}
+export function decodePlace(code){
+  if(typeof code!=='string')return null
+  const clean=code.trim().toUpperCase().replace(/[^A-Z0-9]/g,'')
+  if(clean.length!==11)return null
+  const dec=v=>parseInt(v,36)
+  const lat=dec(clean.slice(0,5))/1e5-90,lon=dec(clean.slice(5,10))/1e5-180
+  if(!validPlace(lat,lon))return null
+  return {lat,lon,half:placeSizes[dec(clean[10])]??1600}
+}
+export function formatLatLon({lat,lon}){
+  const f=(v,ns,ew)=>Math.abs(v).toFixed(5)+'° '+(v>=0?ns:ew)
+  return f(lat,'N','S')+'  '+f(lon,'E','W')
+}
