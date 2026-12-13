@@ -1,0 +1,10 @@
+# W10-1 railroad advance warning, 36 in round, yellow with a black X and R R.
+def word(t, size, dx, h, d) = text3d(t, height=size, depth=0.002) | rot(90,0,0) | align(x, center, dx) | align(z, center, h) | move(0,-d,0)
+h = 2.6
+post = box(0.05, 0.05, h, z0=0, at=(0,0.03,0)) | mat("galv", color=(0.62,0.64,0.66), metallic=0.8, roughness=0.45)
+rim = cyl(0.457, 0.003, segs=48, axis=y, at=(0,-0.0015,h-0.457)) | mat("black", color=(0.04,0.04,0.04))
+field = cyl(0.437, 0.003, segs=48, axis=y, at=(0,-0.0035,h-0.457)) | mat("yellow", color=(0.98,0.78,0.05))
+x1 = box(0.78, 0.002, 0.075) | rot(0,45,0) | move(0,-0.006,h-0.457) | mat("black", color=(0.04,0.04,0.04))
+x2 = box(0.78, 0.002, 0.075) | rot(0,-45,0) | move(0,-0.006,h-0.457) | mat("black", color=(0.04,0.04,0.04))
+r1 = word("R", 0.2, -0.24, h-0.457, 0.005) | mat("black", color=(0.04,0.04,0.04))
+r2 = word("R", 0.2, 0.24, h-0.457, 0.005) | mat("black", color=(0.04,0.04,0.04))

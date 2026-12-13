@@ -406,6 +406,7 @@ export function prepare(data){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]
     if(radius&&radius>.32)world.solids.add({...item,radius},item,radius)
   }
+  for(const w of world.walls||[]){const box=bounds(w.points);Object.assign(w,box);world.solids.add(w,box)}
   for(const [i,f] of world.fields.entries()){
     f.id=i
     f.cut=new Set()

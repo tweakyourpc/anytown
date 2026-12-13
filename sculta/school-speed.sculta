@@ -1,0 +1,15 @@
+# S5-1 school speed limit assembly: SCHOOL / SPEED LIMIT 20 / WHEN FLASHING, amber beacon on top.
+def word(t, size, h, d) = text3d(t, height=size, depth=0.002) | rot(90,0,0) | align(x, center, 0) | align(z, center, h) | move(0,-d,0)
+h = 3.3
+post = box(0.06, 0.06, h+0.35, z0=0, at=(0,0.03,0)) | mat("galv", color=(0.62,0.64,0.66), metallic=0.8, roughness=0.45)
+panel = box(0.61, 0.003, 1.22, at=(0,-0.0015,h-0.61)) | mat("white", color=(0.96,0.96,0.94))
+band = box(0.58, 0.002, 0.24, at=(0,-0.004,h-0.15)) | mat("fyg", color=(0.75,0.88,0.05))
+school = word("SCHOOL", 0.11, h-0.15, 0.005) | mat("black", color=(0.04,0.04,0.04))
+speed = word("SPEED", 0.085, h-0.36, 0.004) | mat("black", color=(0.04,0.04,0.04))
+limit = word("LIMIT", 0.085, h-0.47, 0.004) | mat("black", color=(0.04,0.04,0.04))
+twenty = word("20", 0.28, h-0.73, 0.004) | mat("black", color=(0.04,0.04,0.04))
+when = word("WHEN", 0.075, h-0.99, 0.004) | mat("black", color=(0.04,0.04,0.04))
+flashing = word("FLASHING", 0.075, h-1.1, 0.004) | mat("black", color=(0.04,0.04,0.04))
+housing = box(0.24, 0.16, 0.24, at=(0,-0.02,h+0.18)) | mat("black", color=(0.06,0.06,0.06))
+lens = cyl(0.1, 0.02, segs=32, axis=y, at=(0,-0.11,h+0.18)) | mat("beacon_a", color=(0.95,0.6,0.05), emissive=(1,0.55,0.05))
+visor = pipe(0.125, 0.11, 0.14) | rot(90,0,0) | move(0,-0.17,h+0.18) | mat("black", color=(0.06,0.06,0.06))

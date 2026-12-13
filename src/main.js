@@ -375,6 +375,12 @@ function rideMetro(from,dest,line){
   },650)
 }
 function place(o){
+  if(o.role==='workshop'){
+    show(o.name,'visit')
+    node('p','A walk-in supercenter for game assets. Road signs, railroad, mailboxes, street furniture, a garage of cars you can drive out the door, school zone pieces and what is coming next. Each display says whether it is in the game, a Sculta prototype or planned.')
+    go('Walk in',()=>{},true)
+    return
+  }
   if(o.role==='station')return metroPanel(o)
   if(wikiKey(o))return article(o)
   if(o.role==='mapped')return landmarks(o)

@@ -107,6 +107,21 @@ class Frame {
     this.face([[l,t,f],[r,t,f],[r,t,n],[l,t,n]],m)
     if(!topOnly)this.face([[l,b,n],[r,b,n],[r,b,f],[l,b,f]],m)
   }
+  model(m){
+    if(!m.mesh){
+      const raw=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0)).buffer,n=m.vertices
+      m.mesh={pos:new Int16Array(raw,0,n*3),norm:new Int8Array(raw,n*6,n*3),pal:new Uint8Array(raw,n*9,n),
+        idx:new Uint16Array(raw.slice(n*10)),colors:m.palette.map(([c,k,p])=>[rgb(c),k,p])}
+    }
+    const {pos,norm:nv,pal,idx,colors}=m.mesh,b=this.b,base=b.pos.length/3
+    for(let i=0;i<pal.length;i++){
+      const x=pos[i*3]/1000,y=pos[i*3+1]/1000,z=pos[i*3+2]/1000,nx=nv[i*3],nz=nv[i*3+2],[[r,g,bl],k,p]=colors[pal[i]]
+      b.pos.push(this.x+this.c*x+this.s*z,this.y+y,this.z+this.c*z-this.s*x)
+      b.norm.push(Math.round(this.c*nx+this.s*nz),nv[i*3+1],Math.round(this.c*nz-this.s*nx))
+      b.data.push(r,g,bl,k);b.uv.push(0,0);b.style.push(p)
+    }
+    for(const i of idx)b.indices.push(base+i)
+  }
   prism(points,y,h,m,roof=m){
     for(let i=0;i<points.length && h>0;i++){
       const a=points[i],b=points[(i+1)%points.length]

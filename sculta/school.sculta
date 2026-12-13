@@ -1,0 +1,12 @@
+# S1-1 school crossing, 36 in pentagon, fluorescent yellow-green with two walking children.
+def face(pts, z0, z1, h) = extrude2d(pts, z0, z1) | rot(90,0,0) | move(0,0,h)
+h = 2.55
+c = h - 0.457
+pent = [(-0.457,-0.457),(0.457,-0.457),(0.457,0.12),(0,0.457),(-0.457,0.12)]
+inner = [(-0.43,-0.43),(0.43,-0.43),(0.43,0.11),(0,0.425),(-0.43,0.11)]
+def kid(dx, dy, s) = [face([(dx+s*x, dy+s*y) for (x,y) in [(-0.045,0.13),(0.045,0.13),(0.055,0.25),(-0.055,0.25)]], 0.004, 0.006, c), face([(dx+s*x, dy+s*y) for (x,y) in [(-0.045,0.14),(-0.01,0.14),(-0.07,0.0),(-0.11,0.0)]], 0.004, 0.006, c), face([(dx+s*x, dy+s*y) for (x,y) in [(0.01,0.14),(0.045,0.14),(0.09,0.0),(0.055,0.0)]], 0.004, 0.006, c), face([(dx+s*x, dy+s*y) for (x,y) in [(0.04,0.245),(0.065,0.235),(0.12,0.15),(0.095,0.14)]], 0.004, 0.006, c), face([(dx+s*x, dy+s*y) for (x,y) in [(-0.04,0.245),(-0.065,0.235),(-0.11,0.16),(-0.085,0.15)]], 0.004, 0.006, c), face([(dx+s*(0.04*cos(i*pi/8)), dy+s*(0.3+0.04*sin(i*pi/8))) for i in range(16)], 0.004, 0.006, c)]
+post = box(0.05, 0.05, h, z0=0, at=(0,0.03,0)) | mat("galv", color=(0.62,0.64,0.66), metallic=0.8, roughness=0.45)
+border = face(pent, 0, 0.003, c) | mat("black", color=(0.04,0.04,0.04))
+field = face(inner, 0.003, 0.004, c) | mat("fyg", color=(0.75,0.88,0.05))
+big = kid(-0.11, -0.34, 1.6) | mat("black", color=(0.04,0.04,0.04))
+small = kid(0.17, -0.34, 1.25) | mat("black", color=(0.04,0.04,0.04))

@@ -2,6 +2,8 @@ import {K,lit,metal,surface,tint,pane} from './mesh.js'
 import {random, TAU} from './math.js'
 import {liveOak,palm} from './gulf.js'
 import {brands} from './brands.js'
+import {models} from './models.js'
+import {drawWorkshop} from './workshop.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -240,6 +242,8 @@ function drawStatue(f,o){
 export function drawProp(batch,o,book,lod){
   const {x,z,type,yaw=0,size=1}=o
   const f=batch.at(x,0,z,yaw),r=random(x+':'+z)
+  if(type==='workshop'){drawWorkshop(f,o,book,lod);return}
+  if(type==='model'){if(models[o.model])f.model(models[o.model]);return}
   if(type==='tree'){(o.gulf?r()<.38?palm:liveOak:tree)(f,size,r,lod);return}
   if(type==='lamp'){streetlamp(f,!lod);return}
   if(type==='tower'){tower(f,book,lod);return}

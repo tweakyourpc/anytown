@@ -1,0 +1,8 @@
+# 7 m of standard-gauge track: ballast bed, 12 timber ties, tie plates and two rails along x.
+ballast = extrude2d([(-3.5,-1.9),(3.5,-1.9),(3.5,1.9),(-3.5,1.9)], 0, 0.12) | mat("ballast", color=(0.47,0.45,0.42))
+shoulder = extrude2d([(-3.5,-1.45),(3.5,-1.45),(3.5,1.45),(-3.5,1.45)], 0.12, 0.24) | mat("ballast", color=(0.5,0.48,0.45))
+ties = [box(0.23, 2.6, 0.17, at=(-3.25+i*0.59,0,0.3)) for i in range(12)] | mat("tie", color=(0.3,0.24,0.18))
+plates = [box(0.2, 0.34, 0.02, at=(-3.25+(i//2)*0.59,((i%2)*2-1)*0.7175,0.395)) for i in range(24)] | mat("plate", color=(0.25,0.24,0.23), metallic=0.8, roughness=0.6)
+web = [box(7, 0.03, 0.13, at=(0,s*0.7175,0.47)) for s in [-1,1]] | mat("rail", color=(0.42,0.36,0.32), metallic=0.8, roughness=0.5)
+heads = [box(7, 0.07, 0.04, at=(0,s*0.7175,0.555)) for s in [-1,1]] | mat("railhead", color=(0.74,0.74,0.76), metallic=0.9, roughness=0.3)
+feet = [box(7, 0.14, 0.015, at=(0,s*0.7175,0.412)) for s in [-1,1]] | mat("rail", color=(0.42,0.36,0.32), metallic=0.8, roughness=0.5)

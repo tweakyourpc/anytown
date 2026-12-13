@@ -1,0 +1,9 @@
+# Cluster box unit: 3 x 5 locked doors, two parcel lockers and an outgoing slot on a pedestal.
+def word(t, size, h, d) = text3d(t, height=size, depth=0.002) | rot(90,0,0) | align(x, center, 0) | align(z, center, h) | move(0,-d,0)
+pedestal = box(0.8, 0.38, 0.55, z0=0) | mat("bronze", color=(0.42,0.36,0.28), metallic=0.6, roughness=0.5)
+cabinet = box(1.0, 0.45, 1.25, z0=0.55) | mat("bronze", color=(0.42,0.36,0.28), metallic=0.6, roughness=0.5)
+hood = box(1.06, 0.5, 0.05, z0=1.8) | mat("bronze", color=(0.42,0.36,0.28), metallic=0.6, roughness=0.5)
+doors = [box(0.29, 0.012, 0.13, at=(-0.31+(i%3)*0.31,-0.23,1.66-(i//3)*0.15)) for i in range(15)] | mat("door", color=(0.55,0.48,0.38), metallic=0.6, roughness=0.4)
+locks = [cyl(0.012, 0.01, segs=8, axis=y, at=(-0.2+(i%3)*0.31,-0.24,1.66-(i//3)*0.15)) for i in range(15)] | mat("lock", color=(0.8,0.8,0.78), metallic=0.9, roughness=0.3)
+parcels = [box(0.45, 0.012, 0.36, at=(-0.235+c*0.47,-0.23,0.8)) for c in range(2)] | mat("door", color=(0.55,0.48,0.38), metallic=0.6, roughness=0.4)
+slot = box(0.26, 0.015, 0.03, at=(0,-0.235,0.6)) | mat("slot", color=(0.05,0.05,0.05))

@@ -1,0 +1,9 @@
+# R15-1 railroad crossbuck: two 48 x 9 in blades at right angles on a 3 in round post.
+def word(t, size, h, d) = text3d(t, height=size, depth=0.002) | rot(90,0,0) | align(x, center, 0) | align(z, center, h) | move(0,-d,0)
+h = 2.9
+post = cyl(0.038, h+0.25, z0=0, at=(0,0.05,0)) | mat("galv", color=(0.62,0.64,0.66), metallic=0.8, roughness=0.45)
+cap = sphere(0.045, at=(0,0.05,h+0.25)) | mat("galv", color=(0.62,0.64,0.66), metallic=0.8, roughness=0.45)
+blade_a = box(1.22, 0.004, 0.23) | rot(0,45,0) | move(0,-0.002,h) | mat("white", color=(0.96,0.96,0.94))
+blade_b = box(1.22, 0.004, 0.23) | rot(0,-45,0) | move(0,-0.008,h) | mat("white", color=(0.96,0.96,0.94))
+rail = word("RAIL    ROAD", 0.1, 0, 0.004) | rot(0,45,0) | move(0,0,h) | mat("black", color=(0.04,0.04,0.04))
+crossing = word("CROSS   ING", 0.1, 0, 0.010) | rot(0,-45,0) | move(0,0,h) | mat("black", color=(0.04,0.04,0.04))

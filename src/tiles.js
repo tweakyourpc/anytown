@@ -17,7 +17,7 @@ function bucketize(world){
     tile.extra=Math.max(tile.extra,r)
   }
   for(const b of world.buildings)add('block',b,b,Math.max(b.z1-b.z0,b.x1-b.x0)*.5)
-  for(const p of world.props)add('prop',p)
+  for(const p of world.props)add('prop',p,p,p.reach||0)
   for(const l of world.lots)add('lot',l,bounds(l.points))
   for(const r of world.segments)add('road',r,r,r.len*.5)
   for(const n of world.junctions)add('junction',n)
@@ -42,7 +42,7 @@ export class District {
       const start=batch.pos.length,glows=batch.glows.length
       batch.conform=type==='road'&&(p.graded||world.relief)
       if(type==='prop'){
-        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','hero','statue','portal'].includes(p.type))continue
+        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','hero','statue','portal','workshop'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }

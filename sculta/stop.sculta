@@ -1,0 +1,11 @@
+# R1-1 stop sign, 30 in, on a 2 in square post. Front faces -y; ground at z=0.
+def face(pts, z0, z1, h) = extrude2d(pts, z0, z1) | rot(90,0,0) | move(0,0,h)
+def word(t, size, dx, h, d) = text3d(t, height=size, depth=0.002) | rot(90,0,0) | align(x, center, dx) | align(z, center, h) | move(0,-d,0)
+h = 2.5
+R = 0.381/cos(pi/8)
+oct = [(R*cos(pi/8+i*pi/4), R*sin(pi/8+i*pi/4)) for i in range(8)]
+red_oct = [(0.94*R*cos(pi/8+i*pi/4), 0.94*R*sin(pi/8+i*pi/4)) for i in range(8)]
+post = box(0.05, 0.05, h, z0=0, at=(0,0.03,0)) | mat("galv", color=(0.62,0.64,0.66), metallic=0.8, roughness=0.45)
+back = face(oct, 0, 0.003, h-0.38) | mat("white", color=(0.96,0.96,0.94))
+field = face(red_oct, 0.003, 0.004, h-0.38) | mat("red", color=(0.72,0.07,0.09))
+legend = word("STOP", 0.19, 0, h-0.38, 0.004) | mat("white", color=(0.96,0.96,0.94))

@@ -1,4 +1,5 @@
 import {random, rect, forward, distance, hash} from './math.js'
+import {placeWorkshop} from './workshop.js'
 
 const S = Math.PI/2
 const NEAR = [
@@ -167,5 +168,6 @@ export function countryside(seed='Anytown'){
   ride('cow',-32,272,1,'#e8dfcb',true)
   for(let i=0;i<10;i++)ride(i%3?'cow':'horse',-54+rng.range(-19,14),rng.range(236,269),rng()*6,
     rng.pick(['#e7dec3','#925939','#b77140']),true)
+  placeWorkshop(world)
   return world
 }
