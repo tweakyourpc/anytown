@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "revision": 1,
+  "announcements": [
+    {
+      "title": "Anytown Lights",
+      "text": "December 24 and 25. Take the scenic route past the houses after sunset."
+    },
+    {
+      "title": "Christmas in July?",
+      "text": "Try the year-round edition in Experimental Technologies. Free five-minute tours."
+    },
+    {
+      "title": "Built in the open",
+      "text": "Drive a Marigold out the front door. All three showroom colors are available."
+    }
+  ],
+  "releases": [],
+  "feedback": {}
+}

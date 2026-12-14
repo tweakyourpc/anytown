@@ -10,6 +10,12 @@ const info={service,version,pid:process.pid,startedAt:new Date().toISOString(),h
 const server=createServer(async (req,res)=>{
   const path=req.url.split('?')[0]
   if(!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end()
+  if(path==='/community.json'){
+    try{
+      const snapshot=await readFile(new URL('../docs/community.json',import.meta.url))
+      return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-cache'}).end(snapshot)
+    }catch{return res.writeHead(404).end()}
+  }
   if(path==='/api/aircraft')return flights(req,res)
   if(path==='/maps/flights-pack.json'){
     try{const data=await readFile(new URL('../maps/flights-pack.json',import.meta.url))

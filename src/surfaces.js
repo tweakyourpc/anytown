@@ -230,10 +230,23 @@ export class FacadeBook {
     this.c=context(4096,2048,{willReadFrequently:true})
     this.texture=wrap(this.c)
     this.items=new Map()
+    this.panels=new Map()
     this.x=0;this.y=0;this.row=0;this.dirty=[]
     this.tile('blank',128,64,()=>{})
     for(let i=0;i<12;i++)this.window(i)
     for(const type of ['diner','shop','books','market','cinema','drugstore','inn','laundry'])this.shop(type)
+  }
+  repaint(key,lines,draw){
+    const uv=this.items.get(key),stamp=JSON.stringify(lines)
+    if(!uv||this.panels.get(key)===stamp)return
+    this.panels.set(key,stamp)
+    const [[a,u],[b],,[,v]]=uv
+    const x=a*4096-2,y=(1-v)*2048-2,w=(b-a)*4096+4,h=(v-u)*2048+4
+    const c=this.c
+    c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip()
+    draw(c,w,h)
+    c.restore()
+    this.dirty.push([x,y,w,h])
   }
   tile(key,w,h,draw){
     if(this.items.has(key))return this.items.get(key)

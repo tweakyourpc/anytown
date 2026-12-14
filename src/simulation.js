@@ -9,7 +9,6 @@ import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
-import {goal,unlocked} from './community.js'
 
 import {severe} from './season.js'
 import {weather,manual} from './climate.js'
@@ -295,6 +294,9 @@ export class Simulation{
       consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
     }
     for(const spot of this.world.places)consider(spot,2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
+    for(const item of this.world.products||[]){
+      if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
+    }
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
     return best||null
   }
@@ -324,10 +326,6 @@ export class Simulation{
   }
   enter(v){
     if(this.walking || this.vehicle || !v || this.drone)return
-    if(v.unlock && !unlocked(v.unlock)){
-      this.message(goal(v.unlock).name+' unlocks when Anytown reaches '+goal(v.unlock).stars+' stars on GitHub.',5)
-      return
-    }
     this.vehicle=v
     if(!v.owned)v.borrowed=true
     v.ai=false;v.tamed=true;v.speed=0;v.heading=v.yaw

@@ -1,6 +1,7 @@
 import {seasonalMesh} from './holidays.js'
 import {lawnClock,lawnWind,seasonDay} from './season.js'
 import {animateFans} from './inflatables.js'
+import {updateBoards} from './workshop.js'
 import {levelOf} from './elevation.js'
 import {
   WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
@@ -247,13 +248,12 @@ export class Renderer {
     const {tex,context:c}=this.lamps,u=this.uniforms
     const x=Math.round(focus.x),z=Math.round(focus.z)
     u.center.value.set(x,z)
-    const layers=this.district.active
-    if(this.decor)layers.push(this.decor.userData)
+    const layers=this.decor?this.district.active.concat(this.decor.userData):this.district.active
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,512,512)
     c.setTransform(4,0,0,4,256-x*4,256-z*4)
     c.globalCompositeOperation='lighter'
     for(const layer of layers)for(const {pos,r,color,f} of layer.pools){
-      if(layer===this.decor?.userData&&(day>.48||u.localHour.value<12&&u.localHour.value>=6))continue
+      if(!f||layer===this.decor?.userData&&day>.48)continue
       if(Math.abs(pos[0]-x)>68 || Math.abs(pos[2]-z)>68)continue
       c.globalAlpha=Math.min(1,.46*f)
       c.drawImage(stamp(color),pos[0]-r,pos[2]-r,r*2,r*2)
@@ -284,7 +284,6 @@ export class Renderer {
     }
     for(const g of extra.glows||[])glow(g)
     for(const layer of layers)for(const g of layer.glows)glow(g)
-    if(this.decor)layers.pop()
     a.position.needsUpdate=a.tint.needsUpdate=a.scale.needsUpdate=true
     this.fx.geometry.setDrawRange(0,i)
   }
@@ -348,11 +347,28 @@ export class Renderer {
   render(game,camera,rearRect){
     const {eye,r,scene,settings:s}=this
     const {target,focus,pos,fov}=camera
+    const live=game
+    // A showroom or free tour borrows the sky, never the simulation clock.
+    if(game.exhibit||game.lightTour){
+      const midnight=Math.floor((game.ms+game.zoneOffset)/86400000)*86400000
+      const night=Date.UTC(new Date(midnight).getUTCFullYear(),11,24,20)
+      const visual=Object.create(game)
+      visual.ms=(game.exhibit&&!game.exhibit.night?midnight+43200000:night)-game.zoneOffset
+      if(game.exhibit){
+        visual.conditions={...game.conditions,flakes:0,depth:0,wind:0,storm:false,kind:'Clear'}
+        visual.cloud=visual.rain=visual.fog=visual.wet=0
+      }
+      game=visual
+    }
+    if(camera.sample){
+      const w=window.innerWidth,h=window.innerHeight
+      eye.setViewOffset(w,h,w<750?0:Math.min(198,w*.21),w<750?h*.236:0,w,h)
+    }else if(eye.view?.enabled)eye.clearViewOffset()
     eye.position.set(pos.x,pos.y,pos.z)
     eye.fov=fov; eye.near=pos.y>7?.38:pos.y>3?.17:.055
     eye.lookAt(target.x,target.y,target.z)
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
-    this.uniforms.localFloor.value=levelOf(game.world,game.focus)
+    this.uniforms.localFloor.value=levelOf(game.world,focus)
     this.land.userData.follow?.(focus)
     const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
     this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
@@ -371,12 +387,14 @@ export class Renderer {
       this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty)
       this.prev={...focus}
     }
+    if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
     this.book.flush(r)
     this.lightingPass(game,focus,day)
     if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
     if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
     else this.uniforms.reflection.value=.35
-    this.weatherFX.update(game)
+    if(camera.sample)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
+    else this.weatherFX.update(live)
     r.setRenderTarget(this.frame)
     r.render(scene,eye)
     this.weatherFX.points.visible=this.weatherFX.plume.visible=false

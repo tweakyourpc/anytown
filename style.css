@@ -205,3 +205,29 @@ input,select{min-width:0;width:100%}
 
 #hazard{padding:5px 12px;border-radius:11px;background:#3a2a08;color:#ffb02e;border:1px solid #ffb02e66;font-weight:700;animation:hazblink 1s steps(2,start) infinite}
 @keyframes hazblink{50%{opacity:.25}}
+
+/* Workshop controls frame the working floor display. */
+#trial{position:absolute;right:var(--edge);top:calc(var(--edge) + 60px);padding:8px 16px;font-weight:700;color:#ffcf81;pointer-events:auto}
+#contents .sku{letter-spacing:.105em;color:#ffd08e;font-weight:bold;font-size:12px}
+#panel.catalog summary{border-bottom:1px solid #ffffff26;letter-spacing:.05em;font-size:14px;font-weight:700}
+#panel.catalog details[open] summary{color:#ffc573}
+#panel.catalog details>div{margin-top:9px}
+#panel.sample{width:min(350px,40vw);margin:auto var(--edge) auto auto;background:#101c25f7;border-top:4px solid #f3ae49}
+#panel.sample::backdrop{background:linear-gradient(90deg,transparent 48%,#040f1e7a);backdrop-filter:none}
+#panel.sample .panelhead{margin-bottom:9px}
+#panel.sample h2{font-size:21px;line-height:1.12}
+#contents .samples{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#contents .samples button{font-size:14px;justify-content:center;text-align:center;padding:6px}
+#contents .samples [aria-pressed=true]{background:#ffbb56;color:#101922;border-color:#ffd698}
+#contents .sampleState{font-variant-numeric:tabular-nums;text-align:center}
+#panel .row a{display:inline-flex;align-items:center;min-height:40px;font-size:14px}
+@media(max-width:749px){
+ #panel.sample{width:96vw;margin:auto auto 1dvh;padding:12px 14px;max-height:48dvh}
+ #panel.sample::backdrop{background:linear-gradient(transparent 42%,#040f1e8c)}
+ #panel.sample #contents{gap:6px}
+ #panel.sample .panelhead{margin-bottom:3px}
+ #panel.sample #contents label{display:flex;align-items:center;font-size:13px}
+ #panel.sample #contents .samples{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #panel.sample #contents button{min-height:38px;padding:6px;font-size:13px}
+ #trial{font-size:12px;top:72px}
+}

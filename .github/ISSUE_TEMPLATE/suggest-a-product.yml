@@ -1,12 +1,12 @@
 name: Suggest a product
-description: Propose something for the Anytown Workshop. Approved ideas get a SKU and a shelf in the store.
+description: Propose something for the Anytown Workshop. Selected ideas get a SKU and a shelf in the store.
 title: "Suggestion: "
 labels: ["suggestion"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping shape Anytown. Approved suggestions get a SKU, a display in the Workshop at Bell Road and Mill Road, and their own issue where players vote with a 👍.
+        Thanks for helping shape Anytown. We review suggestions in public. Selected ideas get a SKU and a display at Bell Road and Mill Road. Feedback is optional.
   - type: input
     id: what
     attributes:
@@ -18,7 +18,7 @@ body:
     id: department
     attributes:
       label: Department
-      options: [Road signs, Street furniture, Mailboxes, Garage, School zone, Railroad, Transit, Farm, Buildings, Nature, Weather, Sound, Holidays, People, Something else]
+      options: [Road signs, Street furniture, Mailboxes, Garage, School zone, Railroad, Transit, Farm, Buildings, Nature, Weather, Sound, Seasonal Living, Outdoor Decorations, Holiday Lighting, Experimental Technologies, Holidays, People, Something else]
     validations:
       required: true
   - type: textarea

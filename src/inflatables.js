@@ -240,7 +240,9 @@ export function inflatable(batch,place,kind,state,seed,far=false){
     batch.uv.push(y,sku?-phase:phase);batch.style.push(0)
   }
   for(const i of b.indices)batch.indices.push(start+i)
-  ;(batch.fans??=[]).push({start,parts,open,fold,x,y,z,phase,state,sku,kind,scale})
+  const fan={start,parts,open,fold,x,y,z,phase,state,sku,kind,scale}
+  ;(batch.fans??=[]).push(fan)
+  return fan
 }
 
 export function samplePose(mode,seconds){
@@ -260,8 +262,9 @@ export function animateFans(mesh,clock,sample,reduced=false){
     const pose=sku?samplePose(demo?.mode??3,demo?.elapsed||0):blower(fan.state,clock)
     const factor=pose.factor
     fan.mode=pose.mode
-    const light=demo?.mode===4?-1:demo?.mode===2?0:factor
+    const light=demo?.mode===4?-1:demo&&demo.mode!==3?0:factor
     if(fan.light!==light){
+      if(fan.pool)fan.pool.f=.48*factor
       parameter.array.fill(light,start,start+open.length/3)
       updateRange(parameter,start,open.length/3)
       fan.light=light

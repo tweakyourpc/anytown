@@ -3,13 +3,20 @@ import {tmpdir} from 'node:os'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {performance} from 'node:perf_hooks'
+import assert from 'node:assert/strict'
 
 const root=tmpdir()
 const width=Number(process.env.WIDTH||1280),height=Number(process.env.HEIGHT||800)
-const browser=await chromium.launch({channel:'chrome',chromiumSandbox:true,args:['--enable-unsafe-swiftshader']})
+const gpu=process.env.ANYTOWN_GPU==='1'
+const browser=await chromium.launch(gpu?{channel:'chromium',args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
+  {channel:'chrome',chromiumSandbox:true,args:['--enable-unsafe-swiftshader']})
 const errors=[]
 try{
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
+  if(process.argv.includes('lights')){
+    const saved={introSeen:true,liveClock:false,liveWeather:false,liveDefaults:1,harvest:73,flags:{coffee:true}}
+    await page.addInitScript(data=>localStorage.setItem('anytown-v1',JSON.stringify(data)),saved)
+  }
   page.on('pageerror',err=>{console.error(err);errors.push(String(err))})
   page.on('console',msg=>{if(msg.type()==='error'){console.error(msg.text().slice(0,2200));errors.push(msg.text())}})
   const now=performance.now()
@@ -226,6 +233,61 @@ try{
     }
     await page.getByText('Dialogue voices').click()
     await shot('voices')
+  }
+  if(process.argv.includes('lights')){
+    await page.setViewportSize({width,height})
+    url.searchParams.set('preview','holiday-inflatables')
+    await page.goto(url.href)
+    await page.waitForSelector('#modelChoice')
+    const saved=await page.evaluate(()=>localStorage.getItem('anytown-v1'))
+    const click=name=>page.getByRole('button',{name,exact:true}).click()
+    const advance=(elapsed,dt=0)=>page.evaluate(([clock,t])=>window.CountyQA.frame(t,clock),[elapsed,dt])
+    const state=()=>page.evaluate(()=>{
+      const {game:g,view}=window.CountyQA
+      const fan=view.decor?.userData.fans.find(f=>f.sku===g.exhibit?.sku)
+      return [g.ms,g.weather,g.lightTour||false,fan?.mode,fan?.factor]
+    })
+    assert.equal(await page.locator('#modelChoice option').count(),8)
+    await click('Deflated');await advance(0)
+    assert.deepEqual((await state()).slice(3),['OFF',0])
+    await click('Inflating');await advance(4,4)
+    assert.deepEqual((await state()).slice(3),['INFLATING',.5])
+    await shot('unfolding')
+    await page.selectOption('#modelChoice',{label:'Scarf penguin'})
+    await click('Illuminated');await advance(0)
+    await shot('showroom')
+    await click('Wind');await advance(1,1)
+    await click('Deflating');await advance(6,6)
+    assert.deepEqual((await state()).slice(3),['DEFLATING',.5])
+    await click('Back')
+    await click('Anytown Lights · Year-round Edition')
+    await page.evaluate(()=>{
+      const {game:g}=window.CountyQA
+      g.setDate('2026-07-01');g.setHour(12);g.rate=6000
+    })
+    const original=(await state()).slice(0,2)
+    await click('Visit the lights');await advance(1)
+    assert.match(await page.locator('#trial').textContent(),/4:59/)
+    await shot('lights-tour')
+    await page.keyboard.press('Escape');await advance(500)
+    assert.equal((await state())[2],true)
+    await page.keyboard.press('Escape');await advance(298)
+    assert.match(await page.locator('#trial').textContent(),/0:01/)
+    await advance(1)
+    assert.deepEqual((await state()).slice(0,3),[...original,false])
+    assert.equal(await page.locator('dialog').isVisible(),false)
+    await page.keyboard.press('Escape');await click('Sky & weather')
+    await page.getByLabel('Local date').fill('2026-12-24')
+    await click('Evening');await advance(0)
+    assert.ok(await page.evaluate(()=>window.CountyQA.view.decor.userData.fans.some(f=>f.state?.legend&&f.factor===1)))
+    await page.keyboard.press('Escape');await click('Anytown Workshop')
+    await click('Anytown Lights · Year-round Edition');await click('Preview on this street')
+    await advance(900)
+    assert.equal((await state())[2],true)
+    await page.locator('#trial').click();await advance(0)
+    assert.equal(await page.evaluate(()=>localStorage.getItem('anytown-v1')),saved)
+    assert.equal(await page.evaluate(()=>window.CountyQA.view.r.getContext().isContextLost()),false)
+    console.log('Workshop, calendar, preview and guest save checks passed')
   }
   if(errors.length)throw Error('Browser errors found')
 }finally{await browser.close()}

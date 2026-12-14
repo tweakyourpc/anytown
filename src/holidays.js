@@ -111,10 +111,10 @@ function garden(batch,world,b,s,state,show,range){
     const p=slots[i+Number(!!tree)],kind=types.splice(rng.int(0,types.length-1),1)[0]
     const scale=p.r*(kind===7?.91:1.018)
     const spec={...state,delay:state.delay+i*3,leans:state.leans&&i===0}
-    inflatable(batch,{...p,y:groundY(world,p),yaw:s.yaw,scale},kind,spec,b.seed+'/'+i,far)
+    const fan=inflatable(batch,{...p,y:groundY(world,p),yaw:s.yaw,scale},kind,spec,b.seed+'/'+i,far)
     if(!far){
       batch.at(p.x,0,p.z).shade(0,0,scale*2.1,scale*1.69,.61)
-      if(show)batch.at(p.x,0,p.z).pool(0,0,2.39,colors[(i+1)%5],.48)
+      if(show)fan.pool=batch.at(p.x,0,p.z).pool(0,0,2.39,colors[(i+1)%5],0)
     }
   }
 }

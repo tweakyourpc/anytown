@@ -108,7 +108,7 @@ void main(){
   }else if(kind==34){
     float folds=.961+.039*sin(pos.y*33.+soft*5.+pos.x*8.);
     A*=folds;
-    float lamp=abs(param)*(.055+.451*night);
+    float lamp=max(0.,param)*(.055+.451*night);
     emission=A*lamp*(.75+.25*abs(dot(N,V)));
     shine=.098;
   }else if(kind==35){

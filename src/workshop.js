@@ -1,7 +1,9 @@
 // Anytown Workshop: a walk-in supercenter at Bell Road and Mill Road where game assets are tried before they ship.
 import {K,lit,surface,pane,metal} from './mesh.js'
 import {rect} from './math.js'
-import {community, TIERS, goal, unlocked, votesFor, voteGoal} from './community.js'
+import {community, TIERS, unlocked, votesFor, LIGHTS, STOP} from './community.js'
+import {collection} from './inflatables.js'
+import {lightTree,candyCane} from './holidays.js'
 
 export const WORKSHOP = {x: 158, z: 112, w: 80, d: 40, h: 8}
 const brand = '#245d7a', accent = '#f2a81d', steel = '#3c4a52', ink = '#1d2a31'
@@ -9,7 +11,7 @@ const brand = '#245d7a', accent = '#f2a81d', steel = '#3c4a52', ink = '#1d2a31'
 // Each department hangs a sign over its row. Items: [prop fields, label, status, SKU when it is not the department's next number].
 const departments = [
   {name: 'ROAD SIGNS', code: 'RS', x: -24, z: 11, from: -35, to: -13, tint: '#d9d2c2', items: [
-    [{type: 'model', model: 'stop'}, 'Stop sign', 'Sculta prototype'],
+    [{type: 'model', model: 'stop', feature:STOP}, 'Stop sign', 'Sculta prototype'],
     [{type: 'model', model: 'advance'}, 'Railroad ahead', 'Sculta prototype'],
     [{type: 'model', model: 'crossbuck'}, 'Crossbuck', 'Sculta prototype'],
     [{type: 'limit', speed: 25}, 'Speed limit', 'In game'],
@@ -44,6 +46,14 @@ const departments = [
     [{type: 'model', model: 'school-speed'}, 'School speed limit', 'Sculta prototype'],
     [{type: 'limit', speed: 20}, 'Speed limit 20', 'In game']]},
   {name: 'RAILROAD', code: 'RR', x: 22, z: -11, tint: '', items: []},
+  ...['SEASONAL LIVING','OUTDOOR DECORATIONS'].map((name,i)=>({
+    name,code:i?'OD':'SL',x:-30+i*15,z:-7,from:-35.25+i*15,to:-24.75+i*15,tint:'#285644',
+    items:collection.slice(i*4,i*4+4).map((label,j)=>[{figure:i*4+j},label,'In game'])
+  })),
+  {name:'HOLIDAY LIGHTING',code:'HL',x:21,z:-6.4,from:18,to:24,tint:'#255651',items:[
+    [{lamp:'tree'},'Spiral light tree','In game'],[{lamp:'canes'},'Candy cane path','In game']]},
+  {name:'EXPERIMENTAL TECHNOLOGIES',code:'EX',x:0,z:-6,from:0,to:0,items:[
+    [{feature:LIGHTS},'Anytown Lights · Year-round Edition','Public test']]},
   {name: 'COMING SOON', code: 'CS', x: 0, z: -15, from: -5, to: 5, tint: '#efe2c4', items: [
     [{crate: true}, 'School bus', 'Planned', 'AT-TR-001'],
     [{crate: true}, 'Mail van', 'Planned', 'AT-TR-002'],
@@ -57,7 +67,7 @@ const railroad = [
   {sku: 'AT-RS-003', model: 'crossbuck', x: 30, z: -10, label: 'Crossbuck', status: 'Sculta prototype'},
   {sku: 'AT-RR-002', x: 22, z: -15.5, label: 'Track, 7 m sections', status: 'Sculta prototype', plaqueZ: 3.9},
 ]
-// The showroom greets players at the door: three tier cars, built and parked, waiting on GitHub stars.
+// The showroom greets players at the door: three Marigolds anyone can take for a drive.
 const showroom = [
   {sku: 'AT-GA-008', x: -7.2, z: 13.4, yaw: .45, ...TIERS[0], ink: '#1d2a31', back: '#a9b0b6'},
   {sku: 'AT-GA-009', x: 0, z: 15.2, yaw: 0, ...TIERS[1], ink: '#1d2a31', back: '#c8962c'},
@@ -67,13 +77,13 @@ const showroom = [
 // Every display has a SKU that stays with it from idea to release, so a vote, an issue and a commit all name the same thing.
 const sku = (code, i) => 'AT-' + code + '-' + String(i + 1).padStart(3, '0')
 export const catalog = [
-  ...departments.flatMap(d => d.items.map(([, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name}))),
+  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, figure:item.figure, feature:item.feature}))),
   ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD'})),
   ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM'})),
 ]
-const votable = new Set(['Sculta prototype', 'Planned'])
+const votable = new Set(['Sculta prototype', 'Planned', 'Public test'])
 export function ranked() {
-  return catalog.filter(c => votable.has(c.status)).map(c => ({...c, votes: votesFor(c.sku)})).sort((a, b) => b.votes - a.votes)
+  return catalog.filter(c => votable.has(c.status)).map(c => ({...c, votes: votesFor(c.sku)})).sort((a, b) => (b.votes??-1) - (a.votes??-1))
 }
 
 // Lay the store into a hand-built world: shell, lot, sign, displays, drivable cars, walls and the door.
@@ -85,13 +95,23 @@ export function placeWorkshop(world) {
   prop('workshop', 0, 32.5, 0, {part: 'lot', reach: 45})
   prop('workshop', 50, 38, Math.PI / 4, {part: 'pylon'})
   for (const [i, z] of [8, 12, 16].entries()) prop('flag', -w / 2 - 5, z, -Math.PI / 2, {seed: i})
+  world.exhibits=[]
+  prop('workshop', 32, 30, -.45, {part:'billboard'})
   for (const dept of departments) {
     dept.items.forEach(([item, label, status, id], i, all) => {
       const x = all.length < 2 ? (dept.from + dept.to) / 2 : dept.from + (dept.to - dept.from) * i / (all.length - 1)
       const deep = dept.ride ? 5.8 : 2.6
-      prop('workshop', x, dept.z, 0, {part: 'stand', label, status, sku: id || sku(dept.code, i), tint: dept.tint, crate: item.crate, w: dept.ride ? 3.4 : 2.6, d: deep})
-      if (dept.ride) world.rides.push({type: item.type, x: X + x, z: Z + dept.z, yaw: 0, color: item.color, owned: false})
-      else if (!item.crate) prop(item.type, x, dept.z, 0, item)
+      const code=id||sku(dept.code,i)
+      if(item.feature===LIGHTS){
+        prop('workshop',x,dept.z,0,{part:'festival',sku:code,label})
+        return
+      }
+      const display=item.figure!=null||item.lamp
+      prop('workshop', x, dept.z, 0, {part: 'stand', label, status, sku:code, tint: dept.tint, crate: item.crate,
+        w: dept.ride ? 3.4 : 2.6, d: deep, lamp:item.lamp, sample:!!display})
+      if(item.figure!=null)world.exhibits.push({sku:code,kind:item.figure,x:X+x,y:.085,z:Z+dept.z,yaw:0,scale:1.14})
+      else if (dept.ride) world.rides.push({type: item.type, x: X + x, z: Z + dept.z, yaw: 0, color: item.color, owned: false})
+      else if (item.type) prop(item.type, x, dept.z, 0, item)
     })
   }
   for (const x of [11.5, 18.5, 25.5, 32.5]) prop('model', x, -15.5, 0, {model: 'track'})
@@ -103,10 +123,14 @@ export function placeWorkshop(world) {
     world.rides.push({type: 'roadster', x: X + c.x, z: Z + c.z, yaw: c.yaw, color: c.color, owned: false, unlock: c.key})
     prop('workshop', c.x, c.z, c.yaw, {part: 'podium', unlock: c.key, sku: c.sku})
   }
-  // Customer Service sits straight ahead behind the showroom: Most Wanted counts thumbs-up, Unlock Tiers counts stars.
+  world.products=world.props.filter(p=>p.sku).map(p=>({
+    role:'product',name:p.label||catalog.find(c=>c.sku===p.sku).label,sku:p.sku,
+    x:p.x+(p.plaqueX||0),z:p.z+(p.plaqueZ??(p.d||2.6)/2+.81),drive:p.part==='podium'||p.d===5.8
+  }))
+  // Customer Service and its two overhead displays stay in the main aisle.
   prop('workshop', 0, 4, 0, {part: 'counter'})
   prop('workshop', -3.15, 4, 0, {part: 'board', board: 'wanted'})
-  prop('workshop', 3.15, 4, 0, {part: 'board', board: 'tiers'})
+  prop('workshop', 3.15, 4, 0, {part: 'board', board: 'news'})
   world.places.push({name: 'Customer Service', role: 'counter', x: X, z: Z + 5.7})
   const wall = (x, z, ww, dd, height = h + .3) => world.walls.push({points: rect(X + x, Z + z, ww, dd), height})
   world.walls ||= []
@@ -127,18 +151,18 @@ function stand(f, o, book) {
     for (const y of [.25, 1.07]) f.box(0, y, 0, 1.34, .12, 1.34, '#8a6a43')
     book.write(f, 0, .66, .66, 1.1, .5, 'SOON', '#b48a5a', ink, 'bold', '', .5, true)
   }
-  if (o.unlock) {
-    const open = unlocked(o.unlock)
-    for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) if (!open) {
-      f.box(x, .5, z, .08, 1, .08, '#c9a43c')
-      f.ball(x, 1.02, z, .07, .07, .07, '#c9a43c')
-    }
-    if (!open) for (const [x, z, l, turn] of [[0, -d / 2, w, 0], [0, d / 2, w, 0], [-w / 2, 0, d, 1], [w / 2, 0, d, 1]]) f.box(x, .86, z, turn ? .05 : l, .05, turn ? l : .05, '#8c1d2a')
+  if(o.sample){
+    f.box(0,.071,0,w,.02,d,'#28705b')
+    if(o.lamp==='tree')lightTree(f.at(0,.082,0),1.18,0)
+    if(o.lamp==='canes')for(const side of [-1,1])for(let i=-1;i<2;i++)candyCane(f.at(side*.659,.08,i*.77),0)
+    f.box(0,.264,1.282,2.56,.389,.1,ink)
+    book.write(f,0,.265,1.341,2.49,.36,o.label,ink,'#fff0c2','bold',o.sku+'   /   PRESS F TO INSPECT',.96,true)
+    return
   }
   const px = o.plaqueX || 0, pz = o.plaqueZ ?? d / 2 + .35
   f.box(px, .5, pz, .06, 1, .06, steel)
   f.box(px, 1.08, pz, 1.62, .56, .05, ink)
-  const vg = voteGoal(o.sku), status = !vg ? o.status : unlocked(vg.key) ? 'Live in town' : 'Goes live in town at ' + vg.votes + ' votes'
+  const status=o.sku==='AT-RS-001'?(unlocked(STOP)?'Live in town':'Free demo'):o.status
   book.write(f, px, 1.08, pz + .03, 1.56, .5, o.label, ink, '#f2efe6', 'bold', (o.sku + ' · ' + status).toUpperCase(), .6, true)
 }
 
@@ -178,24 +202,17 @@ function shell(f, book, lod) {
   for (let i = 0; i < 6; i++) f.flat(22, .035, 3.2 + i * .8, 6, .4, '#f4f1e8')
 }
 
-// A turntable with a spotlight ring, a tier sign behind it, and velvet ropes until the stars arrive.
+// The original garage turntables remain accessible in every season.
 function podium(f, book, o) {
-  const t = goal(o.unlock), c = showroom.find(s => s.key === o.unlock), open = unlocked(o.unlock), r = 2.75
+  const c=showroom.find(s=>s.key===o.unlock),t=c,r=2.75
   f.cyl(0, .025, 0, r, .05, metal(c.back), 40)
   f.cyl(0, .06, 0, r + .03, .07, lit(t.color, .9), 40, r + .03, false)
-  if (!open) for (let i = 0; i < 10; i++) {
-    const a = i / 10 * Math.PI * 2, b = (i + 1) / 10 * Math.PI * 2, R = r + .25
-    f.cyl(Math.sin(a) * R, .5, Math.cos(a) * R, .045, 1, '#c9a43c', 8)
-    f.ball(Math.sin(a) * R, 1.03, Math.cos(a) * R, .07, .07, .07, '#c9a43c')
-    const m = (a + b) / 2, len = 2 * R * Math.sin(Math.PI / 10)
-    f.at(Math.sin(m) * R * .99, .86, Math.cos(m) * R * .99, m + Math.PI / 2).box(0, 0, 0, .05, .05, len, '#8c1d2a')
-  }
   // The tier sign hangs high over the car so it never blocks the view of Customer Service behind.
-  const top = WORKSHOP.h, y = 5.15, left = Math.max(0, t.stars - community.stars)
+  const top = WORKSHOP.h, y = 5.15
   for (const s of [-1, 1]) f.box(s * 1.6, (top + y + .6) / 2, 0, .04, top - y - .6, .04, steel)
   f.box(0, y, -.05, 3.7, 1.25, .08, c.back)
   book.write(f, 0, y, 0, 3.6, 1.15, t.tier.toUpperCase() + ' TIER', c.back, c.ink, 'bold',
-    open ? 'UNLOCKED · DRIVE IT OUT THE FRONT DOOR' : t.stars + ' GITHUB STARS · ' + left + ' TO GO', .95)
+    'FREE TEST DRIVE · TAKE IT OUT THE FRONT DOOR', .95)
   f.box(0, y - .9, -.05, 3.7, .5, .08, ink)
   book.write(f, 0, y - .9, 0, 3.6, .46, t.name, ink, '#f2efe6', 'bold', o.sku, .8, true)
   f.box(0, WORKSHOP.h - .12, 0, 1.4, .06, 1.4, lit('#fff6df', 1.4))
@@ -205,42 +222,9 @@ function counter(f, book) {
   f.box(0, .55, 0, 8, 1.1, 1.1, '#e7e2d6')
   f.box(0, 1.13, 0, 8.2, .06, 1.3, '#6f5a44')
   f.box(0, .55, .56, 8, .9, .02, brand)
-  book.write(f, 0, .6, .58, 4.6, .6, 'CUSTOMER SERVICE', brand, '#ffffff', 'bold', 'STEP UP TO VOTE AND SEE WHAT YOU HAVE UNLOCKED', .8)
-  // A countertop card spells out the loop for players who have never used GitHub.
+  book.write(f, 0, .6, .58, 4.6, .6, 'CUSTOMER SERVICE', brand, '#ffffff', 'bold', 'PUBLIC TESTING   ·   FEEDBACK   ·   RELEASES', .8)
   f.box(0, 1.42, .2, 2.2, .5, .04, ink)
-  book.write(f, 0, 1.42, .23, 2.1, .46, 'HOW VOTING WORKS', ink, accent, 'bold', '1 FIND A SKU  ·  2 THUMBS-UP ITS GITHUB ISSUE  ·  3 TOP VOTES GET BUILT', .7, true)
-}
-
-// Boards are painted from the latest GitHub counts; the game rebuilds them when new counts arrive.
-function board(f, book, o) {
-  const rows = o.board === 'wanted'
-    ? ranked().slice(0, 5).map((c, i) => {
-      const vg = voteGoal(c.sku)
-      return [i + 1 + '. ' + c.label, vg ? (unlocked(vg.key) ? 'LIVE' : c.votes + ' / ' + vg.votes + ' votes') : c.votes + (c.votes === 1 ? ' vote' : ' votes'), vg ? Math.min(1, c.votes / vg.votes) : null]
-    })
-    : TIERS.map(g => [g.tier + ' · ' + g.name, unlocked(g.key) ? 'UNLOCKED' : Math.min(community.stars, g.stars) + ' / ' + g.stars + ' stars', Math.min(1, community.stars / g.stars)])
-  const title = o.board === 'wanted' ? 'MOST WANTED' : 'UNLOCK TIERS'
-  const foot = o.board === 'wanted' ? 'Thumbs-up an item on GitHub. Some go live automatically.' : 'GitHub stars unlock each tier for every player.'
-  const uv = book.tile(['board', title, ...rows.flat()].join('|'), 512, 352, (c, w, h) => {
-    c.fillStyle = ink; c.fillRect(0, 0, w, h)
-    c.fillStyle = accent; c.fillRect(0, 0, w, 62)
-    c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = ink; c.font = 'bold 38px Arial, sans-serif'
-    c.fillText(title, w / 2, 33, w - 30)
-    rows.forEach(([left, right, part], i) => {
-      const y = 96 + i * 46
-      c.textAlign = 'left'; c.fillStyle = '#f2efe6'; c.font = 'bold 25px Arial, sans-serif'; c.fillText(left, 22, y, w - 190)
-      c.textAlign = 'right'; c.fillStyle = accent; c.fillText(right, w - 22, y, 160)
-      if (part != null) {
-        c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(22, y + 17, w - 44, 7)
-        c.fillStyle = accent; c.fillRect(22, y + 17, (w - 44) * part, 7)
-      }
-    })
-    c.textAlign = 'center'; c.fillStyle = '#9fb6c2'; c.font = '20px Arial, sans-serif'; c.fillText(foot, w / 2, h - 22, w - 30)
-  })
-  const top = WORKSHOP.h, y = 3.55
-  for (const s of [-1, 1]) f.box(s * 2.8, (top + y + 2.1) / 2, -.04, .05, top - y - 2.1, .05, steel)
-  f.box(0, y, -.06, 6.1, 4.2, .1, steel)
-  f.panel(0, y, .0, 5.9, 4.05, surface(0xffffff, K.sign, .9), uv)
+  book.write(f, 0, 1.42, .23, 2.1, .46, 'FREE DEMONSTRATIONS', ink, accent, 'bold', 'PRESS F TO BROWSE THE CATALOG', .7, true)
 }
 
 function lot(f) {
@@ -268,4 +252,77 @@ export function drawWorkshop(f, o, book, lod) {
   else if (o.part === 'counter' && !lod) counter(f, book)
   else if (o.part === 'podium' && !lod) podium(f, book, o)
   else if (o.part === 'board' && !lod) board(f, book, o)
+  else if (o.part === 'billboard') billboard(f, book)
+  else if (o.part === 'festival' && !lod) festival(f, book, o)
+}
+
+function festival(f,book,o){
+  f.box(0,.101,0,6.54,.166,3.1,ink)
+  f.box(0,.136,1.55,6.56,.069,.06,lit('#ffc858',1.43))
+  f.box(0,2.319,-1.387,6.53,4.56,.15,'#102539')
+  for(const side of [-1,1]){
+    lightTree(f.at(side*2.246,.19,-.218),.964,0)
+    candyCane(f.at(side*1.301,.19,1.02),0)
+    f.box(side*3.206,2.3,-1.269,.055,4.48,.041,lit('#faca75'))
+  }
+  book.write(f,0,3.763,-1.272,6.163,1.364,'ANYTOWN LIGHTS','#102539','#ffdb86','bold','Y E A R - R O U N D    E D I T I O N',1.17)
+  f.cyl(0,.44,.165,.88,.525,metal('#bc8637'),24)
+  f.cyl(0,.736,.165,.939,.078,lit('#ffdd8b',1.17),24)
+  lightTree(f.at(0,.775,.165),.769,0)
+  book.write(f,0,.453,1.39,2.15,.485,'FREE TOUR',ink,'#fff0bc','bold',o.sku+'   /   PRESS F',1.1,true)
+}
+
+// Use the same atlas rectangles on every update. The content is always
+// painted as text. A new announcement never allocates another billboard.
+function board(f,book,o){
+  const top=WORKSHOP.h,y=3.55
+  for(const s of [-1,1])f.box(s*2.8,(top+y+2.1)/2,-.04,.05,top-y-2.1,.05,steel)
+  f.box(0,y,-.06,6.1,4.2,.1,steel)
+  f.panel(0,y,0,5.9,4.05,surface(0xffffff,K.sign,.91),book.tile(o.board,512,352,()=>{}))
+}
+function billboard(f,book){
+  for(const side of [-1,1])f.box(side*2.3,1.7,0,.17,3.38,.17,steel)
+  f.box(0,3.91,0,7.17,2.77,.16,ink)
+  const uv=book.tile('approach',512,192,()=>{})
+  for(const yaw of [0,Math.PI])f.at(0,0,0,yaw).panel(0,3.91,.09,7,2.62,surface(0xffffff,K.sign,.87),uv)
+}
+function signFace(c,w,h,title,lines,foot){
+  c.fillStyle=ink;c.fillRect(0,0,w,h)
+  c.fillStyle=accent;c.fillRect(0,0,w,62)
+  c.textBaseline='middle';c.textAlign='center';c.fillStyle=ink;c.font='bold 37px Arial, sans-serif'
+  c.fillText(title,w/2,33,w-32)
+  const step=(h-110)/lines.length
+  lines.forEach(([left,right],i)=>{
+    const y=66+(i+.5)*step
+    c.textAlign=right?'left':'center'
+    c.fillStyle='#f2efe6';c.font='bold '+(right?24:29)+'px Arial, sans-serif'
+    c.fillText(left,right?20:w/2,y,w-(right?190:40))
+    if(right){
+      c.textAlign='right';c.fillStyle=accent;c.fillText(right,w-22,y,160)
+    }
+  })
+  c.textAlign='center';c.fillStyle='#b9d6e3';c.font='20px Arial, sans-serif'
+  c.fillText(foot,w/2,h-24,w-28)
+}
+export function updateBoards(book,seconds){
+  const slot=Math.floor(seconds/18),snapshot=community.snapshot
+  const key=[slot,snapshot.revision,community.source,book.items.size].join('/')
+  if(book.bulletin===key)return
+  book.bulletin=key
+  const notices=snapshot.announcements
+  const news=notices[slot%notices.length]||{title:'Workshop',text:'Public testing and free demonstrations at Customer Service.'}
+  const words=news.text.split(' '),lines=['']
+  for(const word of words){
+    if(lines.at(-1).length+word.length>26&&lines.at(-1))lines.push('')
+    lines[lines.length-1]=(lines.at(-1)+' '+word).trim()
+  }
+  book.repaint('news',[news.title,news.text,community.source],(c,w,h)=>
+    signFace(c,w,h,news.title.toUpperCase(),lines.map(line=>[line]),community.source+' bulletin  /  Edition '+snapshot.revision))
+  const entries=ranked().filter(c=>c.votes!=null).slice(0,5)
+  const wanted=entries.length?entries.map(c=>[c.label,c.votes+(c.votes===1?' vote':' votes')]):
+    [['Vote totals unavailable'],['Browse products at the counter'],['Feedback is always optional']]
+  book.repaint('wanted',[...wanted.flat(),community.source],(c,w,h)=>
+    signFace(c,w,h,'MOST WANTED',wanted,entries.length?community.source+' totals · Suggestions welcome':'Try a display for free. No account needed.'))
+  book.repaint('approach',[news.title,news.text],(c,w,h)=>
+    signFace(c,w,h,news.title.toUpperCase(),[[news.text.split('.')[0]]],'ANYTOWN WORKSHOP   /   BELL & MILL'))
 }

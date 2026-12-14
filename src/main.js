@@ -26,10 +26,11 @@ import {wikiKey,nearby,summary} from './wiki.js'
 import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
-import {community,TIERS,VOTE_GOALS,refreshCommunity,issueLink,repoLink,suggestLink,unlocked,unlockedKeys,votesFor} from './community.js'
-import {ranked} from './workshop.js'
+import {community,features,workshopLink,STOP} from './community.js'
+import {catalog} from './workshop.js'
+import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags
+let trip,abort,loading,air,flags,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -42,6 +43,9 @@ canvas.insertAdjacentHTML('afterend',screenUI)
 const panel=$('panel'),box=$('contents')
 for(const el of document.querySelectorAll('[data-i]'))el.innerHTML=icon(el.dataset.i)
 const params=new URLSearchParams(location.search),qa=params.has('qa')
+const visit=workshopLink(params,catalog)
+community.load(catalog)
+features.developer=qa&&params.has('unlock')
 const audio=new Sound(),keys=new Set(),touch={x:0,z:0}
 let profile=newProfile(),game,view,actors,cam,map,corn,last=0,radar=0,then=0,seq='',panelPage='',lastCam=null,lastFlyHud=0,downAt=null
 const held=key=>keys.has(key)
@@ -51,6 +55,9 @@ try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}c
 if(params.get('walk')==='1')profile.mode=walkingMode
 profile.units??=defaultUnits(navigator.language)
 if(!profile.liveDefaults)Object.assign(profile,{liveWeather:true,liveClock:true,liveDefaults:1})
+// Product links open a guest session. Existing saves and live providers are
+// left alone when somebody just wants to see a sample.
+if(visit)profile.liveWeather=false
 let fmt=units(profile.units)
 function unitPicker(){
   options(node('label','Units'),['Metric','Imperial'],v=>{
@@ -64,7 +71,7 @@ if(profile.volumes)Object.assign(audio.levels,profile.volumes)
 audio.cast=profile.cast||={}
 audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
-function save(){try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
+function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
   if(key==='scenery')scenery()
   if(key==='portal'){
@@ -117,6 +124,9 @@ function load(data,stream=null){
   if(air.active){air.stop();air.refresh(next)}
   trip=stream
   loading=null
+  const firstLaunch=!game
+  features.demos.clear()
+  $('trial').hidden=true
   game=next
   if(world.id==='washington'){
     try{
@@ -163,41 +173,13 @@ function load(data,stream=null){
   $('osm').hidden=!world.osm
   last=radar=0
   close()
-  if(!qa&&!profile.introSeen)introPlace()
+  kiosk=world.products?showroom(game,view,cam,{$,node,button,options,show,close},!qa||params.has('community')):null
+  if(firstLaunch&&visit)kiosk.visit(visit)
+  else if(!visit&&!qa&&!profile.introSeen)introPlace()
   frame(0)
   status.hidden=true
   document.body.dataset.ready='true'
-  if(qa&&params.has('unlock'))community.preview=true
-  if(!world.osm&&(!qa||params.has('community')))syncCommunity()
-}
-async function syncCommunity(force=false){
-  const before=unlockedKeys()
-  if(!await refreshCommunity(force))return
-  const changed=before!==unlockedKeys()
-  view.district?.refresh((type,p)=>type==='prop'&&p.type==='workshop'&&(p.part==='board'||p.part==='podium'||p.sku)||changed&&type==='junction')
-  view.loaded=false
-  if(changed)game.message('New unlocks from GitHub! Visit the Workshop at Bell Road and Mill Road.',6)
-}
-function counter(){
-  show('Customer Service','visit')
-  node('p','Everything in this store is already built into the game. Some of it ships locked, and players on GitHub decide when it switches on. Both ways to help need a free GitHub account.')
-  node('h3','Stars unlock the tiers: '+community.stars+(community.stars===1?' star':' stars')+' so far')
-  node('p','A star is a like for the whole game. Every star counts for every player, and when the total reaches a tier, it opens for everyone at once.')
-  for(const t of TIERS)node('p',(unlocked(t.key)?'Unlocked':community.stars+' of '+t.stars+' stars')+' · '+t.tier+' tier · '+t.name+'. '+t.detail)
-  node('h3','Thumbs-up decide what comes next')
-  node('p','Each item has its own GitHub issue, and a thumbs-up on it is a vote. Votes rank the Most Wanted board. Some items have a vote goal and switch on in town by themselves when they reach it:')
-  for(const g of VOTE_GOALS)node('p',(unlocked(g.key)?'Live':votesFor(g.sku)+' of '+g.votes+' votes')+' · '+g.sku+' · '+g.name+'. '+g.detail)
-  node('p','Everything else is a request: the leaders get built next, then ship with a goal of their own.')
-  node('h3','Most wanted · choose one to vote')
-  const list=node('ol')
-  for(const c of ranked().slice(0,10)){
-    const a=node('a',c.sku+' · '+c.label+' · '+c.votes+(c.votes===1?' vote':' votes'),node('li','',list))
-    a.href=issueLink(c.sku);a.target='_blank';a.rel='noopener'
-  }
-  if(community.at)node('small','Counts from GitHub, '+new Date(community.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.')
-  button('Star Anytown on GitHub',()=>{window.open(repoLink,'_blank','noopener')},true)
-  button('Suggest a product',()=>{window.open(suggestLink,'_blank','noopener')})
-  button('Check for new votes',async()=>{await syncCommunity(true);counter()})
+  kiosk?.sync()
 }
 function sound(on){
   audio.enable(on)
@@ -211,7 +193,14 @@ function clear(){
   keys.clear();touch.x=touch.z=0
   document.querySelector('#stick i').style.transform=''
 }
+function clearSample(){
+  if(!game?.exhibit)return
+  game.exhibit=null
+  $('hud').hidden=false
+  view.dirty=true
+}
 function close(){
+  clearSample()
   cancelPanel()
   clear()
   if(panel.open)panel.close()
@@ -219,6 +208,7 @@ function close(){
   canvas.focus({preventScroll:true})
 }
 function show(title,id){
+  clearSample()
   audio.quiet()
   cancelPanel()
   clear()
@@ -275,6 +265,7 @@ function menu(){
   show('Game paused','menu')
   node('p',game.world.name)
   go('Resume',()=>{},true)
+  if(kiosk)button('Anytown Workshop',kiosk.counter)
   const mode=node('label','Play mode')
   options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
   if(game.walking){
@@ -408,13 +399,8 @@ function rideMetro(from,dest,line){
   },650)
 }
 function place(o){
-  if(o.role==='workshop'){
-    show(o.name,'visit')
-    node('p','A walk-in supercenter for game assets. Road signs, railroad, mailboxes, street furniture, a garage of cars you can drive out the door, school zone pieces and what is coming next. Each display has a SKU and says whether it is in the game, a Sculta prototype or planned. Vote for what comes next at Customer Service, straight ahead as you walk in.')
-    go('Walk in',()=>{},true)
-    return
-  }
-  if(o.role==='counter')return counter()
+  if(o.role==='workshop'||o.role==='counter')return kiosk.counter()
+  if(o.role==='product')return kiosk.detail(o.sku)
   if(o.role==='station')return metroPanel(o)
   if(wikiKey(o))return article(o)
   if(o.role==='mapped')return landmarks(o)
@@ -895,6 +881,7 @@ function sky(){
   }).catch(()=>{if(!signal.aborted)node('small','Weather alerts unavailable here (US only).',alertsBox)})
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
+  if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 let station,stationList=[]
 function stopRadio(){
@@ -1049,6 +1036,7 @@ function help(){
   }
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
   go('Resume',()=>{},true)
+  if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
   if(k==='land'&&game.walking&&game.drone){
@@ -1115,7 +1103,17 @@ function identifyAt(cx,cy){
   game.message('Nothing catalogued that way — try a bright star, the Moon, a plane, or a building.',3)
 }
 function controls(){
-  $('back').onclick=menu;$('close').onclick=close
+  $('back').onclick=()=>['sample','product'].includes(panelPage)?kiosk.counter():menu()
+  $('close').onclick=close
+  $('trial').onclick=()=>{
+    if(game.lightTour)kiosk.endTour()
+    else if(features.demos.has(STOP))kiosk.detail('AT-RS-001')
+    else if(visit){
+      const url=new URL(location.href)
+      for(const key of ['workshop','sku','event','preview'])url.searchParams.delete(key)
+      location.replace(url)
+    }
+  }
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
@@ -1220,7 +1218,7 @@ function hud(){
   $('action').hidden=!prompt
   document.querySelector('#action span').textContent=prompt?.label||''
   $('location').textContent=[g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
-  $('clock').textContent=g.timeText
+  $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
   $('firstLabel').textContent=v?'Driver':'First person'
   $('move').textContent=d?'Fly':v?'Drive':'Move'
   $('brake').textContent=d?'Up':'Stop'
@@ -1250,7 +1248,8 @@ function hud(){
 function follow(){
   trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
-function frame(dt){
+function frame(dt,elapsed=dt){
+  if(game.exhibit)return kiosk.renderSample(document.hidden?0:dt)
   if(dt>0){
     const input={x:touch.x+Number(held('KeyD'))-Number(held('KeyA')),z:touch.z+Number(held('KeyW'))-Number(held('KeyS')),
       sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('ControlLeft')||held('crouch'),heading:cam.heading,keysSteer:held('KeyA')||held('KeyD')||held('ArrowLeft')||held('ArrowRight')}
@@ -1260,6 +1259,7 @@ function frame(dt){
   }
   if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){liveWeather.update(game);game.weatherCheck=game.time+4}
   follow()
+  kiosk?.update(elapsed,!!visit)
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
   actors.update(camera.hide);corn.update(game.focus);audio.update(game)
   air.draw(game,camera)
@@ -1269,8 +1269,9 @@ function frame(dt){
   hud()
 }
 function loop(now){
-  if(!panel.open&&!document.hidden){
-    frame(last?clamp((now-last)/1000,0,.12):.016)
+  if((!panel.open||game.exhibit)&&!document.hidden){
+    const elapsed=last?Math.max(0,(now-last)/1000):0
+    frame(last?Math.min(elapsed,.12):.016,elapsed)
     last=now
   }else last=0
   window.requestAnimationFrame(loop)

@@ -63,7 +63,11 @@ class Frame {
   glow(x,y,z,color,size,intensity=.65){
     this.b.glows.push({pos:this.point(x,y,z),color,size,intensity})
   }
-  pool(x,z,r,color,f=1){this.b.pools.push({pos:this.point(x,0,z),r,color,f})}
+  pool(x,z,r,color,f=1){
+    const pool={pos:this.point(x,0,z),r,color,f}
+    this.b.pools.push(pool)
+    return pool
+  }
   shade(x,z,w,d,amount=.7){this.b.shades.push({pos:this.point(x,0,z),w,d,yaw:this.a,amount})}
 
   face(points,mat,uv=quadUV,normals=null){
