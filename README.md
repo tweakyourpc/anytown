@@ -17,7 +17,7 @@ small favors and point you somewhere worth seeing. The point is to look around.
 
 The whole game, including its renderer, characters, cars, chain-store signs,
 music, the Washington, DC sample and the National Mall, is
-**2,901,368 bytes** (1,765,852 bytes with gzip). About the size of one phone photo.
+**2,901,415 bytes** (1,765,859 bytes with gzip). About the size of one phone photo.
 
 ## What makes it different
 

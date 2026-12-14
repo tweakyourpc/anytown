@@ -68,9 +68,10 @@ export function showroom(g,view,cam,ui,online){
     close()
     const stop=visit&&!g.vehicle&&!g.drone&&lightStop(g.world)
     if(stop){
-      const setback=Math.min(13,Math.max(4.62,7.65*window.innerHeight/window.innerWidth-4.34))
-      const verge=forward(stop,stop.yaw,-setback)
+      const verge=forward(stop,stop.yaw,-4.62)
       standAt(verge,stop.yaw,-.096,.783)
+      // Widen portrait framing from the same curb, clear of the cornfield.
+      if(window.innerWidth<window.innerHeight)cam.zoom=Math.min(1.62,1.685*Math.atan(.654*window.innerHeight/window.innerWidth))
     }
     features.start(LIGHTS,day(g))
     g.lightTour=true
