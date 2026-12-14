@@ -271,7 +271,7 @@ test('Crowds stay modest, builds vary, and some characters are shady or grumpy',
   assert.ok(town.some(p=>p.kind==='grump'))
 })
 
-import {project,bounds,inside} from '../src/math.js'
+import {project,bounds,inside,polygonDistance} from '../src/math.js'
 test('Unmapped residential streets get estimated homes clear of roads and mapped buildings',()=>{
   const w=prepare(readPack(readFileSync('maps/tipton.osmcity').buffer,{id:'tipton'}))
   const homes=w.buildings.filter(b=>b.estimated),mapped=w.buildings.filter(b=>!b.estimated)
@@ -362,6 +362,19 @@ test('Flags hang in calm air and fly downwind in a breeze',()=>{
   assert.ok(Math.abs(Math.sin(target)-1)<1e-6,'downwind is east')
   const out2=fly()
   assert.ok(out2.x>1.8&&Math.abs(out2.y-8.77)<.3,'flying '+JSON.stringify(out2))
+})
+
+test('The three County Hall flags clear the eaves and sidewalks in any wind',()=>{
+  const w=prepare(countryside()),hall=w.buildings.find(b=>b.role==='court')
+  const flags=w.props.filter(p=>p.type==='flag'&&distance(p,hall)<25)
+  assert.equal(flags.length,3)
+  for(const pole of flags){
+    const edge=polygonDistance(pole,hall.points)
+    // Reserve the full sweep of the 2.04 m cloth plus ripples and roof trim.
+    assert.ok(!edge.inside&&edge.d>2.1*pole.size+.6,'flag at '+pole.x+','+pole.z)
+    assert.ok(clearOfPavement(w,pole,.2))
+    for(const other of flags)if(other!==pole)assert.ok(distance(pole,other)>2.1*(pole.size+other.size))
+  }
 })
 
 test('Every power line ends at a pole',()=>{

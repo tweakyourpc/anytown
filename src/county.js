@@ -112,7 +112,8 @@ export function countryside(seed='Anytown'){
   poles(run(-51,101,33),(x,span)=>prop('pole',x,-27,0,span))
   poles(run(-445,450,34,z=>Math.abs(z)>95),(z,span)=>prop('pole',23,z,-S,span))
   poles(run(-439,455,33,x=>Math.abs(x)>142),(x,span)=>prop('pole',x,-7,0,span))
-  for(let i=0;i<3;i++)prop('flag',-43+i*5,-56,Math.PI)
+  // Keep the full sweep of all three flags on the lawn west of County Hall.
+  for(let i=0;i<3;i++)prop('flag',-43-i*4.25,-56,Math.PI)
   for(const [x,z,yaw] of [[-95,-56,Math.PI],[-93,68,0],[69,-55,Math.PI],[71,68,0],
     [128,-11,0],[127,12,Math.PI],[-42,93,Math.PI],[106,113,S],[-77,145,0],[-31,-79,0],
     [57,-78,0],[34,146,0],[156,-51,Math.PI],[157,70,0],[-14,61,0]]){
