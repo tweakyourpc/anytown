@@ -96,15 +96,23 @@ export class Simulation{
       this.portal=null
     }
     const focus=this.focus
+    // The ring always opens near the player on reachable ground, whatever the
+    // destination: same-city exits resolve to a walkable point near the pin
+    // (pins often sit inside the destination building's footprint).
     let at=null
-    if(dest.kind==='local')at={x:dest.x,z:dest.z,yaw:dest.yaw??focus.yaw}
-    else{
-      // Place the ring where you can actually reach it: ahead, on open ground.
-      for(const d of [7,5,10,13,4,16]){
-        const p=forward(focus,focus.yaw,d)
-        if(!blocked(this.world,p,1.1)){at={...p,yaw:focus.yaw};break}
+    for(const d of [7,5,10,13,4,16]){
+      const p=forward(focus,focus.yaw,d)
+      if(!blocked(this.world,p,1.1)){at={...p,yaw:focus.yaw};break}
+    }
+    if(!at)at={...forward(focus,focus.yaw,7),yaw:focus.yaw}
+    if(dest.kind==='local'){
+      at.destX=dest.x;at.destZ=dest.z
+      if(blocked(this.world,{x:dest.x,z:dest.z},.55)){
+        outer:for(const r of [2,4,7,11,16,23])for(let k=0;k<8;k++){
+          const px=dest.x+Math.sin(k*Math.PI/4)*r,pz=dest.z+Math.cos(k*Math.PI/4)*r
+          if(!blocked(this.world,{x:px,z:pz},.55)){at.destX=px;at.destZ=pz;break outer}
+        }
       }
-      if(!at)at={...forward(focus,focus.yaw,7),yaw:focus.yaw}
     }
     const prop={type:'portal',x:at.x,z:at.z,yaw:at.yaw,size:1}
     this.world.props.push(prop)
@@ -132,7 +140,7 @@ export class Simulation{
     const i=this.world.props.indexOf(p.prop)
     if(i>=0)this.world.props.splice(i,1)
     if(p.kind==='local'){
-      const dx=p.x-this.focus.x,dz=p.z-this.focus.z
+      const dx=p.destX-p.x,dz=p.destZ-p.z
       for(const o of [this.player,this.vehicle,this.drone])if(o){o.x+=dx;o.z+=dz}
       this.setTarget(null)
       this.message('Through the portal · '+p.name,5)
