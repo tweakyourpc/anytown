@@ -5,6 +5,8 @@ uniform float time;
 uniform float wind;
 uniform float snow;
 uniform vec2 gust;
+uniform vec2 lawnWind;
+uniform float displayTime;
 uniform mat4 shadeMatrix;
 uniform mat4 puddleMatrix;
 varying vec3 pos;
@@ -29,6 +31,13 @@ void main(){
   #endif
   vec4 wp=modelMatrix*local;
   kind=int(pigment.a*255.+.5);
+  if(kind==34){
+    float h=max(0.,wp.y-uv.x);
+    vec2 breeze=uv.y>0.?lawnWind:parameter<0.?vec2(.141,.047):vec2(0.);
+    float wave=sin(displayTime*1.78+uv.y-h*1.34)+.36*sin(displayTime*3.18+wp.x*1.83+uv.y);
+    wp.xz+=breeze*h*(.85+.31*wave)+vec2(breeze.y,-breeze.x)*.17*wave*h;
+    wp.y+=min(h,1.)*length(breeze)*.074*wave;
+  }
   if(kind==13 || kind==29){
     float sway=sin(time*1.47+wp.x*.71+wp.z*.48)+.45*sin(time*2.74-wp.z*.5);
     wp.xz+=(vec2(.012,.009)+gust*.0011)*sway*wind*uv.y;

@@ -5,7 +5,7 @@ import {TAU, clamp} from './math.js'
 export const K = Object.freeze({plain:0,brick:1,road:2,stone:3,grass:4,roof:5,wood:6,metal:7,
   paint:8,glass:9,window:10,sign:11,light:12,leaf:13,grain:14,water:15,cloth:16,
   red:17,green:18,headlight:19,tail:20,neon:21,beacon:22,dirt:23,line:24,inside:25,
-  bark:26,display:27,shingle:28,crop:29,brake:30,bulb:33})
+  bark:26,display:27,shingle:28,crop:29,brake:30,bulb:33,fabric:34,festoon:35})
 export const surface = (color,k=0,p=0)=>({color,k,p})
 export const lit = (color,p=1)=>surface(color,K.light,p)
 export const metal = color=>surface(color,K.metal)

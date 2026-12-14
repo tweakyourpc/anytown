@@ -1,4 +1,6 @@
-import {seasonDay,seasonalMesh} from './holidays.js'
+import {seasonalMesh} from './holidays.js'
+import {lawnClock,lawnWind,seasonDay} from './season.js'
+import {animateFans} from './inflatables.js'
 import {levelOf} from './elevation.js'
 import {
   WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
@@ -135,6 +137,7 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
       localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
@@ -155,6 +158,7 @@ export class Renderer {
     this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
       void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
     this.frames=0
+    this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
     this.configure(quality)
   }
   configure(quality){
@@ -194,6 +198,7 @@ export class Renderer {
       this.district.dispose();this.book.dispose()
       this.scene.remove(this.land);this.land.geometry.dispose()
     }
+    if(this.decor){this.scene.remove(this.decor);this.decor.geometry.dispose();this.decor=null}
     this.season=null
     this.world=world
     this.book=new FacadeBook()
@@ -243,10 +248,12 @@ export class Renderer {
     const x=Math.round(focus.x),z=Math.round(focus.z)
     u.center.value.set(x,z)
     const layers=this.district.active
+    if(this.decor)layers.push(this.decor.userData)
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,512,512)
     c.setTransform(4,0,0,4,256-x*4,256-z*4)
     c.globalCompositeOperation='lighter'
     for(const layer of layers)for(const {pos,r,color,f} of layer.pools){
+      if(layer===this.decor?.userData&&(day>.48||u.localHour.value<12&&u.localHour.value>=6))continue
       if(Math.abs(pos[0]-x)>68 || Math.abs(pos[2]-z)>68)continue
       c.globalAlpha=Math.min(1,.46*f)
       c.drawImage(stamp(color),pos[0]-r,pos[2]-r,r*2,r*2)
@@ -277,6 +284,7 @@ export class Renderer {
     }
     for(const g of extra.glows||[])glow(g)
     for(const layer of layers)for(const g of layer.glows)glow(g)
+    if(this.decor)layers.pop()
     a.position.needsUpdate=a.tint.needsUpdate=a.scale.needsUpdate=true
     this.fx.geometry.setDrawRange(0,i)
   }
@@ -346,15 +354,18 @@ export class Renderer {
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
     this.uniforms.localFloor.value=levelOf(game.world,game.focus)
     this.land.userData.follow?.(focus)
-    const date=seasonDay(game.ms,game.zoneOffset)
+    const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
+    this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
+    this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||0)
     this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
     if(date!==this.season||distance(this.lastDisplay,focus)>24){
       if(this.decor){scene.remove(this.decor);this.decor.geometry.dispose()}
-      this.decor=seasonalMesh(game,date,this.mat)
+      this.decor=seasonalMesh(game,date,this.mat,focus)
       if(this.decor)scene.add(this.decor)
       this.lastDisplay={x:focus.x,z:focus.z}
       this.season=date
     }
+    if(this.decor?.userData.fans)animateFans(this.decor,lawnClock(game),game.exhibit,this.reduced)
     const day=this.sky(game)
     if(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty){
       this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty)

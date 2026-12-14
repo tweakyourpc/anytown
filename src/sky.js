@@ -114,11 +114,33 @@ export function atHour(ms,world,hour) {
 }
 
 export function twilight(ms,world,dawn=false){
-  let best=atHour(ms,world,dawn?6:18), score=Infinity
+  const noon=atHour(ms,world,12)
+  let best=noon, score=Infinity
   for(let n=0;n<=144;n++){
-    const t=atHour(ms,world,12)+(dawn?-1:1)*n*300000
+    const t=noon+(dawn?-1:1)*n*300000
     const delta=Math.abs(sunAt(t,world.lat,world.lon).alt+3)
     if(delta<score){score=delta;best=t}
   }
   return best
+}
+
+// Local wall seconds at the upper limb's apparent horizon. Bracket the
+// crossings first, including days when the sun stays above or below it.
+export function sunriseSunset(ms,world,offset=utcOffset(ms,world)){
+  const midnight=ms-mod(ms+offset,86400000)
+  const above=s=>sunAt(midnight+s*1000,world.lat,world.lon).alt>=-.833
+  let light=above(0),rise=light?0:43200,set=light?86400:43200
+  for(let end=3600;end<=86400;end+=3600){
+    if(above(end)===light)continue
+    let a=end-3600,b=end
+    while(b-a>1){
+      const mid=Math.floor((a+b)/2)
+      if(above(mid)===light)a=mid
+      else b=mid
+    }
+    if(light)set=b
+    else rise=b
+    light=!light
+  }
+  return {rise,set}
 }

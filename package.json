@@ -7,7 +7,7 @@
     "build": "node scripts/build.mjs",
     "start": "npm run build && node scripts/serve.mjs",
     "lint": "eslint src scripts test",
-    "test": "node test/game.test.js",
+    "test": "node --test",
     "browser": "npm run build && node scripts/browser.mjs play street",
     "check": "npm run lint && npm test && npm run browser"
   },

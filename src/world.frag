@@ -1,4 +1,5 @@
 uniform float localHour;
+uniform float displayTime;
 uniform float localFloor;
 uniform sampler2D atlas;
 uniform sampler2D grain;
@@ -104,10 +105,30 @@ void main(){
       emission=tile*param*(.41+.24*night);
       shine=.06;
     }
+  }else if(kind==34){
+    float folds=.961+.039*sin(pos.y*33.+soft*5.+pos.x*8.);
+    A*=folds;
+    float lamp=abs(param)*(.055+.451*night);
+    emission=A*lamp*(.75+.25*abs(dot(N,V)));
+    shine=.098;
+  }else if(kind==35){
+    float d=length(coords-.5)*2.;
+    if(d>.62)discard;
+    float hour=localHour<9.?localHour+24.:localHour;
+    float on=param==0.?1.:(1.-smoothstep(.15,.55,daylight))*(1.-step(abs(param),hour));
+    if(param<0.){
+      float wave=.5+.5*cos(displayTime*1.87+pos.x*1.66+pos.z*1.26+pos.y*.69);
+      on*=.39+.61*wave;
+      A=mix(A,A.gbr,.46*(1.-cos(displayTime*.48)));
+    }
+    float core=1.-.39*smoothstep(.32,.63,d);
+    if(d>.49&&on<.1)discard;
+    emission=(A*1.49+.106)*on*(core+.34*(1.-d));
+    A*=.62*core;
   }else if(kind==33){
     float hour=localHour<9.?localHour+24.:localHour;
     float on=(1.-smoothstep(.15,.48,daylight))*(1.-step(param,hour));
-    emission=A*on*2.8;
+    emission=A*(param==0.?1.2:on*1.32);
     A*=.52;
   }else if(kind==12||kind==21){
     emission=A*param*(.54+.32*night+.16*dusk);

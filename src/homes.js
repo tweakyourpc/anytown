@@ -1,3 +1,4 @@
+import {plantings,entryPath} from './frontage.js'
 import {liveOak,palm,shrub} from './gulf.js'
 import {clearOfPavement} from './lanes.js'
 import {ShapeUtils,Vector2} from 'three'
@@ -257,24 +258,10 @@ function yard(f,b,walls,lod,world){
     if(oak)liveOak(p,h,r,lod)
     else palm(p,h,r,lod)
   }
-  const side=plan.offset>0?-1:1
-  if(garden==='court'){
-    for(const s of [-1,1])tree(s*(half+1.93),len*.14,3.46)
-    tree(-5.2,-len*.26,6)
-  }else if(garden==='ranch'){
-    tree(half+3.9,len*.21,7.7)
-    tree(half+6.5,len*.11,8.9)
-  }else if(garden==='arch'){
-    tree(side*(half+3.8),-len*.13,6.3)
-    tree(side*(half+5.87),len*.17,5.5)
-  }else if(garden==='siding')tree(-half-2.91,.13*len,9.3,true)
-  else if(garden==='patio')tree(half+3.43,.18*len,7.8)
-  else if(r()<.53)tree(side*(half+2.46),.12*len,5.9)
+  plantings(b,r,tree)
   if(lod>1)return
-  const from=forward(wall,wall.yaw,1.4,x),to=forward(d,d.yaw,-len/2+Math.min(4,len*.37))
-  const dist=Math.hypot(to.x-from.x,to.z-from.z)
-  if(dist>.6&&dist<12)f.at((from.x+to.x)/2,0,(from.z+to.z)/2,Math.atan2(to.x-from.x,to.z-from.z))
-    .flat(0,.032,0,1.19,dist+.9,concrete)
+  const path=entryPath(wall,x,d)
+  if(path)f.at(path.x,0,path.z,path.yaw).flat(0,.032,0,path.width,path.length,concrete)
   if(garden==='court')walk.flat(0,.027,-len*.235,Math.min(wall.w*.83,12),len*.32,concrete)
   if(garden==='carport'){
     const h=walk.at(0,0,-len/2)

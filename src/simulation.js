@@ -11,6 +11,7 @@ import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
 import {goal,unlocked} from './community.js'
 
+import {severe} from './season.js'
 import {weather,manual} from './climate.js'
 export {weather}
 export const clockRates=[0,1,12,60,600,6000]
@@ -192,7 +193,7 @@ export class Simulation{
     const town=this.itinerary.shift()
     if(!town)return
     if(!town.landmark)this.world.name=town.name
-    if(town.zone)this.world.zone=town.zone
+    if(town.zone){this.world.zone=town.zone;this.zoneOffset=utcOffset(this.ms,this.world)}
     if(town.region)this.world.region=town.region
     if(town.country)this.world.country=town.country
     this.setTarget(this.itinerary[0])
@@ -255,7 +256,9 @@ export class Simulation{
   }
   changeWeather(kind,report=null){
     this.report=report
+    const prior=severe(this.conditions)
     this.conditions=report||manual(kind,this.profile.snowDepth)
+    if(prior!==severe(this.conditions))this.windChange=this.time
     if(!report)this.profile.liveWeather=false
     this.weather=Object.hasOwn(weather,kind)?kind:'Clear'
     if(kind==='Tornado'){
