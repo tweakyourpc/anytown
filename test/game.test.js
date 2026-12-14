@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {prepare,route} from '../src/world.js'
+import {blocked,prepare,route} from '../src/world.js'
 import {countryside} from '../src/county.js'
 import {Simulation,newProfile} from '../src/simulation.js'
 import {readPack} from '../src/maps.js'
@@ -669,6 +669,35 @@ test('Portals teleport locally and signal district jumps when crossed',()=>{
   g.tick(1/60,{})
   const hit=events.filter(([k])=>k==='portal').at(-1)
   assert.ok(hit&&hit[1].kind==='district'&&hit[1].meta.name==='Washington, DC','district portal signalled')
+})
+test('Portal arrival lands exactly on the resolved exit, not past the ring',()=>{
+  const g=new Simulation(prepare(countryside()))
+  g.openPortal({kind:'local',x:120,z:80,name:'Precise'})
+  const ring=g.portal
+  const {destX,destZ}=ring
+  // Cross a metre beyond the ring centre: the old delta-from-centre teleport
+  // carried that offset straight into the destination.
+  Object.assign(g.player,{x:ring.x+Math.sin(ring.yaw)*.9,z:ring.z+Math.cos(ring.yaw)*.9,yaw:ring.yaw,speed:0})
+  g.tick(1/60,{})
+  assert.equal(g.portal,null)
+  assert.ok(Math.hypot(g.player.x-destX,g.player.z-destZ)<.01,'landed on the exit, not the crossing offset')
+})
+test('Same-city portal beside a wall lands a car clear and able to drive out',()=>{
+  const g=new Simulation(prepare(countryside()))
+  const shop=g.world.buildings.find(b=>b.name==='Hardware Store')
+  const box=bounds(shop.points)
+  // A pin one metre outside the west wall: walkable, but a car body wedges.
+  const pin={x:box.x0-1.2,z:(box.z0+box.z1)/2}
+  g.interact()
+  assert.ok(g.vehicle,'in the Mazda')
+  g.openPortal({kind:'local',x:pin.x,z:pin.z,name:'Beside the hardware store'})
+  for(let i=0;i<600&&g.portal;i++)g.tick(1/60,{z:1,heading:g.vehicle.yaw})
+  assert.equal(g.portal,null,'drove through the ring')
+  const r=models[g.vehicle.type].size[1]/2
+  assert.ok(!blocked(g.world,g.vehicle,r-.02),'car body clear of the shop at its own half-length')
+  const before={x:g.vehicle.x,z:g.vehicle.z}
+  for(let i=0;i<150;i++)g.tick(1/60,{z:-1,heading:g.vehicle.yaw})
+  assert.ok(Math.hypot(g.vehicle.x-before.x,g.vehicle.z-before.z)>2,'reversed out instead of wedging')
 })
 test('Portals trigger on raised terrain too (height gate only applies to the drone)',()=>{
   const g=new Simulation(prepare(countryside()))

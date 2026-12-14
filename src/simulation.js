@@ -104,15 +104,14 @@ export class Simulation{
       const p=forward(focus,focus.yaw,d)
       if(!blocked(this.world,p,1.1)){at={...p,yaw:focus.yaw};break}
     }
-    if(!at)at={...forward(focus,focus.yaw,7),yaw:focus.yaw}
+    if(!at)at={...clearSpot(this.world,forward(focus,focus.yaw,7),1.1,14)||forward(focus,focus.yaw,7),yaw:focus.yaw}
     if(dest.kind==='local'){
-      at.destX=dest.x;at.destZ=dest.z
-      if(blocked(this.world,{x:dest.x,z:dest.z},.55)){
-        outer:for(const r of [2,4,7,11,16,23])for(let k=0;k<8;k++){
-          const px=dest.x+Math.sin(k*Math.PI/4)*r,pz=dest.z+Math.cos(k*Math.PI/4)*r
-          if(!blocked(this.world,{x:px,z:pz},.55)){at.destX=px;at.destZ=pz;break outer}
-        }
-      }
+      // Keep the pin as chosen, and resolve a walkable exit near it. Pins sit
+      // at the middle of a building's footprint as often as beside it. The
+      // clearance is re-checked at travel time for the body that crosses.
+      at.destPin={x:dest.x,z:dest.z}
+      const spot=clearSpot(this.world,{x:dest.x,z:dest.z},.55,40)
+      at.destX=spot?spot.x:dest.x;at.destZ=spot?spot.z:dest.z
     }
     const prop={type:'portal',x:at.x,z:at.z,yaw:at.yaw,size:1}
     this.world.props.push(prop)
@@ -136,15 +135,43 @@ export class Simulation{
   usePortal(){
     const p=this.portal
     if(!p)return
+    if(p.kind==='local'){
+      const pin=p.destPin||{x:p.destX,z:p.destZ}
+      // Fit the exit to the body that actually crosses: a pedestrian needs a
+      // shoulder's width, a car needs its half-length clear of every wall or
+      // the front and rear collision probes wedge it inside the building.
+      const clearance=this.vehicle?Math.max(.8,models[this.vehicle.type].size[1]/2):.5
+      let spot=clearSpot(this.world,pin,clearance,120)
+      if(!spot)spot=clearSpot(this.world,pin,.5,120)
+      if(!spot){
+        this.message('The far side of the portal is blocked — open it somewhere else.',5)
+        return
+      }
+      p.destX=spot.x;p.destZ=spot.z
+      const focus=this.focus
+      // Land the crossing body exactly on the exit: deriving the shift from the
+      // ring centre offset the arrival by however far past the ring you were,
+      // which is what pushed cars through a wall next to the pin.
+      const dx=spot.x-focus.x,dz=spot.z-focus.z
+      this.portal=null;this._portalAlong=undefined
+      const i=this.world.props.indexOf(p.prop)
+      if(i>=0)this.world.props.splice(i,1)
+      for(const o of [this.player,this.vehicle,this.drone])if(o){o.x+=dx;o.z+=dz}
+      // Safety net for a parked car or a wall edge: step the whole party out.
+      const free=clearSpot(this.world,{x:focus.x,z:focus.z},clearance*.8,12)
+      if(free&&(free.x!==focus.x||free.z!==focus.z)){
+        const ex=free.x-focus.x,ez=free.z-focus.z
+        for(const o of [this.player,this.vehicle,this.drone])if(o){o.x+=ex;o.z+=ez}
+      }
+      this.setTarget(null)
+      this.message('Through the portal · '+p.name,5)
+      this.emit('portal',p)
+      this.emit('scenery')
+      return
+    }
     this.portal=null;this._portalAlong=undefined
     const i=this.world.props.indexOf(p.prop)
     if(i>=0)this.world.props.splice(i,1)
-    if(p.kind==='local'){
-      const dx=p.destX-p.x,dz=p.destZ-p.z
-      for(const o of [this.player,this.vehicle,this.drone])if(o){o.x+=dx;o.z+=dz}
-      this.setTarget(null)
-      this.message('Through the portal · '+p.name,5)
-    }
     this.emit('portal',p)
     this.emit('scenery')
   }
