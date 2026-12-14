@@ -9,6 +9,7 @@ import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
+import {goal,unlocked} from './community.js'
 
 import {weather,manual} from './climate.js'
 export {weather}
@@ -320,6 +321,10 @@ export class Simulation{
   }
   enter(v){
     if(this.walking || this.vehicle || !v || this.drone)return
+    if(v.unlock && !unlocked(v.unlock)){
+      this.message(goal(v.unlock).name+' unlocks when Anytown reaches '+goal(v.unlock).stars+' stars on GitHub.',5)
+      return
+    }
     this.vehicle=v
     if(!v.owned)v.borrowed=true
     v.ai=false;v.tamed=true;v.speed=0;v.heading=v.yaw

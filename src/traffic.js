@@ -51,7 +51,7 @@ export function population(world,profile,origin=world.spawn){
     if(walking||world.osm&&(level==='Off'||light&&i%3))continue
     if(!v.animal && cars.some(other=>distance(other,v)<5))continue
     if(blocked(world,v,v.animal?.5:1))continue
-    cars.push(ride(v.type,v,'park'+i,v.color,v.owned))
+    cars.push(Object.assign(ride(v.type,v,'park'+i,v.color,v.owned),v.unlock?{unlock:v.unlock}:{}))
   }
   const nearby=world.osm?[...world.streets.near(origin,290)]:[]
   const segments=(nearby.length?nearby:[...world.segments]).sort((a,b)=>distance(a,origin)-distance(b,origin))

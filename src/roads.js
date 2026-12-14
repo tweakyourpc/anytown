@@ -1,6 +1,8 @@
 import {K,metal,surface} from './mesh.js'
 import {forward,random} from './math.js'
 import {stopSign} from './world.js'
+import {unlocked} from './community.js'
+import {models} from './models.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
@@ -166,8 +168,13 @@ export function intersection(batch,node,book,world,lod){
     }
     if(!lod && stopSign(world,node,seg)){
       const stop=p.at(w+.62,0,3.15),carry=edge===carrier
-      stop.box(0,carry?1.66:1.08,0,.06,carry?3.32:2.16,.06,metal('#9aa09d'))
-      book.stop(stop,0,2.08,.045,.76)
+      if(unlocked('sculta-stop')){
+        stop.model(models.stop)
+        if(carry)stop.box(0,1.66,.03,.07,3.32,.07,metal('#9aa09d'))
+      }else{
+        stop.box(0,carry?1.66:1.08,0,.06,carry?3.32:2.16,.06,metal('#9aa09d'))
+        book.stop(stop,0,2.08,.045,.76)
+      }
       if(carry)blades(stop,book,seg.name,cross(seg))
     }
     if(!lod && !carrier && edge===poster){

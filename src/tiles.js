@@ -105,6 +105,14 @@ export class District {
     }
     return used===0
   }
+  refresh(test){
+    for(const t of this.tiles){
+      if(!t.items.some(i=>test(i.type,i.p)))continue
+      if(t.mesh)this.scene.remove(t.mesh)
+      for(const o of t.versions.values())if(o){this.resident-=o.userData.count;o.geometry.dispose()}
+      t.versions.clear();t.mesh=null;t.lod=null
+    }
+  }
   dispose(){
     for(const t of this.tiles){
       if(t.mesh)this.scene.remove(t.mesh)

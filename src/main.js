@@ -26,6 +26,8 @@ import {wikiKey,nearby,summary} from './wiki.js'
 import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
+import {community,TIERS,VOTE_GOALS,refreshCommunity,issueLink,repoLink,suggestLink,unlocked,unlockedKeys,votesFor} from './community.js'
+import {ranked} from './workshop.js'
 const liveWeather=new LiveWeather()
 let trip,abort,loading,air,flags
 function cancelPanel(){
@@ -165,6 +167,37 @@ function load(data,stream=null){
   frame(0)
   status.hidden=true
   document.body.dataset.ready='true'
+  if(qa&&params.has('unlock'))community.preview=true
+  if(!world.osm&&(!qa||params.has('community')))syncCommunity()
+}
+async function syncCommunity(force=false){
+  const before=unlockedKeys()
+  if(!await refreshCommunity(force))return
+  const changed=before!==unlockedKeys()
+  view.district?.refresh((type,p)=>type==='prop'&&p.type==='workshop'&&(p.part==='board'||p.part==='podium'||p.sku)||changed&&type==='junction')
+  view.loaded=false
+  if(changed)game.message('New unlocks from GitHub! Visit the Workshop at Bell Road and Mill Road.',6)
+}
+function counter(){
+  show('Customer Service','visit')
+  node('p','Everything in this store is already built into the game. Some of it ships locked, and players on GitHub decide when it switches on. Both ways to help need a free GitHub account.')
+  node('h3','Stars unlock the tiers: '+community.stars+(community.stars===1?' star':' stars')+' so far')
+  node('p','A star is a like for the whole game. Every star counts for every player, and when the total reaches a tier, it opens for everyone at once.')
+  for(const t of TIERS)node('p',(unlocked(t.key)?'Unlocked':community.stars+' of '+t.stars+' stars')+' · '+t.tier+' tier · '+t.name+'. '+t.detail)
+  node('h3','Thumbs-up decide what comes next')
+  node('p','Each item has its own GitHub issue, and a thumbs-up on it is a vote. Votes rank the Most Wanted board. Some items have a vote goal and switch on in town by themselves when they reach it:')
+  for(const g of VOTE_GOALS)node('p',(unlocked(g.key)?'Live':votesFor(g.sku)+' of '+g.votes+' votes')+' · '+g.sku+' · '+g.name+'. '+g.detail)
+  node('p','Everything else is a request: the leaders get built next, then ship with a goal of their own.')
+  node('h3','Most wanted · choose one to vote')
+  const list=node('ol')
+  for(const c of ranked().slice(0,10)){
+    const a=node('a',c.sku+' · '+c.label+' · '+c.votes+(c.votes===1?' vote':' votes'),node('li','',list))
+    a.href=issueLink(c.sku);a.target='_blank';a.rel='noopener'
+  }
+  if(community.at)node('small','Counts from GitHub, '+new Date(community.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.')
+  button('Star Anytown on GitHub',()=>{window.open(repoLink,'_blank','noopener')},true)
+  button('Suggest a product',()=>{window.open(suggestLink,'_blank','noopener')})
+  button('Check for new votes',async()=>{await syncCommunity(true);counter()})
 }
 function sound(on){
   audio.enable(on)
@@ -377,10 +410,11 @@ function rideMetro(from,dest,line){
 function place(o){
   if(o.role==='workshop'){
     show(o.name,'visit')
-    node('p','A walk-in supercenter for game assets. Road signs, railroad, mailboxes, street furniture, a garage of cars you can drive out the door, school zone pieces and what is coming next. Each display says whether it is in the game, a Sculta prototype or planned.')
+    node('p','A walk-in supercenter for game assets. Road signs, railroad, mailboxes, street furniture, a garage of cars you can drive out the door, school zone pieces and what is coming next. Each display has a SKU and says whether it is in the game, a Sculta prototype or planned. Vote for what comes next at Customer Service, straight ahead as you walk in.')
     go('Walk in',()=>{},true)
     return
   }
+  if(o.role==='counter')return counter()
   if(o.role==='station')return metroPanel(o)
   if(wikiKey(o))return article(o)
   if(o.role==='mapped')return landmarks(o)
