@@ -2,7 +2,7 @@
 
 ![Anytown, USA: real America, remixed](docs/hero.jpg)
 
-**Real America, remixed, in a single 2.7 MB HTML file.**
+**Real America, remixed, in a single 2.9 MB HTML file.**
 
 **[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://tweakyourpc.github.io/anytown/trailer.mp4)** (2:24)
 
@@ -17,7 +17,7 @@ small favors and point you somewhere worth seeing. The point is to look around.
 
 The whole game, including its renderer, characters, cars, chain-store signs,
 music, the Washington, DC sample and the National Mall, is
-**2,788,664 bytes**. About the size of one photo from your phone.
+**2,901,368 bytes** (1,765,852 bytes with gzip). About the size of one phone photo.
 
 ## What makes it different
 
@@ -44,7 +44,8 @@ music, the Washington, DC sample and the National Mall, is
   small favors and keep a journal of the ones you've done. Nothing is
   wallet-shaped.
 - **Seasons and holidays.** Houses decorate themselves for Halloween and the
-  winter holidays, each household on its own schedule.
+  winter holidays, each household on its own schedule. Come back after sunset
+  to see what that pile of fabric in the yard turns into.
 - **Plates that match the state.** Licence plates follow the state you're
   driving in.
 - **77 chain-store signs drawn in code.** No logos are downloaded; every sign is
@@ -98,15 +99,62 @@ moment.
 - **Esc** opens settings: **Explore** is the default; **Walk & drone** removes
   cars entirely (or open the game with `?walk=1`).
 
+## Anytown Lights
+
+On December 24 and 25, take a slow drive down Mill Road. Try **Esc → Sky &
+weather → Local date**, then compare **Noon** and **Evening**. The event uses
+the district's calendar and works offline. **Dusk** puts you near sunset.
+Some neighbors start early, others wait up to 45 minutes, and some leave
+everything off. Wind moves the fabric and severe storms can shut blowers down.
+
+Visit the **Anytown Workshop** at Bell and Mill or select it from **Esc** in
+the starting town. Press **F** at Customer Service or beside a holiday display.
+Try all eight inflatables in daylight, after dark or in wind. The floor sample
+leaves the world clock alone. **Experimental Technologies** offers an evening
+tour for five minutes of active play, repeatable for free. Pause menus and
+hidden tabs stop the timer. On the two holiday dates there is no time limit.
+End the tour from the HUD to return to the current sky and season.
+
+| Add to the game URL | Visit |
+| --- | --- |
+| `?workshop=1` | Customer Service |
+| `?sku=AT-SL-001` | Snowman display |
+| `?preview=holiday-inflatables` | Interactive showroom |
+| `?event=anytown-lights` | Evening tour |
+
+These links open a guest session. **Explore Anytown** returns to regular play.
+**Copy link** shares only the product SKU on the project's Pages URL.
+Every showroom Marigold is free to drive. GitHub feedback is voluntary.
+
+### Maintaining the community board
+
+[community.json](docs/community.json) is the live example. Increment the integer
+`revision` with each edit and keep `version` at 1. Supply up to eight plain-text
+announcements (36 characters per title and 108 per message). After community
+review, add `anytown-lights` or `sculta-stop` to `releases` to make a trial
+permanent. Keep prior releases in that list for new players. Votes never grant
+or revoke access. Leave `feedback` empty until a real issue exists. Each entry
+is keyed by SKU with an integer `issue` number and optional verified `votes`.
+Omit unknown counts. Run `node scripts/sku-issues.mjs` to audit links offline.
+
+The game reads the adjacent JSON on the web, caches valid updates for six
+hours and keeps the last valid copy if a refresh fails. Downloaded files use
+cached or bundled news. Rebuild to refresh the embedded copy. No account,
+API key or scheduled job is required.
+
 ## Play it locally
 
 Play at [tweakyourpc.github.io/anytown](https://tweakyourpc.github.io/anytown/), or download [`docs/index.html`](docs/index.html) and open it in Chrome. It's the whole game.
 Search, map extensions, live weather, landmarks beyond the offline pack and radio
-need a connection.
+need a connection. New local-file profiles start with manual weather. Choose
+**Live at game location** under **Sky & weather** to opt in.
 
 To build: Node 22, `npm ci`, `npm run build`, then open `dist/anytown.html`.
 `npm run lint` and `npm test` run the local checks; the optional Playwright checks
-need Chrome.
+need Chrome. Run `node scripts/browser.mjs lights` after building to check the
+showroom, guest saves and tour timer. Set `ANYTOWN_GPU=1` for the Chromium
+EGL test path on a GPU worker. A release build uses `PORT= npm run build`.
+Copy `dist/anytown.html` to `docs/index.html` and verify with `cmp`.
 
 Live aircraft need the small local server: on a host with portbroker, run
 `PORT=$(portbroker get --name anytown-web) npm start` and press P. It listens on
