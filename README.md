@@ -17,7 +17,7 @@ small favors and point you somewhere worth seeing. The point is to look around.
 
 The whole game, including its renderer, characters, cars, chain-store signs,
 music, the Washington, DC sample and the National Mall, is
-**2,901,418 bytes** (1,765,861 bytes with gzip). About the size of one phone photo.
+**2,902,130 bytes** (1,766,062 bytes with gzip). About the size of one phone photo.
 
 ## What makes it different
 
@@ -62,7 +62,9 @@ music, the Washington, DC sample and the National Mall, is
 - Rise into **Orbit**, a God's-eye view over the whole district.
 - Ride the **Metro** between stations on the National Mall.
 - Step through a **portal**: physical rings you walk, drive or fly through to
-  jump between places and cities.
+  jump between places and cities. A ring opens beside you, and a same-city hop
+  sets you down on clear ground near the pin, even when the pin is inside its
+  building.
 
 ### Five ways to see it
 
