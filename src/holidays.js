@@ -14,9 +14,16 @@ function decorate(f,b,w,state,show,far){
   const palette=spooky?['#ff7d0d','#bb40ff']:multicolor?colors:[r.pick(['#ffde94','#ffedc6','#d5f2ff'])]
   const dancing=state.sync||show&&level>=3
   const bulb=(u,y,z,i)=>f.panel(u,y,z,.184,.204,surface(palette[i%palette.length],K.festoon,dancing?-off:off))
+  const cord='#203b2e'
   const line=(u,y,z,len,drop=0)=>{
     const n=Math.ceil(len/(far?.51:state.legend?.224:.274))
     for(let i=0;i<=n;i++)bulb(u+len*i/n,y-Math.sin(i*Math.PI/n)*drop,z,i)
+    if(far)return
+    const knot=(t,h)=>[u+len*t,y-drop*Math.sin(t*Math.PI)+h,z-.023]
+    for(let i=0;i<5;i++){
+      const a=i/5,b=(i+1)/5
+      f.face([knot(a,.01),knot(b,.01),knot(b,.028),knot(a,.028)],cord)
+    }
   }
   if(spooky){
     for(let i=0;i<level;i++){
@@ -53,14 +60,17 @@ function decorate(f,b,w,state,show,far){
   if(level<3||far)return
   for(const side of [-1,1]){
     const post=porch?side*(width-.25)/6:x+side*.97
+    f.panel(post,1.575,porch?1.824:canopy-.023,.018,2.17,cord)
     for(let i=0;i<10;i++)bulb(post,.55+i*.222,porch?1.852:canopy,i)
     line(side*w*.307-.86,2.5,.23,1.72,.084)
     if(show&&porch){
+      f.panel(side*(width-.25)/2,1.624,1.827,.019,2.34,cord)
       for(let i=0;i<=10;i++)bulb(side*(width-.25)/2,.49+i*.228,1.85,i)
       line(side*width*.32-width*.148,1.27,1.86,width*.296,.131)
-      if(state.legend)for(let i=0;i<4;i++){
-        const y=2.66-i*.17
-        for(let j=0;j<9;j++)if((i+j)%3===0)bulb(side*(1.86+j*.286),y,2.088,i+j)
+      if(state.legend)for(let j=0;j<9;j++){
+        const x=side*(1.86+j*.286),n=1+j%3
+        f.panel(x,2.723-.086*n,2.064,.016,.18*n+.14,cord)
+        for(let i=0;i<n;i++)bulb(x,2.608-.174*i,2.088,j+i)
       }
     }
   }

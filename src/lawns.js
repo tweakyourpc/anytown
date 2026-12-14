@@ -22,7 +22,7 @@ function index(world){
   }
   for(const p of world.parkingSpots||[])occupied.add(p,p,4)
   for(const l of world.lots)if(l.points)occupied.add(l,bounds(l.points))
-  data={occupied,yards:new WeakMap()}
+  data={occupied,yards:new WeakMap(),plans:new WeakMap()}
   districts.set(world,data)
   return data
 }
@@ -43,11 +43,11 @@ function nearRect(p,r,q){
 
 // Use the porch, door path, garage, pavement and actual planting positions.
 // Reserve circles for the largest footprint, including the collapsed fabric.
-export function lawn(world,b,front=facade(world,b)){
+function plan(world,b,front=facade(world,b)){
   const data=index(world)
-  if(data.yards.has(b))return data.yards.get(b)
+  if(data.plans.has(b))return data.plans.get(b)
   const slots=[],canes=[],yard={front,slots,canes}
-  data.yards.set(b,yard)
+  data.plans.set(b,yard)
   if(!front||front.w<4.5)return yard
   const porch=b.role==='house',entry=b.plan?.entry||0,half=Math.min(8,front.w/2)
   const obstacles=[...data.occupied.near(front,12)]
@@ -91,6 +91,32 @@ export function lawn(world,b,front=facade(world,b)){
   return yard
 }
 
+// Narrow corners and opposing row houses can claim the same patch of grass.
+// Compare *unfiltered* plans in seed order. Which tile drew first cannot
+// change the winner, even when a third neighbor shares the same corner.
+export function lawn(world,b,front=facade(world,b)){
+  const {yards}=index(world)
+  if(yards.has(b))return yards.get(b)
+  let yard=plan(world,b,front)
+  if(front&&(yard.slots.length||yard.canes.length)){
+    const taken=[]
+    for(const h of world.solids.near(front,20)){
+      if(h===b||h.kind!==1&&h.role!=='house')continue
+      if(h.seed>b.seed||h.seed===b.seed&&(h.x>b.x||h.x===b.x&&h.z>=b.z))continue
+      const side=facade(world,h)
+      if(!side||distance(front,side)>19)continue
+      const other=plan(world,h,side)
+      taken.push(...other.slots,...other.canes)
+    }
+    if(taken.length){
+      const open=p=>!taken.some(q=>distance(p,q)<(p.r||.205)+(q.r||.205)+.07)
+      yard={front,slots:yard.slots.filter(open),canes:yard.canes.filter(open)}
+    }
+  }
+  yards.set(b,yard)
+  return yard
+}
+
 // Anytown's whole authored county is one neighborhood. Streaming maps use
 // an address lottery within stable 320 m blocks, never a nearest-house contest.
 export function legend(world,b){
@@ -109,7 +135,7 @@ export function legend(world,b){
       const {slots,canes}=lawn(world,h)
       if(slots.length<2)continue
       const value=slots.reduce((v,p)=>v+p.r,0)+canes.length*.08+s.level*.23+hash(h.seed+'/legend')/4294967296
-      if(value>score){score=value;data.legend=h}
+      if(value>score||value===score&&h.seed<data.legend.seed){score=value;data.legend=h}
     }
   }
   return data.legend===b

@@ -293,7 +293,10 @@ export class Simulation{
       const range=v.type==='combine'?4.7:v.animal?2.3:3.38
       consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
     }
-    for(const spot of this.world.places)consider(spot,2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
+    for(const spot of this.world.places){
+      const aisle=spot.role==='counter'&&Math.abs(p.x-spot.x)<4&&p.z>=spot.z
+      consider(spot,aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
+    }
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }

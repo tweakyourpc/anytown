@@ -54,7 +54,7 @@ const storageKey='anytown-v1'
 try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{ /* Local file storage can be unavailable. */ }
 if(params.get('walk')==='1')profile.mode=walkingMode
 profile.units??=defaultUnits(navigator.language)
-if(!profile.liveDefaults)Object.assign(profile,{liveWeather:true,liveClock:true,liveDefaults:1})
+if(!profile.liveDefaults)Object.assign(profile,{liveWeather:location.protocol!=='file:',liveClock:true,liveDefaults:1})
 // Product links open a guest session. Existing saves and live providers are
 // left alone when somebody just wants to see a sample.
 if(visit)profile.liveWeather=false
@@ -119,7 +119,7 @@ function load(data,stream=null){
   const world=prepare(data)
   const next=new Simulation(world,profile,emit)
   liveWeather.stop()
-  if(profile.liveWeather)liveWeather.update(next,true)
+  if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
   if(air.active){air.stop();air.refresh(next)}
   trip=stream
@@ -874,11 +874,15 @@ function sky(){
   node('h3','Weather alerts')
   const alertsBox=node('div','',box,'stack')
   node('small','Live from the National Weather Service for where you are now.',alertsBox)
-  weatherAlerts(position(game.world,game.body),signal).then(list=>{
+  const checkAlerts=()=>weatherAlerts(position(game.world,game.body),signal).then(list=>{
     if(signal.aborted)return
     if(!list.length)node('small','No active alerts here right now.',alertsBox)
     for(const a of list){node('p',a.headline,alertsBox);node('small',a.description,alertsBox)}
   }).catch(()=>{if(!signal.aborted)node('small','Weather alerts unavailable here (US only).',alertsBox)})
+  if(profile.liveWeather&&navigator.onLine)checkAlerts()
+  else{
+    const check=button('Check local alerts',()=>{check.remove();return checkAlerts()},false,alertsBox)
+  }
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
@@ -1257,7 +1261,10 @@ function frame(dt,elapsed=dt){
     then+=dt
     while(then>=1/60){game.tick(1/60,input);then-=1/60}
   }
-  if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){liveWeather.update(game);game.weatherCheck=game.time+4}
+  if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
+    if(navigator.onLine)liveWeather.update(game)
+    game.weatherCheck=game.time+4
+  }
   follow()
   kiosk?.update(elapsed,!!visit)
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera

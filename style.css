@@ -229,5 +229,15 @@ input,select{min-width:0;width:100%}
  #panel.sample #contents label{display:flex;align-items:center;font-size:13px}
  #panel.sample #contents .samples{grid-template-columns:repeat(3,minmax(0,1fr))}
  #panel.sample #contents button{min-height:38px;padding:6px;font-size:13px}
- #trial{font-size:12px;top:72px}
+}
+@media(max-width:730px),(pointer:coarse){
+ #trial{font-size:12px;top:103px;right:60px;max-width:calc(100% - 158px);min-height:38px;padding:5px 9px}
+ #trial:not([hidden])~.task{top:max(16%,151px)}
+}
+@media(max-width:359px){
+ #panel.sample #contents .samples button{font-size:12px;padding:4px 2px}
+}
+@media(max-height:530px) and (min-width:531px){
+ #trial{right:var(--edge);top:101px}
+ #trial:not([hidden])~.task{top:8%}
 }

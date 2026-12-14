@@ -205,6 +205,19 @@ function pattern(kind,far){
     flat[i]=x*(1-.54*crown)+base*(.071*pleat-.105+.598*crown)
     flat[i+1]=Math.max(.019,.055+.086*y+.046*pleat+z*.218-x*crown*.31+.041*Math.sin(11*y))*base
     flat[i+2]=z*(1.04-.57*crown)+base*(.122-.158*y+.059*Math.sin(14*x+3*y))
+    // The stiff brim and antler tubes turn over as units. Deep pleats here
+    // would tear the outlines where a tube meets its cap.
+    if((kind===0||kind===2)&&i>=3*parts[3][0]){
+      if(kind===0&&y>1.9){
+        flat[i]=.419+x*.288+(y-2)*.81
+        flat[i+1]=.353-x*.574+(y-2)*.296+z*.14+.01*pleat
+        flat[i+2]=-.197+z*.671
+      }else if(kind===2){
+        flat[i]=.19+.664*x+.241*(y-1.82)
+        flat[i+1]=.272-.205*(y-1.82)-.119*x+.496*z
+        flat[i+2]=-.12-.756*(y-1.82)+.693*z
+      }
+    }
   }
   parts.push([b.style.length,0])
   const result={b,parts,flat}

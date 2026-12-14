@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {readPack} from '../src/maps.js'
 import {prepare,blocked} from '../src/world.js'
 import {countryside} from '../src/county.js'
 import {seasonalMesh} from '../src/holidays.js'
@@ -11,7 +13,7 @@ import {Simulation} from '../src/simulation.js'
 import {utcOffset,sunAt} from '../src/sky.js'
 import {clearOfPavement} from '../src/lanes.js'
 import {manual} from '../src/climate.js'
-import {distance,random} from '../src/math.js'
+import {bounds,distance,Grid,random} from '../src/math.js'
 
 const town=()=>prepare(countryside())
 const testDay=(time,zone)=>{
@@ -141,6 +143,55 @@ test('Lawn slots clear streets, sidewalks, porches, solid buildings and each oth
     count+=slots.length
   }
   assert.ok(count>10)
+})
+
+test('Washington row houses share a corner without overlapping across a district boundary',()=>{
+  const pack=readFileSync('maps/washington.osmcity').buffer
+  const read=center=>{
+    const data=readPack(pack,{id:'washington',center})
+    // Two overlapping windows on the same map. Keep coordinates in its
+    // projection, just like Districts.request when the driver changes tiles.
+    data.buildings=data.buildings.filter(b=>distance(bounds(b.points),center)<220)
+    data.roads=data.roads.filter(r=>r.points.some(p=>distance(p,center)<290))
+    data.lots=data.lots.filter(l=>distance(bounds(l.points),center)<240)
+    return prepare(data)
+  }
+  const compare=(w,reverse)=>{
+    const list=w.buildings.filter(b=>b.kind===1),occupied=new Grid(5),result=[]
+    if(reverse)list.reverse()
+    for(const b of list){
+      const {slots,canes}=lawn(w,b)
+      for(const p of slots.concat(canes)){
+        for(const q of occupied.near(p,3))assert.ok(distance(p,q)>(p.r||.205)+(q.r||.205))
+        occupied.add(p)
+      }
+      if([4293919790,3446669149].includes(b.seed))result.push([b.seed,household(b.seed),legend(w,b),slots])
+    }
+    return result.sort(([a],[b])=>a-b)
+  }
+  const a=compare(read({x:1466,z:-1900}),false)
+  assert.equal(a.length,2)
+  assert.equal(a[0][3].length+a[1][3].length,3)
+  assert.deepEqual(compare(read({x:1520,z:-1860}),true),a)
+})
+
+test('The same mapped legend remains active after leaving the block and returning at night',()=>{
+  const pack=readFileSync('maps/tipton.osmcity').buffer
+  function snapshot(center){
+    const w=prepare(readPack(pack,{id:'tipton',center,zone:'America/Chicago'}))
+    const b=w.buildings.find(h=>h.seed===1462867572)
+    assert.ok(legend(w,b))
+    const g=new Simulation(w)
+    g.setDate('2028-12-25');g.setHour(20)
+    const mesh=seasonalMesh(g,24,null,b)
+    animateFans(mesh,lawnClock(g))
+    const toys=mesh.userData.fans.filter(f=>f.state?.legend).map(f=>[f.x,f.z,f.kind,f.mode])
+    mesh.geometry.dispose()
+    return toys
+  }
+  const a=snapshot({x:0,z:0})
+  assert.ok(a.length>=2&&a.every(f=>f[3]==='ACTIVE'))
+  assert.deepEqual(snapshot({x:-240,z:-480}),a)
 })
 
 test('All eight samples share one mesh, keep visible off poses and leave the stakes fixed',()=>{

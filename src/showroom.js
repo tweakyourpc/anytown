@@ -61,14 +61,15 @@ export function showroom(g,view,cam,ui,online){
     if(!spot)return
     Object.assign(g.player,spot,{yaw,wantedYaw:yaw,speed:0})
     cam.switch(g,'first')
-    cam.alt=alt;cam.zoom=window.innerWidth<650?1.15:zoom;cam.cut=true
+    cam.alt=alt;cam.zoom=window.innerWidth<window.innerHeight?1.15:zoom;cam.cut=true
     view.dirty=true
   }
   function tour(visit){
     close()
     const stop=visit&&!g.vehicle&&!g.drone&&lightStop(g.world)
     if(stop){
-      const verge=forward(stop,stop.yaw,-4.62)
+      const setback=Math.min(13,Math.max(4.62,7.65*window.innerHeight/window.innerWidth-4.34))
+      const verge=forward(stop,stop.yaw,-setback)
       standAt(verge,stop.yaw,-.096,.783)
     }
     features.start(LIGHTS,day(g))
@@ -189,7 +190,7 @@ export function showroom(g,view,cam,ui,online){
     if(stand)standAt({...stand,z:stand.z+1.99},Math.PI,.109,.89)
     else standAt({x:WORKSHOP.x,z:WORKSHOP.z+11.3},Math.PI,-.226,.84)
     if(item)detail(item)
-    else g.message('Walk up to Customer Service and press F, or open the Workshop from the pause menu.',6)
+    else g.message('Anytown Workshop · Bell & Mill',5)
   }
   function update(dt,guest){
     const date=day(g),stops=features.demos.has(STOP)
