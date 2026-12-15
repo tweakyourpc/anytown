@@ -4,7 +4,7 @@
 
 **Real America, remixed, in a single 2.9 MB HTML file.**
 
-**[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://tweakyourpc.github.io/anytown/trailer.mp4)** (2:24)
+**[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://www.youtube.com/watch?v=0X11UtSz314)** (2:24)
 
 Anytown is a small American town you can explore from orbit down to boot
 leather. Then you open the map, type the name of a real place, and drive there.
@@ -74,7 +74,7 @@ moment.
 ### Small on purpose
 
 - **One file.** Open it in Chrome and play. Anytown, Washington, DC and a bundled
-  Tipton, Iowa map work offline.
+  small Iowa town map work offline.
 - **Polite by design.** Every request goes through one gate: at most four at a
   time per host, with backoff that honors `Retry-After`. Map tiles are cached for
   14 days, weather refreshes at most every 15 minutes, coordinates are rounded and
