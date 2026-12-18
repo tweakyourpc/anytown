@@ -109,3 +109,31 @@ export function nameNear(wall,names,p,preferred){
   }
   return best
 }
+// Comfortable reach for holding a sheet flat, measured from the walk.
+export const reach=1.9,stepRise=.3
+// Height of a name above the walk in front of it, and the steps it needs.
+export function nameHeight(wall,entry){
+  const spot=nameSpot(wall,entry)
+  return spot.y-floor(spot.s,.5)
+}
+export function ladderFor(wall,entry){
+  const h=nameHeight(wall,entry)
+  if(h<=reach)return null
+  const spot=nameSpot(wall,entry),steps=Math.min(3,Math.ceil((h-reach)/stepRise))
+  return {...spot.arm.point(spot.s,.5),s:spot.s,side:spot.arm.side,steps,rise:steps*stepRise,entry}
+}
+// Where a memento would rest at the foot of the face in front of p.
+export function baseSpot(wall,p){
+  if(!wall)return null
+  let best=null
+  for(const a of wall.arms){
+    const {s,d}=a.local(p)
+    if(d<0||d>1.9||s<joint*d+.3||s>length-.3)continue
+    if(!best||d<best.d)best={side:a.side,s:Math.round(s*100)/100,d}
+  }
+  return best&&{side:best.side,s:best.s}
+}
+export function baseLocation(wall,{side,s}){
+  const a=wall.arms.find(a=>a.side===side)
+  return {...a.point(s,.2),y:floor(s,.2),yaw:Math.atan2(a.nx,a.nz)}
+}

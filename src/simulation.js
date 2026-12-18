@@ -1,4 +1,4 @@
-import {nameNear,wallRoute} from './wall.js'
+import {baseSpot,nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
@@ -328,6 +328,8 @@ export class Simulation{
       if(this.world.wall.arms.some(a=>distance(p,a.stand)<4))return {label:"Find a Name",kind:"directory"}
       const name=this.rubbing()
       if(name)return {label:'Make a rubbing · '+name.entry.name,kind:'rubbing',object:name.entry}
+      const base=baseSpot(this.world.wall,p)
+      if(base)return {label:'Leave a memento',kind:'memento',object:base}
     }
     let best,score=Infinity
     const consider=(object,range,kind,label,bias=0)=>{
@@ -369,7 +371,7 @@ export class Simulation{
     }
     const o=action.object
     switch(action.kind){
-      case 'inscription':case 'directory':case 'rubbing':this.emit(action.kind,o);break
+      case 'inscription':case 'directory':case 'rubbing':case 'memento':this.emit(action.kind,o);break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
       case 'ride':this.enter(o);break

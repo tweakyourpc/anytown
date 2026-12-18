@@ -43,6 +43,10 @@ try{
     const {rubbingWalk}=await import('./rubbing-walk.mjs')
     await rubbingWalk(page,shot,mobile,root)
   }
+  if(process.argv.includes('extras')){
+    const {wallExtras}=await import('./wall-extras.mjs')
+    await wallExtras(page,shot,mobile)
+  }
   if(process.argv.includes('metro')){
     const {metroWalk}=await import('./metro-walk.mjs')
     await metroWalk(page,shot)

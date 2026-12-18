@@ -25,7 +25,8 @@ const lines={
  mouse:'M5 9a7 7 0 1 1 14 0v6a7 7 0 1 1-14 0zM12 5v4',
  flag:'M5 21V4m0 1c4-4 8 4 15 0v9c-6 4-11-4-15 0',
  film:'M3 4h18v16H3zM7 4v16M17 4v16M4 9h3m10 0h3M4 15h3m10 0h3M7 12h10',
- filter:'M3 5h18l-7 8v5l-4 2v-7z'
+ filter:'M3 5h18l-7 8v5l-4 2v-7z',
+ search:'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm5.4 12.9L21 21'
 }
 export function icon(name){
   return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="'+(name==='pause'?4:1.85)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+lines[name]+'"/></svg>'

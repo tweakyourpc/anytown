@@ -1,7 +1,9 @@
-import {locationOf,nameSpot,title as wallTitle} from './wall.js'
+import {baseSpot,joint,ladderFor,length as wallLength,locationOf,nameHeight,nameSpot,title as wallTitle} from './wall.js'
 import {roster} from './inscriptions.js'
 import {Souvenirs,caption,fileName} from './rubbing.js'
 import {renderSheet,rubFor,rubbingStage,sheetCanvas} from './rubbing-view.js'
+import {Mementos,kinds,visitors} from './mementos.js'
+import {NameIndex,placeOf} from './name-search.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
 import {levelOf} from './elevation.js'
 import {Vector3} from 'three'
@@ -103,6 +105,7 @@ function emit(key,value){
   if(key==='directory')directory()
   if(key==='inscription')inscription(value)
   if(key==='rubbing')rubbing(value)
+  if(key==='memento')mementoPage(value)
   if(key==='scenery')scenery()
   if(key==='metroView'){
     cam.switch(game,'first')
@@ -197,6 +200,8 @@ function inscription(e){
   node('p','Position '+e.slot+' of '+e.slots+' from the left. Rows count from the top.')
   node('small','Partial transcription · Only verified details are shown.')
   button('Make a rubbing',()=>rubbing(e),true)
+  const base=baseSpot(game.world.wall,game.player)
+  if(base)button('Leave a memento',()=>mementoPage(base))
   button('Find another name',directory)
   button('Return to the Wall',close)
 }
@@ -212,10 +217,15 @@ function souvenirStore(){
   return keepsakes
 }
 const neighbours=e=>wallNames().filter(n=>n!==e&&n.panel===e.panel&&n.row===e.row&&Math.abs(n.slot-e.slot)===1)
+// A step ladder stands at a high name while the player is close to it.
+let ladder=null,raised=false
 function rubbing(e){
   const wall=game.world.wall
+  ladder=null
   if(wall){
     const spot=nameSpot(wall,e)
+    ladder=ladderFor(wall,e)
+    if(ladder)Object.assign(game.player,{x:ladder.x,z:ladder.z})
     game.player.speed=0
     game.player.yaw=game.player.wantedYaw=direction(game.player,spot)
     cam.switch(game,'first')
@@ -227,13 +237,19 @@ function rubbing(e){
   stage.setAttribute('aria-label','Paper held against panel '+e.panel+' over '+e.name+'. Drag or swipe across the paper to rub. Enter rubs one pass.')
   const hint=node('p','',box,'rubhint');hint.setAttribute('role','status')
   const row=node('div','',box,'row')
-  const high=wall&&nameSpot(wall,e).y-levelOf(game.world,game.player)>2
-  const ready='Rub across the paper. Short strokes are enough; the name comes through as you go.'+(high?' A step stool brings this high row within reach.':'')
-  const rub=rubbingStage({stage,hint,entry:e,neighbours:neighbours(e),reduced,signal:abort.signal,
+  const ready='Rub across the paper. Short strokes are enough; the name comes through as you go.'
+  const rub=rubbingStage({stage,hint,entry:e,neighbours:neighbours(e),reduced,signal:abort.signal,steps:ladder?.steps||0,
     skin:profile.appearance?.skin||'#d39767',sleeve:profile.appearance?.jacket||'#c47834',
+    onClimbed:()=>{if(!rub?.full)hint.textContent=reduced?'':'Raising the paper…'},
     onReady:()=>{if(!rub?.full)hint.textContent=ready;stage.focus({preventScroll:true})},
     onFull:()=>{hint.textContent='The name has come through. Select Done to see the rubbing.';done.classList.add('primary')}})
   const done=button('Done',()=>{rub.finish(true);rubbed(e,new Date(),true)},false,row)
+  // The ladder is optional: the choice stays available for the whole rubbing.
+  const skip=ladder?button('Skip the ladder',()=>{
+    const climbing=rub.climbing
+    rub.skipLadder();ladder=null;skip.remove()
+    if(climbing&&!rub.full)hint.textContent='Raising the paper…'
+  },false,row):null
   button('Cancel',close,false,row)
 }
 function rubbed(e,date,fresh){
@@ -258,6 +274,103 @@ function rubbed(e,date,fresh){
   },'image/png')),true,row)
   button('Souvenirs',souvenirPage,false,row)
   button(game.world.wall?'Return to the Wall':'Return to the game',close,false,row)
+}
+// Mementos: a short chooser, and only the kind of item is kept.
+let tokens
+function mementoStore(){
+  if(!tokens){
+    let storage=null
+    try{if(!visit)storage=localStorage}catch{ /* Storage can be unavailable. */ }
+    tokens=new Mementos(storage,wallLength)
+  }
+  return tokens
+}
+function mementoPage(spot){
+  show('Leave a memento','memento')
+  node('p','Choose something to leave at the foot of the Wall, in front of panel '+Math.max(1,Math.ceil(spot.s/(wallLength/74)))+spot.side+'. It stays on this device; the twelve most recent remain.')
+  const grid=node('div','',box,'stack')
+  for(const [kind,label] of Object.entries(kinds))button(label,()=>{
+    const kept=mementoStore().leave(kind,spot)
+    close()
+    game.message(label+' left at the Wall'+(kept?'':' for this visit'),4)
+  },false,grid)
+  button('Not now',close)
+}
+// Name search: the index is built the first time the panel opens.
+let nameIndex,searchTimer,glide=null,pendingGlow=null
+function searchPage(){
+  show('Search names','namesearch')
+  nameIndex??=new NameIndex(wallNames())
+  node('p','Search the '+nameIndex.entries.length+' names recorded in this game. It holds only part of the Wall. Choosing a name takes you to it.')
+  const input=node('input')
+  input.type='search';input.placeholder='Name or panel, such as 28W'
+  input.setAttribute('aria-label','Search names on the Wall')
+  input.autocomplete='off';input.spellcheck=false;input.enterKeyHint='search'
+  const status=node('p');status.setAttribute('role','status')
+  const list=node('div','',box,'stack results')
+  const signal=abort.signal
+  const run=()=>{
+    if(signal.aborted)return
+    const {hits,total,query}=nameIndex.find(input.value)
+    list.replaceChildren()
+    if(!query)status.textContent='Type part of a name. Case, accents and extra spaces do not matter.'
+    else if(!total)status.textContent='No name here matches “'+input.value.trim()+'”.'
+    else status.textContent=total>hits.length?'Showing the first '+hits.length+' of '+total+'. Keep typing to narrow the list.':
+      total+(total===1?' name':' names')+' · Select one to go to it.'
+    for(const e of hits){
+      const b=button('',()=>jumpTo(e),false,list)
+      b.classList.add('result')
+      node('strong',e.name,b);node('small',placeOf(e),b)
+    }
+  }
+  input.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(run,140)}
+  input.onkeydown=ev=>{
+    if(ev.key!=='Enter')return
+    clearTimeout(searchTimer);run()
+    list.querySelector('button')?.focus()
+  }
+  signal.addEventListener('abort',()=>clearTimeout(searchTimer))
+  run();input.focus()
+}
+async function jumpTo(e){
+  close()
+  const near=game.world.wall&&!game.transit&&!game.vehicle&&!game.drone&&distance(game.body,game.world.wall.origin)<180
+  if(!near)await visitWall()
+  // Glide only along the walk: from anywhere else, start at the east approach.
+  const wall=game.world.wall
+  const onWalk=wall.arms.some(a=>{const {s,d}=a.local(game.player);return d>=0&&d<=3.6&&s>=joint*d-.3&&s<=wallLength+2})
+  if(!onWalk)Object.assign(game.player,wall.approach,{speed:0})
+  const dest={...locationOf(wall,e),entry:e}
+  game.setTarget(dest)
+  const path=(game.wallPath||[game.player,dest]).map(({x,z})=>({x,z}))
+  path[0]={x:game.player.x,z:game.player.z}
+  let len=0
+  for(let i=1;i<path.length;i++)len+=distance(path[i-1],path[i])
+  glide={path,len,d:0,entry:e,speed:Math.max(5,len/2.6)}
+  cam.switch(game,'first');cam.alt=.13
+  if(reduced)arrive()
+}
+function glideStep(dt){
+  glide.d=Math.min(glide.len,glide.d+dt*glide.speed)
+  let d=glide.d,i=1
+  while(i<glide.path.length-1&&d>distance(glide.path[i-1],glide.path[i])){d-=distance(glide.path[i-1],glide.path[i]);i++}
+  const a=glide.path[i-1],b=glide.path[i],f=Math.min(1,d/(distance(a,b)||1))
+  const yaw=direction(a,b)
+  Object.assign(game.player,{x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,speed:0,yaw,wantedYaw:yaw})
+  cam.heading=yaw
+  if(glide.d>=glide.len)arrive()
+}
+function arrive(){
+  const e=glide.entry,wall=game.world.wall
+  glide=null
+  const dest=locationOf(wall,e),spot=nameSpot(wall,e),yaw=direction(dest,spot)
+  Object.assign(game.player,{x:dest.x,z:dest.z,speed:0,yaw,wantedYaw:yaw})
+  cam.switch(game,'first');cam.heading=yaw;cam.aim=null
+  // Look up or down at the name from eye height (positive alt looks down).
+  cam.alt=clamp(-.8*Math.atan2(nameHeight(wall,e)-1.6,1.45),-.6,.5)
+  pendingGlow=e
+  ladder=ladderFor(wall,e)
+  game.message(e.name+' · '+placeOf(e)+(ladderFor(wall,e)?' · A step ladder is ready':''),7)
 }
 function souvenirPage(){
   show('Souvenirs','souvenirs')
@@ -292,6 +405,7 @@ function load(data,stream=null,metroStart=null){
   guide.load(installTours(world,world.id==='washington'?tourData():[]))
   const next=new Simulation(world,profile,emit)
   if(world.wall)next.names=wallNames()
+  ladder=null;glide=null;raised=false
   liveWeather.stop()
   if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
@@ -454,7 +568,7 @@ function menu(){
     node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  for(const [label,action] of [['Map & directions','map'],['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Search names','search'],['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
     button(label,()=>act(action))
   }
@@ -1277,6 +1391,7 @@ function help(){
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
+  if(glide&&(k==='interact'||k==='skipglide')){arrive();return}
   if(k==='seat'){
     const name=!game.transit&&game.rubbing()
     if(name)rubbing(name.entry);else toggleSeat(game)
@@ -1309,7 +1424,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={guide:toggleGuide,souvenirs:souvenirPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -1366,7 +1481,7 @@ function controls(){
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
   const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
-    KeyT:'land',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
+    KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
     if(e.code==='Space'&&e.target.tagName==='BUTTON')return
@@ -1501,10 +1616,11 @@ function hud(){
     }
   }else flyEl.hidden=true
   const prompt=g.prompt()
-  const rub=prompt?.kind!=='rubbing'&&g.rubbing()
-  $('actions').hidden=!prompt&&!rub
-  $('action').hidden=!prompt
+  const rub=!glide&&prompt?.kind!=='rubbing'&&g.rubbing()
+  $('actions').hidden=!prompt&&!rub&&!glide
+  $('action').hidden=!prompt||!!glide
   $('rub').hidden=!rub
+  $('glide').hidden=!glide
   document.querySelector('#action span').textContent=prompt?.label||''
   const nearbyMetro=prompt?.object?.metro
   $('location').textContent=g.transit?g.transit.stop.name+' · DC Metro':
@@ -1544,6 +1660,19 @@ function hud(){
   }
   if(!rear&&(g.time>=radar||!last)){map.render($('radar'),g,cam,true);radar=g.time+.085}
 }
+// Ladder height, mementos and a search highlight, only while the Wall is drawn.
+function wallExtras(){
+  const wv=view.wallView
+  if(ladder&&(!game.world.wall||distance(game.player,ladder)>5))ladder=null
+  // Standing on the ladder raises the character; stepping off returns to the walk.
+  if(ladder&&!game.transit&&distance(game.player,ladder)<.4){game.player.deck=ladder.rise;raised=true}
+  else if(raised){game.player.deck=0;raised=false}
+  if(!wv)return
+  wv.ladder(ladder)
+  const mine=mementoStore().list
+  if(wv.listed!==mine){wv.listed=mine;wv.mementos([...visitors,...mine])}
+  if(pendingGlow){wv.highlight(pendingGlow,4500);pendingGlow=null}
+}
 function follow(){
   trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
@@ -1553,9 +1682,11 @@ function frame(dt,elapsed=dt){
     const input={x:touch.x+Number(held('KeyD'))-Number(held('KeyA')),z:touch.z+Number(held('KeyW'))-Number(held('KeyS')),
       sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('ControlLeft')||held('crouch'),heading:cam.heading,keysSteer:held('KeyA')||held('KeyD')||held('ArrowLeft')||held('ArrowRight')}
     if(held('ArrowRight')||held('ArrowLeft'))cam.orbit((held('ArrowRight')?-1:1)*dt*292,0,game)
+    if(glide)glideStep(dt)
     then+=dt
     while(then>=1/60){game.tick(1/60,input);then-=1/60}
   }
+  wallExtras()
   if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
     if(navigator.onLine)liveWeather.update(game)
     game.weatherCheck=game.time+4

@@ -119,13 +119,15 @@ export const sheetCanvas=()=>sheet??=canvas(1500,1000)
 const ease=t=>1-(1-Math.min(1,Math.max(0,t)))**3
 // The overlay: the character raises the sheet, presses it flat over the name
 // and rubs. Only pointer input, the short intro and the finishing pass draw.
-export function rubbingStage({stage,hint,entry,neighbours,skin,sleeve,reduced,signal,onReady,onFull}){
+export function rubbingStage({stage,hint,entry,neighbours,skin,sleeve,reduced,signal,onReady,onFull,steps=0,onClimbed=()=>{}}){
   buffers()
   const band=letters(entry,neighbours)
   const cov=new Coverage(30,12,{x0:band.x0,x1:band.x1,y0:Math.max(.2,band.y0),y1:Math.min(.8,band.y1)})
   const c=lead.getContext('2d'),ctx=stage.getContext('2d'),rand=random(seedOf(entry.name)+Date.now())
   c.clearRect(0,0,PW,PH)
   let w=0,h=0,dpr=1,raf=0,start=0,pen=null,last=null,down=false,queue=[],full=false,stone=null,shown=false
+  // For a high name the character first climbs a short step ladder.
+  let climb=reduced?0:steps*.5+.2,ladder=steps>0,now0=0,climbed=!steps
   const brush=PH*.24
   function resize(){
     w=stage.clientWidth;h=stage.clientHeight
@@ -183,11 +185,20 @@ export function rubbingStage({stage,hint,entry,neighbours,skin,sleeve,reduced,si
     raf=0
     if(signal.aborted)return
     if(!start)start=now
-    const t=reduced?99:(now-start)/1000
+    now0=now
+    const all=(now-start)/1000,t=reduced?99:all-climb
     const raise=ease(t/.7),press=ease((t-.7)/.35),{pw,ph,px,py}=geometry()
     if(!stone)granite()
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(stone,0,0)
+    // Each step lifts the view, so the stone slides down into place.
+    const p=climb>0?Math.min(1,all/climb)*steps:steps,rung=Math.min(steps,Math.floor(p)+ease((p%1)*1.4))
+    const rise=steps&&!reduced?(1-rung/steps)*h*.3:0
+    ctx.setTransform(1,0,0,1,0,0)
+    if(rise){ctx.fillStyle='#0f1317';ctx.fillRect(0,0,stage.width,stage.height)}
+    ctx.drawImage(stone,0,-rise*dpr)
     ctx.setTransform(dpr,0,0,dpr,0,0)
+    if(ladder)rungs(rise)
+    if(!climbed&&t>=0){climbed=true;onClimbed()}
+    if(t<0){request();return}
     const lift=(1-raise)*(h-py+20),tilt=(1-raise)*-.07,scale=1+.03*(1-press)
     ctx.save()
     ctx.translate(px+pw/2,py+ph/2+lift);ctx.rotate(tilt);ctx.scale(scale,scale)
@@ -212,6 +223,23 @@ export function rubbingStage({stage,hint,entry,neighbours,skin,sleeve,reduced,si
     // The right hand holds the sheet until it is pressed, then takes the pencil.
     if(press>=1)pencil(...(pen?[pen.x,pen.y]:[px+pw*.92,py+ph*.95]))
     if(busy)request()
+  }
+  // The top of the step ladder below the sheet, aluminium in the game's palette.
+  function rungs(rise){
+    const k=size(),y=h-62*k-rise*1.2
+    ctx.strokeStyle='#a9aeb1';ctx.lineWidth=10*k;ctx.lineCap='round'
+    ctx.beginPath();ctx.moveTo(w*.3,h+20);ctx.lineTo(w*.39,y);ctx.moveTo(w*.7,h+20);ctx.lineTo(w*.61,y);ctx.stroke()
+    ctx.fillStyle='#7c8285';ctx.fillRect(w*.37,y-10*k,w*.26,18*k)
+    ctx.fillStyle='#ffffff33';ctx.fillRect(w*.37,y-10*k,w*.26,4*k)
+    for(let i=1;i<3;i++){const ry=y+i*(h-y)/3;ctx.fillStyle='#8e9497';ctx.fillRect(w*(.39-i*.03),ry,w*(.22+i*.06),9*k)}
+  }
+  // Skip the ladder: the climb ends and the sheet goes straight up.
+  function skipLadder(){
+    if(!ladder)return
+    ladder=false;climbed=true
+    climb=start?Math.min(climb,(now0-start)/1000):0
+    steps=0
+    request()
   }
   function request(){if(!raf&&!signal.aborted)raf=requestAnimationFrame(draw)}
   const toPaper=e=>{
@@ -264,6 +292,6 @@ export function rubbingStage({stage,hint,entry,neighbours,skin,sleeve,reduced,si
   window.addEventListener('resize',resize,opts)
   signal.addEventListener('abort',()=>{cancelAnimationFrame(raf);raf=0;queue=[]})
   resize()
-  hint.textContent=reduced?'':'Raising the paper…'
-  return {finish,get full(){return full},coverage:cov}
+  hint.textContent=reduced?'':steps?'Stepping onto the ladder…':'Raising the paper…'
+  return {finish,skipLadder,get full(){return full},get climbing(){return !climbed},coverage:cov}
 }

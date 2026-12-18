@@ -331,3 +331,9 @@ input,select{min-width:0;width:100%}
 #contents .keepsakes button{flex-direction:column;align-items:stretch;text-align:center;font-weight:500;font-size:13px;padding:8px}
 #contents .keepsakes canvas{width:100%;height:auto;border-radius:4px;background:#e9e2d2}
 @media(max-width:730px),(pointer:coarse){#rub kbd{display:none}#rub{min-height:39px;padding:8px 16px}}
+/* Name search results: two lines, full-width tap targets. */
+#contents .results{max-height:52dvh;overflow:auto;overscroll-behavior:contain;padding:2px}
+#contents .results button{flex-direction:column;align-items:flex-start;gap:2px;min-height:52px}
+#contents .results small{font-weight:400}
+#glide{padding:6px 16px 6px 8px;gap:8px;font-size:15px;font-weight:600}
+@media(max-width:730px),(pointer:coarse){#glide kbd{display:none}#glide{min-height:39px;padding:8px 16px}}
