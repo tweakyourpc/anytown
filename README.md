@@ -75,7 +75,7 @@ moment.
 ### Small on purpose
 
 - **One file.** Open it in Chrome and play. Anytown, Washington, DC and a bundled
-  Tipton, Iowa map work offline.
+  small Iowa town map work offline.
 - **Polite by design.** Every request goes through one gate: at most four at a
   time per host, with backoff that honors `Retry-After`. Map tiles are cached for
   14 days, weather refreshes at most every 15 minutes, coordinates are rounded and
