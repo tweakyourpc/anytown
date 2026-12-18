@@ -1,3 +1,5 @@
+import {locationOf,title as wallTitle} from './wall.js'
+import {roster} from './inscriptions.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
 import {levelOf} from './elevation.js'
 import {Vector3} from 'three'
@@ -15,7 +17,7 @@ import {walkingMode} from './traffic.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
-import {distance,clamp,inside} from './math.js'
+import {distance,clamp,inside,direction,turn} from './math.js'
 
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
@@ -74,6 +76,8 @@ audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
+  if(key==='directory')directory()
+  if(key==='inscription')inscription(value)
   if(key==='scenery')scenery()
   if(key==='metroView'){
     cam.switch(game,'first')
@@ -121,6 +125,54 @@ function emit(key,value){
   }
   if(key==='place')place(value)
 }
+// Memorial directory
+function visitWall(){
+  return embeddedMap('washington').then(data=>{
+    load(data)
+    const {approach,arms}=game.world.wall
+    const yaw=direction(approach,arms[0].point(2,1.7))
+    Object.assign(game.player,approach,{yaw,wantedYaw:yaw,speed:0,deck:0})
+    cam.switch(game,'first')
+    cam.heading=yaw;cam.alt=.13
+    frame(0)
+  })
+}
+function directory(){
+  show('Find a Name','directory')
+  const entries=roster()
+  node('p','Partial directory · '+entries.length+' inscriptions on '+new Set(entries.map(e=>e.panel)).size+' of 140 numbered panels. Unverified names and symbols are left blank.')
+  const link=node('a','Search all names at the Vietnam Veterans Memorial Fund')
+  link.href='https://www.vvmf.org/Wall-of-Faces/'
+  link.target='_blank';link.rel='noopener'
+  const input=node('input')
+  input.type='search';input.placeholder='Name or panel'
+  input.setAttribute('aria-label',input.placeholder)
+  const status=node('p');status.setAttribute('role','status')
+  const list=node('div','',box,'stack')
+  const refresh=()=>{
+    list.replaceChildren()
+    const q=input.value.trim().toUpperCase()
+    const hits=entries.filter(e=>e.name.toUpperCase().includes(q)||e.panel===q)
+    status.textContent=hits.length?hits.length+(hits.length===1?' match':' matches')+' · Select an inscription for walking directions.':'No local match. Check the full directory above.'
+    for(const e of hits)button(e.name+' · '+e.panel+' · Row '+e.row,()=>{
+      const dest={...locationOf(game.world.wall,e),entry:e}
+      game.setTarget(dest)
+      const next=game.path[1]
+      cam.switch(game,'first')
+      cam.heading=direction(game.player,next);cam.alt=.12
+      close()
+    },false,list)
+  }
+  input.oninput=refresh;refresh();input.focus()
+}
+function inscription(e){
+  show('Panel '+e.panel+' · Row '+e.row,'directory')
+  node('p',e.name+(e.symbol?' '+e.symbol:''),box,'engraving')
+  node('p','Position '+e.slot+' of '+e.slots+' from the left. Rows count from the top.')
+  node('small','Partial transcription · Only verified details are shown.')
+  button('Find another name',directory)
+  button('Return to the Wall',close)
+}
 function scenery(){
   actors?.dispose();corn?.dispose()
   view.setWorld(game.world)
@@ -148,6 +200,7 @@ function load(data,stream=null,metroStart=null){
       const heroes=JSON.parse(__DCMONUMENTS__||'{}').heroes||[]
       const polys=[]
       for(const hero of heroes){
+        if(world.wall&&hero.name==='Vietnam Veterans Memorial')continue
         const pts=hero.footprint.map(([lon,lat])=>mapPoint(world,{lat,lon}))
         const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cz=pts.reduce((s,p)=>s+p.z,0)/pts.length
         polys.push(pts)
@@ -652,7 +705,8 @@ function mapPage(){
   }
   function refresh(){
     select.replaceChildren()
-    const matches=list.filter(p=>p.name.toLowerCase().includes(search.value.toLowerCase()))
+    const q=search.value.trim().toLowerCase()
+    const matches=list.filter(p=>p.name.toLowerCase().includes(q)||p.role==='memorial'&&['the wall','vietnam wall','vietnam memorial'].includes(q))
     node('option',matches.length?'Select destination':'No matching stops',select)
     for(const p of matches)node('option',p.name,select)
     select.onchange=()=>{if(select.selectedIndex>0){game.setTarget(matches[select.selectedIndex-1]);draw()}}
@@ -760,6 +814,7 @@ function towns(){
     loading?.stop()
     results.replaceChildren()
     const q=query.value.trim(),id=++request
+    if(/^(wall|the wall|vietnam( veterans)?( memorial)?( wall)?)$/i.test(q)){button(wallTitle,visitWall,false,results);status.textContent='Washington, DC · East approach';return}
     if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     status.textContent='Searching for towns…'
     try{
@@ -774,6 +829,7 @@ function towns(){
   button('Anytown · Countryside',()=>load(countryside('Anytown')))
   button('Washington, DC · National Mall',async()=>load(await embeddedMap('washington')))
   button('Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian'))
+  button(wallTitle,visitWall)
   node('h3','Saved places & place codes')
   const hereNow=position(game.world,game.body)
   const myCode=placeCode(hereNow.lat,hereNow.lon)
@@ -1337,7 +1393,14 @@ function hud(){
   for(const el of document.querySelectorAll('#views button'))el.setAttribute('aria-pressed',String(cam.mode===el.dataset.act))
   const msg=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''}
   msg('notice',g.notice?.text)
-  msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
+  if(g.wallPath&&g.target&&!g.job){
+    const path=g.wallPath
+    while(path.length>2&&distance(g.body,path[1])<2)path.shift()
+    const angle=turn(cam.heading,direction(g.body,path[1]))
+    const cue=Math.abs(angle)<.18?'↑':Math.abs(angle)>2.7?'↓':angle>0?'←':'→'
+    const label=path.length===2?g.target.name:g.reading?'Via the apex':'Across the Mall'
+    msg('objective',cue+' '+label+' · '+lengthText(distance(g.body,path[1])))
+  }else msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
   $('hazard').hidden=!v?.hazards
   $('filterBtn').title='View filter: '+styles[g.styleIndex]+' (F6)'
   msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')

@@ -1,3 +1,4 @@
+import {installWall} from './wall.js'
 import {deck} from './elevation.js'
 import {grades,relief} from './elevation.js'
 import {frontage,layout} from './frontage.js'
@@ -365,6 +366,7 @@ export function prepare(data){
   }
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   if(world.osm&&!world.estimatedHomes)infill(world)
+  installWall(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
     Object.assign(b,box,{seed:b.site??hash(world.seed+':'+box.x+','+box.z)})
@@ -402,6 +404,7 @@ export function prepare(data){
   }
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
+  if(world.wall)world.places.unshift(world.wall.destination)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]
     if(radius&&radius>.32)world.solids.add({...item,radius},item,radius)

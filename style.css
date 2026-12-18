@@ -295,3 +295,8 @@ input,select{min-width:0;width:100%}
  .underground #actions{max-width:55vw}
  .underground #rail{width:min(320px,53vw);min-width:0}
 }
+
+#panel.directory a{display:block;color:#a4dafa;text-decoration:underline;padding:.7rem 0}
+#panel.directory input{width:100%;font-size:1rem;min-height:44px}
+#panel.directory button{min-height:44px}
+#panel.directory .engraving{background:#111518;color:#eeeae1;padding:1.5rem .7rem;font:1.6rem/1.4 Georgia,serif;text-align:center;overflow-wrap:anywhere;letter-spacing:.045em}

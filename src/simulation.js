@@ -1,3 +1,4 @@
+import {wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
@@ -217,7 +218,9 @@ export class Simulation{
   setTarget(p){
     this.endTrip(false)
     this.target=p?{x:p.x,z:p.z,name:p.name||'Map pin',town:p.town}:null
-    this.path=p?route(this.world,this.focus,p):[]
+    this.wallPath=p&&!this.vehicle&&wallRoute(this.world,this.focus,p)
+    this.path=this.wallPath||(p?route(this.world,this.focus,p):[])
+    this.reading=p?.entry?.panel?p:null
     this.next=0
   }
   roadTrip(stops){
@@ -320,6 +323,10 @@ export class Simulation{
     if(this.drone)return {label:'Return to you',kind:'return'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
+    if(this.world.wall){
+      if(this.reading&&distance(p,this.reading)<1.3)return {label:"Read "+this.reading.name,kind:"inscription",object:this.reading.entry}
+      if(this.world.wall.arms.some(a=>distance(p,a.stand)<4))return {label:"Find a Name",kind:"directory"}
+    }
     let best,score=Infinity
     const consider=(object,range,kind,label,bias=0)=>{
       const d=distance(p,object)
@@ -355,6 +362,7 @@ export class Simulation{
     }
     const o=action.object
     switch(action.kind){
+      case 'inscription':case 'directory':this.emit(action.kind,o);break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
       case 'ride':this.enter(o);break
@@ -540,8 +548,10 @@ export class Simulation{
       this.checkTown()
       if(this.world.metro)enterStairs(this)
     }
-    if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<3.4){
+    if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<(this.reading ? .85 : 3.4)){
+      const reading=this.reading
       this.message('Arrived · '+this.target.name);this.setTarget(null)
+      this.reading=reading
     }
     if(this.notice?.until<this.time)this.notice=null
     if(this.subtitle?.until<this.time)this.subtitle=null

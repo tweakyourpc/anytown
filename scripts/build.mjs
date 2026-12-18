@@ -1,3 +1,4 @@
+import {importWall} from '../src/inscriptions.js'
 import {build} from 'esbuild'
 import {readFile, mkdir, writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
@@ -9,6 +10,8 @@ import {models} from '../src/models.js'
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const read = path => readFile(path,'utf8')
 const pack = async path => gzipSync(await readFile(path),{level:9}).toString('base64')
+const wall=await read('maps/wall.tsv')
+console.log(importWall(wall).length,'verified Wall entries')
 const maps = {
   tipton:await pack('maps/tipton.osmcity'),
   washington:await pack('maps/washington.osmcity')
@@ -29,7 +32,7 @@ const assets={name:'offline-tables',setup(builder){
 const result=await build({
   plugins:[assets],
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
-  minify:true,legalComments:'none',define:{__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
+  minify:true,legalComments:'none',define:{__WALL__:JSON.stringify(wall),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
 })
 const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),

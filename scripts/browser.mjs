@@ -24,6 +24,7 @@ try{
   const now=performance.now()
   const url=pathToFileURL(resolve('dist/anytown.html'))
   url.searchParams.set('qa','1')
+  if(process.argv.includes('wall')){url.searchParams.set('metro','federal-triangle');url.searchParams.set('walk','1')}
   if(process.argv.includes('metro'))url.searchParams.set('metro','smithsonian')
   url.searchParams.set('quality',process.env.QUALITY||'auto')
   await page.goto(url.href,{timeout:90000})
@@ -34,6 +35,10 @@ try{
     console.log(name,await page.evaluate(()=>window.CountyQA?.view.stats),Math.round(performance.now()-now))
   }
   await shot('main')
+  if(process.argv.includes('wall')){
+    const {wallWalk}=await import('./wall-walk.mjs')
+    await wallWalk(page,shot,mobile)
+  }
   if(process.argv.includes('metro')){
     const {metroWalk}=await import('./metro-walk.mjs')
     await metroWalk(page,shot)

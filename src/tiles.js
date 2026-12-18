@@ -124,7 +124,7 @@ export class District {
 export function ground(world,mat){
   const b=new Batch(),f=b.at()
   const {x0,x1,z0,z1}=world.limit
-  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(world.survey?'#81984e':world.osm?'#928c75':'#8e954d',K.grass))
+  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(world.survey?'#81984e':world.osm?'#928c75':'#8e954d',K.grass,-99))
   for(const field of world.fields){
     const {x,z,w,d,crop}=field
     const color={wheat:'#c4a251',corn:'#737d31',pasture:'#91a357',tilled:'#825639'}[crop]
@@ -154,7 +154,7 @@ export function ground(world,mat){
     const colors=new Uint8Array(p.count*4)
     for(let i=0;i<p.count;i++)colors.set(color.array.subarray(0,4),i*4)
     plane.setAttribute('pigment',new color.constructor(colors,4,true))
-    plane.setAttribute('parameter',new color.constructor(new Float32Array(p.count),1))
+    plane.setAttribute('parameter',new color.constructor(new Float32Array(p.count).fill(-99),1))
     obj.geometry.dispose();obj.geometry=plane
   }
   obj.frustumCulled=false
