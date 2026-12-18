@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "obelisk",
+  "x": -558, "z": 60, "radius": 100, "mode": "walk", "order": 2,
+  "text": {"en":"When workers capped the Washington Monument in 1884, it was the tallest building in the world. Continue west, then northwest toward the Vietnam Veterans Memorial."},
+  "references": ["https://www.nps.gov/wamo/learn/historyculture/index.htm"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

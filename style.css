@@ -132,6 +132,12 @@ input,select{min-width:0;width:100%}
 #card span{font-size:clamp(14px,1.6vw,18px)}
 @keyframes card{0%{opacity:0;transform:translate(-50%,10px)}8%,82%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#card{animation:none}}
+#tour{position:absolute;top:15%;left:50%;transform:translateX(-50%);width:min(460px,72vw);
+  padding:13px 16px 4px;border:1px solid #ffffff38;border-radius:15px;background:var(--panel);font-size:16px;line-height:1.4}
+#cue{display:block;overflow-wrap:anywhere}
+#tour button{color:var(--orange);min-height:44px;padding:0 9px;font-size:14px;font-weight:bold}
+@media(max-height:520px){#tour{top:20%;max-height:55vh;overflow:auto;pointer-events:auto}}
+
 #station{max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
 #contents h3{color:var(--orange);font-size:15px;margin:6px 0 0}
