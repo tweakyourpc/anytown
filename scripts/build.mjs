@@ -2,8 +2,9 @@ import {build} from 'esbuild'
 import {readFile, mkdir, writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {basename} from 'node:path'
+import {discover} from './packs.mjs'
 import {models} from '../src/models.js'
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
@@ -17,8 +18,9 @@ const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify
 const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
 // Pack only data. Keep the original Sculta and GIS imports for Node tools and
 // tests, then restore the same values with the map reader's native gzip codec.
-const tables={models}
+const tables={models,tours:JSON.stringify(discover('attractions',process.argv.includes('--demo')))}
 const assets={name:'offline-tables',setup(builder){
+  builder.onLoad({filter:/\/src\/tour-data\.js$/},()=>({contents:'export default ()=>JSON.parse(__TABLES__.tours)'}))
   builder.onLoad({filter:/\/src\/models\.js$/},()=>({contents:'export const models=__TABLES__.models'}))
   builder.onLoad({filter:/\/maps\/(states-10m|florida-mileposts|sarasota-heights)\.json$/},async({path})=>{
     const id=basename(path)
@@ -51,3 +53,4 @@ console.log(file, Buffer.byteLength(html),'bytes /',gzip.length,'gzip')
 if(Buffer.byteLength(html)>5*1474560) throw Error('Over the five-floppy size budget (7.2 MB)')
 await writeFile(file,html)
 await writeFile(file+'.gz',gzip)
+if(process.argv.includes('--preview'))console.log(pathToFileURL(file).href+'?metro=smithsonian&coords')

@@ -12,6 +12,8 @@ import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
 import {walkingMode} from './traffic.js'
+import {Guide,installTours} from './tours.js'
+import tourData from './tour-data.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
@@ -44,6 +46,12 @@ canvas.insertAdjacentHTML('afterend',screenUI)
 const panel=$('panel'),box=$('contents')
 for(const el of document.querySelectorAll('[data-i]'))el.innerHTML=icon(el.dataset.i)
 const params=new URLSearchParams(location.search),qa=params.has('qa')
+const previewPoint=params.has('coords')?document.createElement('output'):null
+if(previewPoint){
+  previewPoint.className='pill'
+  previewPoint.style.cssText='position:absolute;left:12px;top:45%;padding:0 12px;pointer-events:none'
+  $('hud').append(previewPoint)
+}
 const visit=workshopLink(params,catalog)
 community.load(catalog)
 features.developer=qa&&params.has('unlock')
@@ -72,6 +80,20 @@ if(profile.volumes)Object.assign(audio.levels,profile.volumes)
 audio.cast=profile.cast||={}
 audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
+const guide=new Guide(audio,text=>{
+  $('tour').hidden=!text
+  $('cue').textContent=text
+},window.speechSynthesis,window.SpeechSynthesisUtterance,navigator.language)
+audio.beforeSpeech=()=>guide.stop()
+function toggleGuide(){
+  profile.guide=!profile.guide
+  if(!profile.guide)guide.stop()
+  save()
+  game.message(profile.guide?'Tour Guide on'+(audio.enabled?'':' · N for sound'):'Tour Guide off')
+}
+$('replay').onclick=()=>guide.replay()
+$('skip').onclick=()=>guide.stop()
+$('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
   if(key==='scenery')scenery()
@@ -89,6 +111,7 @@ function emit(key,value){
   }
   if(key==='metroMap')metroPanel()
   if(key==='portal'){
+    guide.stop()
     const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
     if(value.kind==='district'){
       loading?.stop()
@@ -132,6 +155,7 @@ function scenery(){
 function load(data,stream=null,metroStart=null){
   const world=prepare(data)
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
+  guide.load(installTours(world,world.id==='washington'?tourData():[]))
   const next=new Simulation(world,profile,emit)
   liveWeather.stop()
   if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
@@ -190,6 +214,7 @@ function load(data,stream=null,metroStart=null){
   kiosk?.sync()
 }
 function sound(on){
+  if(!on)guide.hush()
   audio.enable(on)
   if(!on&&station)stopRadio()
   const button=document.querySelector('[data-act=sound]')
@@ -217,6 +242,7 @@ function close(){
 }
 function show(title,id){
   clearSample()
+  guide.hush()
   audio.quiet()
   cancelPanel()
   clear()
@@ -972,7 +998,7 @@ function reception(){
     return
   }
   const fade=clamp((1-d/range)*3,.04,1)
-  audio.stream.volume=.48*fade*audio.levels.radio
+  audio.reception(.48*fade*audio.levels.radio)
   audio.setStatic((1-fade)*.9)
   $('station').hidden=!audio.enabled
   $('station').textContent=station.name+' · '+lengthText(1000*d)
@@ -985,6 +1011,16 @@ function radio(){
   const row=node('div','',box,'row')
   button(audio.enabled?'Mute sound':'Turn on sound',()=>{sound(!audio.enabled);radio()},false,row)
   if(station)button('Stop '+station.name,()=>{stopRadio();radio()},false,row)
+  button('Tour Guide · '+(profile.guide?'On':'Off')+' (J)',()=>{toggleGuide();radio()},false,row)
+    .setAttribute('aria-pressed',String(!!profile.guide))
+  if(game.world.id==='washington'){
+    options(node('label','Tour stops'),['Explore freely','Smithsonian to the Wall'],v=>{
+      profile.ordered=v!=='Explore freely'
+      guide.stop()
+      save()
+    },profile.ordered?'Smithsonian to the Wall':'Explore freely')
+    node('small','Start at Smithsonian on foot. Local voices follow dialogue settings. Captions work without sound.')
+  }
   button('Dialogue voices',voices,false,row)
   for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Procedural music'],['radio','Radio']]){
     const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
@@ -993,6 +1029,7 @@ function radio(){
     input.setAttribute('aria-label',label+' volume')
     input.oninput=()=>{
       audio.setLevel(key,input.value/100)
+      if(key==='radio'&&station)reception()
       profile.volumes={...audio.levels};save()
       row.firstChild.textContent=label+' · '+input.value+'%'
     }
@@ -1129,7 +1166,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={guide:toggleGuide,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -1185,7 +1222,7 @@ function controls(){
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
-  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
+  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
     KeyT:'land',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
@@ -1200,7 +1237,7 @@ function controls(){
   window.addEventListener('blur',clear)
   window.addEventListener('pagehide',save)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map'||panelPage==='metro')mapPage()})
-  document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
+  document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden){guide.stop();audio.quiet()}})
   canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
     canvas.onpointerup=e=>{
     if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6)identifyAt(e.clientX,e.clientY)
@@ -1379,6 +1416,10 @@ function frame(dt,elapsed=dt){
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
   }
+  const mode=profile.guide&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
+    ?game.vehicle?'drive':'walk':null
+  if(profile.guide||guide.active)guide.update(game.body,mode,game.time,profile.ordered)
+  if(previewPoint)previewPoint.textContent='x '+Math.round(game.body.x)+' · z '+Math.round(game.body.z)
   audio.update(game)
   view.render(game,camera,instruments())
   reception()

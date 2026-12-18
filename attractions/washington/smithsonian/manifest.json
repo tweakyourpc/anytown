@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "smithsonian",
+  "x": -69, "z": 102, "radius": 30, "mode": "walk", "order": 1,
+  "text": {"en":"Smithsonian serves the Blue, Orange and Silver lines. Skirt the stairs on your right, then head west toward the Washington Monument."},
+  "references": ["https://www.wmata.com/ridertools/station/smithsonian"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

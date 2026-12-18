@@ -79,6 +79,14 @@ export class Sound {
     if(on){this.ctx.resume();this.play('step')}
     else{this.ctx?.suspend();this.stream.pause();window.speechSynthesis?.cancel()}
   }
+  reception(volume){
+    this.radioBase=volume
+    this.stream.volume=volume*(this.ducked?.24:1)
+  }
+  duck(on){
+    this.ducked=on
+    if(this.radioBase!==undefined)this.reception(this.radioBase)
+  }
   quiet(){
     if(!this.ctx)return
     const t=this.ctx.currentTime
@@ -111,6 +119,7 @@ export class Sound {
     else this.tone(key==='step'?113:215,35,.17,key==='step'?.067:.25)
   }
   speak({name,line},preview=false){
+    this.beforeSpeech?.()
     if(this.enabled && (preview||this.voice) && window.speechSynthesis){
       const u=new SpeechSynthesisUtterance(line)
       const voices=window.speechSynthesis.getVoices()

@@ -260,6 +260,12 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='workshop'){drawWorkshop(f,o,book,lod);return}
+  if(type==='attraction'){
+    const {vertices,faces,scale,offset,color}=o.visual
+    const points=vertices.map(([x,y,z])=>[x*scale,y*scale+offset,z*scale])
+    for(const face of faces)f.face(face.map(i=>points[i]),color)
+    return
+  }
   if(type==='model'){if(models[o.model])f.model(models[o.model]);return}
   if(type==='tree'){(o.gulf?r()<.38?palm:liveOak:tree)(f,size,r,lod);return}
   if(type==='lamp'){streetlamp(f,!lod);return}
