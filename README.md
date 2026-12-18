@@ -2,7 +2,7 @@
 
 ![Anytown, USA: real America, remixed](docs/hero.jpg)
 
-**Real America, remixed, in a single 2.9 MB HTML file.**
+**Real America, remixed, in a single 3 MB HTML file.**
 
 **[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://tweakyourpc.github.io/anytown/trailer.mp4)** (1:30)
 
@@ -60,7 +60,8 @@ music, the Washington, DC sample and the National Mall, is
 - Harvest actual rows of corn.
 - Launch a drone, fly survey missions and record sites worth visiting.
 - Rise into **Orbit**, a God's-eye view over the whole district.
-- Ride the **Metro** between stations on the National Mall.
+- Walk down to a **DC Metro** platform, board through the sliding doors and
+  take a window seat. Watch the station fall away and the tunnel lights pass.
 - Step through a **portal**: physical rings you walk, drive or fly through to
   jump between places and cities. A ring opens beside you, and a same-city hop
   sets you down on clear ground near the pin, even when the pin is inside its
@@ -100,6 +101,34 @@ moment.
   Mazda's rear camera.
 - **Esc** opens settings: **Explore** is the default; **Walk & drone** removes
   cars entirely (or open the game with `?walk=1`).
+
+## Ride the DC Metro
+
+Choose **F2 → Ride Metro · Smithsonian entrance** or open the game with
+`?metro=smithsonian`. You start on the sidewalk facing the National Mall
+entrance. In the offline Washington district, **M → Nearest Metro** pins the
+closest entrance on your map.
+
+1. Hold **W** down the stairs. Wait for the train at the yellow strip.
+2. Walk through an open door, then release **W**. **F** can guide you to a
+   door. The first train across from the stairs goes to Federal Triangle.
+3. Press **E** to sit by a window or stand up. Drag to look around or use
+   **V** for the aisle and platform doors. **N** enables sound.
+4. Press **F** while moving to walk off at the next stop, then **W** to
+   climb the stairs. You can also walk off yourself while the doors are
+   open, or stay aboard for more stops.
+
+Press **M** on the platform to choose a service. The next train has to
+pull in before you can board. On board, **M** shows the line, your position
+and where you can change trains. For example, ride from Smithsonian to
+Metro Center and change for the Red Line to Union Station.
+
+The offline district includes 19 stations on parts of six lines. Trains
+turn back at the district ends. [OpenStreetMap](maps/OSM-ATTRIBUTION.md)
+supplies the tracks, stops and entrances. Each station uses one entrance,
+adjusted where needed to fit the street. The underground halls, stairs,
+trains and timetable are modeled for the game. Even elevated stations use
+the underground layout.
 
 ## Anytown Lights
 
@@ -154,7 +183,9 @@ need a connection. New local-file profiles start with manual weather. Choose
 To build: Node 22, `npm ci`, `npm run build`, then open `dist/anytown.html`.
 `npm run lint` and `npm test` run the local checks; the optional Playwright checks
 need Chrome. Run `node scripts/browser.mjs lights` after building to check the
-showroom, guest saves and tour timer. Set `ANYTOWN_GPU=1` for the Chromium
+showroom, guest saves and tour timer. Run `node scripts/browser.mjs metro`
+for the Smithsonian to Federal Triangle walk and ride. Add `touch` for
+the phone layout and virtual stick. Set `ANYTOWN_GPU=1` for the Chromium
 EGL test path on a GPU worker. A release build uses `PORT= npm run build`.
 Copy `dist/anytown.html` to `docs/index.html` and verify with `cmp`.
 

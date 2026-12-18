@@ -12,7 +12,9 @@ const browser=await chromium.launch(gpu?{channel:'chromium',args:['--use-gl=angl
   {channel:'chrome',chromiumSandbox:true,args:['--enable-unsafe-swiftshader']})
 const errors=[]
 try{
-  const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
+  const mobile=process.argv.includes('touch')
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width,height},hasTouch:mobile,
+    reducedMotion:mobile?'no-preference':'reduce'})
   if(process.argv.includes('lights')){
     const saved={introSeen:true,liveClock:false,liveWeather:false,liveDefaults:1,harvest:73,flags:{coffee:true}}
     await page.addInitScript(data=>localStorage.setItem('anytown-v1',JSON.stringify(data)),saved)
@@ -22,6 +24,7 @@ try{
   const now=performance.now()
   const url=pathToFileURL(resolve('dist/anytown.html'))
   url.searchParams.set('qa','1')
+  if(process.argv.includes('metro'))url.searchParams.set('metro','smithsonian')
   url.searchParams.set('quality',process.env.QUALITY||'auto')
   await page.goto(url.href,{timeout:90000})
   await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.getElementById('status').innerText.startsWith('Could not'),null,{timeout:90000})
@@ -31,6 +34,10 @@ try{
     console.log(name,await page.evaluate(()=>window.CountyQA?.view.stats),Math.round(performance.now()-now))
   }
   await shot('main')
+  if(process.argv.includes('metro')){
+    const {metroWalk}=await import('./metro-walk.mjs')
+    await metroWalk(page,shot)
+  }
   if(process.argv.includes('weather')){
     await page.keyboard.press('Escape')
     await page.getByText('Sky & weather',{exact:true}).click()

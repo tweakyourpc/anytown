@@ -1,4 +1,18 @@
 import {hash,clamp} from './math.js'
+import {railCenter} from './metro.js'
+
+// Outside a train, use the nearest moving car rather than the station centre.
+// A point alongside a stopped train should be quiet again.
+export function railSound(t){
+  let speed=0,level=0
+  if(t)for(const train of t.train?[t.train]:t.trains){
+    const x=Math.max(0,Math.abs(train.x-t.x)-29)
+    const distance=Math.hypot(x,railCenter(train.side)-t.d)
+    const volume=Math.sqrt(train.speed/26)*(t.train?1:.92/(1+distance*.12))
+    if(volume>level){speed=train.speed;level=volume}
+  }
+  return {speed,level}
+}
 export function voiceSettings(name,voices=[],pitch=1){
   const seed=hash(name)
   const pool=voices.filter(v=>/^en[-_]|^en$/i.test(v.lang))
@@ -26,7 +40,7 @@ export class Sound {
     if(on&&!this.ctx){
       const a=this.ctx=new AudioContext(),node=this.master=a.createGain()
       node.gain.value=.37;node.connect(a.destination)
-      // Noise is exclusively a tire effect. The environment has no always-on bed.
+      // Shape a short noise loop differently for tires, train wheels and radio.
       const skid=a.createBuffer(1,a.sampleRate*3,a.sampleRate)
       const ch=skid.getChannelData(0)
       let k=0
@@ -45,6 +59,10 @@ export class Sound {
       this.siren.connect(this.alert);this.alert.connect(this.ambGain);this.siren.start()
       this.gravel=a.createGain();this.gravel.gain.value=0
       loop.connect(this.gravel);this.gravel.connect(this.ambGain);loop.start()
+      this.railFilter=a.createBiquadFilter()
+      this.railFilter.type='lowpass'
+      this.railGain=a.createGain();this.railGain.gain.value=0
+      loop.connect(this.railFilter);this.railFilter.connect(this.railGain);this.railGain.connect(this.ambGain)
       const chips=a.createBuffer(1,a.sampleRate,a.sampleRate),samples=chips.getChannelData(0)
       for(let i=0;i<410;i++){
         const start=Math.floor(Math.random()*(samples.length-320))
@@ -64,24 +82,30 @@ export class Sound {
   quiet(){
     if(!this.ctx)return
     const t=this.ctx.currentTime
-    for(const node of [this.volume,this.gravel,this.crunch,this.alert,this.score,this.staticGain]){
+    for(const node of [this.volume,this.gravel,this.crunch,this.alert,this.score,this.staticGain,this.railGain]){
       node.gain.cancelScheduledValues(t)
       node.gain.setTargetAtTime(0,t,.012)
     }
   }
-  tone(from,to,length,vol=.17){
+  tone(from,to,length,vol=.17,delay=0){
     if(!this.enabled)return
-    const a=this.ctx,t=a.currentTime,o=a.createOscillator(),g=a.createGain()
+    const a=this.ctx,t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain()
     o.connect(g);g.connect(this.ambGain||this.master)
-    o.frequency.value=from;o.frequency.exponentialRampToValueAtTime(to,t+length)
-    g.gain.value=vol;g.gain.exponentialRampToValueAtTime(.001,t+length)
-    o.start();o.stop(t+length)
+    o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+length)
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+length)
+    o.start(t);o.stop(t+length)
   }
   play(key){
     if(key==='shutter'){this.tone(925,83,.075,.27);this.tone(461,78,.15)}
     else if(key==='pulse'){this.tone(1200,94,.23,.34);this.tone(703,66,.19)}
     else if(key==='bump'){this.tone(136,26,.45,.54);this.tone(490,36,.14,.28)}
     else if(key==='door'){this.tone(158,41,.23,.35);this.tone(710,260,.06)}
+    else if(key==='doorsOpen'||key==='doorsClose'){
+      const [a,b]=key==='doorsOpen'?[554,740]:[784,523]
+      this.tone(a,a,.62,.171)
+      this.tone(b,b,.87,.16,.243)
+      this.tone(b*2,b*2,.51,.029,.243)
+    }
     else if(key==='success'){this.tone(420,840,.44);this.tone(620,1240,.4)}
     else if(key==='horn'){this.tone(330,329,.6,.3);this.tone(412,409,.57,.27)}
     else this.tone(key==='step'?113:215,35,.17,key==='step'?.067:.25)
@@ -109,7 +133,7 @@ export class Sound {
   }
   musicStep(g,t){
     const playing=this.music&&this.stream.paused
-    this.score.gain.setTargetAtTime(playing?.8:0,t,.24)
+    this.score.gain.setTargetAtTime(playing?g.transit?.23:.8:0,t,.24)
     if(!playing){this.nextNote=t;return}
     const hour=new Date(g.ms+g.zoneOffset).getUTCHours()
     const mood=g.rain>.45||hour>=19||hour<6?'night':'day'
@@ -148,11 +172,21 @@ export class Sound {
     this.stones.playbackRate.setTargetAtTime(.4+rolling*.87,t,.08)
     this.crunch.gain.setTargetAtTime(rolling*(1-clamp(g.conditions.depth*7))*.62,t,.066)
     this.gravel.gain.setTargetAtTime(slip*.68,t,.043)
-    this.volume.gain.setTargetAtTime(g.drone?.026:v&&!v.animal?.145:0,t,.06)
-    this.engine.frequency.setTargetAtTime(g.drone?148+Math.sin(t*4)*6:42+Math.abs(v?.speed||0)*4.26,t,.08)
+    const {level,speed}=railSound(g.transit)
+    this.railFilter.frequency.setTargetAtTime(160+speed*22,t,.1)
+    this.railGain.gain.setTargetAtTime(level*1.43,t,.16)
+    this.volume.gain.setTargetAtTime(g.drone?.026:v&&!v.animal?.145:level*.083,t,.06)
+    this.engine.frequency.setTargetAtTime(g.drone?148+Math.sin(t*4)*6:level?38+speed*3.76:42+Math.abs(v?.speed||0)*4.26,t,.08)
+    const run=g.transit?.run
+    const joint=run&&Math.floor(run.metres/15)
+    if(joint&&joint!==this.joint){
+      this.tone(103,46,.12,level*.142)
+      this.tone(84,43,.14,level*.109,Math.min(.24,2.02/speed))
+    }
+    this.joint=joint
     if(g.time>this.chirp){
       this.chirp=g.time+3.3+Math.random()*6.3
-      if(!v)this.tone(1700,2600,.184,.044)
+      if(!v&&!g.transit)this.tone(1700,2600,.184,.044)
     }
   }
 }

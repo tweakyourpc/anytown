@@ -1,3 +1,4 @@
+import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
 import {levelOf} from './elevation.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
@@ -74,6 +75,19 @@ audio.voice=profile.voice??true
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
   if(key==='scenery')scenery()
+  if(key==='metroView'){
+    cam.switch(game,'first')
+    cam.heading=value
+    cam.aim=null
+    cam.alt=.076
+    cam.lookUntil=0
+  }
+  if(key==='metroAisle'||key==='metroDoors')cam.trainView(game.transit,key==='metroAisle'?'aisle':'doors')
+  if(key==='metroTurn'){
+    cam.heading+=value
+    if(cam.aim!=null)cam.aim+=value
+  }
+  if(key==='metroMap')metroPanel()
   if(key==='portal'){
     const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
     if(value.kind==='district'){
@@ -115,8 +129,9 @@ function scenery(){
   map=new RoadMap(game.world)
   radar=0
 }
-function load(data,stream=null){
+function load(data,stream=null,metroStart=null){
   const world=prepare(data)
+  if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   const next=new Simulation(world,profile,emit)
   liveWeather.stop()
   if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
@@ -129,15 +144,6 @@ function load(data,stream=null){
   $('trial').hidden=true
   game=next
   if(world.id==='washington'){
-    try{
-      const metro=JSON.parse(__DCMETRO__||'{}')
-      game.metro=metro
-      for(const st of metro.stations||[]){
-        const p=mapPoint(world,st)
-        if(p.x<world.limit.x0||p.x>world.limit.x1||p.z<world.limit.z0||p.z>world.limit.z1)continue
-        world.places.push({name:'Metro · '+st.name,role:'station',x:p.x,z:p.z,metro:{station:st.name,lines:st.lines||[]}})
-      }
-    }catch{ /* Metro is garnish on the DC pack; the mall still loads without it */ }
     try{
       const heroes=JSON.parse(__DCMONUMENTS__||'{}').heroes||[]
       const polys=[]
@@ -165,8 +171,10 @@ function load(data,stream=null){
   if(world.survey)game.message('Sarasota County GIS · Buildings and traffic are stylized',5)
   else if(world.estimatedHomes>150)game.message('Homes estimated where OpenStreetMap has no building outlines',5)
   cam=new CameraRig()
-  if(world.freeway||game.walking)cam.switch(game,'first')
-  if(game.walking)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
+  if(metroStart!==null)startAtMetro(game,metroStart)
+  if(world.freeway||game.walking||metroStart!==null)cam.switch(game,'first')
+  if(metroStart!==null)cam.alt=.133
+  if(game.walking&&metroStart===null)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
   scenery()
   $('edge').hidden=true
   $('providers').hidden=!stream
@@ -175,7 +183,7 @@ function load(data,stream=null){
   close()
   kiosk=world.products?showroom(game,view,cam,{$,node,button,options,show,close},!qa||params.has('community')):null
   if(firstLaunch&&visit)kiosk.visit(visit)
-  else if(!visit&&!qa&&!profile.introSeen)introPlace()
+  else if(firstLaunch&&!visit&&!qa&&metroStart===null&&!profile.introSeen)introPlace()
   frame(0)
   status.hidden=true
   document.body.dataset.ready='true'
@@ -265,6 +273,15 @@ function menu(){
   show('Game paused','menu')
   node('p',game.world.name)
   go('Resume',()=>{},true)
+  if(game.transit){
+    button('Metro map & trains',metroPanel)
+    button('Sound & radio',radio)
+    button('Display & controls',display)
+    button('Choose a town',towns)
+    button('Controls & credits',help)
+    go('Return to starting point',()=>game.recover('Back at street level'))
+    return
+  }
   if(kiosk)button('Anytown Workshop',kiosk.counter)
   const mode=node('label','Play mode')
   options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
@@ -368,40 +385,63 @@ function buildingPanel(b){
   go('Directions',()=>{game.setTarget({x:b.x,z:b.z,name});close()},false)
   go('Nearby landmarks',()=>landmarks({x:b.x,z:b.z,name}),false)
 }
-function metroPanel(o){
-  show(o.name,'metro')
-  const metro=game.metro,here=o.metro.station
-  node('p',here+' · '+(o.metro.lines.join(', ')||'Washington Metro'))
-  if(!metro){node('p','Metro map unavailable in this build.');return}
-  const served=new Map()
-  for(const line of metro.lines.filter(l=>o.metro.lines.includes(l.name)))
-    for(const name of line.stations)if(name!==here&&!served.has(name))served.set(name,line)
-  const dests=[...served.entries()].sort((a,b)=>a[0].localeCompare(b[0]))
-  if(!dests.length)node('p','No other stations in this downloaded district yet. Explore further or step through a portal.')
-  for(const [name,line] of dests){
-    const dest=game.world.places.find(p=>p.role==='station'&&p.metro.station===name)
-    if(dest)go(`${line.name} → ${name}`,()=>rideMetro(o,dest,line),false)
+function metroPanel(){
+  const t=game.transit
+  if(!t)return
+  const train=facingTrain(t)
+  show('Metro · '+t.stop.name,'metro')
+  const left=node('div','',box,'stack')
+  const diagram=node('canvas','',left,'railMap')
+  diagram.setAttribute('aria-label','DC Metro tracks and stations. Your position is marked in gold.')
+  const area=node('div','',box,'stack')
+  const legend=node('div','',left,'row lines')
+  for(const line of game.world.metro.lines){
+    const badge=node('small',line.name.replace(' Line',''),legend)
+    badge.style.setProperty('--line',line.colour)
   }
-  node('small','Metro rides in this district: pick a station and ride. Times are approximate.')
-}
-function rideMetro(from,dest,line){
-  if(game.vehicle){game.message('Leave your car to ride Metro.');return}
-  const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
-  const mins=Math.max(2,Math.round(distance(from,dest)/580))
-  close()
-  setTimeout(()=>{
-    Object.assign(game.player,{x:dest.x,z:dest.z,speed:0})
-    if(game.drone)Object.assign(game.drone,{x:dest.x,z:dest.z})
-    game.setTarget(null)
-    game.say('Metro',`${line.name} · ${from.metro.station} to ${dest.metro.station} · about ${mins} minutes.`)
-    game.message(`${line.name} · ${dest.metro.station}`,5)
-    audio.play('success')
-  },650)
+  node('small','Gold marks your position. Trains turn back at the edge of the playable district.',left)
+  if(t.train){
+    node('p',train.line.name+' toward '+train.end,area)
+    const list=node('ol','',area,'stationList')
+    list.style.setProperty('--line',train.line.colour)
+    const stops=[...train.line.stations]
+    if(train.dir<0)stops.reverse()
+    for(const name of stops){
+      const row=node('li',name,list)
+      if(name===t.stop.name)row.className='here'
+      if(name===train.next)row.append('  ·  Next')
+      const transfer=game.world.metro.byName.get(name).lines.filter(l=>l.track!==train.line.track)
+      if(transfer.length)node('small','Change for '+transfer.map(l=>l.name.replace(' Line','')).join(', '),row)
+    }
+    node('small','Walk through an open door to step off. Press F during the ride to leave at the next stop.',area)
+    const views=node('div','',area,'row')
+    go('Look down aisle',()=>cam.trainView(t,'aisle'),false,views)
+    go('Face doors',()=>cam.trainView(t,'doors'),false,views)
+  }else{
+    node('p','Choose a train for this side of the platform. Walk aboard when its doors open.',area)
+    for(const route of departures(t.stop)){
+      const on=route.line===train.line&&route.dir===train.dir
+      const queued=route.line===train.queued?.line&&route.dir===train.queued.dir
+      const b=go('',()=>requestService(game,route),false,area)
+      b.className='service'
+      b.style.setProperty('--line',route.line.colour)
+      node('span',route.line.name+' → '+route.end,b)
+      node('small',(queued?'Requested  ·  ':on?'Current train  ·  ':'')+'Next stop  ·  '+route.next,b)
+    }
+    node('small','Walk around the base of the stairs to reach the other track.',area)
+  }
+  go('Resume',()=>{},true,area)
+  map.render(diagram,game,cam,false)
 }
 function place(o){
   if(o.role==='workshop'||o.role==='counter')return kiosk.counter()
   if(o.role==='product')return kiosk.detail(o.sku)
-  if(o.role==='station')return metroPanel(o)
+  if(o.role==='station'){
+    const s=o.metro
+    emit('metroView',Math.atan2(s.entry.x-game.player.x,s.entry.z-game.player.z))
+    game.message('Walk between the rails and down the stairs.',4)
+    return
+  }
   if(wikiKey(o))return article(o)
   if(o.role==='mapped')return landmarks(o)
   show(o.name,'visit')
@@ -566,6 +606,7 @@ function introPlace(){
   go('Rise to Orbit and look around',()=>{done();close();act('orbit')},false)
 }
 function mapPage(){
+  if(game.transit)return metroPanel()
   show('County map','map')
   const big=node('canvas');big.id='bigmap';big.setAttribute('aria-label','Select a point for directions or use the destination list.')
   const area=node('div','',box,'stack')
@@ -577,6 +618,16 @@ function mapPage(){
   const select=node('select','',area)
   select.setAttribute('aria-label','Destination')
   const info=node('p','',area)
+  if(game.world.metro){
+    const s=closestStation(game.world,game.focus)
+    const entrance=list.find(p=>p.role==='station'&&p.x===s.x&&p.z===s.z)
+    button('Nearest Metro · '+s.name+' · '+lengthText(distance(s,game.focus)),()=>{
+      game.setTarget(entrance)
+      map.zoom=2
+      map.pan=s
+      draw()
+    },false,area)
+  }
   const portalBtn=document.createElement('button')
   portalBtn.type='button';portalBtn.className='pill'
   area.appendChild(portalBtn)
@@ -644,7 +695,12 @@ function mapPage(){
   }
   big.onpointercancel=e=>{drag=true;points.delete(e.pointerId)}
   big.onpointerup=e=>{
-    if(points.delete(e.pointerId)&&!drag){game.setTarget(map.point(e.offsetX,e.offsetY));draw()}
+    if(points.delete(e.pointerId)&&!drag){
+      const p=map.point(e.offsetX,e.offsetY)
+      const s=game.world.metro?.stations.find(stop=>Math.min(distance(stop,p),distance(stop.point,p))*map.scale<10)
+      game.setTarget(s?{x:s.x,z:s.z,name:'Metro · '+s.name}:p)
+      draw()
+    }
   }
   draw()
   button(game.autopilot?'Stop autopilot':game.drone||game.walking?'Fly route':'Start driverless',()=>{
@@ -717,6 +773,7 @@ function towns(){
   node('h3','Offline maps')
   button('Anytown · Countryside',()=>load(countryside('Anytown')))
   button('Washington, DC · National Mall',async()=>load(await embeddedMap('washington')))
+  button('Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian'))
   node('h3','Saved places & place codes')
   const hereNow=position(game.world,game.body)
   const myCode=placeCode(hereNow.lat,hereNow.lon)
@@ -1026,6 +1083,7 @@ function help(){
     'F talks to people. Neighbors may ask a small favor and drone surveys record sites along the way — nobody pays anybody in Anytown, and nothing is required.',
     'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and Ctrl descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/Ctrl change height.',
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
+    'Ride the DC Metro from F2. Walk down the stairs, then through open doors. M shows lines and stops. E takes a window seat or stands up. V looks down the car or toward the doors. Press F while moving to get off at the next stop.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
     'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
     'Click a star, the Moon, a plane — or any building — to identify it. P opens flyovers; R opens radio, music and voices.',
@@ -1043,6 +1101,12 @@ function help(){
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
+  if(k==='seat'){toggleSeat(game);return}
+  if(game.transit?.train&&k==='cycle'){cam.cycle(game);return}
+  if(game.transit&&['drone','orbit','land','survey','cycle','block','first','street','planner','landmarks','flights'].includes(k)){
+    game.message('Use the stairs to return to street level.')
+    return
+  }
   if(k==='land'&&game.walking&&game.drone){
     game.walkHere(cam.heading)
     if(!game.drone)cam.switch(game,'first')
@@ -1078,7 +1142,7 @@ function screenPoint(p){
   return {x:(v.x+1)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2,visible:Math.abs(v.z)<1}
 }
 function identifyAt(cx,cy){
-  if(!lastCam||!game)return
+  if(!lastCam||!game||game.transit)return
   const w=canvas.clientWidth,h=canvas.clientHeight,{pos,target,fov}=lastCam
   const sub=(a,b)=>[a.x-b.x,a.y-b.y,a.z-b.z]
   const norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)}
@@ -1121,7 +1185,7 @@ function controls(){
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
-  const hotkeys={Escape:'menu',KeyF:'interact',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
+  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
     KeyT:'land',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
@@ -1135,7 +1199,7 @@ function controls(){
   window.addEventListener('keyup',e=>keys.delete(e.code))
   window.addEventListener('blur',clear)
   window.addEventListener('pagehide',save)
-  window.addEventListener('resize',()=>{view.resize();if(panelPage==='map')mapPage()})
+  window.addEventListener('resize',()=>{view.resize();if(panelPage==='map'||panelPage==='metro')mapPage()})
   document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
   canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
     canvas.onpointerup=e=>{
@@ -1202,6 +1266,44 @@ function instruments(){
   }
   return rect
 }
+function metroHud(t){
+  $('rail').hidden=!t
+  $('views').hidden=!!t
+  $('seat').hidden=!t?.train||!!t.guide
+  $('trainLook').hidden=!t?.train
+  document.body.classList.toggle('underground',!!t)
+  if(!t)return
+  $('seat').querySelector('span').textContent=t.seated?'Stand up':'Sit by window'
+  const train=facingTrain(t),line=train.line
+  const {phase,queued}=train
+  $('rail').style.setProperty('--line',line.colour)
+  $('routeBadge').textContent=line.name[0]
+  $('routeBadge').style.color=['Y','S'].includes(line.name[0])?'#10171e':'white'
+  const name=line.name+' · '+train.end
+  const time=Math.ceil(train.t)+'s'
+  let title=name,detail=''
+  if(t.run){
+    title='Next · '+train.next
+    detail=line.name+'  ·  '+fmt.speed(train.speed)+'  ·  '+Math.ceil(t.run.profile.duration-train.t)+'s'
+  }else if(t.atExit){
+    title=t.stop.name
+    detail='Walk upstairs to street level'
+  }else if(t.stairs){
+    title=t.stop.name
+    detail=Math.cos(cam.heading-t.stop.yaw)<0?'Street exit ↑':'Trains ahead  ·  M for departures'
+  }else if(phase==='open'){
+    title=t.train?t.stop.name:name
+    detail=(t.train?'Step off or stay aboard':'Walk through an open door')+'  ·  '+time
+  }else if(phase==='closing')detail='Doors closing'
+  else if(phase==='opening')detail='Doors opening'
+  else if(phase==='approach')detail='Arriving in '+time+'  ·  Next stop '+train.next
+  else if(phase==='leaving')detail='Departing  ·  Another train will follow'
+  else detail='Train approaching'
+  if(queued&&!t.train)detail='Waiting for '+queued.line.name+' to '+queued.end
+  $('railTitle').textContent=title
+  $('railDetail').textContent=detail
+  $('railProgress').style.transform='scaleX('+(t.run?t.run.metres/t.run.segment.length:0)+')'
+}
 function hud(){
   const g=game,v=g.vehicle,d=g.drone
   const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
@@ -1219,9 +1321,13 @@ function hud(){
     }
   }else flyEl.hidden=true
   const prompt=g.prompt()
+  $('actions').hidden=!prompt
   $('action').hidden=!prompt
   document.querySelector('#action span').textContent=prompt?.label||''
-  $('location').textContent=[g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
+  const nearbyMetro=prompt?.object?.metro
+  $('location').textContent=g.transit?g.transit.stop.name+' · DC Metro':
+    [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
+  metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
   $('firstLabel').textContent=v?'Driver':'First person'
   $('move').textContent=d?'Fly':v?'Drive':'Move'
@@ -1268,9 +1374,12 @@ function frame(dt,elapsed=dt){
   follow()
   kiosk?.update(elapsed,!!visit)
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
-  actors.update(camera.hide);corn.update(game.focus);audio.update(game)
-  air.draw(game,camera)
-  flags.update(game,view,dt||.016)
+  if(!game.transit||game.transit.stairs&&game.transit.d<=12){
+    actors.update(camera.hide);corn.update(game.focus)
+    air.draw(game,camera)
+    flags.update(game,view,dt||.016)
+  }
+  audio.update(game)
   view.render(game,camera,instruments())
   reception()
   hud()
@@ -1278,20 +1387,25 @@ function frame(dt,elapsed=dt){
 function loop(now){
   if((!panel.open||game.exhibit)&&!document.hidden){
     const elapsed=last?Math.max(0,(now-last)/1000):0
-    frame(last?Math.min(elapsed,.12):.016,elapsed)
+    // A slow software renderer can spend several simulation ticks drawing
+    // the vault. Keep the train clock moving, still colliding at 60 Hz.
+    const metro=game.transit||game.world.metro&&!game.vehicle&&!game.drone&&closestStation(game.world,game.player,9)
+    frame(last?Math.min(elapsed,metro?.5:.12):.016,elapsed)
     last=now
   }else last=0
   window.requestAnimationFrame(loop)
 }
-try{
+async function boot(){
   view=new Renderer(canvas,params.get('quality')||'auto')
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)
   controls();sound(false)
-  load(countryside(profile.seed))
+  if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
+  else load(countryside(profile.seed))
   if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
-}catch(e){
+}
+boot().catch(e=>{
   status.textContent='Could not open Anytown, USA. Enable WebGL 2 and reload. '+e.message
   console.error(e)
-}
+})

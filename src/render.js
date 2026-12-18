@@ -3,10 +3,12 @@ import {lawnClock,lawnWind,seasonDay} from './season.js'
 import {animateFans} from './inflatables.js'
 import {updateBoards} from './workshop.js'
 import {levelOf} from './elevation.js'
+import {closestStation} from './metro.js'
+import {MetroView} from './metro-view.js'
 import {
   WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
   LinearMipmapLinearFilter, Scene, ShaderMaterial, PerspectiveCamera, OrthographicCamera, Color, Vector2,
-  Vector3, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
+  Vector3, Vector4, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
   Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
 } from 'three'
 import {clamp, distance, DEG,forward} from './math.js'
@@ -138,6 +140,7 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
       localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      stairwell:new Vector4(0,0,0,0),
       lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
@@ -195,6 +198,8 @@ export class Renderer {
     this.output.material.uniforms.px.value.set(1/width,1/height)
   }
   setWorld(world){
+    this.metro?.dispose()
+    this.metro=null
     if(this.district){
       this.district.dispose();this.book.dispose()
       this.scene.remove(this.land);this.land.geometry.dispose()
@@ -368,37 +373,63 @@ export class Renderer {
     eye.fov=fov; eye.near=pos.y>7?.38:pos.y>3?.17:.055
     eye.lookAt(target.x,target.y,target.z)
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
-    this.uniforms.localFloor.value=levelOf(game.world,focus)
-    this.land.userData.follow?.(focus)
-    const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
-    this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
-    this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||0)
-    this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
-    if(date!==this.season||distance(this.lastDisplay,focus)>24){
-      if(this.decor){scene.remove(this.decor);this.decor.geometry.dispose()}
-      this.decor=seasonalMesh(game,date,this.mat,focus)
-      if(this.decor)scene.add(this.decor)
-      this.lastDisplay={x:focus.x,z:focus.z}
-      this.season=date
+    const t=game.transit
+    const station=t?.stop||(game.world.metro&&closestStation(game.world,focus,159))
+    const underground=!!t&&(!t.stairs||t.d>12)
+    const slot=this.uniforms.stairwell.value
+    if(station){
+      this.metro??=new MetroView(this.uniforms.grain.value)
+      slot.set(station.entry.x,station.entry.z,Math.sin(station.yaw),Math.cos(station.yaw))
+    }else slot.set(0,0,0,0)
+    let day=this.uniforms.daylight.value
+    if(!underground){
+      this.uniforms.localFloor.value=levelOf(game.world,focus)
+      this.land.userData.follow?.(focus)
+      const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
+      this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
+      this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||0)
+      this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
+      if(date!==this.season||distance(this.lastDisplay,focus)>24){
+        if(this.decor){scene.remove(this.decor);this.decor.geometry.dispose()}
+        this.decor=seasonalMesh(game,date,this.mat,focus)
+        if(this.decor)scene.add(this.decor)
+        this.lastDisplay={x:focus.x,z:focus.z}
+        this.season=date
+      }
+      if(this.decor?.userData.fans)animateFans(this.decor,lawnClock(game),game.exhibit,this.reduced)
+      day=this.sky(game)
+      if(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty){
+        this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty||!!station&&distance(this.prev||focus,focus)>s.range)
+        this.prev={...focus}
+      }
+      if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
+      this.book.flush(r)
+      this.lightingPass(game,focus,day)
+      if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
+      if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
+      else this.uniforms.reflection.value=.35
+      if(camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
+      else this.weatherFX.update(live)
+      r.setRenderTarget(this.frame)
+      r.render(scene,eye)
+      this.weatherFX.points.visible=this.weatherFX.plume.visible=false
+    }else{
+      // Stream the destination in the background as the train brakes. The
+      // street should already be visible when looking up the stairway.
+      const exit=t.run?.to.entry||station.entry
+      if((!t.run||t.run.profile.duration-t.train.t<7)&&(!this.loaded||!this.prev||distance(this.prev,exit)>3)){
+        this.loaded=this.district.update(exit,s.range,s.post===1)
+        this.prev=exit
+      }
+      r.setRenderTarget(this.frame)
     }
-    if(this.decor?.userData.fans)animateFans(this.decor,lawnClock(game),game.exhibit,this.reduced)
-    const day=this.sky(game)
-    if(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty){
-      this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty)
-      this.prev={...focus}
+    let triangles=underground?0:r.info.render.triangles,draws=underground?0:r.info.render.calls
+    if(station){
+      this.metro.render(r,eye,station,game,underground,day,this.reduced)
+      triangles+=r.info.render.triangles
+      draws+=r.info.render.calls
     }
-    if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
-    this.book.flush(r)
-    this.lightingPass(game,focus,day)
-    if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
-    if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
-    else this.uniforms.reflection.value=.35
-    if(camera.sample)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
-    else this.weatherFX.update(live)
-    r.setRenderTarget(this.frame)
-    r.render(scene,eye)
-    this.weatherFX.points.visible=this.weatherFX.plume.visible=false
-    this.stats={triangles:r.info.render.triangles,draws:r.info.render.calls,geometries:r.info.memory.geometries,
+    this.stats={triangles,draws,geometries:r.info.memory.geometries,
       textures:r.info.memory.textures,vertices:this.district.resident}
     if(s.post){
       r.setRenderTarget(this.bloom)
@@ -409,7 +440,7 @@ export class Renderer {
     this.rearPass(game,rearRect)
     q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
     q.nearPlane.value=eye.near;q.farPlane.value=eye.far
-    q.quality.value=s.post;q.time.value=game.time;q.night.value=1-day
+    q.quality.value=s.post;q.time.value=game.time;q.night.value=underground?.45:1-day
     q.style.value=game.style||0
     r.setRenderTarget(null)
     r.render(this.output,this.blank)

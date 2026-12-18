@@ -9,6 +9,7 @@ import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
+import {enterStairs,metroAction,metroPrompt,tickMetro} from './metro.js'
 
 import {severe} from './season.js'
 import {weather,manual} from './climate.js'
@@ -90,6 +91,7 @@ export class Simulation{
   // A physical ring you walk, drive or fly through. kind:'local' teleports to
   // another point in this world; kind:'district' loads a new district on exit.
   openPortal(dest){
+    if(this.transit)return
     if(this.portal){
       const i=this.world.props.indexOf(this.portal.prop)
       if(i>=0)this.world.props.splice(i,1)
@@ -235,6 +237,7 @@ export class Simulation{
     this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
   }
   startTrip(){
+    if(this.transit)return 'Return to street level first.'
     if(!this.target)return 'Choose a destination first.'
     if(this.walking&&!this.drone)return 'Launch the drone to fly this route.'
     if(!this.drone && (!this.vehicle ||this.vehicle.animal))return 'Get in a car or switch to the drone first.'
@@ -263,6 +266,7 @@ export class Simulation{
     }
   }
   fly(enabled){
+    if(this.transit)return
     this.endTrip(false)
     this.drone=enabled?{x:this.body.x,z:this.body.z,y:29,deck:0,yaw:this.body.yaw,speed:0}:null
     if(this.vehicle)this.vehicle.speed=0
@@ -312,6 +316,7 @@ export class Simulation{
     this.message(this.rate?'Clock · '+this.rate+'×':'Clock paused')
   }
   prompt(){
+    if(this.transit)return metroPrompt(this.transit)
     if(this.drone)return {label:'Return to you',kind:'return'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
@@ -329,6 +334,10 @@ export class Simulation{
       consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
     }
     for(const spot of this.world.places){
+      if(spot.role==='station'){
+        consider(spot,4.8,'place','Face stairs · '+spot.metro.name,-2)
+        continue
+      }
       const aisle=spot.role==='counter'&&Math.abs(p.x-spot.x)<4&&p.z>=spot.z
       consider(spot,aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
     }
@@ -339,6 +348,7 @@ export class Simulation{
     return best||null
   }
   interact(action=this.prompt()){
+    if(this.transit)return metroAction(this)
     if(!action){
       this.message(this.walking?'Step closer to a neighbor or storefront.':'Step closer to a car, a neighbor or a storefront.')
       return
@@ -363,7 +373,7 @@ export class Simulation{
     }
   }
   enter(v){
-    if(this.walking || this.vehicle || !v || this.drone)return
+    if(this.transit || this.walking || this.vehicle || !v || this.drone)return
     this.vehicle=v
     if(!v.owned)v.borrowed=true
     v.ai=false;v.tamed=true;v.speed=0;v.heading=v.yaw
@@ -410,6 +420,8 @@ export class Simulation{
     this.message(reason,4)
   }
   release(place,hours=0){
+    if(this.transit)this.player.deck=0
+    this.transit=null
     const wasFlying=!!this.drone
     this.endTrip(false)
     this.vehicle=null;this.drone=null
@@ -512,18 +524,22 @@ export class Simulation{
       this.stoppedFor=0
       if(this.vehicle)this.vehicle.hazards=false
     }
-    updateMovement(this,input,dt)
-    this.checkPortal()
-    impacts(this,dt)
-    moveNPCs(this,dt)
-    this.storm(dt)
-    if(this.vehicle&&!this.vehicle.animal && Math.abs(this.vehicle.speed)>.43){
-      const combine=this.vehicle.type==='combine'
-      this.cut(this.vehicle,combine?2.953:1.38,combine)
+    if(this.transit)tickMetro(this,input,dt)
+    else{
+      updateMovement(this,input,dt)
+      this.checkPortal()
+      impacts(this,dt)
+      moveNPCs(this,dt)
+      this.storm(dt)
+      if(this.vehicle&&!this.vehicle.animal && Math.abs(this.vehicle.speed)>.43){
+        const combine=this.vehicle.type==='combine'
+        this.cut(this.vehicle,combine?2.953:1.38,combine)
+      }
+      crashes(this)
+      checkJob(this)
+      this.checkTown()
+      if(this.world.metro)enterStairs(this)
     }
-    crashes(this)
-    checkJob(this)
-    this.checkTown()
     if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<3.4){
       this.message('Arrived · '+this.target.name);this.setTarget(null)
     }

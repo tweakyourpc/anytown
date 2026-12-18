@@ -107,7 +107,16 @@
     <button class="maplabel" data-act="map"><kbd>M</kbd> Map</button>
   </div>
   <div id="middle">
-    <button id="action" data-act="interact" class="pill" hidden><kbd>F</kbd> <span></span></button>
+    <div id="actions">
+      <button id="action" data-act="interact" class="pill" hidden><kbd>F</kbd> <span></span></button>
+      <button id="seat" data-act="seat" class="pill" hidden><kbd>E</kbd> <span>Sit by window</span></button>
+    </div>
+    <button id="rail" data-act="map" hidden>
+      <span id="routeBadge"></span>
+      <span><strong id="railTitle"></strong><small id="railDetail"></small></span>
+      <kbd>M</kbd>
+      <span id="railProgress"></span>
+    </button>
     <nav id="views" class="pill" aria-label="Camera">
       <button data-act="block"><span data-i="block"></span>Block</button>
       <button data-act="street"><span data-i="street"></span>Street</button>
@@ -132,6 +141,7 @@
       <button data-key="brake" id="brake">Stop</button>
       <button data-key="sprint" id="run">Run</button>
       <button data-key="crouch" id="lower">Duck</button>
+      <button data-act="cycle" id="trainLook" hidden>View</button>
     </div>
   </div>
   <div id="osm" hidden><span id="providers"><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>

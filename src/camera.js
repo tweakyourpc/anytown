@@ -68,9 +68,26 @@ export class CameraRig{
   }
   cycle(game){
     if(game.drone){this.phone=!this.phone;return}
+    if(game.transit?.train){
+      const t=game.transit
+      const facingDoor=Math.cos(this.heading-t.stop.yaw)*t.train.side<-.7
+      this.trainView(t,facingDoor?'aisle':'doors')
+      return
+    }
     this.switch(game,modes[(modes.indexOf(this.mode)+1)%modes.length])
   }
+  trainView(t,view){
+    const side=t.train.side
+    // The longer half of the car gives a good view even when using an end door.
+    const along=Math.abs(t.x-t.car)<1?t.train.dir:Math.sign(t.car-t.x)
+    const angle=view==='doors'?(side===1?Math.PI:0):-along*(Math.PI/2+side*.25)
+    this.aim=t.stop.yaw+angle
+    this.lookUntil=0
+    t.showAisle=false
+  }
   orbit(dx,dy,game){
+    this.aim=null
+    if(game.transit)game.transit.showAisle=false
     const fly=game.drone||this.mode==='first'
     this.heading+=dx*(fly?.0041:.0052)
     this.alt=clamp(this.alt+dy*.004,fly?-1.44:.041,1.464)
@@ -86,6 +103,18 @@ export class CameraRig{
     const ground=levelOf(game.world,p)
     const block=this.mode==='block',first=this.mode==='first',riding=!!car?.animal
     const aspect=window.innerWidth/window.innerHeight
+    if(game.transit?.train&&this.aim!=null){
+      const angle=turn(this.heading,this.aim)
+      this.heading+=angle*(reduced?1:1-Math.exp(-dt*4.5))
+      if(reduced||Math.abs(angle)<.005)this.aim=null
+    }else this.aim=null
+    if(game.transit&&game.time>=this.lookUntil){
+      const t=game.transit
+      const slope=t.stairs&&(t.d<8||t.d>13&&t.d<25)
+      const angle=Math.cos(this.heading-t.stop.yaw)
+      const target=slope?(angle>0?.314:.239)*angle:t.train&&!t.seated?.116:.033
+      this.alt=lerp(this.alt,target,1-Math.exp(-dt*4))
+    }
     if(car && !fly && game.time>=this.lookUntil && (Math.abs(car.speed)>.45||first)){
       this.heading+=turn(this.heading,p.yaw)*(1-Math.exp(-dt*(first?10:game.profile.driving==='Classic'?2.99:6.1)))
     }
@@ -96,7 +125,7 @@ export class CameraRig{
       const baseY=fly?p.y:up+(car?(riding?2.22:car.type==='combine'?2.89:car.type==='tractor'?2.06:1.22):game.player.crouch?1.19:1.71)
       pos={...forward(p,p.yaw,car && !fly?.37:0),y:baseY}
       target={...forward(pos,h,Math.cos(this.alt)*4),y:pos.y-4*Math.sin(this.alt)}
-      fov=(fly?61:68)*this.zoom
+      fov=(fly?61:game.transit?.train?78:68)*this.zoom
     }else{
       const narrow=clamp(1/aspect-.86,0,1)
       const dist=(block?29.36:car?10.62:8.39)*this.zoom*(1-.21*narrow)

@@ -47,6 +47,8 @@ kbd{font:700 12px Arial;padding:3px 6px;border:1px solid #ffffff70;background:#1
 #views [aria-pressed=true]{background:#f6f1e5;color:#14191d}
 #action{padding:6px 19px 6px 8px;gap:10px;font-size:15px;font-weight:bold}
 #action kbd{padding:6px 10px;border:0;border-radius:50%;font-size:15px}
+#actions{display:flex;align-items:center;gap:7px}
+#seat{padding:6px 16px 6px 10px;gap:8px;font-size:15px;font-weight:600}
 #mark{position:absolute;width:15px;height:11px;background:#ffbd49;clip-path:polygon(0 0,50% 24%,100% 0,50% 100%);transform:translate(-50%,-100%);filter:drop-shadow(0 1px 3px black)}
 .task,#edge,#vitals,#meter,#dialogue{position:absolute;max-width:85%}
 .task{top:12%;display:grid;justify-items:center;gap:4px;width:max-content}
@@ -240,4 +242,56 @@ input,select{min-width:0;width:100%}
 @media(max-height:530px) and (min-width:531px){
  #trial{right:var(--edge);top:101px}
  #trial:not([hidden])~.task{top:8%}
+}
+
+/* The trip strip replaces outdoor camera controls inside the Metro. */
+#rail{position:relative;display:flex;align-items:center;gap:13px;text-align:left;padding:10px 18px 12px 13px;border-radius:15px;overflow:hidden;
+ background:#121c25f5;color:#fffaf2;border:1px solid #ffffff47;box-shadow:0 6px 18px #0004;min-width:min(330px,90vw);max-width:90vw}
+#rail strong,#rail small{display:block;line-height:1.36}
+#rail strong{font-size:16px}
+#rail small{font-size:13px;color:#e5e9ed;font-variant-numeric:tabular-nums}
+#rail kbd{margin-left:auto}
+#railProgress{height:4px;background:var(--line);position:absolute;left:0;right:0;bottom:0;transform-origin:left}
+#routeBadge{background:var(--line);border-radius:50%;width:36px;height:36px;flex:none;display:grid;place-items:center;font-size:20px;font-weight:bold}
+#panel.metro{width:min(1010px,95vw)}
+#panel.metro #contents{grid-template-columns:minmax(0,1.35fr) minmax(339px,1fr);gap:22px}
+.railMap{width:100%;aspect-ratio:1;border-radius:12px}
+.lines small{display:flex;align-items:center;gap:5px;padding-right:8px}
+.lines small:before{content:'';width:12px;height:12px;border-radius:50%;background:var(--line)}
+.stationList small{display:block}
+@media(max-width:810px){
+ #panel.metro #contents{grid-template-columns:minmax(0,1fr)}
+ #panel.metro .railMap{max-width:475px;justify-self:center}
+ #panel.metro .stack+.stack{grid-row:1}
+}
+#contents .service{display:grid;gap:0;border-left:6px solid var(--line)}
+#contents .service small{font-weight:400}
+.stationList{list-style:none;border-left:5px solid var(--line);margin:10px 10px 10px 20px;padding:0 0 0 22px}
+.stationList li{position:relative;padding:5px}
+.stationList li:before{content:'';position:absolute;left:-31.5px;top:calc(50% - 7px);width:10px;height:10px;background:#131b21;border:2px solid white;border-radius:50%}
+.stationList .here{color:#ffbf73;font-weight:700}
+.stationList .here:before{background:#ffbf73}
+.underground #dialogue{bottom:170px;font-size:14px}
+.underground #lower,.underground #brake{display:none}
+.underground .touch-actions{grid-template-columns:auto}
+.underground #action{max-width:90vw}
+.underground #middle{width:max-content;max-width:93vw}
+@media(max-width:730px),(pointer:coarse){
+ .underground #rail{padding:7px 10px 9px;gap:8px;width:min(330px,91vw)}
+ .underground #rail strong{font-size:14px}
+ .underground #rail small{font-size:12px}
+ .underground #rail kbd{display:none}
+ .underground #action,.underground #seat{font-size:13px;min-height:43px;padding:7px 11px}
+ .underground #seat kbd{display:none}
+ .underground #seat{flex:none}
+ .underground #actions{max-width:92vw}
+ .underground #dialogue{bottom:280px}
+ #hud:has(#actions:not([hidden])) #touch{bottom:125px}
+ .underground #touch{bottom:141px!important}
+}
+@media(max-height:530px){
+ .underground #dialogue{display:none}
+ #hud:has(#actions:not([hidden])) #touch,.underground #touch{bottom:12px!important}
+ .underground #actions{max-width:55vw}
+ .underground #rail{width:min(320px,53vw);min-width:0}
 }

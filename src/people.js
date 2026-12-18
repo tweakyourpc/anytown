@@ -188,7 +188,7 @@ export function personMesh(p,mat,detail=true){
     const pose=gait(a,Math.abs(p.speed||0),crouch)
     const riding=p.riding
     const idle=Math.sin(time*2+(p.phase||0))
-    hip.position.y=riding?.901:pose.hip
+    hip.position.y=p.seated?.604:riding?.901:pose.hip
     hip.rotation.y=0
     hip.rotation.z=p.lean||0
     torso.rotation.x=.032+run*.209+crouch*.97+idle*.011
@@ -210,6 +210,13 @@ export function personMesh(p,mat,detail=true){
       thigh.rotation.z=riding?side*.49:0
       knee.rotation.x=riding?1.1:leg.knee
       foot.rotation.x=riding?.1:leg.foot
+      if(p.seated){
+        thigh.rotation.x=-1.43
+        knee.rotation.x=1.35
+        foot.rotation.x=.08
+        arm.rotation.x=-.24
+        elbow.rotation.x=-.97
+      }
     }
   })
 }

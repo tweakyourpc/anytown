@@ -242,6 +242,23 @@ function drawStatue(f,o){
 export function drawProp(batch,o,book,lod){
   const {x,z,type,yaw=0,size=1}=o
   const f=batch.at(x,0,z,yaw),r=random(x+':'+z)
+  if(type==='footway'){
+    f.flat(0,.012,0,2.52,o.length+.62,surface('#cfc1a7',K.stone))
+    return
+  }
+  if(type==='metroEntry'){
+    const tile=surface('#b8ac98',K.stone)
+    f.box(0,.012,3.67,4.64,.076,7.3,tile)
+    for(let i=-1;i<=1;i++)f.flat(i*1.16,.052,3.67,.014,7.3,'#82796d')
+    for(let i=1;i<7;i++)f.flat(0,.052,i*1.16,4.64,.014,'#82796d')
+    for(const k of [-1,1]){
+      f.box(2.38*k,.042,.92,.19,.15,3.18,tile)
+      f.pool(k*1.58,1.82,5.66,'#ffdd9e',1.29)
+      f.glow(k*1.64,2.46,.44,'#ffe3ba',1.65,.58)
+    }
+    f.shade(0,-2.94,4.5,6.73,.89)
+    return
+  }
   if(type==='workshop'){drawWorkshop(f,o,book,lod);return}
   if(type==='model'){if(models[o.model])f.model(models[o.model]);return}
   if(type==='tree'){(o.gulf?r()<.38?palm:liveOak:tree)(f,size,r,lod);return}

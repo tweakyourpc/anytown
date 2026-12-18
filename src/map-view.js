@@ -1,4 +1,5 @@
 import {clamp,distance} from './math.js'
+import {facingTrain,metroPosition} from './metro.js'
 
 function routeLine(c,points,width,color){
   if(!points.length)return
@@ -14,6 +15,36 @@ function label(c,text,x,y,color='#f5efe1',font='600 12px Arial'){
   c.font=font;c.textAlign='center';c.textBaseline='middle'
   c.fillStyle=color;c.strokeStyle='#131a1d';c.lineWidth=3.3
   c.strokeText(text,x,y);c.fillText(text,x,y)
+}
+
+function stationNames(c,stops,focus,center,k,w,h,selected){
+  const font='bold '+(w<390?10:12)+'px Arial'
+  const place=p=>({x:(p.x-center.x)*k,y:(p.z-center.z)*k})
+  const used=stops.map(s=>({...place(s.point),half:6,height:6}))
+  used.push({...place(focus),half:9,height:9},{x:w*.431,y:-h*.414,half:9,height:9})
+  c.save()
+  c.translate(center.x,center.z)
+  c.scale(1/k,1/k)
+  c.font=font
+  // Reserve transfer stations first and keep lettering off other stops.
+  const priority=s=>s===selected?20:new Set(s.lines.map(l=>l.track)).size
+  for(const s of [...stops].sort((a,b)=>priority(b)-priority(a))){
+    const {x,y}=place(s.point)
+    if(Math.abs(x)>w/2||Math.abs(y)>h/2)continue
+    const half=c.measureText(s.name).width/2+3,height=w<390?6:7
+    const side=half+8
+    const offsets=[[0,16],[0,-16],[side,0],[-side,0],[half,15],[-half,15],
+      [half,-15],[-half,-15],[0,31],[0,-31],[half,30],[-half,30],[half,-30],[-half,-30]]
+    for(const [dx,dy] of offsets){
+      const tx=clamp(x+dx,-w/2+half,w/2-half),ty=y+dy
+      if(Math.abs(ty)>h/2-height-1||used.some(o=>Math.abs(o.x-tx)<half+o.half&&Math.abs(o.y-ty)<height+o.height+1))continue
+      used.push({x:tx,y:ty,half,height})
+      if(Math.abs(dy)>20)routeLine(c,[{x,z:y+Math.sign(dy)*6},{x,z:ty-Math.sign(dy)*height}],1,'#fff7df90')
+      label(c,s.name,tx,ty,s===selected?'#ffc578':'#fff7df',font)
+      break
+    }
+  }
+  c.restore()
 }
 
 const special={house:'H',shop:'W',cinema:'R',diner:'J',garage:'D',barn:'B'}
@@ -53,16 +84,17 @@ export class RoadMap {
       canvas.width=Math.round(size*ratio);canvas.height=Math.round(height*ratio)
     }
     const c=canvas.getContext('2d'),{area,world}=this
-    const center=mini?game.focus:this.pan||{x:area.x0+area.w/2,z:area.z0+area.h/2}
-    const angle=mini?cam.heading+Math.PI:0
-    const k=mini?size/(game.drone?259:game.vehicle?192:139):Math.min(size/area.w,height/area.h)*.961*(this.zoom||1)
+    const t=game.transit,here=t?metroPosition(t):game.focus
+    const center=mini?here:!t&&this.pan||{x:area.x0+area.w/2,z:area.z0+area.h/2}
+    const angle=mini&&!t?cam.heading+Math.PI:0
+    const k=mini?size/(t?1460:game.drone?259:game.vehicle?192:139):Math.min(size/area.w,height/area.h)*.961*(t?1:this.zoom||1)
     const unit=1/k
     c.setTransform(ratio,0,0,ratio,0,0)
     c.fillStyle='#141c20';c.fillRect(0,0,size,height)
     c.translate(size/2,height/2);c.rotate(angle);c.scale(k,k);c.translate(-center.x,-center.z)
     c.drawImage(this.sheet,area.x0,area.z0,area.w,area.h)
     c.lineJoin='round';c.lineCap='round'
-    if(!mini){
+    if(!mini&&!t){
       this.scale=k
       this.point=(x,y)=>({x:(x-size/2)/k+center.x,z:(y-height/2)/k+center.z})
       const used=[]
@@ -93,14 +125,59 @@ export class RoadMap {
     }
     const tags=[]
     for(const place of world.places){
+      if(t||place.role==='station')continue
       const s=special[place.role]
       const primary=s && !tags.some(p=>distance(place,p)*k<(mini?15:84))
       if(primary)tags.push(place)
-      if(primary||!mini) mark(place,primary?8.4:2.41,s?'#b76e29':'#ddd4b0',primary?s:'',
+      if(primary||!mini&&(!world.metro||k>.22)) mark(place,primary?8.4:2.41,s?'#b76e29':'#ddd4b0',primary?s:'',
         primary&&!mini&&size>360?place.name:'')
     }
+    if(world.metro){
+      const {lines,stations,segments}=world.metro
+      const active=t&&facingTrain(t).line
+      if(t){
+        c.fillStyle='#10171ec7'
+        c.fillRect(area.x0,area.z0,area.w,area.h)
+      }
+      if(t||!mini){
+        for(const [i,track] of segments.entries()){
+          const services=lines.filter(l=>l.track===i)
+          for(const [j,path] of track.entries()){
+            const routes=services.filter(l=>l.segments[j])
+            routeLine(c,path.points,(mini?5:8)*unit,'#17222b')
+            c.globalAlpha=active&&!routes.includes(active)?.64:1
+            routeLine(c,path.points,(mini?2.8:5)*unit,routes[0].colour)
+            if(routes.length>1&&!mini)for(const [r,route] of routes.entries()){
+              c.setLineDash([8*unit,8*(routes.length-1)*unit])
+              c.lineDashOffset=-8*r*unit
+              routeLine(c,path.points,5*unit,route.colour)
+            }
+            c.setLineDash([]);c.lineDashOffset=0
+            c.globalAlpha=1
+          }
+        }
+        if(active)for(const path of active.segments)routeLine(c,path.points,(mini?3.4:5)*unit,active.colour)
+      }
+      for(const stop of stations){
+        const p=mini&&!t?stop.entry:stop.point
+        if(mini){
+          mark(p,t?4:8.5,t?'#fff5e2':'#4f3b32',t?'':'M')
+          continue
+        }
+        if(!t&&distance(p,stop)*k>12){
+          routeLine(c,[p,stop],1.8*unit,'#ffebb4')
+          mark(stop,6,'#564032','M')
+        }
+        mark(p,4.3,'#fff7df')
+      }
+      if(!mini)stationNames(c,stations,here,center,k,size,height,t?.run?.to||t?.stop)
+      if(t){
+        mark(here,mini?6:7,'#ffb342')
+        mark(here,3,'#fff')
+      }
+    }
     for(const car of game.cars){
-      if(car===game.vehicle)continue
+      if(t||car===game.vehicle)continue
       if(car.id==='mazda' || car.id==='secret' || (!mini&&['tractor','combine','horse','pickup'].includes(car.type) && car.owned)){
         if(car.animal && car.id!=='park10')continue
         mark(car,6.7,'#43b8bf',car.type==='combine'?'C':car.type==='pickup'?'P':car.type==='horse'?'H':car.type==='tractor'?'T':car.id==='secret'?'I':'M')
@@ -115,10 +192,12 @@ export class RoadMap {
       }else mark(target,8.8,'#ffb039','•')
     }
     if(game.drone)mark(game.body,5,'#9a88f8')
-    c.save();c.translate(game.focus.x,game.focus.z);c.scale(unit,unit)
-    c.rotate(Math.PI-(game.drone?cam.heading:game.body.yaw))
-    c.beginPath();c.moveTo(0,-10);c.lineTo(7,7);c.lineTo(0,4);c.lineTo(-7,7);c.closePath()
-    c.lineWidth=2;c.strokeStyle='#12191f';c.stroke();c.fillStyle='#fff';c.fill();c.restore()
+    if(!t){
+      c.save();c.translate(game.focus.x,game.focus.z);c.scale(unit,unit)
+      c.rotate(Math.PI-(game.drone?cam.heading:game.body.yaw))
+      c.beginPath();c.moveTo(0,-10);c.lineTo(7,7);c.lineTo(0,4);c.lineTo(-7,7);c.closePath()
+      c.lineWidth=2;c.strokeStyle='#12191f';c.stroke();c.fillStyle='#fff';c.fill();c.restore()
+    }
     c.translate(center.x,center.z);c.scale(unit,unit)
     if(mini)c.translate(0,-size*.391)
     else c.translate(size*.431,-height*.414)

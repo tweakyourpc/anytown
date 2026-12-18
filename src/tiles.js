@@ -42,7 +42,7 @@ export class District {
       const start=batch.pos.length,glows=batch.glows.length
       batch.conform=type==='road'&&(p.graded||world.relief)
       if(type==='prop'){
-        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','hero','statue','portal','workshop'].includes(p.type))continue
+        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','hero','statue','portal','workshop','footway','metroEntry'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }
