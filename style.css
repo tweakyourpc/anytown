@@ -306,3 +306,27 @@ input,select{min-width:0;width:100%}
 #panel.directory input{width:100%;font-size:1rem;min-height:44px}
 #panel.directory button{min-height:44px}
 #panel.directory .engraving{background:#111518;color:#eeeae1;padding:1.5rem .7rem;font:1.6rem/1.4 Georgia,serif;text-align:center;overflow-wrap:anywhere;letter-spacing:.045em}
+/* Name rubbings at the Wall: the stage and finished sheet fill the screen. */
+#rub{padding:6px 16px 6px 10px;gap:8px;font-size:15px;font-weight:600}
+#panel.rubbing,#panel.souvenir{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#panel.rubbing[open],#panel.souvenir[open]{display:flex;flex-direction:column}
+#panel.rubbing .panelhead,#panel.souvenir .panelhead{margin-bottom:8px}
+#panel.rubbing #contents,#panel.souvenir #contents{flex:1;min-height:0;grid-template-rows:minmax(0,1fr) auto auto}
+#panel.rubbing{background:#0b0f12}
+#contents .rubstage{position:relative;min-height:0}
+#contents .rubstage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:none;border-radius:14px}
+#contents .rubhint{text-align:center;min-height:1.5em}
+#contents .row{justify-content:center}
+#panel.rubbing .row button,#panel.souvenir .row button{flex:0 1 220px}
+#panel.souvenir{background:#e9e2d2;color:#2b2721}
+#panel.souvenir h2{color:#2b2721}
+#panel.souvenir .circle,#panel.souvenir #contents button:not(.primary){background:#fffaf0b3;color:#2b2721;border:1px solid #2b272133;box-shadow:none}
+#panel.souvenir #contents button:not(.primary):hover{background:#fffaf0}
+#panel.souvenir #contents p{color:#4a443a;text-align:center}
+#contents .sheet{min-height:0;display:flex;align-items:center;justify-content:center}
+#contents .sheet canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;box-shadow:0 2px 14px #3b33261f;border-radius:3px}
+#contents .souvenirs{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+#contents .souvenirs button{flex-direction:column;align-items:stretch;text-align:center;font-weight:500;font-size:13px;padding:8px}
+#contents .souvenirs canvas{width:100%;height:auto;border-radius:4px;background:#e9e2d2}
+@media(max-width:730px),(pointer:coarse){#rub kbd{display:none}#rub{min-height:39px;padding:8px 16px}}

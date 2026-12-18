@@ -1,4 +1,4 @@
-import {wallRoute} from './wall.js'
+import {nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
@@ -326,6 +326,8 @@ export class Simulation{
     if(this.world.wall){
       if(this.reading&&distance(p,this.reading)<1.3)return {label:"Read "+this.reading.name,kind:"inscription",object:this.reading.entry}
       if(this.world.wall.arms.some(a=>distance(p,a.stand)<4))return {label:"Find a Name",kind:"directory"}
+      const name=this.rubbing()
+      if(name)return {label:'Make a rubbing · '+name.entry.name,kind:'rubbing',object:name.entry}
     }
     let best,score=Infinity
     const consider=(object,range,kind,label,bias=0)=>{
@@ -354,6 +356,11 @@ export class Simulation{
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
     return best||null
   }
+  // Recorded names within reach on foot. main.js supplies the parsed roster.
+  rubbing(){
+    if(this.transit||this.drone||this.vehicle||!this.world.wall)return null
+    return nameNear(this.world.wall,this.names,this.player,this.reading?.entry)
+  }
   interact(action=this.prompt()){
     if(this.transit)return metroAction(this)
     if(!action){
@@ -362,7 +369,7 @@ export class Simulation{
     }
     const o=action.object
     switch(action.kind){
-      case 'inscription':case 'directory':this.emit(action.kind,o);break
+      case 'inscription':case 'directory':case 'rubbing':this.emit(action.kind,o);break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
       case 'ride':this.enter(o);break

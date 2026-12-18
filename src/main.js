@@ -1,5 +1,7 @@
-import {locationOf,title as wallTitle} from './wall.js'
+import {locationOf,nameSpot,title as wallTitle} from './wall.js'
 import {roster} from './inscriptions.js'
+import {Souvenirs,caption,fileName} from './rubbing.js'
+import {renderSheet,rubFor,rubbingStage,sheetCanvas} from './rubbing-view.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
 import {levelOf} from './elevation.js'
 import {Vector3} from 'three'
@@ -100,6 +102,7 @@ function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringi
 function emit(key,value){
   if(key==='directory')directory()
   if(key==='inscription')inscription(value)
+  if(key==='rubbing')rubbing(value)
   if(key==='scenery')scenery()
   if(key==='metroView'){
     cam.switch(game,'first')
@@ -193,8 +196,87 @@ function inscription(e){
   node('p',e.name+(e.symbol?' '+e.symbol:''),box,'engraving')
   node('p','Position '+e.slot+' of '+e.slots+' from the left. Rows count from the top.')
   node('small','Partial transcription · Only verified details are shown.')
+  button('Make a rubbing',()=>rubbing(e),true)
   button('Find another name',directory)
   button('Return to the Wall',close)
+}
+// Name rubbings. The roster is parsed once; entries are only ever text.
+let names,keepsakes
+const wallNames=()=>names??=roster()
+function souvenirStore(){
+  if(!keepsakes){
+    let storage=null
+    try{if(!visit)storage=localStorage}catch{ /* Storage can be unavailable. */ }
+    keepsakes=new Souvenirs(storage,wallNames())
+  }
+  return keepsakes
+}
+const neighbours=e=>wallNames().filter(n=>n!==e&&n.panel===e.panel&&n.row===e.row&&Math.abs(n.slot-e.slot)===1)
+function rubbing(e){
+  const wall=game.world.wall
+  if(wall){
+    const spot=nameSpot(wall,e)
+    game.player.speed=0
+    game.player.yaw=game.player.wantedYaw=direction(game.player,spot)
+    cam.switch(game,'first')
+    cam.heading=game.player.yaw
+  }
+  show('Rubbing · '+e.panel+', Row '+e.row,'rubbing')
+  const stage=node('canvas','',node('div','',box,'rubstage'))
+  stage.tabIndex=0
+  stage.setAttribute('aria-label','Paper held against panel '+e.panel+' over '+e.name+'. Drag or swipe across the paper to rub. Enter rubs one pass.')
+  const hint=node('p','',box,'rubhint');hint.setAttribute('role','status')
+  const row=node('div','',box,'row')
+  const high=wall&&nameSpot(wall,e).y-levelOf(game.world,game.player)>2
+  const ready='Rub across the paper. Short strokes are enough; the name comes through as you go.'+(high?' A step stool brings this high row within reach.':'')
+  const rub=rubbingStage({stage,hint,entry:e,neighbours:neighbours(e),reduced,signal:abort.signal,
+    skin:profile.appearance?.skin||'#d39767',sleeve:profile.appearance?.jacket||'#c47834',
+    onReady:()=>{if(!rub?.full)hint.textContent=ready;stage.focus({preventScroll:true})},
+    onFull:()=>{hint.textContent='The name has come through. Select Done to see the rubbing.';done.classList.add('primary')}})
+  const done=button('Done',()=>{rub.finish(true);rubbed(e,new Date(),true)},false,row)
+  button('Cancel',close,false,row)
+}
+function rubbed(e,date,fresh){
+  if(!fresh)rubFor(e,neighbours(e))
+  const lines=[...caption(e,date,navigator.language),'Rubbing made in Anytown, USA']
+  show('Rubbing · '+e.name,'souvenir')
+  const tall=window.innerHeight>window.innerWidth
+  const sheet=renderSheet(sheetCanvas(),lines,tall?1000:1500,tall?1300:1000)
+  sheet.setAttribute('role','img')
+  sheet.setAttribute('aria-label','Pencil rubbing of '+e.name+'. '+lines.join('. '))
+  node('div','',box,'sheet').append(sheet)
+  const status=node('p','',box,'sheetnote');status.setAttribute('role','status')
+  if(fresh)status.textContent=souvenirStore().keep(e,date)?'Kept in Souvenirs on this device.':'Kept in Souvenirs for this visit only. This browser is not saving data.'
+  const row=node('div','',box,'row')
+  button('Save as PNG',()=>new Promise((resolve,reject)=>sheet.toBlob(blob=>{
+    if(!blob){reject(Error('This browser could not make the image.'));return}
+    const url=URL.createObjectURL(blob),a=document.createElement('a')
+    a.href=url;a.download=fileName(e);document.body.append(a);a.click();a.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),5000)
+    status.textContent='Saved as '+a.download+'.'
+    resolve()
+  },'image/png')),true,row)
+  button('Souvenirs',souvenirPage,false,row)
+  button(game.world.wall?'Return to the Wall':'Return to the game',close,false,row)
+}
+function souvenirPage(){
+  show('Souvenirs','souvenirs')
+  const list=souvenirStore().list
+  node('p',list.length?'Name rubbings from the Wall, kept on this device. Select one to view or save it.':'No rubbings yet. At the Vietnam Veterans Memorial Wall, stand by a recorded name and choose Make a rubbing.')
+  const grid=node('div','',box,'stack souvenirs')
+  const signal=abort.signal
+  // Thumbnails redraw from the stored location, one per task.
+  list.forEach(({entry,date},i)=>{
+    const b=button('',()=>rubbed(entry,date,false),false,grid)
+    const thumb=document.createElement('canvas');thumb.width=300;thumb.height=200
+    b.append(thumb,node('span',entry.name+' · '+caption(entry,date,navigator.language)[1],b))
+    setTimeout(()=>{
+      if(signal.aborted)return
+      rubFor(entry,neighbours(entry))
+      renderSheet(thumb,[],300,200)
+    },i*30)
+  })
+  if(game.world.wall)button('Return to the Wall',close)
 }
 function scenery(){
   actors?.dispose();corn?.dispose()
@@ -209,6 +291,7 @@ function load(data,stream=null,metroStart=null){
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   guide.load(installTours(world,world.id==='washington'?tourData():[]))
   const next=new Simulation(world,profile,emit)
+  if(world.wall)next.names=wallNames()
   liveWeather.stop()
   if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
@@ -371,7 +454,7 @@ function menu(){
     node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
     button(label,()=>act(action))
   }
@@ -1194,7 +1277,11 @@ function help(){
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
-  if(k==='seat'){toggleSeat(game);return}
+  if(k==='seat'){
+    const name=!game.transit&&game.rubbing()
+    if(name)rubbing(name.entry);else toggleSeat(game)
+    return
+  }
   if(game.transit?.train&&k==='cycle'){cam.cycle(game);return}
   if(game.transit&&['drone','orbit','land','survey','cycle','block','first','street','planner','landmarks','flights'].includes(k)){
     game.message('Use the stairs to return to street level.')
@@ -1222,7 +1309,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={guide:toggleGuide,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={guide:toggleGuide,souvenirs:souvenirPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -1414,8 +1501,10 @@ function hud(){
     }
   }else flyEl.hidden=true
   const prompt=g.prompt()
-  $('actions').hidden=!prompt
+  const rub=prompt?.kind!=='rubbing'&&g.rubbing()
+  $('actions').hidden=!prompt&&!rub
   $('action').hidden=!prompt
+  $('rub').hidden=!rub
   document.querySelector('#action span').textContent=prompt?.label||''
   const nearbyMetro=prompt?.object?.metro
   $('location').textContent=g.transit?g.transit.stop.name+' · DC Metro':

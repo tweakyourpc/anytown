@@ -86,3 +86,26 @@ export function wallRoute(world,p,target){
     return [p,target]
   }
 }
+// Centre of an inscription on the polished face, matching the lettering
+// layout: east panels read along the arm, west panels against it. y is the
+// height below the coping.
+export function nameSpot(wall,entry){
+  const arm=wall.arms.find(a=>entry.panel.endsWith(a.side)),i=parseInt(entry.panel)
+  const across=(7+(entry.slot-.5)*744/entry.slots)/768*width
+  const s=arm.side==='E'?(i-1)*width+across:i*width-across
+  const y=-(.065+(entry.row-1)*.0204+(i===1&&arm.side==='E'?.16:0))
+  return {...arm.point(s,0),y,s,arm,entry}
+}
+// The recorded name within reach of p, preferring the one being visited.
+export function nameNear(wall,names,p,preferred){
+  if(!wall||!names?.length)return null
+  if(wall.spots?.names!==names)wall.spots=Object.assign(names.map(e=>nameSpot(wall,e)),{names})
+  let best=null,score=.95
+  for(const spot of wall.spots){
+    const {s,d}=spot.arm.local(p)
+    if(d<0||d>1.9)continue
+    const off=Math.abs(s-spot.s)-(spot.entry===preferred?.5:0)
+    if(off<score){score=off;best=spot}
+  }
+  return best
+}
