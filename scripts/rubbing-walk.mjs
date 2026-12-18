@@ -75,9 +75,31 @@ export async function rubbingWalk(page,shot,mobile,root){
   await page.getByText(/kept on this device/).waitFor()
   await page.waitForTimeout(200)
   await shot('rubbing-souvenirs')
+  // Reopen the kept sheet from its thumbnail.
+  await press(page.locator('.keepsakes button').first())
+  await page.locator('.sheet canvas').waitFor()
+  assert.match(await page.locator('.sheet canvas').getAttribute('aria-label'),/CHARLES F WHITE/)
   await page.keyboard.press('Escape')
   await page.evaluate(()=>{window.__raf=0})
   await page.waitForTimeout(400)
   assert.equal(await page.evaluate(()=>window.__raf),0,'closed rubbing schedules no frames')
+  // Without a route, F (or the main button) offers the rubbing; Enter rubs.
+  await page.evaluate(()=>{const q=window.CountyQA;q.game.setTarget(null);q.frame(.1)})
+  assert.equal(await page.locator('#action span').textContent(),'Make a rubbing · CHARLES F WHITE')
+  assert.ok(await page.locator('#rub').isHidden())
+  await (mobile?page.locator('#action').tap():page.keyboard.press('f'))
+  await page.getByText(/Rub across the paper/).waitFor()
+  for(let i=0;i<4&&!await page.getByText(/The name has come through/).isVisible();i++){
+    await page.locator('.rubstage canvas').press('Enter')
+    await page.waitForTimeout(150)
+  }
+  await page.getByText(/The name has come through/).waitFor({timeout:8000})
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await page.waitForFunction(()=>document.body.dataset.ready==='true')
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('anytown-rubbings-v1')).length),1)
+  await page.keyboard.press('Escape')
+  await press(page.getByRole('button',{name:'Souvenirs',exact:true}))
+  await page.getByText(/CHARLES F WHITE · Panel 28W/).waitFor()
   console.log('Rubbing prompt, rub, result, PNG save and souvenirs passed',png.length,'bytes')
 }

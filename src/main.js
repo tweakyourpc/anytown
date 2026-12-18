@@ -263,7 +263,7 @@ function souvenirPage(){
   show('Souvenirs','souvenirs')
   const list=souvenirStore().list
   node('p',list.length?'Name rubbings from the Wall, kept on this device. Select one to view or save it.':'No rubbings yet. At the Vietnam Veterans Memorial Wall, stand by a recorded name and choose Make a rubbing.')
-  const grid=node('div','',box,'stack souvenirs')
+  const grid=node('div','',box,'stack keepsakes')
   const signal=abort.signal
   // Thumbnails redraw from the stored location, one per task.
   list.forEach(({entry,date},i)=>{
