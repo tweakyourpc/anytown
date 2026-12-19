@@ -1276,26 +1276,25 @@ function towns(){
   status.setAttribute('role','status')
   const results=node('div','',box,'stack')
   if(trip&&!game.walking)button('Drive to another town',planner)
+  function loadPlace(place){
+    loading?.stop()
+    const worker=loading=new Districts(place,[1600,2400,800][size.selectedIndex])
+    status.textContent='Downloading '+place.name+'…'
+    status.scrollIntoView({block:'nearest'})
+    worker.request({x:0,z:0},n=>status.textContent='Downloading map · '+n,world=>{
+      if(signal.aborted||worker!==loading)return
+      load(world,worker)
+      profile.recent=[place,...(profile.recent||[]).filter(p=>p.name!==place.name)].slice(0,3)
+      save()
+    },message=>{worker.stop();status.textContent=message})
+  }
   function choose(place,container=results){
-    button(place.name,()=>{
-      loading?.stop()
-      const worker=loading=new Districts(place,[1600,2400,800][size.selectedIndex])
-      status.textContent='Downloading '+place.name+'…'
-      status.scrollIntoView({block:'nearest'})
-      worker.request({x:0,z:0},n=>status.textContent='Downloading map · '+n,world=>{
-        if(signal.aborted||worker!==loading)return
-        load(world,worker)
-        profile.recent=[place,...(profile.recent||[]).filter(p=>p.name!==place.name)].slice(0,3)
-        save()
-      },message=>{worker.stop();status.textContent=message})
-    },false,container)
+    button(place.name,()=>loadPlace(place),false,container)
     if(place.lat!==undefined)button('◎ Portal to '+place.name,()=>{
       close()
       game.openPortal({kind:'district',meta:{name:place.name,lat:place.lat,lon:place.lon,id:place.id,zone:place.zone},name:place.name})
     },false,container)
   }
-  for(const place of profile.recent||[])if(!/^tipton,/i.test(place.name))choose(place)
-  for(const place of profile.savedPlaces||[])choose(place)
   let request=0
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -1313,11 +1312,17 @@ function towns(){
     }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'Search unavailable. Enter coordinates or use an offline map.':e.message}
   }
   node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap')
-  node('h3','Offline maps')
-  button('Anytown · Countryside',()=>load(countryside('Anytown')))
-  button('Washington, DC · National Mall',async()=>load(await embeddedMap('washington')))
-  button('Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian'))
-  button(wallTitle,visitWall)
+  node('h3','Famous destinations')
+  const dests=[
+    ['Anytown · Countryside',()=>load(countryside('Anytown'))],
+    ['Washington, DC · National Mall',async()=>load(await embeddedMap('washington'))],
+    ['Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian')],
+    [wallTitle,visitWall],
+    ...(profile.recent||[]).filter(p=>!/^tipton,/i.test(p.name)).map(p=>[p.name,()=>loadPlace(p)]),
+    ...(profile.savedPlaces||[]).map(p=>[p.name,()=>loadPlace(p)]),
+  ]
+  const destSel=options(node('label','Destinations'),dests.map(d=>d[0]),()=>{},dests[0][0])
+  button('Go',()=>dests[destSel.selectedIndex]?.[1](),true)
   node('h3','Saved places & place codes')
   const hereNow=position(game.world,game.body)
   const myCode=placeCode(hereNow.lat,hereNow.lon)
