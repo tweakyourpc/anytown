@@ -599,7 +599,6 @@ function load(data,stream=null,metroStart=null){
         const start=byId('smithsonian')
         const smithsonianStop=(text)=>({id:'smithsonian',packId:'smithsonian',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
         const homeStop=(text)=>({id:'home',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
-        const driveBy=(id,text)=>{const pack=byId(id);return {id,packId:id,driveBy:true,x:pack.x,z:pack.z,text,dwell:0}}
         const closing=`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`
         const dest=(id,text,dwell)=>at(id,text,dwell)
         const tourDefs=[

@@ -99,6 +99,10 @@ export class Guide {
     let text=entry.text
     if(text.includes('{side}')&&Number.isFinite(entry.x))text=text.replaceAll('{side}',sideWord(this.pos,entry))
     this.hush()
+    // Claim trolley mode now: the boarding frame fires the first cue from
+    // the simulator before Guide.update sees the mode change, and that
+    // change would otherwise stop the cue it just started.
+    this.mode='trolley'
     this.active={id:'cue:'+entry.id,text:{en:text},radius:1e9}
     if(entry.packId)this.seen.add(entry.packId)
     const est=estimateSeconds(text)
@@ -214,9 +218,10 @@ export class Guide {
           else if(e.templates)line=e.templates[this.fillerIdx%e.templates.length]
             .replace('{road}',this.scene?.road||'this road').replace('{dir}',this.scene?.direction||'along')
           else line=e.text
-          if(!line)continue
+          if(!line||(line===this.lastFiller&&pool.length>1))continue
           const est=estimateSeconds(line)
           if(mode==='trolley'&&Number.isFinite(nextCueIn)&&est+8>=nextCueIn)continue
+          this.lastFiller=line
           this.active={id:'filler',text:{en:line},clipData:e.clipData||null,radius:1e9}
           this.until=time+est+6
           this.next=time+est+5

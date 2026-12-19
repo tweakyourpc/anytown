@@ -60,4 +60,9 @@ test('trolley filler never starts if it cannot finish before the next cue',()=>{
   g.playCue({id:'obelisk',x:-10,z:10,text:'The Monument is {side} folks.'})
   assert.match(caption,/on your right/)
   assert.ok(spoken.length>=1)
+  // The boarding-frame cue survives the mode change in update().
+  g.mode=null;g.stop()
+  g.playCue({id:'smithsonian',x:5,z:5,text:'Welcome aboard folks.'})
+  g.update({x:0,z:0,yaw:0},'trolley',200,false)
+  assert.ok(g.active?.id==='cue:smithsonian')
 })
