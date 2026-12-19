@@ -135,6 +135,8 @@ input,select{min-width:0;width:100%}
 #tour{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);width:min(460px,72vw);
   padding:10px 16px 4px;border:1px solid #ffffff30;border-radius:15px;background:rgba(10,18,26,.52);backdrop-filter:blur(3px);font-size:15px;line-height:1.4}
 #cue{display:block;overflow-wrap:anywhere}
+#contents h4{margin:16px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#ffb34a}
+#contents h4:first-child{margin-top:2px}
 #tour button{color:var(--orange);min-height:44px;padding:0 9px;font-size:14px;font-weight:bold}
 @media(max-height:520px){#tour{bottom:80px;max-height:55vh;overflow:auto;pointer-events:auto}}
 

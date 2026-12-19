@@ -339,7 +339,9 @@ function mementoPage(spot){
 }
 // Name search: the index is built the first time the panel opens.
 let nameIndex,searchTimer,glide=null,pendingGlow=null
+const atWall=()=>game?.world?.wall&&distance(game.body,game.world.wall.origin)<350
 function searchPage(){
+  if(!atWall()){game.message('Search names is at the Vietnam Veterans Memorial Wall');return}
   show('Search names','namesearch')
   nameIndex??=new NameIndex(wallNames())
   node('p','Search the '+nameIndex.entries.length+' names recorded in this game. It holds only part of the Wall. Choosing a name takes you to it.')
@@ -821,9 +823,19 @@ function menu(){
     node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  for(const [label,action] of [['Map & directions','map'],['Search names','search'],['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
-    if(game.walking&&action==='planner')continue
-    button(label,()=>act(action))
+  const groups=[
+    ['Explore',[['Map & directions','map'],...(atWall()?[['Search names','search']]:[]),['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
+    ['You',[['Character','builder']]],
+    ['World',[['Sky & weather','sky'],['Flights','flights']]],
+    ['Sound & display',[['Sound & radio','radio'],['Display & controls','display']]],
+    ['Help',[['Controls & credits','help']]],
+  ]
+  for(const [head,items] of groups){
+    node('h4',head)
+    for(const [label,action] of items){
+      if(game.walking&&action==='planner')continue
+      button(label,()=>act(action))
+    }
   }
   if(game.walking)go('Return to starting point',()=>game.recover('Back at the starting point',false))
   else go('Return to starting car',()=>game.recover('Back at the car'))
@@ -1956,6 +1968,8 @@ function frame(dt,elapsed=dt){
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
   if(game.time>=(guide.nextContext||0)){
     guide.nextContext=game.time+2
+    const searchBtn=document.querySelector('[data-act="search"]')
+    if(searchBtn)searchBtn.hidden=!atWall()
     const day=seasonDay(game.ms,game.zoneOffset)
     setTreeSeason(day)
     setClockSign(game.timeText,Number.isFinite(game.conditions?.temp)?fmt.temp(game.conditions.temp):'')
