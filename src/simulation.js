@@ -422,8 +422,21 @@ export class Simulation{
         // the corner), plus brake-ahead obstacle checks: the trolley keeps
         // its lane through junctions instead of slewing sideways across the
         // road, and stops for traffic, people and blocked road.
+        const ofx=Math.sin(v.yaw),ofz=Math.cos(v.yaw)
+        const ocOf=o=>{const rx=o.x-v.x,rz=o.z-v.z;return {fwd:rx*ofx+rz*ofz,lat:rx*ofz-rz*ofx}}
+        const stoppedAhead=this.cars.find(o=>{
+          if(o===v)return false
+          const {fwd,lat}=ocOf(o)
+          return fwd>2&&fwd<v.speed*1.4+9&&Math.abs(lat)<1.9&&Math.abs(o.speed||0)<1
+        })
+        const overtake=!!stoppedAhead&&!this.cars.some(o=>{
+          if(o===v)return false
+          const {fwd,lat}=ocOf(o)
+          return fwd>-2&&fwd<20&&lat>1.6&&lat<5.6
+        })
         const la=Math.min(dist,clamp(v.speed*.9,4,9))
         const tx=v.x+dx/dist*la,tz=v.z+dz/dist*la
+        if(overtake){tx+=ofz*3.4;tz+=-ofx*3.4}
         const desired=Math.atan2(tx-v.x,tz-v.z)
         let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
         const maxTurn=clamp(3.2/Math.max(v.speed,1),.35,.9)
@@ -447,7 +460,7 @@ export class Simulation{
         const blockedAhead=blocked(this.world,{x:v.x+fx*(v.speed*1.1+4),z:v.z+fz*(v.speed*1.1+4)},.9)||
           carAhead||this.people.some(o=>{const {fwd,lat}=corridor(o);return fwd>1.5&&fwd<v.speed*1.4+8&&lat<1.3})
         tour.stuckT=blockedAhead&&v.speed<.3?(tour.stuckT||0)+dt:0
-        const targetSpeed=blockedAhead&&tour.stuckT<=6?0:Math.abs(diff)>.28?2.2:(tour.boostUntil>this.time?10.5:7)
+        const targetSpeed=overtake?3.5:blockedAhead&&tour.stuckT<=3?0:Math.abs(diff)>.28?2.2:(tour.boostUntil>this.time?10.5:7)
         v.speed+=clamp(targetSpeed-v.speed,-9*dt,4*dt)
       }
       v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
