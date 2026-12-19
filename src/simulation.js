@@ -399,7 +399,7 @@ export class Simulation{
     const tour=v.tour
     if(tour&&(tour.state==='drive'||tour.state==='return')&&tour.path.length){
       const target=tour.path[tour.seg],dx=target.x-v.x,dz=target.z-v.z,dist=Math.hypot(dx,dz)
-      if(dist<7){
+      if(dist<4.5){
         if(tour.stops.has(tour.seg))tour.dwell=tour.seg===tour.westSeg?20:5
         if(tour.seg===tour.approachSeg&&this.riding===v&&!tour.announcedWall){
           tour.announcedWall=true
@@ -418,22 +418,16 @@ export class Simulation{
         v.speed=Math.max(0,v.speed-9*dt)
         v.steer=0
       }else{
-        // Pure-pursuit lookahead along the lane-offset path, plus brake-ahead
-        // obstacle checks: the trolley keeps its lane and stops for traffic,
-        // people and blocked road instead of driving through them.
-        let tx=target.x,tz=target.z
-        {
-          const la=clamp(v.speed*1.4,5,14)
-          let acc=0,prev={x:v.x,z:v.z}
-          for(let k=0;k<tour.path.length;k++){
-            const p=tour.path[(tour.seg+k)%tour.path.length],d=Math.hypot(p.x-prev.x,p.z-prev.z)
-            if(acc+d>=la){const t=d?(la-acc)/d:0;tx=prev.x+(p.x-prev.x)*t;tz=prev.z+(p.z-prev.z)*t;break}
-            acc+=d;prev=p;tx=p.x;tz=p.z
-          }
-        }
+        // Pursue a lookahead point on the CURRENT segment only (never across
+        // the corner), plus brake-ahead obstacle checks: the trolley keeps
+        // its lane through junctions instead of slewing sideways across the
+        // road, and stops for traffic, people and blocked road.
+        const la=Math.min(dist,clamp(v.speed*.9,4,9))
+        const tx=v.x+dx/dist*la,tz=v.z+dz/dist*la
         const desired=Math.atan2(tx-v.x,tz-v.z)
         let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
-        v.yaw+=clamp(diff,-.5*dt,.5*dt);v.heading=v.yaw
+        const maxTurn=clamp(3.2/Math.max(v.speed,1),.35,.9)
+        v.yaw+=clamp(diff,-maxTurn*dt,maxTurn*dt);v.heading=v.yaw
         v.steer=clamp(diff*1.4,-.55,.55)
         const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw)
         const corridor=o=>{
@@ -453,7 +447,7 @@ export class Simulation{
         const blockedAhead=blocked(this.world,{x:v.x+fx*(v.speed*1.1+4),z:v.z+fz*(v.speed*1.1+4)},.9)||
           carAhead||this.people.some(o=>{const {fwd,lat}=corridor(o);return fwd>1.5&&fwd<v.speed*1.4+8&&lat<1.3})
         tour.stuckT=blockedAhead&&v.speed<.3?(tour.stuckT||0)+dt:0
-        const targetSpeed=blockedAhead&&tour.stuckT<=6?0:Math.abs(diff)>.45?3.2:(tour.boostUntil>this.time?10.5:7)
+        const targetSpeed=blockedAhead&&tour.stuckT<=6?0:Math.abs(diff)>.28?2.2:(tour.boostUntil>this.time?10.5:7)
         v.speed+=clamp(targetSpeed-v.speed,-9*dt,4*dt)
       }
       v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
