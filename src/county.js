@@ -82,6 +82,8 @@ export function countryside(seed='Anytown'){
   }
   for(const [x,z,yaw] of [[150,52,Math.PI],[180,52,Math.PI],[165,26,0]])prop('bench',x,z,yaw)
   for(const [x,z] of [[148,30],[182,30],[148,47],[182,47]])prop('lamp',x,z,0)
+  building(112,38,-S,18,13,6.5,'community','Community Center & Library','#8a6f4d')
+  prop('bench',103,34,S);prop('lamp',103,42,0)
   prop('board',150,24,Math.PI,1,{text:'IDEAS WANTED'})
   prop('flag',140,38,0,1.4)
   prop('flag',190,38,0,1.4)

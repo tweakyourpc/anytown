@@ -902,7 +902,7 @@ function menu(){
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
   const groups=[
-    ['Explore',[['Map & directions','map'],...(atWall()?[['Search names','search']]:[]),['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
+    ['Explore',[['Map & directions','map'],['Playground tour','tour'],...(atWall()?[['Search names','search']]:[]),['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
     ['You',[['Character','builder']]],
     ['World',[['Sky & weather','sky'],['Flights','flights']]],
     ['Sound & display',[['Sound & radio','radio'],['Display & controls','display']]],
@@ -1058,6 +1058,7 @@ function metroPanel(){
   map.render(diagram,game,cam,false)
 }
 function place(o){
+  if(o.role==='community')return communityPage()
   if(o.role==='workshop'||o.role==='counter')return kiosk.counter()
   if(o.role==='product')return kiosk.detail(o.sku)
   if(o.role==='station'){
@@ -1218,6 +1219,47 @@ function article(p){
     if(window.speechSynthesis)button('Read aloud',()=>{sound(true);audio.speak({name:'Guide',line:a.text},true)},false,source)
   }).catch(()=>{if(!signal.aborted)intro.textContent='No Wikipedia preview available. Directions still work.'})
 }
+// Guided first visit: Anytown is the procedural playground — a walkable
+// version of the repo where every system is prototyped in miniature.
+const TOUR_STOPS=[
+  {name:'Union Depot station',x:57,z:82,yaw:0,text:"You stepped off the train — this is your arrival in Anytown, the fictional prototype town. Everything in the real game is rehearsed here first, in miniature, before it spreads to real mapped towns."},
+  {name:'Showcase houses',x:150,z:-2,yaw:Math.PI,text:"Six house types in a row: gabled and hip roofs, shingle and metal, wood, brick and stone. Every downloaded town draws its homes from the same families."},
+  {name:'Chase bank and the sign cluster',x:228,z:-2,yaw:Math.PI,text:"A real Chase branch with a live LED clock/temp sign, beside speed-limit, distance, lottery, exit and camera signs — each one a tracked SKU you can click and report."},
+  {name:"Dale's gas and rentals",x:34,z:-3,yaw:0,text:"Live Iowa gas prices on the pumps and the big LED pylon. Next door, Dale's Rentals: rent a car by walking up and pressing F — no stealing cars in Anytown. Mapped rental companies in real towns stock cars the same way."},
+  {name:'Showcase Park pond',x:165,z:24,yaw:0,text:"Pond on a gentle bank swell with coping, paths, a chain fence and lit flags. Watch the grass — ducks, robins and pigeons live hereabouts, and they flush if you walk right up."},
+  {name:'Anytown Workshop',x:158,z:140,yaw:Math.PI,text:"The procedural supercenter: departments of candidate assets with SKUs, votes and try-before-you-ship displays. This is where new props earn their way into the game."},
+  {name:'Community Center & Library',x:103,z:38,yaw:-Math.PI/2,text:"Public computers inside: the project's GitHub, discussions, roadmap and the maintainer's other projects — the real pages, one click away. Meet the community, file via SKU, or propose your own redesign."},
+  {name:'Silo climb',x:-99,z:-36,yaw:Math.PI,text:"The grain silos have working ladders (W/S to climb). Climb one — the same mechanic can carry to water towers, signs and buildings in real cities."},
+]
+function tourPage(i){
+  const stop=TOUR_STOPS[i]
+  show('Playground tour · '+(i+1)+' of '+TOUR_STOPS.length,'tour')
+  node('p',stop.text)
+  if(i===0)go('Start at the station',()=>gotoTourStop(0),true)
+  else if(i<TOUR_STOPS.length-1)go('Next stop: '+TOUR_STOPS[i+1].name,()=>gotoTourStop(i+1),true)
+  else go('Finish the tour',()=>{close()},true)
+  if(i>0)go('Back: '+TOUR_STOPS[i-1].name,()=>tourPage(i-1),false)
+  if(i>0)go('Free explore',()=>{close()},false)
+}
+function gotoTourStop(i){
+  const stop=TOUR_STOPS[i]
+  if(game.vehicle)game.leave()
+  Object.assign(game.player,{x:stop.x,z:stop.z,yaw:stop.yaw,wantedYaw:stop.yaw,speed:0,deck:0})
+  game.setTarget({x:stop.x,z:stop.z,name:stop.name})
+  tourPage(i)
+}
+function communityPage(){
+  show('Community Center & Library','community')
+  node('p',"Public computer — welcome, maker. Anytown is crowd-built: people bring ideas, photos, references and taste; AI tools help with the structural components under human direction. Every object in town carries an SKU — click it, read the number, and take the conversation to GitHub where it can become a fix or a pull request.")
+  const open=(label,url)=>go(label,()=>window.open(url,'_blank','noopener'))
+  open('Project discussions (meet the community)','https://github.com/tweakyourpc/anytown/discussions')
+  open('Roadmap and milestones','https://github.com/tweakyourpc/anytown/milestones')
+  open('File an issue / propose a change','https://github.com/tweakyourpc/anytown/issues/new/choose')
+  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/feature/lincoln-memorial/FEATURES.md')
+  open("The maintainer's other GitHub projects",'https://github.com/tweakyourpc?tab=repositories')
+  open('Follow the project','https://github.com/tweakyourpc')
+  go('Back to the street',()=>{},false)
+}
 function introPlace(){
   show('Welcome to Anytown, USA','intro')
   node('p','This place is fictional — but everything beyond it is the real country, remixed into a game you can drive, walk and fly.')
@@ -1225,7 +1267,8 @@ function introPlace(){
   node('p','2 · Choose a real place: search any US town (or coordinates) and Anytown downloads it as a playable district.')
   node('p','3 · Explore: in the drone, U toggles a locator HUD (where you are, nearest town, landmark, tower), and clicking a star, the Moon or a plane tells you what it is.')
   const done=()=>{profile.introSeen=true;save()}
-  go('Stay in Anytown — learn the ropes',()=>{done();close()},true)
+  go('Guided playground tour',()=>{done();tourPage(0)},true)
+  go('Explore freely (open world)',()=>{done();close()},false)
   go('Choose a real place…',()=>{done();towns()},false)
   go('Rise to Orbit and look around',()=>{done();close();act('orbit')},false)
 }
@@ -1788,7 +1831,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={contribute:contributePage,guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={contribute:contributePage,tour:()=>tourPage(0),guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
