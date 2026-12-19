@@ -565,15 +565,18 @@ function load(data,stream=null,metroStart=null){
         const mid={x:(west.x+east.x)/2,z:(west.z+east.z)/2},rawG=[],legs=[]
         for(let i=0;i<=40;i++){
           const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
-          rawG.push(groundY(world,p))
+          // Highest ground across the pool's width at this point: the water
+          // must clear the rendered terrain mesh everywhere or it buries.
+          rawG.push(Math.max(groundY(world,{x:p.x,z:p.z-29}),groundY(world,p),groundY(world,{x:p.x,z:p.z+29})))
         }
-        // Smoothed grade along the axis; the water sits a few inches below
-        // it (see drawPool in src/props.js for coping and paths).
+        // Smoothed grade along the axis. The water sits just above this
+        // (clearing the terrain mesh); coping and paths are raised above
+        // the water in drawPool, so it still reads a few inches below grade.
         const smooth=rawG.map((_,i)=>{let a=0,n=0;for(let k=-2;k<=2;k++){const j=i+k;if(rawG[j]!=null){a+=rawG[j];n++}}return a/n})
         const base=smooth[20]
         for(let i=0;i<=40;i++){
           const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
-          legs.push([p.x-mid.x,p.z-mid.z,smooth[i]-.18-base,smooth[i]-base])
+          legs.push([p.x-mid.x,p.z-mid.z,smooth[i]+.05-base,smooth[i]-base])
         }
         world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:58})
       }
