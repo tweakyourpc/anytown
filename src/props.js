@@ -5,6 +5,7 @@ import {brands,fuelBrands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
 import {pumpPrices} from './gasprices.js'
+import {lightTree} from './holidays.js'
 import {jackpots} from './lotteries.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
@@ -393,6 +394,16 @@ function drawDistanceSign(f,o,book){
   })
   for(const dir of [0,Math.PI])f.at(0,4.9,0,dir).panel(0,0,.11,5.3,2.05,surface(0xffffff,K.sign,.85),uv)
 }
+// Rockefeller Center Christmas Tree: a giant light-covered spruce over the
+// rink, up for the season only (roughly late November to mid-January).
+function drawRockTree(f,o){
+  if(treeSeasonDay<-10||treeSeasonDay>45)return
+  f.cyl(0,.5,-4,.55,1,metal('#5a4632'),8)
+  lightTree(f.at(0,0,-4),9,0)
+  f.ball(0,25.2,-4,1,1.1,1,surface('#ffdb59',K.bulb,1.2),7,5)
+  f.cyl(0,.08,13,15,.16,surface('#bcd9e8',K.water),36)
+  f.cyl(0,.18,13,15.4,.05,surface('#e8e2d2',K.stone),36)
+}
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
 function drawPool(f,o){
@@ -500,6 +511,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
   if(type==='distancesign'){drawDistanceSign(f,o,book);return}
+  if(type==='rocktree'){drawRockTree(f,o);return}
   if(type==='flockcam'){drawFlockCam(f);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}

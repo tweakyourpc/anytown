@@ -686,6 +686,13 @@ function load(data,stream=null,metroStart=null){
       if(rows.length)world.props.push({type:'distancesign',x:px,z:pz,yaw:s.yaw+Math.PI,name:'Distance sign',rows})
     }
   }
+  // Rockefeller Center Christmas Tree when the district covers the plaza
+  // (drawn only in season; see src/props.js drawRockTree).
+  if(world.osm){
+    const rp=mapPoint(world,{lat:40.7587,lon:-73.9787})
+    if(rp.x>world.limit.x0&&rp.x<world.limit.x1&&rp.z>world.limit.z0&&rp.z<world.limit.z1)
+      world.props.push({type:'rocktree',x:rp.x,z:rp.z,yaw:0,name:'Rockefeller Center Christmas Tree'})
+  }
   if(world.freeway&&!game.walking)game.enter(game.cars[0])
   if(profile.liveClock)game.setHour('live')
   if(world.survey)game.message('Sarasota County GIS · Buildings and traffic are stylized',5)
