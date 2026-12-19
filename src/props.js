@@ -375,6 +375,24 @@ function drawFlockCam(f){
   f.tube([0,4.3,.62],[0,4.16,.8],.11,surface('#15181c',K.plain),10)
   f.face([[-.42,4.62,-.38],[.42,4.62,-.38],[.42,4.95,.28],[-.42,4.95,.28]],surface('#1d2f4d',K.glass))
 }
+// Green distance sign: nearest towns with distances (from world.towns in
+// the district pack, road distance approximated at 1.2x straight-line).
+function drawDistanceSign(f,o,book){
+  const steel=metal('#3c3f42')
+  for(const s of [-1,1])f.box(s*1.9,2.2,0,.16,4.4,.16,steel)
+  f.box(0,4.9,0,5.6,2.2,.18,surface('#0b6b3d',K.paint))
+  const uv=book.tile('distsign-'+o.rows.map(r=>r.join(':')).join('|'),640,256,(c,w,h)=>{
+    c.fillStyle='#0b6b3d';c.fillRect(0,0,w,h)
+    c.strokeStyle='#f4f7f2';c.lineWidth=5;c.strokeRect(10,10,w-20,h-20)
+    c.fillStyle='#f4f7f2';c.font='bold 44px Arial';c.textBaseline='middle'
+    o.rows.forEach(([name,dist],i)=>{
+      const y=50+i*56
+      c.textAlign='left';c.fillText(name,34,y)
+      c.textAlign='right';c.fillText(dist,w-34,y)
+    })
+  })
+  for(const dir of [0,Math.PI])f.at(0,4.9,0,dir).panel(0,0,.11,5.3,2.05,surface(0xffffff,K.sign,.85),uv)
+}
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
 function drawPool(f,o){
@@ -481,6 +499,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='obelisk'){drawObelisk(f,o);return}
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
+  if(type==='distancesign'){drawDistanceSign(f,o,book);return}
   if(type==='flockcam'){drawFlockCam(f);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}

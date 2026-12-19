@@ -2,8 +2,9 @@ import {home} from './homes.js'
 import {K,lit,metal,pane,surface,tint} from './mesh.js'
 import {distance,direction,random} from './math.js'
 import {closestRoad} from './world.js'
-import {brandOf,fuelBrands} from './brands.js'
+import {brandOf,fuelBrands,bankBrands} from './brands.js'
 import {pumpPrices} from './gasprices.js'
+import {clockSign} from './clocksign.js'
 
 const half=Math.PI/2, stone='#c9ad83',porcelain='#f9d9a3', iron=metal('#2d3034')
 const palettes={
@@ -372,7 +373,7 @@ function mapped(f,world,b,book,r,lod){
     if(brand){
       q.box(0,h-.15,.095,w,.27,.22,tint(brand.wall,.77))
       if(brand.band)q.box(0,h-.43,.069,w,.32,.16,brand.band)
-      if(s===door){marketFront(q,book,w,h,brand,lod);if(fuelBrands.has(brand.key))drawPumps(q,book)}
+      if(s===door){marketFront(q,book,w,h,brand,lod);if(fuelBrands.has(brand.key))drawPumps(q,book);if(bankBrands.has(brand.key))drawBankSign(q,book,w)}
       else if(lod<2&&w>6&&w<30){
         const span=Math.min(12,w*.76)
         q.panel(0,1.68,.028,span,1.86,surface(0xffffff,K.window,.8),book.shop('market'))
@@ -431,6 +432,19 @@ function drawPumps(q,book){
     q.box(p.x,1.15,3.1,.62,1.35,.42,surface(p.body,K.paint))
     q.box(p.x,1.15,3.32,.5,.62,.03,'#ded7c1')
     book.write(q,p.x,1.32,3.345,.46,.5,p.price,p.bg,p.fg,'bold',p.sub,.92,true)
+  }
+}
+// Freestanding LED time/temperature monument sign beside the entrance,
+// like the classic bank signs. Values come from src/clocksign.js (game
+// clock + live temperature), refreshed whenever tiles rebuild.
+function drawBankSign(q,book,w){
+  const x=w/2+2.4
+  q.box(x,.5,3.6,3.3,1,.55,surface('#9a958a',K.stone))
+  q.box(x,1.85,3.6,3.4,1.7,.3,'#14161a')
+  for(const dir of [0,Math.PI]){
+    const p=q.at(x,0,3.6,dir)
+    if(clockSign.time)book.write(p,0,2.18,.17,2.6,.58,clockSign.time,'#14161a','#ff4b3a','bold','',.95,true)
+    if(clockSign.temp)book.write(p,0,1.48,.17,2.6,.5,clockSign.temp,'#14161a','#ffb020','bold','',.95,true)
   }
 }
 function marketFront(q,book,w,h,b,lod){

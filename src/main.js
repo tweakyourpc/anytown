@@ -31,6 +31,7 @@ import {distance,clamp,inside,direction,turn,forward} from './math.js'
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
 import {seasonDay} from './season.js'
+import {setClockSign} from './clocksign.js'
 import {setTreeSeason} from './props.js'
 import {defaultAppearance} from './people.js'
 import {Airspace,offset} from './aircraft.js'
@@ -658,6 +659,29 @@ function load(data,stream=null,metroStart=null){
       const px=mx-Math.cos(s.yaw)*(s.width/2+8),pz=mz+Math.sin(s.yaw)*(s.width/2+8)
       if(blocked(world,{x:px,z:pz},2))continue
       world.props.push({type:'lotteryboard',x:px,z:pz,yaw:s.yaw+Math.PI,name:'Jackpot billboard'})
+    }
+  }
+  // Green distance signs to the nearest towns along the bigger roads.
+  if(world.towns?.length){
+    const byName=new Map()
+    for(const t of world.towns)if(t.name&&Number.isFinite(t.x)&&!byName.has(t.name))byName.set(t.name,t)
+    const towns=[...byName.values()]
+    let acc=0
+    for(const s of world.segments){
+      if(!(s.len>40&&s.width>=8&&['motorway','trunk','primary','secondary'].includes(s.kind)))continue
+      acc+=s.len
+      if(acc<1100)continue
+      acc=0
+      const mx=(s.a.x+s.b.x)/2,mz=(s.a.z+s.b.z)/2
+      const px=mx-Math.cos(s.yaw)*(s.width/2+6),pz=mz+Math.sin(s.yaw)*(s.width/2+6)
+      if(blocked(world,{x:px,z:pz},2))continue
+      const seen=new Set(),rows=[]
+      for(const t of towns.map(t=>[t.name,Math.hypot(t.x-px,t.z-pz)*1.2]).sort((a,b)=>a[1]-b[1])){
+        if(t[1]>=30000||seen.has(t[0]))continue
+        seen.add(t[0]);rows.push([t[0],fmt.length(t[1])])
+        if(rows.length===3)break
+      }
+      if(rows.length)world.props.push({type:'distancesign',x:px,z:pz,yaw:s.yaw+Math.PI,name:'Distance sign',rows})
     }
   }
   if(world.freeway&&!game.walking)game.enter(game.cars[0])
@@ -1925,6 +1949,7 @@ function frame(dt,elapsed=dt){
     guide.nextContext=game.time+2
     const day=seasonDay(game.ms,game.zoneOffset)
     setTreeSeason(day)
+    setClockSign(game.timeText,Number.isFinite(game.conditions?.temp)?fmt.temp(game.conditions.temp):'')
     const bloomKey=`${day>=104&&day<=140}:${day>=115&&day<=150}:${day>=95&&day<=135}`
     if(guide.bloomKey!==bloomKey){guide.bloomKey=bloomKey;view.district?.refresh((type,p)=>type==='prop'&&p.type==='tree')}
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
