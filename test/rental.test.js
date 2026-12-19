@@ -1,0 +1,32 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {countryside} from '../src/county.js'
+import {prepare} from '../src/world.js'
+import {Simulation,rentalPrice} from '../src/simulation.js'
+import {distance} from '../src/math.js'
+
+test('Anytown opens at the station with a train present',()=>{
+  const w=prepare(countryside())
+  assert.ok(w.props.some(p=>p.type==='train'),'train prop present')
+  assert.ok(w.props.filter(p=>p.type==='model'&&p.model==='track').length>=40,'track sections')
+  const depot=w.buildings.find(b=>b.role==='depot')
+  assert.ok(depot&&distance(w.spawn,depot)<16,'spawn at the depot, d='+distance(w.spawn,depot))
+})
+
+test('Rental cars prompt, rent, drive and return',()=>{
+  const g=new Simulation(prepare(countryside()))
+  const v=g.cars.find(c=>c.rental)
+  assert.ok(v,'rental car exists')
+  assert.equal(rentalPrice(v),v.type==='van'||v.type==='pickup'?49:29)
+  Object.assign(g.player,{x:v.x+2,z:v.z,speed:0})
+  g.vehicle=null;g.riding=null
+  const pr=g.prompt()
+  assert.equal(pr.kind,'rent')
+  assert.match(pr.label,/Rent the/)
+  g.rentVehicle(v)
+  assert.equal(g.vehicle,v)
+  assert.equal(v.rented,true)
+  g.leave()
+  assert.equal(v.rented,false)
+  assert.equal(g.vehicle,null)
+})

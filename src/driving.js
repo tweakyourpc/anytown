@@ -1,4 +1,4 @@
-import {roadAtHeight,sameLevel} from './elevation.js'
+import {roadAtHeight,sameLevel,groundY} from './elevation.js'
 import {clamp,direction,distance,forward,lerp,turn} from './math.js'
 import {models} from './vehicles.js'
 import {blocked,closestRoad} from './world.js'
@@ -23,6 +23,23 @@ function canWalk(game,p){
 
 export function walk(game,input,dt){
   const p=game.player
+  if(game.climbing){
+    // On a ladder: W/S climbs, position pinned to the ladder line. Reaching
+    // the top steps onto the platform floor; the bottom steps off.
+    const c=game.climbing,gy=groundY(game.world,p),dir=(input.z||0)>0?1:(input.z||0)<0?-1:0
+    c.y=clamp(c.y+dir*2.1*dt,gy,c.ladder.topY)
+    p.x=c.ladder.x;p.z=c.ladder.z;p.yaw=c.ladder.yaw;p.wantedYaw=c.ladder.yaw;p.speed=0
+    p.crouch=false;p.deck=c.y-gy
+    p.stride+=Math.abs(dir)*2.1*dt*2.2
+    if(c.y>=c.ladder.topY&&dir>0){
+      game.climbing=null;p.deck=0
+      p.x=c.ladder.px;p.z=c.ladder.pz
+      game.message('Top of the silo — mind the edge')
+    }else if(c.y<=gy+.01&&dir<0){
+      game.climbing=null;p.deck=0
+    }
+    return
+  }
   p.crouch=input.crouch
   const x=input.x||0,z=input.z||0,spd=p.crouch?1.62:input.sprint?5.65:2.47
   const ease=1-Math.exp(-dt*16)
@@ -273,7 +290,7 @@ export function updateMovement(game,input,dt){
   else walk(game,input,dt)
   if(game.vehicle)Object.assign(game.player,{x:game.vehicle.x,z:game.vehicle.z,yaw:game.vehicle.yaw})
   const layer=game.drone?null:roadAtHeight(game.world,game.focus)
-  if(game.world.bridges&&!game.drone)game.focus.deck=layer?.y||0
+  if(game.world.bridges&&!game.drone&&!game.climbing)game.focus.deck=layer?.y||0
   const road=layer||closestRoad(game.world,game.focus,24)
   game.onRoad=road && road.d<road.road.width/2+.458
   game.gravel=!!(game.onRoad&&road.road.gravel)

@@ -81,12 +81,21 @@ const list=[
   ['speedway',/^speedway/,'SPEEDWAY','#ffffff','#e31837',W,null,'bold',true],
   ['caseys',/^casey'?s/,'CASEY\'S','#ffffff','#c8102e','#d9cbb1','#ffcd00','bold',true],
   ['quiktrip',/^quiktrip|^qt$/,'QT','#ffffff','#c8102e',W,null,'bold',true],
-  ['buccees',/^buc.?ee'?s/,'BUC-EE\'S','#e31837','#ffd200','#c9b9a3',null,'bold',true]
+  ['buccees',/^buc.?ee'?s/,'BUC-EE\'S','#e31837','#ffd200','#c9b9a3',null,'bold',true],
+  // car rental and moving trucks (mapped locations get rental vehicles)
+  ['enterprise',/^enterprise/,'Enterprise','#ffffff','#169873','#e8e8e8','#169873'],
+  ['national',/^national car rental/,'National','#ffffff','#0a5c36','#e8e8e8','#0a5c36'],
+  ['hertz',/^hertz/,'Hertz','#000000','#ffcc00','#f2e33c','#111111'],
+  ['avis',/^avis/,'Avis','#ffffff','#d4002a','#e8e8e8','#d4002a'],
+  ['budget',/^budget( rent-a-car| truck)?$/,'Budget','#ffffff','#0033a0','#e8e8e8','#0033a0'],
+  ['uhaul',/^u-?haul/,'U-Haul','#f26522','#ffffff','#e8e8e8','#f26522','bold',true],
 ]
 export const brands=list.map(([key,match,text,ink,plate,wall,band,font='bold',pylon=false])=>({key,match,text,ink,plate,wall,band,font,
   pylon:pylon||['publix','walmart','target','walgreens','cvs','winndixie','homedepot','lowes'].includes(key)}))
 export const fuelBrands=new Set(['wawa','circlek','seveneleven','shell','racetrac','sunoco','marathon','bp','chevron','exxon','mobil','speedway','caseys','quiktrip','buccees'])
 export const bankBrands=new Set(['chase','wellsfargo','bofa'])
+export const rentalBrands=new Set(['enterprise','national','hertz','avis','budget','uhaul'])
+export const rentalType=key=>key==='uhaul'?'van':key==='enterprise'||key==='national'?'sedan':'compact'
 const cache=new Map()
 export function brandOf(name){
   if(!name)return null

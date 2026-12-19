@@ -15,7 +15,7 @@ export function countryside(seed='Anytown'){
   const world={id:'country',name:'Anytown',seed:seed.trim().slice(0,40)||'Anytown',
     zone:'America/Chicago',lat:41.77,lon:-91.13,osm:false,limit:{x0:-585,z0:-585,x1:585,z1:585},
     roads:[],buildings:[],lots:[],signals:[],fields:[],props:[],groves:[],places:[],rides:[],
-    spawn:{x:-2.63,z:-6.52,yaw:1.91},startCar:{x:-.5,z:-4.03,yaw:-S}}
+    spawn:{x:57,z:83.8,yaw:0},startCar:{x:54,z:83.8,yaw:S}}
   const rng=random(world.seed)
   const street=(name,width,points,sidewalk=false)=>world.roads.push({
     name,width,gravel:['Old Quarry Road','Depot Street','West Fork Road','Limestone Road','Larkspur Drive'].includes(name),points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
@@ -27,7 +27,7 @@ export function countryside(seed='Anytown'){
     return b
   }
   const prop=(type,x,z,yaw=0,size=1,extra={})=>world.props.push({type,x,z,yaw,size,...extra})
-  const ride=(type,x,z,yaw,color,owned=false)=>world.rides.push({type,x,z,yaw,color,owned})
+  const ride=(type,x,z,yaw,color,owned=false,extra={})=>world.rides.push({type,x,z,yaw,color,owned,...extra})
   const tree=(x,z,h=5)=>prop('tree',x,z,0,h)
   const xs=[-480,-302,-172,-60,16,100,216,342,481]
   const zs=[-475,-286,-168,-65,0,79,158,290,467]
@@ -85,6 +85,22 @@ export function countryside(seed='Anytown'){
   prop('board',150,24,Math.PI,1,{text:'IDEAS WANTED'})
   prop('flag',140,38,0,1.4)
   prop('flag',190,38,0,1.4)
+  // Union Depot station: track along Court Street, platform, train at rest.
+  for(let x=-161;x<=196;x+=7)prop('model',x,86,0,1,{model:'track'})
+  prop('train',34,86,0,1)
+  prop('drive',59,85,S,6,{length:64})
+  prop('sign',52,83,0,1,{text:'ANYTOWN'})
+  prop('bench',52,84.5,Math.PI);prop('bench',66,84.5,Math.PI)
+  prop('lamp',48,84,0);prop('lamp',70,84,0)
+  for(const cx of [16,100])for(const [dx,dz] of [[-5,-3.5],[5,3.5]]){
+    prop('model',cx+dx,86+dz,0,1,{model:'crossing-signal'})
+    prop('model',cx+dx*1.6,86+dz,0,1,{model:'crossbuck'})
+  }
+  // Dale's Rentals: three rental cars by the gas station, board by the road.
+  prop('board',20,7,Math.PI,1,{text:'RENTALS'})
+  ride('compact',22,11.5,S,'#5287a3',false,{rental:true})
+  ride('pickup',25.6,11.5,S,'#b43b25',false,{rental:true})
+  ride('van',29.4,11.5,S,'#cebe98',false,{rental:true})
   tree(138,26,7);tree(192,26,8);tree(138,50,6);tree(192,50,7);tree(165,56,8)
   building(37,21,Math.PI,19,14,5.6,'garage','Dale’s Motors','#b9956b')
   building(-42,22,Math.PI,15,11,5.1,'market','Vale Market','#a8704e')

@@ -28,6 +28,7 @@ export const sayings=[
   'Keep an eye on the clouds. Cows don’t usually travel by air.',
   'You can still see the dent in that pickup where somebody met a mailbox.'
 ]
+export const rentalPrice=v=>(v.type==='van'||v.type==='pickup')?49:29
 export function newProfile(){
   return {harvest:0,metres:0,surveys:0,unlocked:[],appearance:defaultAppearance(),color:'#16716f',seed:'Anytown',flags:{}}
 }
@@ -319,6 +320,7 @@ export class Simulation{
     this.message(this.rate?'Clock · '+this.rate+'×':'Clock paused')
   }
   prompt(){
+    if(this.climbing)return {label:'Step off the ladder',kind:'climbExit'}
     if(this.transit)return metroPrompt(this.transit)
     if(this.drone)return {label:'Return to you',kind:'return'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
@@ -343,8 +345,10 @@ export class Simulation{
       const verb=v.animal?'Ride ':v.owned?'Enter ':'Take '
       const range=v.type==='combine'?4.7:v.animal?2.3:3.38
       if(v.type==='trolley')consider(v,4.4,'trolleyRide','Board the Mall Trolley',-.4)
+      else if(v.rental&&!v.rented)consider(v,range,'rent',`Rent the ${models[v.type].name} — $${rentalPrice(v)}/day`,-.5)
       else consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
     }
+    for(const lad of this.world.ladders||[])consider(lad,1.8,'climb','Climb the silo ladder',-.3)
     for(const spot of this.world.places){
       if(spot.role==='station'){
         consider(spot,4.8,'place','Face stairs · '+spot.metro.name,-2)
@@ -373,9 +377,17 @@ export class Simulation{
     const o=action.object
     switch(action.kind){
       case 'inscription':case 'directory':case 'rubbing':case 'memento':this.emit(action.kind,o);break
+      case 'climb':{
+        const lad=o,gy=groundY(this.world,this.player)
+        this.climbing={ladder:lad,y:Math.max(gy,lad.topY-14)}
+        Object.assign(this.player,{x:lad.x,z:lad.z,yaw:lad.yaw,wantedYaw:lad.yaw,speed:0})
+        this.message('Climbing the silo ladder — W/S up and down, F to step off')
+        break}
+      case 'climbExit':this.climbing=null;this.player.deck=0;this.message('You step off the ladder');break
       case 'trolleyRide':this.emit('trolleyChoice');break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
+      case 'rent':this.emit('rent',o);break
       case 'ride':this.enter(o);break
       case 'place':this.emit('place',o);break
       case 'talk':
@@ -528,6 +540,13 @@ export class Simulation{
     this.message(`Mall Trolley · ${tour.label} — sit back and enjoy the tour — F to get off`,5)
     this.emit('sound','door')
   }
+  rentVehicle(v){
+    if(!v||this.vehicle||this.transit||this.drone)return
+    v.rented=true
+    this.enter(v)
+    this.message(`Rented the ${models[v.type].name} from Dale's Rentals — $${rentalPrice(v)}/day. Leaving it ends the rental.`,6)
+    this.emit('save')
+  }
   enter(v){
     if(this.transit || this.walking || this.vehicle || !v || this.drone)return
     this.vehicle=v
@@ -562,6 +581,7 @@ export class Simulation{
     }
     if(Math.abs(v.speed)>4 && !this.autopilot){this.message('Slow down to get out.');return}
     if(v.lift){this.message('Wait for the wheels to touch down.');return}
+    if(v.rented){v.rented=false;this.message('Rental returned — thanks for renting local',5);this.emit('save')}
     this.endTrip(false)
     const [w,l]=models[v.type].size
     const exits=[[0,w/2+.726],[0,-w/2-.726],[-l/2-.936,0],[l/2+.944,0]]

@@ -16,7 +16,7 @@ import {prepare,stopSign,closestRoad,route,clearSpot,blocked} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
-import {Simulation,newProfile,weather,styles} from './simulation.js'
+import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryState} from './lotteries.js'
@@ -141,6 +141,7 @@ function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringi
 function emit(key,value){
   if(key==='trolleyBoard'){guideSession=true;sound(true);fetchNews();guide.stop();guide.resetTour((game.trolley?.tour?.schedule||[]).flatMap(e=>[e.id,e.packId].filter(Boolean)))}
   if(key==='trolleyCue')guide.playCue(value)
+  if(key==='rent')rentPage(value)
   if(key==='trolleyChoice')trolleyChoice()
   if(key==='trolleyOff'){guideSession=false;guide.stop()}
   if(key==='directory')directory()
@@ -206,6 +207,13 @@ function visitWall(){
     cam.heading=yaw;cam.alt=.13
     frame(0)
   })
+}
+function rentPage(v){
+  show('Rent a car','rent')
+  node('p',`The ${v?.type} — $${rentalPrice(v)}/day, prototype terms: drive it anywhere, leaving the car returns it to the rental lot. No deposit, no paperwork, no stealing (this is Anytown).`)
+  node('p','In real towns, mapped rental companies (Enterprise, Hertz, Avis, Budget, National, U-Haul moving trucks) stock their own cars to rent.')
+  go('Rent & drive',()=>game.rentVehicle(v),true)
+  go('Not just now',()=>{},false)
 }
 function trolleyChoice(){
   show('Mall Trolley','trolley')
@@ -517,7 +525,7 @@ function load(data,stream=null,metroStart=null){
           // floor +6.71 (see floorAt in src/elevation.js). Rects in game axes
           // (dx = model z east, dz = -model x north).
           const base=groundY(world,{x:cx,z:cz}),stylob=base+4.27,floorY=base+6.71
-          world.floors=[
+          world.floors=[...(world.floors||[]),
             {x0:cx-25,x1:cx+42,z0:cz-52,z1:cz+52,y:stylob},
             {x0:cx-11.65,x1:cx+11.65,z0:cz-20.75,z1:cz+20.75,y:floorY},
             {x0:cx+41,x1:cx+62,z0:cz-18,z1:cz+18,y0:stylob,y1:base},
@@ -1717,7 +1725,7 @@ function contributePage(){
   open('Open the GitHub repo','https://github.com/tweakyourpc/anytown')
   open('File an issue / propose a change','https://github.com/tweakyourpc/anytown/issues/new/choose')
   open('Roadmap (milestones)','https://github.com/tweakyourpc/anytown/milestones')
-  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/main/FEATURES.md')
+  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/feature/lincoln-memorial/FEATURES.md')
   go('Back',menu,false)
 }
 function help(){

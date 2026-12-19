@@ -1,12 +1,12 @@
 import {installWall} from './wall.js'
 import {deck} from './elevation.js'
-import {grades,relief} from './elevation.js'
+import {grades,relief,groundY} from './elevation.js'
 import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
-import {brandOf} from './brands.js'
+import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
 export function closestRoad(world,p,radius=80) {
@@ -247,6 +247,14 @@ function osmDetails(world){
         world.props.push({...spot,type:'pylon',brand:brand.key,yaw:road.road.yaw,size:1});break
       }
     }
+    if(brand&&rentalBrands.has(brand.key)&&road.d<215){
+      const out=direction(road,edge),yaw=direction(edge,road)
+      for(let i=0;i<2;i++){
+        const spot=forward(road,out,road.road.width/2+4.5,10-i*7)
+        if(blocked(world,spot,1.1))continue
+        world.rides.push({type:rentalType(brand.key),x:spot.x,z:spot.z,yaw,color:brand.key==='uhaul'?'#e8e4da':'#b9c0c8',owned:false,rental:true})
+      }
+    }
   }
   for(const r of candidates){
     const near=distance(r,world.spawn)
@@ -363,6 +371,15 @@ export function prepare(data){
     world.gulf=world.lat>=25.1&&world.lat<28.8&&world.lon> -82.85&&world.lon< -81.7
     world.terrainHeight=world.relief=relief(world)
     grades(world)
+  }
+  // Climbable silo ladders (prototype: silo props). Stand point sits just
+  // outside the top-platform floor rect so climbing does not snap to it.
+  world.ladders=[]
+  for(const pr of world.props)if(pr.type==='silo'){
+    const yaw=pr.yaw||0,sx=Math.sin(yaw),cz=Math.cos(yaw),top=groundY(world,pr)+13.24
+    world.ladders.push({x:pr.x+sx*4.3,z:pr.z+cz*4.3,px:pr.x+sx*3.25,pz:pr.z+cz*3.25,
+      yaw:Math.atan2(-sx,-cz),topY:top,silo:pr})
+    ;(world.floors??=[]).push({x0:pr.x+sx*3.25-.95,x1:pr.x+sx*3.25+.95,z0:pr.z+cz*3.25-.8,z1:pr.z+cz*3.25+.8,y:top})
   }
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   if(world.osm&&!world.estimatedHomes)infill(world)

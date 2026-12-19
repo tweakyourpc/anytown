@@ -576,6 +576,38 @@ export function drawProp(batch,o,book,lod){
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}
   if(type==='mile'){mileSign(f.at(0,o.deck,0),o.mile,book);return}
+function drawTrain(f){
+  // Steam-era local train along local +x: loco, tender, three coaches.
+  const paint=surface('#274435',K.paint),darkM=metal('#2b2e33'),roofM=surface('#4a4d52',K.roof)
+  const wheel=(x,z,r)=>f.tube([x,.42,z-.75],[x,.42,z+.75],r,darkM,10)
+  const car=(cx,len,bodyM,windows=true)=>{
+    f.box(cx,1.85,0,len,2.3,2.7,bodyM)
+    f.box(cx,3.12,0,len+.3,.28,2.85,roofM)
+    if(windows)for(const s of [-1,1])for(let i=0;i<Math.floor(len/1.4);i++)
+      f.box(cx-len/2+.9+i*1.4,2.25,s*1.37,.85,.85,.06,lit('#ffd9a0',1.1))
+    for(const dx of [-len/2+1.1,len/2-1.1])for(const s of [-1,1])f.tube([cx+dx,.42,s*.95],[cx+dx,.42,s*1.15],.42,darkM,10)
+    f.box(cx,.55,0,len-.6,.7,2.2,darkM)
+  }
+  // Loco: boiler along +x, cab at the back (-x), chimney and dome up front.
+  f.tube([2.2,2.1,0],[7.2,2.1,0],.85,paint,14)
+  f.box(7.45,1.85,0,.5,2.2,2.5,paint)
+  f.box(4.4,3.15,0,3.4,.5,2.6,paint)
+  f.cyl(6.6,3.35,0,.22,.9,darkM,8)
+  f.ball(5.2,3.05,0,.4,.35,.4,metal('#8a6f3c'),9,6)
+  f.box(1.4,2.5,0,2.2,2.9,2.6,paint)
+  f.box(1.4,3.9,0,2.5,.3,2.8,roofM)
+  for(const s of [-1,1])f.box(1.4,3.1,s*1.32,.9,.9,.06,lit('#ffe2b0',1.2))
+  f.box(7.8,1.5,0,.35,1.1,2.3,darkM)
+  f.box(7.85,2.6,0,.18,.5,.5,lit('#fff2cc',1.5))
+  for(const [x,r] of [[6.4,.5],[4.6,.62],[2.2,.62],[.4,.5]])wheel(x,0,r)
+  // Tender with coal heap.
+  car(-2.4,5.2,surface('#333a36',K.paint),false)
+  f.ball(-2.4,3.05,0,2.1,.55,1.05,surface('#17181a',K.roof),10,6)
+  // Coaches.
+  const coachM=surface('#5d2f28',K.paint)
+  car(-9.6,7.4,coachM);car(-17.8,7.4,coachM);car(-26,7.4,surface('#274435',K.paint))
+}
+  if(type==='train'){drawTrain(f);return}
   if(type==='silo'){
     f.cyl(0,6.6,0,3.418,13.2,surface('#aab2b3',K.roof),24)
     f.ball(0,13.13,0,3.43,2.54,3.43,metal('#8d9599'),18,10)
@@ -583,6 +615,10 @@ export function drawProp(batch,o,book,lod){
     if(!lod){
       for(const s of [-1,1])f.cyl(s*.232,6.7,3.49,.033,13.4,steel,6)
       for(let j=0;j<38;j++)f.box(0,j*.347,3.49,.51,.046,.046,zinc)
+      // Top hatch platform where the ladder arrives.
+      f.box(0,13.18,3.25,1.9,.12,1.3,steel)
+      for(const x of [-.9,.9])f.box(x,13.7,3.85,.06,1.05,.06,steel)
+      f.tube([-0.9,14.22,3.85],[0.9,14.22,3.85],.03,steel,6)
     }
   }else if(type==='pole'){
     f.cyl(0,4.34,0,.139,8.68,wood,7,.083)
