@@ -11,6 +11,18 @@ function sign(f,atlas,id,x,y,z,w,h){
   atlas.panel(f,id,x,y,z+.054,w,h,.047)
 }
 
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return seed/2147483647}}
+// Spray-paint tag strokes (tubes just off the wall face) with drip runs.
+function tag(f,x,y,z,col,seed){
+  const rnd=rng(seed),m=lit(col,1.1)
+  for(let i=0;i<7;i++){
+    const nx=x+.26+rnd()*.34,ny=y+(rnd()-.38)*.52
+    f.tube([x,y,z],[nx,ny,z],.03+rnd()*.018,m,6)
+    if(rnd()<.45)f.box(nx,ny-.15,z,.045,.28,.02,m)
+    x=nx;y=ny
+  }
+}
+
 function outside(f,glass,atlas){
   // Pylon, glazed barrel canopy, and a clear sight line down the escalator well.
   f.box(0,.064,.673,4.64,.183,1.49,stone)
@@ -92,6 +104,14 @@ function stairs(f,atlas){
   }
   const m=mezzanine
   f.box(0,m-.239,-12.2,4.3,.478,7.61,paving)
+  { // scraps and a puddle tracked in from the street
+    const rnd=rng(424242),papers=['#cfc9ba','#b8b2a2','#e3ded0'].map(c=>surface(c,36))
+    for(let i=0;i<26;i++){
+      const q=f.at((rnd()-.5)*3.4,m+.015,-9.6-rnd()*4.6,rnd()*3.14)
+      q.box(0,0,0,.15+rnd()*.12,.012,.18+rnd()*.14,papers[i%3])
+    }
+    f.cyl(1.1,m+.004,-11.2,.62,.012,metal('#394048'),16)
+  }
   f.box(0,m-.455,-12.2,4.36,.076,7.61,stone)
   for(const k of [-1,1]){
     const q=f.at(k*2.06,0,0)
@@ -157,6 +177,12 @@ function vault(f){
     wall.box(0,2.5,-14.15,platformHalf*2,1.07,.35,walnut)
     wall.box(0,3.05,-14.11,platformHalf*2,.08,.36,strip)
     wall.box(0,.22,-14,platformHalf*2,.24,.21,strip)
+    // One dead tube in each lighting strip, and tags in the panel gaps.
+    wall.box(12,3.05,-14.09,4.6,.07,.37,surface('#4c4c4c',48))
+    wall.box(-16,3.05,-14.09,3.2,.07,.37,surface('#4c4c4c',48))
+    tag(wall,-29,1.15,-13.94,'#ff2e88',1000+k*77)
+    tag(wall,16,1.5,-13.94,'#19c8e8',2000+k*91)
+    tag(wall,-4,.7,-13.94,'#ffb020',3000+k*57)
     for(let j=-30;j<=30;j+=10){
       atlasWall(wall,j)
     }
@@ -173,6 +199,9 @@ function vault(f){
     end.box(0,2.81,.22,10.76,.075,.078,strip)
     for(const x of [-2.1,2.1])end.box(x,1.15,.18,1.19,2.3,.088,metal('#473e35'))
     for(let x=-7;x<=7;x+=1.75)end.box(x,.55,.52,.06,1.1,.071,trim)
+    tag(end,-5.6,.75,.17,'#ff2e88',4000+k*131)
+    tag(end,1.8,1.6,.17,'#7dff3a',5000+k*149)
+    tag(end,-2.2,2.7,.17,'#19c8e8',6000+k*163)
     end.box(0,1.115,.52,14.6,.057,.07,trim)
   }
   function atlasWall(wall,j){
@@ -241,6 +270,12 @@ function platform(f,atlas){
       atlas.panel(p.at(0,0,0,pi),'map'+s,0,1.87,.092,1.69,.353)
       p.box(0,2.69,0,1.88,.081,.236,strip)
       bench(p.at(0,0,-.77))
+      if(x<0){
+        const heap=p.at(x*.62,.6,-.77,.4)
+        heap.ball(0,0,0,.36,.17,.27,surface('#4a3f36',40),9,5)
+        heap.box(.3,.05,.1,.34,.2,.22,surface('#6e2f26',40))
+        heap.box(-.28,.02,-.06,.4,.07,.3,surface('#2f3a52',40))
+      }
     }
   }
 }
@@ -250,10 +285,44 @@ export function drawEntrance(f,glass,atlas){
   stairs(f,atlas)
 }
 
+function stationGrit(f){
+  // Litter, bottles, crushed cans, newspapers, puddles and grime across
+  // both platform surfaces (f frame: x along the hall, z=-17..-30 is the
+  // walking surface, y=0 the platform top).
+  const rnd=rng(987654321)
+  const papers=['#cfc9ba','#b8b2a2','#e3ded0','#9c968a'].map(c=>surface(c,36))
+  for(let i=0;i<120;i++){
+    const x=-37+rnd()*74,z=-(17.6+rnd()*12.2),p=f.at(x,.02,z,rnd()*3.14)
+    if(rnd()<.7)p.box(0,0,0,.16+rnd()*.15,.012,.2+rnd()*.18,papers[i%4])
+    else if(rnd()<.5)p.cyl(0,.05,0,.037,.1,surface('#ded8ca',36),8)
+    else p.cyl(0,.045,0,.04,.09,metal(rnd()<.5?'#b03a2e':'#3f6fb5'),10)
+  }
+  for(let i=0;i<16;i++){
+    const x=-36+rnd()*72,z=-(18+rnd()*11)
+    f.cyl(x,.11,z,.034,.22,surface(rnd()<.5?'#2e6b34':'#6b4a2a',36),8)
+    f.cyl(x,.25,z,.013,.06,surface('#3a3a3a',36),6)
+  }
+  for(let i=0;i<7;i++){
+    const p=f.at(-34+rnd()*68,.018,-(19+rnd()*9),rnd()*3)
+    p.box(0,0,0,.58,.014,.4,surface('#ddd8ca',36))
+    p.box(0,.009,0,.4,.006,.26,surface('#8f8a7c',36))
+  }
+  for(let i=0;i<6;i++)f.cyl(-32+rnd()*64,.008,-(19+rnd()*9),.7+rnd()*1.1,.014,metal('#394048'),18)
+  for(let i=0;i<10;i++)f.flat(-36+rnd()*72,.006,-(18+rnd()*11),1.2+rnd()*2.2,.8+rnd()*1.4,surface('#7d4c3a',36))
+  // Overturned litter bin with its contents spilled around it.
+  const bin=f.at(9.5,.02,-18.8,.7)
+  bin.tube([-0.34,.3,0],[0.34,.3,0],.3,metal('#5a6068'),12,.26)
+  bin.tube([0.34,.3,0],[0.4,.3,0],.24,surface('#22252a',36),12,.24)
+  for(let i=0;i<14;i++){
+    const q=bin.at(.4+rnd()*.9,.02,(rnd()-.5)*1.4,rnd()*3.14)
+    q.box(0,0,0,.14+rnd()*.12,.012,.18+rnd()*.14,papers[i%4])
+  }
+}
 export function drawStation(f,glass,atlas){
   const lower=f.at(0,platformY,0)
   vault(lower)
   platform(lower,atlas)
+  stationGrit(lower)
 }
 
 export const tunnelLength=12

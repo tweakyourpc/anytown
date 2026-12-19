@@ -60,7 +60,12 @@ export function gait(stride,speed,crouch=0){
   }}
 }
 export function defaultAppearance(){
-  return {name:'Traveler',presentation:'male',buildG:1,skin:'#d39767',hair:'#38231a',hairStyle:'short',beard:true,eye:'#3b2314',jacket:'#c47834',trousers:'#22354b'}
+  return {name:'Chris',presentation:'male',buildG:1.42,skin:'#d9a074',hair:'#43301f',hairStyle:'swept',beard:true,beardStyle:'stubble',eye:'#3b2314',jacket:'#1d1f24',trousers:'#23252e'}
+}
+function blend(a,b,t){
+  const n=c=>{const v=parseInt(c.slice(1),16);return [v>>16&255,v>>8&255,v&255]}
+  const x=n(a),y=n(b)
+  return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')
 }
 function head(f,s,hairColor,cap,hat,long,beard,detail,hero,look={}){
   f.loft([[-.104,.123,.14,.042,.044],[-.053,.168,.183,.015,.051],
@@ -69,9 +74,25 @@ function head(f,s,hairColor,cap,hat,long,beard,detail,hero,look={}){
     f.ball(0,.093,-.022,.105,.078,.115,hairColor,detail?10:6,5)
     f.ball(0,.03,-.075,.089,.105,.067,hairColor,7,5)
     if(look.bun)f.ball(0,.2,-.07,.065,.065,.065,hairColor,7,5)
+    if(look.swept){
+      // Swept-back mass: higher and further back than the short crop, with
+      // length over the ears and grey showing at the temples.
+      f.ball(0,.125,-.05,.107,.08,.115,hairColor,detail?10:7,5)
+      const grey=blend(hairColor,'#aba08d',.38)
+      for(const k of [-1,1]){
+        f.ball(k*.096,.04,-.015,.034,.088,.095,hairColor,7,5)
+        f.ball(k*.098,.07,.045,.02,.032,.04,grey,7,4)
+      }
+    }
   }
   if(long)f.loft([[-.215,.237,.117,-.089,.041],[-.066,.241,.187,-.072,.073],[.076,.203,.165,-.04,.058]],hairColor,2)
-  if(beard)f.loft([[-.119,.106,.124,.052,.043],[-.093,.153,.177,.031,.021],[-.046,.178,.183,.021,.041]],tint(hairColor,1.34),2)
+  if(beard&&look.stubble){
+    // Short grizzled stubble: a thinner jaw shell, grey-mixed.
+    const grizzle=blend(hairColor,'#aba08d',.42)
+    f.loft([[-.112,.112,.115,.05,.04],[-.088,.155,.168,.028,.019],[-.044,.18,.176,.019,.037]],grizzle,2)
+    f.ball(0,-.062,.088,.052,.038,.042,grizzle,7,4)
+  }else if(beard)f.loft([[-.119,.106,.124,.052,.043],[-.093,.153,.177,.031,.021],[-.046,.178,.183,.021,.041]],tint(hairColor,1.34),2)
+  if(look.full>0)for(const k of [-1,1])f.ball(k*.052,-.042,.048,.05,.056,.062,s,7,5)
   if(detail){
     for(const k of [-1,1]){
       f.ball(k*.093,-.009,.005,.017,.034,.021,s,7,5)
@@ -148,7 +169,7 @@ export function personMesh(p,mat,detail=true){
       for(const k of [-1,1])f.tube([k*.131,.42,-.119],[k*.14,.169,.106],.028,shoe,5)
     }
   })
-  const neck=rig.part(torso,0,.618,.009,f=>head(f,flesh,hairColor,cap,hat,long,beard,detail,player,{bald:A?.hairStyle==='bald',bun:A?.hairStyle==='bun',eye:A?.eye}))
+  const neck=rig.part(torso,0,.618,.009,f=>head(f,flesh,hairColor,cap,hat,long,beard,detail,player,{bald:A?.hairStyle==='bald',bun:A?.hairStyle==='bun',eye:A?.eye,swept:A?.hairStyle==='swept',stubble:A?.beardStyle==='stubble',full:fat}))
   const joints=[]
   for(const side of [-1,1]){
     const width=.074*fitted*thin*(1+.6*fat)

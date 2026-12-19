@@ -918,12 +918,12 @@ function replies(choices){
 }
 const BUILDER={
   presentation:[['Female appearance','female'],['Male appearance','male']],
-  build:[['Slender',.85],['Standard',1],['Heavy',1.28]],
+  build:[['Slender',.85],['Standard',1],['Heavy',1.28],['Heavier',1.42]],
   skin:[['Fair','#f0bc92'],['Light','#d9a074'],['Medium','#d39767'],['Tan','#ae6d49'],['Brown','#924e31'],['Deep','#78432b'],['Rich','#5d3620']],
   hair:[['Black','#1b1511'],['Dark brown','#38231a'],['Brown','#725137'],['Auburn','#9f552e'],['Blond','#bd8b56'],['Grey','#aba08d'],['White','#e8e4da']],
-  hairStyle:[['Short','short'],['Long','long'],['Bun','bun'],['Bald','bald'],['Cap','cap']],
+  hairStyle:[['Short','short'],['Swept back','swept'],['Long','long'],['Bun','bun'],['Bald','bald'],['Cap','cap']],
   eye:[['Brown','#3b2314'],['Blue','#2c4f7c'],['Green','#3f6b4f'],['Hazel','#7a5a2e'],['Grey','#6b7280']],
-  jacket:[['Rust','#c47834'],['Denim','#2c4f7c'],['Sage','#7d8264'],['Charcoal','#33363d'],['Burgundy','#70465a'],['Mustard','#cc9b46'],['Olive','#5a6142'],['Navy','#2c3a55']],
+  jacket:[['Black','#1d1f24'],['Rust','#c47834'],['Denim','#2c4f7c'],['Sage','#7d8264'],['Charcoal','#33363d'],['Burgundy','#70465a'],['Mustard','#cc9b46'],['Olive','#5a6142'],['Navy','#2c3a55']],
   trousers:[['Navy','#22354b'],['Charcoal','#33363d'],['Khaki','#a38b69'],['Black','#23252e'],['Stone','#b8b0a0'],['Denim','#394f68']],
 }
 function builder(){
@@ -939,12 +939,13 @@ function builder(){
     const sel=options(row,list.map(x=>x[0]),()=>{A[key]=convert(list[sel.selectedIndex][1])},found?found[0]:list[0][0])
     return sel
   }
+  go("Load Chris's look",()=>{Object.assign(A,defaultAppearance());nameInput.value=A.name;save();builder()},false)
   pick('Appearance',BUILDER.presentation,'presentation',A.presentation)
   pick('Build',BUILDER.build,'buildG',A.buildG,v=>+v)
   pick('Skin',BUILDER.skin,'skin',A.skin)
   pick('Hair colour',BUILDER.hair,'hair',A.hair)
   pick('Hair style',BUILDER.hairStyle,'hairStyle',A.hairStyle)
-  pick('Beard',[['Beard','yes'],['Clean-shaven','no']],'beard',A.beard?'yes':'no',v=>v==='yes')
+  pick('Beard',[['Full beard','full'],['Stubble','stubble'],['Clean-shaven','none']],'beard',A.beard?(A.beardStyle||'full'):'none',v=>{A.beardStyle=v==='full'?'full':'stubble';return v!=='none'})
   pick('Eyes',BUILDER.eye,'eye',A.eye)
   pick('Jacket',BUILDER.jacket,'jacket',A.jacket)
   pick('Trousers',BUILDER.trousers,'trousers',A.trousers)
