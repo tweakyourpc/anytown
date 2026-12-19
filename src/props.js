@@ -178,7 +178,7 @@ function gas(f,book){
       const p=f.at(x,0,s*1.18,s>0?0:Math.PI)
       p.loft([[.23,.8,.55],[1.43,.8,.49],[1.6,.72,.425]],surface(diesel?'#1f6b3a':'#b33324',K.paint))
       p.box(0,1.16,.257,.68,.443,.111,'#ded7c1')
-      book.write(p,0,1.21,.323,.562,.225,fmt(diesel?prices.diesel:prices.regular),diesel?'#0d2b16':'#2e3a36',diesel?'#3ddc68':'#fff4cc','bold',diesel?'DIESEL':'REGULAR',.92,true)
+      book.write(p,0,1.19,.323,.62,.32,fmt(diesel?prices.diesel:prices.regular),diesel?'#0d2b16':'#2e3a36',diesel?'#3ddc68':'#fff4cc','bold',diesel?'DIESEL':'REGULAR',1.05,true)
       p.tube([.385,.5,0],[.65,.36,0],.029,'#1c2627')
       p.tube([.65,.36,0],[.395,1.225,.049],.029,'#1c2627')
     }
@@ -633,12 +633,15 @@ export function drawProp(batch,o,book,lod){
       o.text==='ANYTOWN'?'HEARTLAND COUNTY   •   USA':'EST.  1924',.44)
   }else if(type==='pylon'){
     const b=brands.find(x=>x.key===o.brand)
-    if(!b)return
-    for(const s of [-1,1])f.box(s*1.53,3,0,.27,6,.27,tint(b.wall,.72))
-    f.box(0,5.65,0,4.86,.22,.59,b.band||b.ink)
-    f.box(0,6.55,0,4.78,1.51,.4,b.plate||b.wall)
-    for(const dir of [0,Math.PI])book.brand(f.at(0,0,0,dir),0,6.55,.215,4.61,1.15,b,1.12)
-    if(fuelBrands.has(b.key)){
+    for(const s of [-1,1])f.box(s*1.53,3,0,.27,6,.27,tint(b?.wall||'#8a8f96',.72))
+    f.box(0,5.65,0,4.86,.22,.59,b?.band||b?.ink||'#b33324')
+    f.box(0,6.55,0,4.78,1.51,.4,b?.plate||b?.wall||'#f2e8d5')
+    for(const dir of [0,Math.PI]){
+      const bp=f.at(0,0,0,dir)
+      if(b)book.brand(bp,0,6.55,.215,4.61,1.15,b,1.12)
+      else book.write(bp,0,6.55,.215,4.61,1.15,'GAS','#f2e8d5','#a33327','bold','SERVICE',1.12)
+    }
+    if(!b||fuelBrands.has(b.key)){
       // LED price board under the brand sign: live state averages, diesel green.
       const prices=pumpPrices(),fmt=v=>'$'+Number(v).toFixed(2)
       const rows=[['REG '+fmt(prices.regular),'#ffc46b'],['PLUS '+fmt(prices.midGrade),'#ffc46b'],

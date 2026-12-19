@@ -74,6 +74,7 @@ export function countryside(seed='Anytown'){
   prop('tower',-8,-37,0,1)
   prop('tower',-360,183,1,1)
   prop('gas',37,9,Math.PI)
+  prop('pylon',28.5,1.5,0,1)
   prop('sign',-8,277,.16,1,{text:'ANYTOWN FARM'})
   prop('sign',167,-7,-.5,1,{text:'ANYTOWN'})
   prop('sign',-196,7,2.68,1,{text:'ANYTOWN'})

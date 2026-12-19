@@ -948,6 +948,8 @@ function builder(){
   show('Character','builder')
   const A=profile.appearance||(profile.appearance=defaultAppearance())
   node('p','You are the traveler who just stepped off the train into Anytown. Make them yours — this look travels with you to every town, and locals will use your name.')
+  node('p',"Chris's own look from his photo — swept-back hair with grey temples, grizzled stubble, heavier build, black tee. One tap applies the lot:")
+  go("Use Chris's look (photo preset)",()=>{Object.assign(A,defaultAppearance());save();builder()},true)
   const nameRow=node('label','Name')
   const nameInput=node('input','',nameRow);nameInput.value=A.name||'';nameInput.maxLength=24
   nameInput.setAttribute('aria-label','Character name')
@@ -957,7 +959,6 @@ function builder(){
     const sel=options(row,list.map(x=>x[0]),()=>{A[key]=convert(list[sel.selectedIndex][1])},found?found[0]:list[0][0])
     return sel
   }
-  go("Load Chris's look",()=>{Object.assign(A,defaultAppearance());nameInput.value=A.name;save();builder()},false)
   pick('Appearance',BUILDER.presentation,'presentation',A.presentation)
   pick('Build',BUILDER.build,'buildG',A.buildG,v=>+v)
   pick('Skin',BUILDER.skin,'skin',A.skin)

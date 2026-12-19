@@ -4,7 +4,7 @@ import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
 import {drawProp} from './props.js'
 import {intersection,parking,roadStrip} from './roads.js'
-import {bounds,distance,random,TAU} from './math.js'
+import {bounds,clamp,distance,project,random,TAU} from './math.js'
 
 function bucketize(world){
   const tiles=new Map(),size=world.osm?34:46
@@ -157,7 +157,29 @@ export function ground(world,mat){
       if(obj.userData.centered&&obj.position.x===x&&obj.position.z===z)return
       obj.userData.centered=true
       obj.position.set(x,0,z)
-      for(let i=0;i<p.count;i++)p.setY(i,world.relief(x+p.getX(i),z+p.getZ(i))-.058)
+      for(let i=0;i<p.count;i++){
+        const wx=x+p.getX(i),wz=z+p.getZ(i)
+        let y=world.relief(wx,wz)-.058
+        // The ground meets the road: near a street that is not a real deck,
+        // blend terrain to the road's own height (cut/fill shoulders), so
+        // roads sit in the landscape instead of floating over dips as fake
+        // overpasses. Graded bridge decks keep the terrain below them.
+        let nearRoad=null,nearD=Infinity
+        for(const seg of world.streets.near({x:wx,z:wz},22)){
+          if(seg.graded)continue
+          const hit=project({x:wx,z:wz},seg.a,seg.b)
+          if(hit.d<nearD){nearD=hit.d;nearRoad={hit,seg}}
+        }
+        if(nearRoad){
+          const band=nearRoad.seg.width/2+2.5
+          if(nearD<band+7){
+            const t=clamp((nearD-band)/7),w=1-t*t*(3-2*t)
+            const roadY=world.relief(nearRoad.hit.x,nearRoad.hit.z)-.058
+            y+=(roadY-y)*w
+          }
+        }
+        p.setY(i,y)
+      }
       p.needsUpdate=true
       plane.computeVertexNormals()
     }
