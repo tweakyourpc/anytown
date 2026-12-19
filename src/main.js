@@ -1309,7 +1309,7 @@ function communityPage(){
 }
 function introPlace(){
   show('Welcome to Anytown, USA','intro')
-  node('p','This place is fictional — but everything beyond it is the real country, remixed into a game you can drive, walk and fly.')
+  node('p','This place is fictional — a parallel-dimension twin of Mount Pleasant, Iowa, sharing its spot on the map. Everything beyond it is the real country, remixed into a game you can drive, walk and fly. Choosing a real town steps through a portal.')
   node('p','1 · Learn the ropes here: WASD moves, F talks and drives, M is the map, O rises to a top-down God’s-eye view.')
   node('p','2 · Choose a real place: search any US town (or coordinates) and Anytown downloads it as a playable district.')
   node('p','3 · Explore: in the drone, U toggles a locator HUD (where you are, nearest town, landmark, tower), and clicking a star, the Moon or a plane tells you what it is.')

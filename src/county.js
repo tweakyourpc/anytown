@@ -14,7 +14,7 @@ const NEAR = [
 
 export function countryside(seed='Anytown'){
   const world={id:'country',name:'Anytown',seed:seed.trim().slice(0,40)||'Anytown',
-    zone:'America/Chicago',lat:41.77,lon:-91.13,osm:false,limit:{x0:-585,z0:-585,x1:585,z1:585},
+    zone:'America/Chicago',lat:40.978,lon:-91.551,osm:false, // co-located with Mount Pleasant, IA in a parallel dimension (see FEATURES.md),limit:{x0:-585,z0:-585,x1:585,z1:585},
     roads:[],buildings:[],lots:[],signals:[],fields:[],props:[],groves:[],places:[],rides:[],
     spawn:{x:47,z:104,yaw:0},startCar:{x:44,z:104,yaw:-S}}
   const rng=random(world.seed)
@@ -66,7 +66,7 @@ export function countryside(seed='Anytown'){
     building(92+i*21,-17.5,0,13,15,i%2?5.7:8.1,'house','',showcaseCols[i],2.25,{style:showcaseStyles[i]})
   building(228,-17.5,0,14,16,7.7,'bank','Chase','#d9d6d0',0,{floors:2})
   prop('limit',221,-6.5,Math.PI,1,{speed:35})
-  prop('distancesign',224,8,Math.PI,1,{rows:[['Iowa City','55'],['Cedar Rapids','68'],['Des Moines','115']]})
+  prop('distancesign',224,8,Math.PI,1,{rows:[['Iowa City','55'],['Cedar Rapids','75'],['Des Moines','135']]})
   prop('lotteryboard',208,9,Math.PI,1)
   prop('gore',240,-6,0,1,{exit:'16'})
   prop('flockcam',214,-8,2.6,1)
