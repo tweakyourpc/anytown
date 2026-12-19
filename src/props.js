@@ -4,6 +4,7 @@ import {liveOak,palm} from './gulf.js'
 import {brands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
+import {pumpPrices} from './gasprices.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -145,17 +146,19 @@ function bicycle(f){
 }
 
 function gas(f,book){
+  const prices=pumpPrices(),fmt=v=>'$'+Number(v).toFixed(2)
   f.box(0,4.7,0,13,.46,6,surface('#f2d49d',K.paint))
   f.box(0,4.72,0,13.09,.23,6.09,lit('#e35329',.72))
   for(const x of [-4,4]){
+    const diesel=x<0
     f.box(x,2.48,0,.371,4.68,.371,white)
     f.box(x,.141,0,1.45,.18,4.22,'#a19387')
     f.box(x,4.432,0,1.88,.05,2.68,lit('#fff4cc',1.43))
     for(const s of [-1,1]){
       const p=f.at(x,0,s*1.18,s>0?0:Math.PI)
-      p.loft([[.23,.8,.55],[1.43,.8,.49],[1.6,.72,.425]],surface('#b33324',K.paint))
+      p.loft([[.23,.8,.55],[1.43,.8,.49],[1.6,.72,.425]],surface(diesel?'#1f6b3a':'#b33324',K.paint))
       p.box(0,1.16,.257,.68,.443,.111,'#ded7c1')
-      book.write(p,0,1.21,.323,.562,.225,'87','#2e3a36','#fff4cc','bold','',.92,true)
+      book.write(p,0,1.21,.323,.562,.225,fmt(diesel?prices.diesel:prices.regular),diesel?'#0d2b16':'#2e3a36',diesel?'#3ddc68':'#fff4cc','bold',diesel?'DIESEL':'REGULAR',.92,true)
       p.tube([.385,.5,0],[.65,.36,0],.029,'#1c2627')
       p.tube([.65,.36,0],[.395,1.225,.049],.029,'#1c2627')
     }
@@ -328,13 +331,40 @@ function drawLincoln(batch, o, book, lod) {
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
 function drawPool(f,o){
-  const water=surface('#7d94a4',K.water)
+  const water=surface('#5f7f96',K.water)
   const legs=o.legs||[]
   for(let i=0;i<legs.length-1;i++){
     const [x0,z0,y0]=legs[i],[x1,z1,y1]=legs[i+1]
     const mx=(x0+x1)/2,mz=(z0+z1)/2,len=Math.hypot(x1-x0,z1-z0)+1
     const yaw=-Math.atan2(z1-z0,x1-x0)
     f.at(mx,0,mz,yaw).box(0,(y0+y1)/2-.12,0,len,.24,o.width||52,water)
+  }
+}
+// Washington Monument: a true tapered obelisk (square shaft with a continuous
+// profile and pyramidion cap) instead of stacked prism tiers scaled about the
+// footprint centroid, which leaned and stepped. Two-tone marble break at 46 m
+// where the quarry changed mid-construction.
+function drawObelisk(f,o){
+  const col=o.color||'#b3a284'
+  const lower=surface(tint(col,1.02),K.hero),upper=surface(tint(col,1.12),K.hero),plinth=surface(tint(col,1.08),K.hero)
+  f.box(0,.75,0,21,1.5,21,plinth)
+  f.box(0,1.9,0,16.5,1.1,16.5,lower)
+  const y0=2.45,top=152,apex=169.3
+  const half=y=>{const t=(y-y0)/(top-y0);return 5.3+(2.55-5.3)*Math.pow(t,.94)}
+  const ring=h=>[[-h,-h],[h,-h],[h,h],[-h,h]]
+  const N=16
+  for(let i=0;i<N;i++){
+    const yA=y0+(top-y0)*i/N,yB=y0+(top-y0)*(i+1)/N,hA=half(yA),hB=half(yB)
+    const m=yA<46?lower:upper,a=ring(hA),b=ring(hB)
+    for(let s=0;s<4;s++){
+      const t=(s+1)%4
+      f.face([[a[s][0],yA,a[s][1]],[a[t][0],yA,a[t][1]],[b[t][0],yB,b[t][1]],[b[s][0],yB,b[s][1]]],m)
+    }
+  }
+  const t2=ring(half(top))
+  for(let s=0;s<4;s++){
+    const t=(s+1)%4
+    f.face([[t2[s][0],top,t2[s][1]],[t2[t][0],top,t2[t][1]],[0,apex,0]],upper)
   }
 }
 function drawStatue(f,o){
@@ -397,6 +427,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='gas'){gas(f,book);return}
   if(type==='hero'){drawHero(f,o);return}
   if(type==='lincoln'){if(lod===2)drawHero(batch.at(x,0,z,0),o);else drawLincoln(batch,o,book,lod);return}
+  if(type==='obelisk'){drawObelisk(f,o);return}
   if(type==='pool'){drawPool(f,o);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}

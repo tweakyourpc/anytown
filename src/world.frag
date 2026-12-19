@@ -163,10 +163,14 @@ void main(){
     polish=.58;shine=.55;
   }else if(kind==16){
     A*=.987+speck*.099+soft*.113;
+  }else if(kind==39){
+    float phase=mod(time+param,20.);
+    bool yellow=phase>=6.3&&phase<9.3;
+    emission=yellow?A*1.8:vec3(0.);
+    if(!yellow)A*=.28;
   }else if(kind==17 ||kind==18){
     float phase=mod(time+param,20.);
     bool on=phase<9.3;
-    if(kind==18&&on&&phase>6.3)A=vec3(1.,.56,.08);
     if((kind==18)==on)emission=A*1.65;
     else A*=.284;
   }else if(kind==19 ||kind==20||kind==30){

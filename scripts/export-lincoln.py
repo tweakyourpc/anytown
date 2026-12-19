@@ -143,6 +143,13 @@ for obj in list(bpy.data.objects):
 for obj in drop:
     bpy.data.objects.remove(obj, do_unlink=True)
 
+# Flat shading on the Site masonry: smooth normals smear stair treads and
+# risers together and the approach flight reads as a dark slot.
+for obj in bpy.data.objects:
+    if obj.type == "MESH" and "Site" in {c.name for c in obj.users_collection}:
+        for poly in obj.data.polygons:
+            poly.use_smooth = False
+
 total_before = total_after = 0
 for obj in bpy.data.objects:
     if obj.type != "MESH":

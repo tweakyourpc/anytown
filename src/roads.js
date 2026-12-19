@@ -103,7 +103,8 @@ function signal(f,side,axis,phase,near){
     head.tube([0,y,.176],[0,y,.21],.124,surface(i?'#52f7aa':'#ff3625',tag,axis*10+phase),10)
     if(near)head.box(0,y+.128,.238,.262,.033,.127,iron)
   }
-  head.ball(0,0,.202,.108,.108,.038,'#774418',7,4)
+  head.tube([0,0,.176],[0,0,.21],.124,surface('#ffb020',K.amber,axis*10+phase),10)
+  if(near)head.box(0,.128,.238,.262,.033,.127,iron)
 }
 
 const pairOf=named=>[...new Set(named.map(e=>e.seg.name))].sort().join('|')

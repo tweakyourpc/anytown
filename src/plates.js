@@ -13,6 +13,19 @@ const borders=atlas.objects.states.geometries.map(s=>{
   return {name:s.properties.name,rings}
 })
 const cache=new Map()
+export function stateAt(lat,lon){
+  for(const state of borders){
+    for(const ring of state.rings){
+      let inside=false
+      for(let i=1;i<ring.length;i++){
+        const [x,y]=ring[i-1],[u,v]=ring[i]
+        if((y>lat)!==(v>lat)&&lon<(u-x)*(lat-y)/(v-y)+x)inside=!inside
+      }
+      if(inside)return state.name
+    }
+  }
+  return null
+}
 export function regionMix(world,origin){
   const {lat,lon}=position(world,origin)
   const key=[Math.round(lat*500),Math.round(lon*500),world.region].join('/')

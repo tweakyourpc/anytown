@@ -265,6 +265,23 @@ function trolleyBody(f,v,spec,book,detail){
   }
   f.box(-.52,1.12,l/2-1.15,.62,.13,.5,bench)
   f.box(-.52,1.44,l/2-1.42,.62,.52,.08,bench)
+  // Seated driver and tourists (static figures ride along with the body).
+  const figure=(x,z,shirt,skin,s=1,hat=null)=>{
+    const m=surface(shirt,K.cloth),sk=surface(skin,K.cloth),y0=(1-s)*1.12
+    f.box(x,1.52*s+y0,z,.4*s,.54*s,.24*s,m)
+    f.box(x,1.08*s+y0,z+.3*s,.34*s,.12*s,.5*s,surface('#3a3f4a',K.cloth))
+    f.box(x,.82*s+y0,z+.5*s,.3*s,.42*s,.11*s,surface('#3a3f4a',K.cloth))
+    f.ball(x,1.99*s+y0,z,.125*s,.145*s,.125*s,sk,7,5)
+    if(hat==='cap'){f.cyl(x,2.11*s+y0,z,.13*s,.07*s,surface('#7a1f1f',K.cloth),9);f.box(x,2.07*s+y0,z+.14*s,.18*s,.03*s,.14*s,surface('#7a1f1f',K.cloth))}
+    if(hat==='sun'){f.cyl(x,2.09*s+y0,z,.21*s,.025*s,surface('#e8d9a0',K.cloth),11)}
+  }
+  figure(-.52,l/2-1.15,'#7a1f1f','#caa07a',1,'cap')
+  figure(-.42,l/2-1.65,'#2a9d8f','#8a5a3b',1,'cap')
+  figure(.42,l/2-1.65,'#e76f51','#e8c39a',1,'sun')
+  figure(-.42,l/2-3.0,'#e9c46a','#5d3a22',1)
+  figure(.42,l/2-3.0,'#4a7fb5','#caa07a',.72)
+  figure(.42,l/2-4.35,'#6a4a9e','#8a5a3b',1,'sun')
+  figure(-.42,l/2-5.7,'#59835a','#e8c39a',1)
   if(detail)for(let i=0;i<8;i++){
     const a=i*Math.PI/4
     f.tube([-0.55+Math.cos(a)*.19,1.52,l/2-1.05+Math.sin(a)*.19*.4],[-0.55+Math.cos(a+.78)*.19,1.52,l/2-1.05+Math.sin(a+.78)*.19*.4],.022,black,3)

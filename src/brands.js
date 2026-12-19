@@ -85,6 +85,7 @@ const list=[
 ]
 export const brands=list.map(([key,match,text,ink,plate,wall,band,font='bold',pylon=false])=>({key,match,text,ink,plate,wall,band,font,
   pylon:pylon||['publix','walmart','target','walgreens','cvs','winndixie','homedepot','lowes'].includes(key)}))
+export const fuelBrands=new Set(['wawa','circlek','seveneleven','shell','racetrac','sunoco','marathon','bp','chevron','exxon','mobil','speedway','caseys','quiktrip','buccees'])
 const cache=new Map()
 export function brandOf(name){
   if(!name)return null

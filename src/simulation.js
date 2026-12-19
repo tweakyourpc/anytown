@@ -375,7 +375,7 @@ export class Simulation{
       case 'inscription':case 'directory':case 'rubbing':case 'memento':this.emit(action.kind,o);break
       case 'trolleyRide':
         this.vehicle=o;this.riding=o
-        if(o.tour){o.tour.state='drive';o.tour.dwell=0}
+        if(o.tour){o.tour.state='drive';o.tour.dwell=0;o.tour.announcedWall=false}
         Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
         if(!this.profile.guide){this.profile.guide=true;this.emit('save')}
         this.emit('trolleyBoard')
@@ -408,11 +408,28 @@ export class Simulation{
     if(tour&&(tour.state==='drive'||tour.state==='return')&&tour.path.length){
       const target=tour.path[tour.seg],dx=target.x-v.x,dz=target.z-v.z,dist=Math.hypot(dx,dz)
       if(dist<7){
-        if(tour.stops.has(tour.seg))tour.dwell=5
+        if(tour.stops.has(tour.seg))tour.dwell=tour.seg===tour.westSeg?20:5
+        if(tour.seg===tour.approachSeg&&this.riding===v&&!tour.announcedWall){
+          tour.announcedWall=true
+          this.message('Vietnam Veterans Memorial · get off here and walk the Wall — the trolley picks you up at the west end',8)
+        }
         tour.seg=(tour.seg+1)%tour.path.length
         if(tour.state==='return'&&tour.seg===tour.home){tour.state='wait';tour.dwell=0}
       }
-      const desired=Math.atan2(dx,dz)
+      // Pure-pursuit lookahead along the lane-offset path, plus brake-ahead
+      // obstacle checks: the trolley keeps its lane and stops for traffic,
+      // people and blocked road instead of driving through them.
+      let tx=target.x,tz=target.z
+      {
+        const la=clamp(v.speed*1.4,5,14)
+        let acc=0,prev={x:v.x,z:v.z}
+        for(let k=0;k<tour.path.length;k++){
+          const p=tour.path[(tour.seg+k)%tour.path.length],d=Math.hypot(p.x-prev.x,p.z-prev.z)
+          if(acc+d>=la){const t=d?(la-acc)/d:0;tx=prev.x+(p.x-prev.x)*t;tz=prev.z+(p.z-prev.z)*t;break}
+          acc+=d;prev=p;tx=p.x;tz=p.z
+        }
+      }
+      const desired=Math.atan2(tx-v.x,tz-v.z)
       let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
       v.yaw+=clamp(diff,-.5*dt,.5*dt);v.heading=v.yaw
       v.steer=clamp(diff*1.4,-.55,.55)
@@ -420,7 +437,15 @@ export class Simulation{
         tour.dwell-=dt
         v.speed=Math.max(0,v.speed-9*dt)
       }else{
-        const targetSpeed=Math.abs(diff)>.45?3.2:7
+        const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw)
+        const inCorridor=(o,maxFwd,maxLat)=>{
+          const rx=o.x-v.x,rz=o.z-v.z,fwd=rx*fx+rz*fz
+          return fwd>1.5&&fwd<v.speed*1.1+7&&Math.abs(rx*fz-rz*fx)<maxLat
+        }
+        const blockedAhead=blocked(this.world,{x:v.x+fx*(v.speed*1.1+5),z:v.z+fz*(v.speed*1.1+5)},1.15)||
+          this.cars.some(o=>o!==v&&inCorridor(o,7,2.4))||
+          this.people.some(o=>inCorridor(o,6,1.6))
+        const targetSpeed=blockedAhead?0:Math.abs(diff)>.45?3.2:(tour.boostUntil>this.time?10.5:7)
         v.speed+=clamp(targetSpeed-v.speed,-9*dt,4*dt)
       }
       v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt

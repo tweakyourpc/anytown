@@ -1,16 +1,59 @@
 import {voiceSettings} from './sound.js'
 
 // Filler commentary for the Mall Trolley: played between pack cues so the
-// ride never falls silent, and withheld near the Wall (quiet zone).
+// ride never falls silent, and withheld near the Wall (quiet zone). Entries
+// may carry a tag ('homes' | 'xmas') and only play in matching context
+// (guide.scene, set by the caller).
 export const FILLER=[
-  "This is the National Mall, laid out in Pierre L'Enfant's 1791 plan for the new capital. These open grounds between the Capitol and the Potomac have been America's front yard for over two centuries.",
-  "In 1901 the McMillan Plan reshaped the Mall into the formal landscape you see today, clearing away clutter and aligning the memorials along one grand axis.",
-  "The American elms lining the Mall were planted in the 1930s. Their high canopy shades the gravel walks, and the elms are lovingly treated against Dutch elm disease.",
-  "Look closely at the Washington Monument and you can spot a slight colour change about a third of the way up. Construction paused for the Civil War, and the new marble came from a different quarry.",
-  "For over a century this ground is where Americans gather to be heard. In August 1963, a quarter of a million people filled the Mall for the March on Washington, listening to Dr King from these very steps.",
-  "Along the Mall stands the Smithsonian museums row, most of them free and all of them worth an afternoon of their own. The Castle, in red sandstone, is the oldest of them all.",
-  "To your right are Constitution Gardens, a quieter park created in the 1970s around a small lake. The Vietnam Veterans Memorial lies in these gardens, ahead on the left.",
-  "The Lincoln Memorial has 87 steps from the plaza to the statue chamber. Inside, look for the second inaugural address on the north wall and the Gettysburg Address on the south.",
+  "Morning, folks, welcome aboard! Where is everybody from today? Shout it out — bonus points if you travelled further than the last group, and yes, we do keep score.",
+  "I see somebody taking notes back there. Don't worry, there will not be a quiz. We had a quiz once. It went badly.",
+  "Wave at the Monument as we pass. 169 metres of it. It waves back on clear days, mostly with its shadow.",
+  "This is the only traffic jam in Washington that isn't political. Everybody just look natural and enjoy the view.",
+  "If your ears pop on this trolley, you're sitting too close to the driver. That's not altitude, that's my voice.",
+  "This is the National Mall, laid out in L'Enfant's 1791 plan — America's front yard: two miles of lawn, museums and arguments, all unsupervised.",
+  "Constitution Avenue up ahead is lined with federal buildings, including the National Archives — the Declaration, the Constitution and the Bill of Rights live in there, when they're not out on tour themselves.",
+  "The elms along here were planted in the thirties and they fight Dutch elm disease like it's a second job. So far the trees are winning.",
+  "See the colour change a third of the way up the Monument? Construction paused for the Civil War, and the new marble came from a different quarry. Even obelisks have seams.",
+  "For over a century this ground is where Americans gather to be heard. In August 1963 a quarter of a million people filled this Mall for the March on Washington, listening to Dr King from the Lincoln steps.",
+  "Along the Mall stands the Smithsonian row — natural history, air and space, American history — most of them free, and every one worth an afternoon.",
+  "The Lincoln Memorial has 87 steps from the plaza to the statue chamber. Inside, look for the Second Inaugural on the north wall and the Gettysburg Address on the south.",
+  "That obelisk ahead is 555 feet tall with 896 steps inside, though there's an elevator — nobody has to earn the view. It was the tallest structure in the world when it was capped in 1884.",
+  "Constitution Avenue up ahead is lined with federal buildings in the neoclassical style. The National Archives over there keeps the Declaration of Independence and the Constitution itself.",
+  "The Reflecting Pool holds about six and three-quarter million gallons of water and was dug by hand and horse-drawn scoops between 1914 and 1920. It only looks effortless.",
+  "The Lincoln Memorial's hall is ringed by 36 Doric columns, one for each state of 1922, with 48 state names carved around the frieze. The statue itself is 19 feet of Georgia marble.",
+  "The World War II Memorial has 56 pillars, one for each state and territory of 1944, around a fountain pool. It opened in 2004 — sixty years after D-Day.",
+  "Just north of here is the Korean War Veterans Memorial: 19 stainless-steel soldiers on patrol through a field of juniper. A quiet place, worth the short walk after we pass.",
+  "Ahead on your right is the Smithsonian Castle in red sandstone, the oldest of the Mall museums. Nine museums and the National Zoo, most of them free.",
+  "The Capitol dome you can see over there is 288 feet of cast iron painted to look like stone, topped by the Statue of Freedom, 19 and a half feet of bronze.",
+  {tag:'homes',text:"Those houses slipping by are real Washington now. A nice little row house around here will set you back about a million dollars. The lawn in front of it? Priceless. Literally — you cannot buy the Mall."},
+  {tag:'homes',text:"See those homes? In this city a parking space costs more than some of the houses I grew up near. My advice: marry well, or inherit a rowhouse."},
+  {tag:'xmas',text:"Somebody has been busy — look at those decorations. I rate every porch we pass, and yes, the inflatable Santa on the corner is currently winning by a landslide."},
+  {tag:'xmas',text:"Christmas in the city! Half the houses we pass are in a friendly arms race of lights. My money is on the corner place with the tree on the roof."},
+  {tag:'traffic',text:"Nice turn signal there, friend. Truly a rare antique in this city. Round of applause, please."},
+  {tag:'traffic',text:"I love our fellow motorists. Fearless. Half of them haven't found the blinker since the Eisenhower administration."},
+  {tag:'traffic',text:"Somebody's driving that car like they owe it money. Easy, friend, the monument isn't going anywhere."},
+  {tag:'speed',text:"Who wants me to drive a little faster? ...Anybody? Going once. Hold on to your hats, folks."},
+  {tag:'road',templates:[
+    "We're heading {dir} down {road} now — nowhere prettier to be stuck in traffic, honestly.",
+    "Next up on {road} — keep those cameras ready, folks. {dir} is definitely the scenic direction today.",
+    "Rolling {dir} along {road}. If anybody sees a famous landmark coming, shout — I can't turn my head and drive at the same time.",
+  ]},
+  {tag:'news',make:n=>{
+    if(!n)return null
+    if(n.headline)return `Hot off the press, folks: ${n.headline} That's the news as of today — the trolley remains blissfully above it all.`
+    if(n.event)return `On this date in history: ${n.event} Remember that next time somebody says nothing ever happens in Washington.`
+    if(n.featured)return `The papers are full of ${n.featured} today. I'll spare you the details — you're on holiday.`
+    return null
+  }},
+  {tag:'weather',lines:{
+    clear:"Beautiful day for a trolley ride — the kind of Washington day that makes you forgive the traffic. Nearly.",
+    rain:"Rainy day rules: slow down, look twice, and if you're on foot, congratulations on the free shower from that passing cab.",
+    snow:"Snow day! Watch the driver ahead reconsider every life choice that led to being in a hurry today.",
+    fog:"Foggy morning — Washington's favourite filter. Everything looks mysterious, including the traffic.",
+    ice:"Icy roads today, folks, so we're taking it gentle. The trolley is many things, but a figure-skating act is not one of them.",
+    wind:"Wind is up today. Hold on to your hats, and if a federal building gets blown over, I'll try to drive around it.",
+    default:"Whatever the sky is doing today, this trolley has seen worse. Usually it's doing it back.",
+  }},
 ]
 
 // The city owns the data. The district owns and evicts the resulting batches.
@@ -60,7 +103,8 @@ export class Guide {
     if(!audio.enabled||!audio.voice||!audio.levels.voice||!synth||synth.speaking||synth.pending)return
     try{
       const voices=synth.getVoices(),local=voices.filter(v=>v.localService)
-      const settings=voiceSettings('Guide',voices,audio.tuning?.Guide||1)
+      const persona=this.mode==='trolley'?'TrolleyDriver':'Guide'
+      const settings=voiceSettings(persona,voices,audio.tuning?.[persona]||1)
       const voice=local.find(v=>v.lang===lang)||local.find(v=>v.lang.split('-')[0]===lang.split('-')[0])||settings.voice
       if(!voice)return
       const u=new this.utterance(text[lang])
@@ -68,7 +112,7 @@ export class Guide {
       u.voice=voice
       u.lang=voice.lang
       u.volume=audio.levels.voice
-      if(voice===settings.voice){u.pitch=settings.pitch;u.rate=settings.rate}
+      if(voice===settings.voice){u.pitch=settings.pitch;u.rate=settings.rate*(persona==='TrolleyDriver'?.94:1)}
       u.onstart=()=>{if(this.voice===u)audio.duck(true)}
       u.onend=u.onerror=()=>{
         if(this.voice!==u)return
@@ -99,14 +143,34 @@ export class Guide {
       (!p.mode||p.mode===mode||mode==='trolley'&&p.mode==='walk')&&distance(p)<=p.radius&&
       (p.direction===undefined||Math.cos(yaw-p.direction*Math.PI/180)>.707))
     if(!cue){
-      // Filler commentary between stops aboard the trolley, silent near the Wall.
-      if(mode==='trolley'&&this.filler?.length&&
-        (!this.quiet||Math.hypot(x-this.quiet.x,z-this.quiet.z)>280)){
-        const f=this.filler[this.fillerIdx%this.filler.length];this.fillerIdx++
-        this.active={id:'filler',text:{en:f},radius:1e9}
-        this.until=time+30
-        this.next=time+26
-        this.replay()
+      // Filler commentary between stops, silent near the Wall. Contextual
+      // lines (decorations, homes, traffic) also play on foot or by car.
+      if(this.filler?.length&&(!this.quiet||Math.hypot(x-this.quiet.x,z-this.quiet.z)>280)){
+        const contextual=f=>typeof f!=='string'&&f.tag&&['xmas','homes','traffic'].includes(f.tag)
+        const pool=this.filler.filter(f=>{
+          if(typeof f==='string'||!f.tag)return mode==='trolley'
+          if(contextual(f))return f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic
+          if(mode!=='trolley')return false
+          return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
+            (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
+        })
+        for(let tries=0;tries<pool.length;tries++){
+          const f=pool[this.fillerIdx%pool.length];this.fillerIdx++
+          const e=typeof f==='string'?{text:f}:f
+          let line=null
+          if(e.make)line=e.make(this.scene?.news)
+          else if(e.lines)line=e.lines[this.scene?.weather]||e.lines.default
+          else if(e.templates)line=e.templates[this.fillerIdx%e.templates.length]
+            .replace('{road}',this.scene?.road||'this road').replace('{dir}',this.scene?.direction||'along')
+          else line=e.text
+          if(!line)continue
+          this.active={id:'filler',text:{en:line},radius:1e9}
+          this.until=time+30
+          this.next=time+26
+          this.onFiller?.(e.tag)
+          this.replay()
+          break
+        }
       }
       return
     }

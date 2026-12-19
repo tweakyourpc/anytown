@@ -18,6 +18,7 @@ import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
+import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {Guide,installTours} from './tours.js'
 import tourData from './tour-data.js'
 import {Sound} from './sound.js'
@@ -27,6 +28,7 @@ import {distance,clamp,inside,direction,turn,forward} from './math.js'
 
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
+import {seasonDay} from './season.js'
 import {defaultAppearance} from './people.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
@@ -91,6 +93,31 @@ const guide=new Guide(audio,text=>{
   $('cue').textContent=text
 },window.speechSynthesis,window.SpeechSynthesisUtterance,navigator.language)
 audio.beforeSpeech=()=>guide.stop()
+guide.onFiller=tag=>{if(tag==='speed'&&game?.riding&&game.trolley)game.trolley.tour.boostUntil=game.time+18}
+// Live news for the trolley driver, fetched once when first boarding (date
+// only, no coordinates): Wikipedia current-events headline, on-this-day
+// event and featured article. Offline it simply stays silent.
+let newsTried=false
+async function fetchNews(){
+  if(newsTried)return;newsTried=true
+  try{
+    const d=new Date(),mm=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0')
+    const settled=await Promise.allSettled([
+      fetch(`https://en.wikipedia.org/api/rest_v1/feed/on-this-day/${d.getMonth()+1}/${d.getDate()}`).then(r=>r.json()),
+      fetch(`https://en.wikipedia.org/api/rest_v1/feed/featured/${d.getFullYear()}/${mm}/${dd}`).then(r=>r.json()),
+      fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(`Portal:Current events/${d.getFullYear()} ${d.toLocaleString('en-US',{month:'long'})} ${d.getDate()}`)}&format=json&origin=*`).then(r=>r.json()),
+    ])
+    const val=i=>settled[i].status==='fulfilled'?settled[i].value:null
+    const page=val(2)?.query?.pages&&Object.values(val(2).query.pages)[0]
+    const line=page?.extract?.split('\n').find(l=>l.trim().length>40&&!/^\(|edit/i.test(l.trim()))
+    const feat=val(1)?.tfa
+    guide.newsInfo={
+      headline:line?line.replace(/^[•\-*]\s*/,'').trim().slice(0,180):null,
+      event:val(0)?.events?.[0]?.text||null,
+      featured:feat?.title?`${feat.title} — ${String(feat.extract||'').split('. ')[0]}`:null,
+    }
+  }catch{}
+}
 function toggleGuide(){
   profile.guide=!profile.guide
   if(!profile.guide)guide.stop()
@@ -102,7 +129,7 @@ $('skip').onclick=()=>guide.stop()
 $('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
-  if(key==='trolleyBoard')sound(true)
+  if(key==='trolleyBoard'){sound(true);fetchNews()}
   if(key==='directory')directory()
   if(key==='inscription')inscription(value)
   if(key==='rubbing')rubbing(value)
@@ -402,6 +429,8 @@ function scenery(){
 }
 function load(data,stream=null,metroStart=null){
   const world=prepare(data)
+  gasPrices.stateCode=stateCodeAt(world.lat,world.lon)
+  loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   const tourPacks=installTours(world,world.id==='washington'?tourData():[])
   guide.load(tourPacks,undefined,world.wall?.origin||null)
@@ -453,6 +482,17 @@ function load(data,stream=null,metroStart=null){
             {x0:cx+41,x1:cx+62,z0:cz-18,z1:cz+18,y0:stylob,y1:base},
             {x0:cx+11.65,x1:cx+20.2,z0:cz-4,z1:cz+4,y0:floorY,y1:stylob},
           ]
+        }else if(hero.name==='Washington Monument'){
+          world.props.push({type:'obelisk',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,
+            footprint:pts.map(p=>[p.x-cx,p.z-cz])})
+          const item={points:[[cx-6,cz-6],[cx+6,cz-6],[cx+6,cz+6],[cx-6,cz+6]],x0:cx-6,x1:cx+6,z0:cz-6,z1:cz+6,height:20}
+          world.solids.add(item,item)
+          // The mapped shaft building pokes out around the real obelisk base.
+          const gone=new Set(world.buildings.filter(b=>b.x1>cx-13&&b.x0<cx+13&&b.z1>cz-13&&b.z0<cz+13))
+          if(gone.size){
+            world.buildings=world.buildings.filter(b=>!gone.has(b))
+            for(const [key,items] of world.solids.cells)world.solids.cells.set(key,items.filter(it=>!gone.has(it)))
+          }
         }else world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
           footprint:pts.map(p=>[p.x-cx,p.z-cz])})
       }
@@ -479,7 +519,7 @@ function load(data,stream=null,metroStart=null){
         const mid={x:(west.x+east.x)/2,z:(west.z+east.z)/2},base=groundY(world,mid),legs=[]
         for(let i=0;i<=40;i++){
           const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
-          legs.push([p.x-mid.x,p.z-mid.z,groundY(world,p)+.02-base])
+          legs.push([p.x-mid.x,p.z-mid.z,groundY(world,p)+.16-base])
         }
         world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:52})
       }
@@ -488,9 +528,20 @@ function load(data,stream=null,metroStart=null){
       // Smithsonian stop until boarded, then drives the loop.
       if(tourPacks.length&&world.wall){
         const byId=id=>tourPacks.find(p=>p.id===id)
+        const roadPoint=p=>{
+          let best={x:p.x,z:p.z},bd=Infinity
+          for(const s of world.streets.near(p,Math.max(p.radius||60,90))){
+            const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,l2=dx*dx+dz*dz||1
+            const t=Math.min(1,Math.max(0,((p.x-s.a.x)*dx+(p.z-s.a.z)*dz)/l2))
+            const qx=s.a.x+dx*t,qz=s.a.z+dz*t,d=Math.hypot(p.x-qx,p.z-qz)
+            if(d<bd){bd=d;best={x:qx,z:qz}}
+          }
+          return bd<=Math.max(p.radius||60,90)?best:{x:p.x,z:p.z}
+        }
         const stops=['smithsonian','obelisk','wwii-memorial','reflecting-pool','lincoln-memorial','vietnam-wall']
-          .map(byId).filter(Boolean).map(p=>({x:p.x,z:p.z}))
+          .map(byId).filter(Boolean).map(p=>roadPoint(p))
         stops.splice(5,0,{x:world.wall.approach.x,z:world.wall.approach.z})
+        stops.splice(6,0,world.wall.arms[1].point(78,2))
         if(stops.length>2){
           const path=[],stopIdx=new Set()
           for(let i=0;i<stops.length;i++){
@@ -511,7 +562,13 @@ function load(data,stream=null,metroStart=null){
             const s=stops[0]
             const trolley=ride('trolley',{x:s.x,z:s.z,yaw:Math.atan2(stops[1].x-s.x,stops[1].z-s.z)},'mall-trolley','#7a1f1f',true)
             trolley.trolley=true
-            trolley.tour={path,seg:0,stops:stopIdx,home:path.length-1,state:'wait',dwell:0}
+            const stopList=[...stopIdx]
+            trolley.tour={path,seg:0,stops:stopIdx,home:path.length-1,state:'wait',dwell:0,approachSeg:stopList[5],westSeg:stopList[6],
+              length:path.reduce((s,p,i)=>i?s+distance(path[i-1],p):0,0)}
+            // Closing line on return to the start (order 99: last in sequence).
+            tourPacks.push({id:'trolley-home',x:stops[0].x,z:stops[0].z,radius:70,mode:'trolley',order:99,
+              text:{en:`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`},
+              references:['https://www.nps.gov/nationalmallplanyourvisit/'],author:'Anytown contributors (AI-assisted)',license:'CC0-1.0'})
             game.cars.push(trolley);game.trolley=trolley
           }
         }
@@ -1788,6 +1845,18 @@ function frame(dt,elapsed=dt){
   }
   const mode=profile.guide&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
+  if(game.time>=(guide.nextContext||0)){
+    guide.nextContext=game.time+2
+    const day=seasonDay(game.ms,game.zoneOffset)
+    const wk=game.conditions?.kind||'',fy=game.body.yaw||0
+    const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
+    guide.scene={news:guide.newsInfo||null,christmas:day>=-2&&day<=38,
+      houses:[...game.world.terrain.near(game.body,45)].some(b=>b.kind===1),
+      weather:/snow/i.test(wk)?'snow':/rain|storm/i.test(wk)?'rain':/fog/i.test(wk)?'fog':/ice/i.test(wk)?'ice':/wind/i.test(wk)?'wind':'clear',
+      traffic:game.cars.some(c=>c!==game.trolley&&c!==game.vehicle&&Math.abs(c.speed||0)>2&&Math.hypot(c.x-game.body.x,c.z-game.body.z)<22),
+      road:[...game.world.streets.near(game.body,24)].find(s=>s.name)?.name||null,
+      direction:dirs[((Math.round(Math.atan2(Math.sin(fy),-Math.cos(fy))/(Math.PI/4))%8)+8)%8]}
+  }
   if(profile.guide||guide.active)guide.update(game.body,mode,game.time,profile.ordered)
   if(previewPoint)previewPoint.textContent='x '+Math.round(game.body.x)+' · z '+Math.round(game.body.z)
   audio.update(game)

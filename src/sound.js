@@ -18,7 +18,7 @@ export function voiceSettings(name,voices=[],pitch=1){
   const pool=voices.filter(v=>/^en[-_]|^en$/i.test(v.lang))
   const enhanced=pool.filter(v=>/natural|premium|enhanced|google|online/i.test(v.name))
   const cast=enhanced.length>=2?enhanced:pool
-  const base=({Marv:.79,June:1.17,Guide:1.06})[name]||.82+(seed%37)*.01
+  const base=({Marv:.79,June:1.17,Guide:1.06,TrolleyDriver:.9})[name]||.82+(seed%37)*.01
   return {voice:cast[seed%cast.length],pitch:clamp(base*pitch,.55,1.55),rate:.89+(seed%16)/100}
 }
 export class Sound {
