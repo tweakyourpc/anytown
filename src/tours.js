@@ -105,7 +105,10 @@ export class Guide {
       const voices=synth.getVoices(),local=voices.filter(v=>v.localService)
       const persona=this.mode==='trolley'?'TrolleyDriver':'Guide'
       const settings=voiceSettings(persona,voices,audio.tuning?.[persona]||1)
-      const voice=local.find(v=>v.lang===lang)||local.find(v=>v.lang.split('-')[0]===lang.split('-')[0])||settings.voice
+      const us=voices.filter(v=>/^en[-_]US/i.test(v.lang))
+      const voice=us.find(v=>/natural|premium|enhanced|google|online/i.test(v.name))||
+        us.find(v=>/rhvoice|alan|bdl|slt/i.test(v.name))||us.find(v=>v.localService)||us[0]||
+        local.find(v=>v.lang===lang)||local.find(v=>v.lang.split('-')[0]===lang.split('-')[0])||settings.voice
       if(!voice)return
       const u=new this.utterance(text[lang])
       this.voice=u
