@@ -56,6 +56,36 @@ export function countryside(seed='Anytown'){
   building(30,-17.5,0,14,16,10.9,'drugstore','Hale Pharmacy','#8b4933',0,{floors:3})
   building(43,-16.25,0,12,14,7.7,'cafe','The Grain Bin','#c89b69',0,{floors:2})
   building(56,-16.3,0,14,14,7.55,'bank','County Trust','#877968',0,{floors:2})
+  // Showcase street: Anytown is the prototype block. One of everything the
+  // game maintains lives along east Main Street so features debut here
+  // before they spread (see FEATURES.md, the canon reference).
+  const showcaseStyles=['g--11','h--11','h--21','g--01','g-w01','g--21']
+  const showcaseCols=['#e9dfc7','#c8c9be','#b9d3cd','#dacbb7','#dcdfce','#eedfc7']
+  for(let i=0;i<6;i++)
+    building(92+i*21,-17.5,0,13,15,i%2?5.7:8.1,'house','',showcaseCols[i],2.25,{style:showcaseStyles[i]})
+  building(228,-17.5,0,14,16,7.7,'bank','Chase','#d9d6d0',0,{floors:2})
+  prop('limit',221,-6.5,Math.PI,1,{speed:35})
+  prop('distancesign',224,8,Math.PI,1,{rows:[['Iowa City','55'],['Cedar Rapids','68'],['Des Moines','115']]})
+  prop('lotteryboard',208,9,Math.PI,1)
+  prop('gore',240,-6,0,1,{exit:'16'})
+  prop('flockcam',214,-8,2.6,1)
+  const showcaseCars=[['compact','#7a4a8c'],['sedan','#3f6fb5'],['pickup','#b43b25'],['wagon','#536844'],['van','#cebe98'],['taxi','#e8c832'],['roadster','#9c3b54']]
+  showcaseCars.forEach(([type,color],i)=>ride(type,98+i*9,-4.1,-S,color))
+  { // Park across the road: pond on a gentle bank swell, benches, lamps,
+    // lit flags and trees. Legs follow the drawPool format.
+    const legs=[]
+    for(let i=0;i<=20;i++){
+      const t=i/20
+      legs.push([-15+t*30,0,.05,.22*Math.sin(t*Math.PI)])
+    }
+    world.props.push({type:'pool',x:165,z:38,yaw:0,name:'Showcase Park Pond',legs,width:14})
+  }
+  for(const [x,z,yaw] of [[150,52,Math.PI],[180,52,Math.PI],[165,26,0]])prop('bench',x,z,yaw)
+  for(const [x,z] of [[148,30],[182,30],[148,47],[182,47]])prop('lamp',x,z,0)
+  prop('board',150,24,Math.PI,1,{text:'IDEAS WANTED'})
+  prop('flag',140,38,0,1.4)
+  prop('flag',190,38,0,1.4)
+  tree(138,26,7);tree(192,26,8);tree(138,50,6);tree(192,50,7);tree(165,56,8)
   building(37,21,Math.PI,19,14,5.6,'garage','Dale’s Motors','#b9956b')
   building(-42,22,Math.PI,15,11,5.1,'market','Vale Market','#a8704e')
   building(-87,-27,0,21,18,6.5,'mill','Hollow Grain Co.','#b49065',2)

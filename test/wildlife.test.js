@@ -1,0 +1,38 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Scene,MeshBasicMaterial} from 'three'
+import {Wildlife,speciesFor} from '../src/wildlife.js'
+
+test('species follow region and season',()=>{
+  const fl={lat:27,lon:-82,gulf:true}
+  const summer=speciesFor(fl,6).map(s=>s.id)
+  assert.ok(summer.includes('egret')&&summer.includes('spoonbill')&&summer.includes('parakeet')&&summer.includes('lizard'))
+  assert.ok(!summer.includes('goose'))
+  const mn={lat:47,lon:-94}
+  const winter=speciesFor(mn,1).map(s=>s.id)
+  assert.ok(winter.includes('goose')&&winter.includes('robin')&&winter.includes('crow'))
+  assert.ok(!winter.includes('egret')&&!winter.includes('lizard')&&!winter.includes('parakeet'))
+  const spring=speciesFor(mn,3).map(s=>s.id)
+  assert.ok(spring.includes('duck'))
+})
+
+test('birds spawn near, flush when approached, and are culled when far',()=>{
+  const scene=new Scene()
+  const w=new Wildlife(scene,new MeshBasicMaterial())
+  const world={lat:27,lon:-82,gulf:true,props:[],relief:undefined,wall:undefined}
+  const game={world,focus:{x:0,z:0,speed:0},ms:Date.UTC(2025,5,15,15)}
+  for(let i=0;i<30;i++)w.update(game,.25)
+  assert.ok(w.agents.length>0,'agents spawned '+w.agents.length)
+  assert.ok(w.agents.every(a=>Math.hypot(a.x,a.z)<340))
+  // Flush: put the focus right on a ground bird.
+  const bird=w.agents.find(a=>!a.spec.lizard&&(a.mode==='ground'||a.mode==='wade'||a.mode==='perch'))
+  assert.ok(bird,'a ground bird exists')
+  game.focus={x:bird.x,z:bird.z,speed:0}
+  w.update(game,.1)
+  assert.ok(bird.mode==='takeoff'||bird.mode==='fly','bird fled, mode='+bird.mode)
+  // Cull: move the focus far away; the next tick drops everything.
+  game.focus={x:5000,z:5000,speed:0}
+  for(let i=0;i<6;i++)w.update(game,.25)
+  const stragglers=w.agents.filter(a=>Math.hypot(a.x-5000,a.z-5000)>340)
+  assert.equal(stragglers.length,0)
+})
