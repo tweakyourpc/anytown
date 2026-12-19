@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "supreme-court",
+  "x": 1984, "z": -44, "radius": 100, "order": 10,
+  "text": {"en":"And the Supreme Court right beside it, where nine justices decide what the Constitution means this week. Marble steps, famous columns, and famously hard to get into."},
+  "references": ["https://www.supremecourt.gov/"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

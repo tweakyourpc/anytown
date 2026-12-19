@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "white-house",
+  "x": -780, "z": -856, "radius": 130, "order": 7,
+  "text": {"en":"Up ahead on Pennsylvania Avenue is the White House at 1600 Pennsylvania — home to every president since John Adams. We'll pass the north front on 16th Street; the Oval Office is on the south lawn side."},
+  "references": ["https://www.whitehouse.gov/about-the-white-house/"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "capitol",
+  "x": 1594, "z": 11, "radius": 130, "order": 8,
+  "text": {"en":"The United States Capitol, folks. The dome is 288 feet of cast iron painted to look like stone, and Congress still argues under it most days. We are approaching the west front, where presidents are inaugurated."},
+  "references": ["https://www.capitol.gov/"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "library-congress",
+  "x": 2002, "z": 133, "radius": 100, "order": 9,
+  "text": {"en":"The Library of Congress, next door — the largest library in the world, with over 170 million items. Thomas Jefferson's own books started the collection after the British burned the Capitol in 1814."},
+  "references": ["https://www.loc.gov/"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

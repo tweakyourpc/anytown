@@ -131,6 +131,7 @@ $('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
   if(key==='trolleyBoard'){guideSession=true;sound(true);fetchNews()}
+  if(key==='trolleyChoice')trolleyChoice()
   if(key==='trolleyOff'){guideSession=false;guide.stop()}
   if(key==='directory')directory()
   if(key==='inscription')inscription(value)
@@ -195,6 +196,12 @@ function visitWall(){
     cam.heading=yaw;cam.alt=.13
     frame(0)
   })
+}
+function trolleyChoice(){
+  show('Mall Trolley','trolley')
+  node('p','Where to, folks? Pick a route — the driver narrates along the way.')
+  for(const t of game.trolley?.toursList||[])button(t.label,()=>{close();game.boardTrolley(t.id)},true,box)
+  button('Not just now',()=>close(),false,box)
 }
 function directory(){
   show('Find a Name','directory')
@@ -542,14 +549,14 @@ function load(data,stream=null,metroStart=null){
           }
           return bd<=Math.max(p.radius||60,90)?best:{x:p.x,z:p.z}
         }
-        const stops=['smithsonian','obelisk','wwii-memorial','reflecting-pool','lincoln-memorial','vietnam-wall']
-          .map(byId).filter(Boolean).map(p=>roadPoint(p))
-        stops.splice(5,0,{x:world.wall.approach.x,z:world.wall.approach.z})
-        stops.splice(6,0,world.wall.arms[1].point(78,2))
-        if(stops.length>2){
+        const packStops=ids=>ids.map(byId).filter(Boolean).map(p=>roadPoint(p))
+        const mallStops=packStops(['smithsonian','obelisk','wwii-memorial','reflecting-pool','lincoln-memorial','vietnam-wall'])
+        mallStops.splice(5,0,{x:world.wall.approach.x,z:world.wall.approach.z})
+        mallStops.splice(6,0,world.wall.arms[1].point(78,2))
+        const buildTour=(pts,approachAt,westAt)=>{
           const path=[],stopIdx=new Set()
-          for(let i=0;i<stops.length;i++){
-            const leg=route(world,{x:stops[i].x,z:stops[i].z,yaw:0,speed:0},stops[(i+1)%stops.length])
+          for(let i=0;i<pts.length;i++){
+            const leg=route(world,{x:pts[i].x,z:pts[i].z,yaw:0,speed:0},pts[(i+1)%pts.length])
             for(const p of leg)if(!path.length||distance(path.at(-1),p)>2)path.push(p)
             if(leg.length)stopIdx.add(path.length-1)
           }
@@ -562,26 +569,41 @@ function load(data,stream=null,metroStart=null){
             const seg=closestRoad(world,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},20)?.road
             path[i]=forward(path[i],yaw,0,-(seg?.laneOffset??1.3))
           }
-          if(path.length>2){
-            const s=stops[0]
-            const trolley=ride('trolley',{x:s.x,z:s.z,yaw:Math.atan2(stops[1].x-s.x,stops[1].z-s.z)},'mall-trolley','#7a1f1f',true)
-            trolley.trolley=true
-            const stopList=[...stopIdx]
-            trolley.tour={path,seg:0,stops:stopIdx,home:path.length-1,state:'wait',dwell:0,approachSeg:stopList[5],westSeg:stopList[6],
-              length:path.reduce((s,p,i)=>i?s+distance(path[i-1],p):0,0)}
-            // Closing line on return to the start (order 99: last in sequence).
-            tourPacks.push({id:'trolley-home',x:stops[0].x,z:stops[0].z,radius:70,mode:'trolley',order:99,
-              text:{en:`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`},
-              references:['https://www.nps.gov/nationalmallplanyourvisit/'],author:'Anytown contributors (AI-assisted)',license:'CC0-1.0'})
-            // Keep the trolley's waiting spot clear of parked traffic.
-            for(const c of game.cars){
-              if(Math.hypot(c.x-s.x,c.z-s.z)<12){
-                const spot=clearSpot(world,{x:c.x+9,z:c.z+9},1.3,24)
-                if(spot)Object.assign(c,{x:spot.x,z:spot.z})
-              }
+          if(path.length<=2)return null
+          const list=[...stopIdx]
+          return {path,seg:0,stops:stopIdx,home:path.length-1,state:'wait',dwell:0,
+            approachSeg:list[approachAt],westSeg:list[westAt],
+            length:path.reduce((s,p,i)=>i?s+distance(path[i-1],p):0,0)}
+        }
+        const tourDefs=[
+          {id:'mall',label:'The Mall & Memorials',pts:mallStops,approachAt:5,westAt:6},
+          {id:'whitehouse',label:'White House & Pennsylvania Avenue',pts:packStops(['smithsonian','white-house','obelisk'])},
+          {id:'capitol',label:'Capitol & Constitution Avenue',pts:packStops(['smithsonian','capitol','library-congress','supreme-court'])},
+        ]
+        const tours={},toursList=[]
+        for(const def of tourDefs){
+          if(def.pts.length<2)continue
+          const routeObj=buildTour(def.pts,def.approachAt,def.westAt)
+          if(routeObj){routeObj.label=def.label;tours[def.id]=routeObj;toursList.push({id:def.id,label:def.label})}
+        }
+        if(tours.mall){
+          const s=mallStops[0]
+          const trolley=ride('trolley',{x:s.x,z:s.z,yaw:Math.atan2(mallStops[1].x-s.x,mallStops[1].z-s.z)},'mall-trolley','#7a1f1f',true)
+          trolley.trolley=true
+          trolley.tours=tours;trolley.toursList=toursList
+          trolley.tour=tours.mall
+          // Closing line on return to the start (order 99: last in sequence).
+          tourPacks.push({id:'trolley-home',x:s.x,z:s.z,radius:70,mode:'trolley',order:99,
+            text:{en:`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`},
+            references:['https://www.nps.gov/nationalmallplanyourvisit/'],author:'Anytown contributors (AI-assisted)',license:'CC0-1.0'})
+          // Keep the trolley's waiting spot clear of parked traffic.
+          for(const c of game.cars){
+            if(Math.hypot(c.x-s.x,c.z-s.z)<12){
+              const spot=clearSpot(world,{x:c.x+9,z:c.z+9},1.3,24)
+              if(spot)Object.assign(c,{x:spot.x,z:spot.z})
             }
-            game.cars.push(trolley);game.trolley=trolley
           }
+          game.cars.push(trolley);game.trolley=trolley
         }
       }
     }catch{ /* Hero monuments are garnish; plain footprints still draw */ }
@@ -1868,7 +1890,7 @@ function frame(dt,elapsed=dt){
       road:[...game.world.streets.near(game.body,24)].find(s=>s.name)?.name||null,
       direction:dirs[((Math.round(Math.atan2(Math.sin(fy),-Math.cos(fy))/(Math.PI/4))%8)+8)%8]}
   }
-  if(profile.guide||guide.active)guide.update(game.body,mode,game.time,profile.ordered)
+  if(profile.guide||guideSession||guide.active)guide.update(game.body,mode,game.time,game.riding?false:profile.ordered)
   if(previewPoint)previewPoint.textContent='x '+Math.round(game.body.x)+' · z '+Math.round(game.body.z)
   audio.update(game)
   view.render(game,camera,instruments())

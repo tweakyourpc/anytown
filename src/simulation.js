@@ -373,14 +373,7 @@ export class Simulation{
     const o=action.object
     switch(action.kind){
       case 'inscription':case 'directory':case 'rubbing':case 'memento':this.emit(action.kind,o);break
-      case 'trolleyRide':
-        this.vehicle=o;this.riding=o
-        if(o.tour){o.tour.state='drive';o.tour.dwell=0;o.tour.announcedWall=false}
-        Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
-        this.emit('trolleyBoard')
-        this.message('Mall Trolley · sit back and enjoy the tour — F to get off',5)
-        this.emit('sound','door')
-        break
+      case 'trolleyRide':this.emit('trolleyChoice');break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
       case 'ride':this.enter(o);break
@@ -463,6 +456,17 @@ export class Simulation{
       v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
     }else v.speed=0
     if(this.riding===v)Object.assign(this.player,{x:v.x,z:v.z,yaw:v.yaw,wantedYaw:v.yaw,speed:0})
+  }
+  boardTrolley(id){
+    const o=this.trolley
+    if(!o||this.vehicle||this.transit||this.drone)return
+    const tour=o.tours?.[id];if(!tour)return
+    o.tour=tour;tour.state='drive';tour.dwell=0;tour.announcedWall=false
+    this.vehicle=o;this.riding=o
+    Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
+    this.emit('trolleyBoard')
+    this.message(`Mall Trolley · ${tour.label} — sit back and enjoy the tour — F to get off`,5)
+    this.emit('sound','door')
   }
   enter(v){
     if(this.transit || this.walking || this.vehicle || !v || this.drone)return
