@@ -57,8 +57,18 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Regional, seasonal birds and lizards, pooled and culled beyond ~340 m
   (nothing tracked district-wide): egrets, herons, spoonbills, ducks and
   geese at water; parakeets, grackles and pigeons in towns; robins,
-  sparrows, cardinals, crows; small lizards in warm months. Ground birds
-  forage and flush when approached; flyers cross overhead and glide.
+  sparrows, cardinals, crows; small lizards in warm months. Birds fly in
+  from out of view, land, forage, then relocate or depart, decoration,
+  not tracked individuals.
+- **Anytown Zoo** (Showcase Park east grounds): regional exhibit habitats
+  with SKU signs, wetland shore, Florida aviary garden, interior
+  woodland, prototype aviary (stork, flamingo, osprey, bald eagle display
+  models), reptile garden (green anole), farm paddock (horse, cattle).
+  Clicking a sign opens the species case: taxonomy, range, migration,
+  habitat, diet, conservation status and live/prototype status in-game.
+  The registry (`src/animals.js`, AT-Z-###) is the single source both the
+  wildlife sim and zoo signs read; prototypes graduate to wild behaviour
+  as they earn it.
 
 ## Weather, seasons and nature
 - Live weather (temperature, wind speed/direction, rain, snow, fog, ice)

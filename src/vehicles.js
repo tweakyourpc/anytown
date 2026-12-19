@@ -19,6 +19,7 @@ export const models={
   tractor:{name:'Tractor',size:[2.23,3.94,2.76],wheels:[.966,1.344,-1.023,.521,.826]},
   combine:{name:'Combine',size:[3.04,6.4,3.87],wheels:[1.341,1.364,-1.771,.89,.546]},
   trolley:{name:'Mall Trolley',size:[2.2,6.8,2.7],wheels:[.95,2.25,-2.25,.42]},
+  train:{name:'Local train',size:[2.9,38,3.9],wheels:[0,0,0,.5]},
   horse:{name:'Horse',animal:true,size:[.72,2.26,1.9]},
   cow:{name:'Cow',animal:true,size:[.83,2.29,1.61]}
 }
@@ -300,7 +301,42 @@ function trolleyBody(f,v,spec,book,detail){
   book.write(f,0,2.5,l/2+.06,w-.35,.44,'MALL TOUR','#7a1f1f','#f7ecd2','bold','',.9,true)
 }
 
+// Surface train along local +z (front at +z), like every other vehicle:
+// boiler, cab, tender, coaches.
+function trainBody(f){
+  const paint=surface('#274435',8),darkM=metal('#2b2e33'),roofM=surface('#4a4d52',5)
+  const car=(cz,len,bodyM,windows=true)=>{
+    f.box(0,1.85,cz,2.7,2.3,len,bodyM)
+    f.box(0,3.12,cz,2.85,.28,len+.3,roofM)
+    if(windows)for(const sd of [-1,1])for(let i=0;i<Math.floor(len/1.4);i++)
+      f.box(sd*1.37,2.25,cz-len/2+.9+i*1.4,.06,.85,.85,lit('#ffd9a0',1.1))
+    f.box(0,.55,cz,2.2,.7,len-.6,darkM)
+    for(const dz of [-len/2+1.1,len/2-1.1])for(const sd of [-1,1])f.tube([sd*.95,.42,cz+dz],[sd*1.15,.42,cz+dz],.42,darkM,10)
+  }
+  f.tube([0,2.1,2.2],[0,2.1,7.2],.85,paint,14)
+  f.box(0,1.85,7.45,2.5,2.2,.5,paint)
+  f.box(0,3.15,4.4,2.6,.5,3.4,paint)
+  f.cyl(0,3.35,6.6,.22,.9,darkM,8)
+  f.ball(0,3.05,5.2,.4,.35,.4,metal('#8a6f3c'),9,6)
+  f.box(0,2.5,1.4,2.6,2.9,2.2,paint)
+  f.box(0,3.9,1.4,2.8,.3,2.5,roofM)
+  for(const sd of [-1,1])f.box(sd*1.32,3.1,1.4,.06,.9,.9,lit('#ffe2b0',1.2))
+  f.box(0,1.5,7.8,2.3,1.1,.35,darkM)
+  f.box(0,2.6,7.85,.5,.5,.18,lit('#fff2cc',1.5))
+  for(const [lz,r] of [[6.4,.5],[4.6,.62],[2.2,.62],[.4,.5]])for(const sd of [-1,1])f.tube([sd*.95,.42,lz],[sd*1.15,.42,lz],r,darkM,10)
+  car(-2.4,5.2,surface('#333a36',8),false)
+  f.ball(0,3.05,-2.4,1.05,.55,2.1,surface('#17181a',5),10,6)
+  const coachM=surface('#5d2f28',8)
+  car(-9.6,7.4,coachM);car(-17.8,7.4,coachM);car(-26,7.4,surface('#274435',8))
+}
 export function vehicleMesh(v,mat,book,detail){
+  if(v.type==='train'){
+    const batch=new Batch(),g=new Group()
+    trainBody(batch.at(0,0,11))
+    const body=batch.mesh(mat);g.add(body)
+    g.userData.pose=()=>{body.rotation.z=-(v.roll||0);body.rotation.x=v.pitch||0}
+    return g
+  }
   const batch=new Batch(),g=new Group(),spec=models[v.type]
   const farm=['tractor','combine'].includes(v.type)
   if(farm)implementBody(batch.at(),v,detail)

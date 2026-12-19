@@ -2,6 +2,7 @@ import {Group,Mesh} from 'three'
 import {Batch,surface} from './mesh.js'
 import {groundY} from './elevation.js'
 import {clamp,distance} from './math.js'
+import {ANIMALS} from './animals.js'
 
 // Ambient wildlife, kept deliberately slight: a small pool of birds lives
 // near the player (ground, shore and perch spots plus a few crossing
@@ -9,26 +10,12 @@ import {clamp,distance} from './math.js'
 // a species' flush radius bursts away; anything beyond ~340 m of the focus
 // is culled and simply stops being tracked.
 const TAU=Math.PI*2
-const ALL=[0,1,2,3,4,5,6,7,8,9,10,11]
-const MIG=[1,3,4,8,9,10] // late winter/spring and fall movement
-export const SPECIES=[
-  {id:'egret',size:1,wing:.85,body:'#f2f0e7',wingCol:'#e9e7df',beak:'#e8b64c',beakLen:.22,neck:.34,leg:.5,habitat:'water',flush:24,fly:9,flap:2.2,glide:true,where:(lat,gulf)=>gulf||lat<33,months:ALL},
-  {id:'heron',size:1.1,wing:.95,body:'#7d8aa0',wingCol:'#66738a',beak:'#c9a45c',beakLen:.24,neck:.3,leg:.55,habitat:'water',flush:28,fly:10,flap:1.8,glide:true,where:(lat,gulf)=>gulf||lat<40,months:ALL},
-  {id:'spoonbill',size:.95,wing:.8,body:'#f2a0b5',wingCol:'#ee8fa8',beak:'#8a8f96',beakLen:.2,neck:.22,leg:.42,habitat:'water',flush:24,fly:9,flap:2.4,glide:true,spoon:true,where:(lat,gulf)=>gulf,months:[2,3,4,5,6,7,8,9]},
-  {id:'duck',size:.8,wing:.5,body:'#8a7a63',wingCol:'#74624c',beak:'#d8a03c',beakLen:.09,neck:.06,leg:.09,habitat:'water',flush:16,fly:12,flap:6,where:lat=>lat>29,months:ALL},
-  {id:'parakeet',size:.62,wing:.3,body:'#57a83e',wingCol:'#478a34',beak:'#e8d8c8',beakLen:.06,neck:.04,leg:.1,habitat:'urban',flush:14,fly:11,flap:9,where:(lat,gulf)=>gulf||lat<33,months:ALL},
-  {id:'grackle',size:.85,wing:.4,body:'#26262e',wingCol:'#1d1d24',beak:'#1a1a20',beakLen:.11,neck:.05,leg:.14,habitat:'urban',flush:9,fly:11,flap:6,where:(lat,gulf)=>gulf||lat<44,months:ALL},
-  {id:'robin',size:.7,wing:.28,body:'#6b5546',breast:'#b8522f',wingCol:'#5a4638',beak:'#d8a03c',beakLen:.07,neck:.03,leg:.11,habitat:'ground',flush:8,fly:10,flap:8,where:()=>true,months:ALL},
-  {id:'sparrow',size:.5,wing:.2,body:'#9a7d5c',wingCol:'#857052',beak:'#6e5a44',beakLen:.045,neck:.02,leg:.07,habitat:'ground',flush:6,fly:9,flap:11,where:()=>true,months:ALL},
-  {id:'pigeon',size:.8,wing:.35,body:'#8d929c',wingCol:'#767c88',beak:'#4a4a52',beakLen:.05,neck:.05,leg:.09,habitat:'urban',flush:9,fly:13,flap:7,where:()=>true,months:ALL},
-  {id:'cardinal',size:.65,wing:.25,body:'#c23b2e',wingCol:'#a83226',beak:'#e07a3c',beakLen:.06,neck:.03,leg:.09,habitat:'perch',flush:11,fly:9,flap:9,crest:true,where:lat=>lat<45,months:ALL},
-  {id:'crow',size:1.05,wing:.55,body:'#22242a',wingCol:'#1a1c21',beak:'#191b1f',beakLen:.11,neck:.05,leg:.16,habitat:'fly',flush:20,fly:12,flap:4.5,glide:true,where:()=>true,months:ALL},
-  {id:'goose',size:1.5,wing:1.1,body:'#8d8378',wingCol:'#7a7166',beak:'#3c3a36',beakLen:.1,neck:.18,leg:.16,habitat:'water',flush:34,fly:15,flap:3,glide:true,where:lat=>lat>31,months:MIG},
-  {id:'lizard',size:.55,wing:0,body:'#6da34a',wingCol:'#5a8a3e',beak:'#000000',beakLen:0,neck:0,leg:.02,habitat:'ground',flush:7,fly:0,flap:0,lizard:true,where:lat=>lat<37,months:[3,4,5,6,7,8,9]},
-]
+// Species data lives in the animal registry (src/animals.js); the live
+// subset drives the simulation, prototypes are zoo displays only.
+export const SPECIES=ANIMALS.filter(a=>a.status==='live'&&a.wm)
 export function speciesFor(world,month){
   const lat=world.lat??40,gulf=!!world.gulf
-  return SPECIES.filter(s=>s.where(lat,gulf)&&s.months.includes(month))
+  return SPECIES.filter(s=>s.wm(lat,gulf)&&s.months.includes(month))
 }
 
 function wingGeometry(spec,side,mat){
@@ -45,36 +32,51 @@ function wingGeometry(spec,side,mat){
   mesh.userData.side=side
   return mesh
 }
-function birdGeometries(spec,mat){
-  const b=new Batch(),f=b.at(),s=spec.size
+// Draws a bird body (no separate wings) into a Batch frame. With folded=true
+// the bird is posed perched on a stand post with wings tucked — used for zoo
+// display models via the 'birdmodel' prop in src/props.js.
+export function drawBird(f,spec,folded=false){
+  const s=spec.size||1
   const bodyM=surface(spec.body,34),dark=surface('#24221e',34)
-  const leg=spec.leg*s,neck=spec.neck*s,hy=leg+.1*s+neck
+  const leg=spec.leg*s,neck=(spec.neck||0)*s,lift=folded?.5*s:0,hy=leg+.1*s+neck+lift
   if(spec.lizard){
     f.ball(0,.045*s,0,.05*s,.032*s,.13*s,bodyM,7,4)
     f.ball(0,.05*s,.13*s,.042*s,.032*s,.05*s,bodyM,6,4)
     f.tube([0,.045*s,-.11*s],[0,.03*s,-.34*s],.02*s,surface(spec.wingCol,34),6,.004)
-    return {body:new Mesh(b.geometry(),mat),wingL:null,wingR:null}
+    return
   }
-  f.ball(0,leg,0,.145*s,.125*s,.3*s,bodyM,9,6)
-  if(spec.breast)f.ball(0,leg-.01*s,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
-  if(neck>.08)f.tube([0,leg+.04*s,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
+  f.ball(0,leg+lift,0,.145*s,.125*s,.3*s,bodyM,9,6)
+  if(spec.breast)f.ball(0,leg-.01*s+lift,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
+  if(neck>.08*s)f.tube([0,leg+.04*s+lift,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
   f.ball(0,hy,.28*s,.082*s,.08*s,.095*s,surface(spec.head||spec.body,34),8,5)
   if(spec.crest)f.box(0,hy+.09*s,.22*s,.02,.09*s,.08*s,bodyM)
   const hz=.36*s
-  if(spec.spoon)f.box(0,hy-.015*s,hz+spec.beakLen*s*.4,.075*s,.012*s,secLen(spec),surface(spec.beak,34))
+  if(spec.spoon)f.box(0,hy-.015*s,hz+spec.beakLen*s*.4,.075*s,.012*s,spec.beakLen*s,surface(spec.beak,34))
   else if(spec.beakLen)f.tube([0,hy-.01*s,hz],[0,hy-.035*s,hz+spec.beakLen*s],.02*s,surface(spec.beak,34),6,.002)
-  f.box(0,leg+.045*s,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
+  f.box(0,leg+.045*s+lift,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
+  if(folded){
+    const wm=surface(spec.wingCol||spec.body,34)
+    for(const k of [-1,1]){
+      const wf=f.at(k*.1*s,leg+lift+.03*s,-.02*s,k>0?.5:Math.PI-.5)
+      wf.box(.16*s,0,0,.34*s,.014*s,.2*s,wm)
+    }
+    f.cyl(0,lift/2,0,.03*s,lift+leg,surface('#6e5136',6),7)
+    f.box(0,lift+leg*.4,0,.5*s,.04*s,.07*s,surface('#6e5136',6))
+  }
   for(const k of [-1,1]){
-    f.cyl(k*.05*s,leg/2,.02*s,.008*s,leg,dark,5)
-    f.box(k*.05*s,.008*s,.05*s,.05*s,.012*s,.09*s,dark)
+    f.cyl(k*.05*s,(leg+lift)/2,.02*s,.008*s,leg+lift,dark,5)
+    f.box(k*.05*s,lift+.008*s,.05*s,.05*s,.012*s,.09*s,dark)
     f.ball(k*.062*s,hy+.02*s,.325*s,.013*s,.013*s,.013*s,dark,5,3)
   }
+}
+function birdGeometries(spec,mat){
+  const b=new Batch()
+  drawBird(b.at(),spec)
   return {
     body:new Mesh(b.geometry(),mat),
     wingR:wingGeometry(spec,1,mat),
     wingL:wingGeometry(spec,-1,mat),
   }
-  function secLen(sp){return sp.beakLen*s}
 }
 
 export class Wildlife{

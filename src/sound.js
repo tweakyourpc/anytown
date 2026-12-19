@@ -118,6 +118,31 @@ export class Sound {
     else if(key==='horn'){this.tone(330,329,.6,.3);this.tone(412,409,.57,.27)}
     else this.tone(key==='step'?113:215,35,.17,key==='step'?.067:.25)
   }
+  // Crossing bell strike: inharmonic partials of a struck steel bell.
+  bell(vol=1){
+    if(!this.enabled||!this.ctx||vol<.02)return
+    const a=this.ctx,t=a.currentTime
+    for(const [ratio,g,l] of [[1,.16,.5],[2.74,.07,.28],[5.43,.035,.14],[8.21,.015,.07]]){
+      const o=a.createOscillator(),gn=a.createGain()
+      o.type='sine';o.frequency.value=1175*ratio
+      gn.gain.setValueAtTime(g*vol,t);gn.gain.exponentialRampToValueAtTime(.0001,t+l)
+      o.connect(gn);gn.connect(this.ambGain||this.master);o.start(t);o.stop(t+l+.02)
+    }
+  }
+  // Train horn: a low sawtooth chord through a lowpass, ~1.2 s blast.
+  horn(vol=1){
+    if(!this.enabled||!this.ctx||vol<.02)return
+    const a=this.ctx,t=a.currentTime
+    const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=850;lp.connect(this.ambGain||this.master)
+    const g=a.createGain()
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15*vol,t+.09)
+    g.gain.setValueAtTime(.15*vol,t+.85);g.gain.linearRampToValueAtTime(0,t+1.2)
+    g.connect(lp)
+    for(const fr of [233,294,466]){
+      const o=a.createOscillator();o.type='sawtooth';o.frequency.value=fr
+      o.connect(g);o.start(t);o.stop(t+1.3)
+    }
+  }
   // Play a decoded buffer through a PA-style chain: band-limited telephone
   // EQ, soft clipping, compression and a slap-back echo tap.
   pa(buffer){

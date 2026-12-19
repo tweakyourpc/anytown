@@ -23,7 +23,9 @@ import {loadJackpots,lotteryState} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
+import {Railroad} from './railroad.js'
 import {skuFor,issueUrl} from './skus.js'
+import {ANIMALS,REGIONS,animalById,regionOf} from './animals.js'
 import {densify,buildSchedule,secondsToCue,CRUISE,sideWord} from './tour-route.js'
 import tourData,{tourAudio} from './tour-data.js'
 import {Sound} from './sound.js'
@@ -48,7 +50,7 @@ import {community,features,workshopLink,STOP} from './community.js'
 import {catalog} from './workshop.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,kiosk
+let trip,abort,loading,air,flags,wildlife,railroad,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -142,6 +144,12 @@ function emit(key,value){
   if(key==='trolleyBoard'){guideSession=true;sound(true);fetchNews();guide.stop();guide.resetTour((game.trolley?.tour?.schedule||[]).flatMap(e=>[e.id,e.packId].filter(Boolean)))}
   if(key==='trolleyCue')guide.playCue(value)
   if(key==='rent')rentPage(value)
+  if(key==='trainInfo')trainInfoPage(value)
+  if(key==='trainHorn'){
+    const tr=game.cars.find(c=>c.type==='train')
+    const d=tr?Math.hypot(tr.x-game.focus.x,tr.z-game.focus.z):9999
+    audio.horn(Math.max(0,Math.min(1,1-(d-140)/650)))
+  }
   if(key==='trolleyChoice')trolleyChoice()
   if(key==='trolleyOff'){guideSession=false;guide.stop()}
   if(key==='directory')directory()
@@ -207,6 +215,17 @@ function visitWall(){
     cam.heading=yaw;cam.alt=.13
     frame(0)
   })
+}
+function trainInfoPage(v){
+  show('Local train','traininfo')
+  const state=v.state||'dwell'
+  const what=state==='dwell'?'At the platform — departs back west when ready. You arrived on this train; it is the end of the line here.'
+    :state==='depart'?'Departing west, out of town.'
+    :state==='arrive'?'Arriving from the west — gates will drop and the bell ring at each crossing.'
+    :'Away down the line — it will be back.'
+  node('p',what)
+  node('p','Crossing bells are struck live in your browser (procedural audio), and the gates on the right shoulder of each approach lane drop as the train nears, rising after it clears.')
+  go('Back to the street',()=>{},false)
 }
 function rentPage(v){
   show('Rent a car','rent')
@@ -902,7 +921,7 @@ function menu(){
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
   const groups=[
-    ['Explore',[['Map & directions','map'],['Playground tour','tour'],...(atWall()?[['Search names','search']]:[]),['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
+    ['Explore',[['Map & directions','map'],...(game.world.id==='country'?[['Playground tour','tour']]:[]),...(atWall()?[['Search names','search']]:[]),['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
     ['You',[['Character','builder']]],
     ['World',[['Sky & weather','sky'],['Flights','flights']]],
     ['Sound & display',[['Sound & radio','radio'],['Display & controls','display']]],
@@ -1058,6 +1077,7 @@ function metroPanel(){
   map.render(diagram,game,cam,false)
 }
 function place(o){
+  if(o.role==='zoo')return zooPage(o.species)
   if(o.role==='community')return communityPage()
   if(o.role==='workshop'||o.role==='counter')return kiosk.counter()
   if(o.role==='product')return kiosk.detail(o.sku)
@@ -1227,6 +1247,7 @@ const TOUR_STOPS=[
   {name:'Chase bank and the sign cluster',x:228,z:-2,yaw:Math.PI,text:"A real Chase branch with a live LED clock/temp sign, beside speed-limit, distance, lottery, exit and camera signs — each one a tracked SKU you can click and report."},
   {name:"Dale's gas and rentals",x:34,z:-3,yaw:0,text:"Live Iowa gas prices on the pumps and the big LED pylon. Next door, Dale's Rentals: rent a car by walking up and pressing F — no stealing cars in Anytown. Mapped rental companies in real towns stock cars the same way."},
   {name:'Showcase Park pond',x:165,z:24,yaw:0,text:"Pond on a gentle bank swell with coping, paths, a chain fence and lit flags. Watch the grass — ducks, robins and pigeons live hereabouts, and they flush if you walk right up."},
+  {name:'Anytown Zoo',x:230,z:44,yaw:-Math.PI/2,text:"Regional exhibit grounds: wetlands at the pond, a Florida aviary garden, woodland for interior birds, a prototype aviary, a reptile garden and the farm paddock. Every sign opens the species case — taxonomy, range, migration, and whether it lives wild in-game yet. Habitats carry SKUs like everything else."},
   {name:'Anytown Workshop',x:158,z:140,yaw:Math.PI,text:"The procedural supercenter: departments of candidate assets with SKUs, votes and try-before-you-ship displays. This is where new props earn their way into the game."},
   {name:'Community Center & Library',x:103,z:38,yaw:-Math.PI/2,text:"Public computers inside: the project's GitHub, discussions, roadmap and the maintainer's other projects — the real pages, one click away. Meet the community, file via SKU, or propose your own redesign."},
   {name:'Silo climb',x:-99,z:-36,yaw:Math.PI,text:"The grain silos have working ladders (W/S to climb). Climb one — the same mechanic can carry to water towers, signs and buildings in real cities."},
@@ -1247,6 +1268,32 @@ function gotoTourStop(i){
   Object.assign(game.player,{x:stop.x,z:stop.z,yaw:stop.yaw,wantedYaw:stop.yaw,speed:0,deck:0})
   game.setTarget({x:stop.x,z:stop.z,name:stop.name})
   tourPage(i)
+}
+function zooPage(id){
+  const a=animalById(id)
+  if(!a){
+    show('Anytown Zoo','zoo')
+    node('p','Regional exhibit grounds east of Showcase Park. Every habitat carries a SKU; click a sign to open the species case — taxonomy, range, migration, and how the animal lives (or will live) in the game. Live species also appear wild across real towns in their proper regions and seasons.')
+    for(const r of REGIONS){
+      node('h3',r.name)
+      node('p',r.blurb)
+      for(const sp of ANIMALS.filter(x=>regionOf(x)===r.id))
+        go(`${sp.sku} · ${sp.common}${sp.status==='prototype'?' (prototype)':''}`,()=>zooPage(sp.id),false)
+    }
+    go('Back to the street',()=>{},false)
+    return
+  }
+  show(a.common,'zoo')
+  node('p',`${a.sku} · ${a.scientific} · ${a.conservation}`)
+  node('p',`Classification: Animalia › Chordata › ${a.className} › ${a.order} › ${a.family} › ${a.scientific}`)
+  node('p','Range: '+a.regions)
+  node('p','Migration: '+a.migration)
+  node('p','Habitat: '+a.home)
+  node('p','Diet: '+a.diet)
+  node('p',`In Anytown: ${a.game} Status: ${a.status==='live'?'lives wild in-game now':a.status==='prototype'?'prototype display — not yet wild':'planned'}. Where: ${a.where||a.regions}`)
+  go('Report / propose on GitHub',()=>window.open(issueUrl(a.sku,a.common,a.scientific,`Anytown Zoo exhibit`,'sku,area:wildlife,prototype'),'_blank','noopener'))
+  go('Zoo index',()=>zooPage(),false)
+  go('Back to the street',()=>{},false)
 }
 function communityPage(){
   show('Community Center & Library','community')
@@ -1831,7 +1878,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={contribute:contributePage,tour:()=>tourPage(0),guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -2128,6 +2175,7 @@ function frame(dt,elapsed=dt){
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
     wildlife.update(game,dt||.016)
+    railroad.update(game,dt||.016)
   }
   const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
@@ -2189,11 +2237,12 @@ async function boot(){
   view=new Renderer(canvas,params.get('quality')||'auto')
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)
+  railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
   wildlife=new Wildlife(view.scene,view.mat)
   controls();sound(false)
   if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

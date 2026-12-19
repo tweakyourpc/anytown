@@ -13,7 +13,7 @@ export function skuFor(obj){
   const n=Math.abs(hash(identity))%60466176 // 36^5
   return `${prefix}-${n.toString(36).toUpperCase().padStart(5,'0')}`
 }
-export function issueUrl(sku,name,detail='',where=''){
+export function issueUrl(sku,name,detail='',where='',labels='triage,sku'){
   const title=`[${sku}] ${name}: `
   const body=[
     `**SKU:** ${sku}`,
@@ -32,5 +32,5 @@ export function issueUrl(sku,name,detail='',where=''){
     '',
     '_Filed in-world from Anytown. Sign-in required; triage by repo owner/collaborators._',
   ].filter(Boolean).join('\n')
-  return `https://github.com/tweakyourpc/anytown/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}&labels=${encodeURIComponent('triage,sku')}`
+  return `https://github.com/tweakyourpc/anytown/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}&labels=${encodeURIComponent(labels)}`
 }

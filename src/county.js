@@ -1,5 +1,6 @@
 import {random, rect, forward, distance, hash} from './math.js'
 import {placeWorkshop} from './workshop.js'
+import {animalById} from './animals.js'
 
 const S = Math.PI/2
 const NEAR = [
@@ -90,15 +91,18 @@ export function countryside(seed='Anytown'){
   // Union Depot station: the end of the line. Rails come in from the west
   // (out of town, across the avenues at signalled crossings) and terminate
   // at a buffer stop just east of the depot — how the traveler arrived.
-  for(let x=-578;x<=94;x+=7)prop('model',x,112,0,1,{model:'track'})
+  for(let x=-578;x<=94;x+=7)prop('model',x,112,0,1,{model:'track',dy:-.34})
   prop('drive',-242,112,S,5,{length:680})
   prop('bufferstop',95.5,112,Math.PI,1)
   prop('board',97,107,Math.PI,1,{text:'END OF LINE'})
-  for(const cx of [-172,-60,16])for(const [dx,dz] of [[-5,-3.5],[5,3.5]]){
-    prop('model',cx+dx,112+dz,0,1,{model:'crossing-signal'})
-    prop('model',cx+dx*1.6,112+dz,0,1,{model:'crossbuck'})
+  // Grade crossings: flush panels over the rails, and a gate on the right
+  // shoulder of EACH approach lane, arm stopping at the centreline.
+  for(const [cx,rw] of [[-172,6.6],[-60,6.6],[16,8.6]]){
+    prop('crosspanel',cx,112,0,1,{w:rw+3})
+    // gates themselves are dynamic (src/railroad.js): arms drop as the
+    // train approaches and the bell rings while they are down.
   }
-  prop('train',58,112,0,1)
+  ride('train',47,112,S,'#274435',false)
   prop('drive',59,104,S,8,{length:64})
   prop('drive',46,104,S,7,{length:14})
   prop('sign',68,100.5,0,1,{text:'ANYTOWN'})
@@ -110,6 +114,44 @@ export function countryside(seed='Anytown'){
   ride('pickup',25.6,11.5,S,'#b43b25',false,{rental:true})
   ride('van',29.4,11.5,S,'#cebe98',false,{rental:true})
   tree(138,26,7);tree(192,26,8);tree(138,50,6);tree(192,50,7);tree(165,56,8)
+  // Anytown Zoo: regional exhibit grounds east of the park pond. Signs are
+  // clickable places (role 'zoo') opening the species case in the registry
+  // (src/animals.js); habitats carry SKUs like everything else.
+  const zooSign=(species,x,z,yaw)=>{
+    const a=animalById(species)
+    world.places.push({name:a.common,role:'zoo',species,x,z})
+    prop('board',x,z,yaw,1,{text:a.common.split(' ').at(-1).toUpperCase().slice(0,10)})
+  }
+  const fenceRect=(cx,cz,w,d)=>{
+    for(let x=cx-w/2;x<cx+w/2;x+=4){prop('fence',x,cz-d/2,0,4);prop('fence',x,cz+d/2,0,4)}
+    for(let z=cz-d/2;z<cz+d/2;z+=4){prop('fence',cx-w/2,z,S,4);prop('fence',cx+w/2,z,S,4)}
+  }
+  prop('drive',280,44,S,4.5,{length:104})
+  prop('board',226,44,-S,1,{text:'ANYTOWN ZOO'})
+  zooSign('egret',152,28,Math.PI);zooSign('heron',178,28,Math.PI)
+  zooSign('spoonbill',152,50,0);zooSign('mallard',178,50,0);zooSign('goose',196,38,S)
+  fenceRect(238,24,20,14)
+  tree(232,20,5);tree(244,28,6)
+  prop('birdmodel',236,26,.4,1,{species:'parakeet'})
+  prop('birdmodel',241,22,2.2,1,{species:'grackle'})
+  zooSign('parakeet',234,33,Math.PI);zooSign('grackle',242,33,Math.PI)
+  tree(262,20,7);tree(272,26,6)
+  zooSign('cardinal',266,31,Math.PI);zooSign('robin',272,33,Math.PI);zooSign('crow',260,35,Math.PI)
+  fenceRect(238,66,22,14)
+  prop('birdmodel',232,64,0,1,{species:'stork'})
+  prop('birdmodel',238,68,.6,1,{species:'flamingo'})
+  prop('birdmodel',244,64,-.6,1,{species:'osprey'})
+  prop('birdmodel',240,70,1.4,1,{species:'eagle'})
+  prop('board',238,57,Math.PI,1,{text:'PROTOTYPES'})
+  zooSign('stork',232,58,0);zooSign('flamingo',238,58,0);zooSign('osprey',244,58,0);zooSign('eagle',240,58,0)
+  fenceRect(268,66,18,12)
+  prop('birdmodel',268,66,.5,1,{species:'anole'})
+  zooSign('anole',268,61,0)
+  fenceRect(302,44,26,18)
+  ride('horse',296,40,1,'#935437',true)
+  ride('cow',308,48,2,'#e8dfcb',true)
+  zooSign('horse',296,54,Math.PI);zooSign('cow',308,54,Math.PI)
+  prop('board',302,53.5,Math.PI,1,{text:'FARM ANIMALS'})
   building(37,21,Math.PI,19,14,5.6,'garage','Dale’s Motors','#b9956b')
   building(-42,22,Math.PI,15,11,5.1,'market','Vale Market','#a8704e')
   building(-87,-27,0,21,18,6.5,'mill','Hollow Grain Co.','#b49065',2)

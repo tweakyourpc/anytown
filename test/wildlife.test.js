@@ -6,14 +6,14 @@ import {Wildlife,speciesFor} from '../src/wildlife.js'
 test('species follow region and season',()=>{
   const fl={lat:27,lon:-82,gulf:true}
   const summer=speciesFor(fl,6).map(s=>s.id)
-  assert.ok(summer.includes('egret')&&summer.includes('spoonbill')&&summer.includes('parakeet')&&summer.includes('lizard'))
+  assert.ok(summer.includes('egret')&&summer.includes('spoonbill')&&summer.includes('parakeet')&&summer.includes('anole'))
   assert.ok(!summer.includes('goose'))
   const mn={lat:47,lon:-94}
   const winter=speciesFor(mn,1).map(s=>s.id)
   assert.ok(winter.includes('goose')&&winter.includes('robin')&&winter.includes('crow'))
-  assert.ok(!winter.includes('egret')&&!winter.includes('lizard')&&!winter.includes('parakeet'))
+  assert.ok(!winter.includes('egret')&&!winter.includes('anole')&&!winter.includes('parakeet'))
   const spring=speciesFor(mn,3).map(s=>s.id)
-  assert.ok(spring.includes('duck'))
+  assert.ok(spring.includes('mallard'))
 })
 
 test('birds spawn near, flush when approached, and are culled when far',()=>{

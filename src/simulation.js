@@ -344,7 +344,8 @@ export class Simulation{
       if(v.lift || v.ai&&Math.abs(v.speed)>1.59)continue
       const verb=v.animal?'Ride ':v.owned?'Enter ':'Take '
       const range=v.type==='combine'?4.7:v.animal?2.3:3.38
-      if(v.type==='trolley')consider(v,4.4,'trolleyRide','Board the Mall Trolley',-.4)
+      if(v.type==='train')consider(v,30,'trainInfo','Look at the train',-.5)
+      else if(v.type==='trolley')consider(v,4.4,'trolleyRide','Board the Mall Trolley',-.4)
       else if(v.rental&&!v.rented)consider(v,range,'rent',`Rent the ${models[v.type].name} — $${rentalPrice(v)}/day`,-.5)
       else consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
     }
@@ -388,6 +389,7 @@ export class Simulation{
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
       case 'rent':this.emit('rent',o);break
+      case 'trainInfo':this.emit('trainInfo',o);break
       case 'ride':this.enter(o);break
       case 'place':this.emit('place',o);break
       case 'talk':
@@ -406,6 +408,33 @@ export class Simulation{
   // The Mall Trolley drives its own loop (src/main.js builds the route from
   // the tour packs); a rider is carried along and the Guide narrates by
   // proximity. Empty, it returns to the Smithsonian stop and waits.
+  // The local train: arrives from the west, stops at the platform, dwells,
+  // then departs back west and is gone until the next run. Motion is purely
+  // along the track (z=112 in Anytown); the gates/bell react in main.js.
+  updateTrain(dt){
+    const v=this.cars.find(c=>c.type==='train');if(!v)return
+    v.state??='dwell';v.timer??=20;v.speed=v.speed||0;v.odo=v.odo||0
+    const STOP_X=47
+    if(v.state==='dwell'){
+      v.speed=0;v.timer-=dt
+      if(v.timer<=0){v.state='depart';this.emit('trainHorn')}
+    }else if(v.state==='depart'){
+      v.speed=Math.max(v.speed-6*dt,-13)
+      v.x+=v.speed*dt;v.odo+=v.speed*dt
+      if(v.x<=-555){v.state='away';v.timer=50+Math.random()*50;v.speed=0}
+    }else if(v.state==='away'){
+      v.timer-=dt
+      if(v.timer<=0){v.state='arrive';v.x=-555;v.speed=0;v.horned=false}
+    }else if(v.state==='arrive'){
+      const d=STOP_X-v.x
+      const desired=clamp(d*.32,1.2,13)
+      v.speed+=(desired-v.speed)*Math.min(1,dt*.8)
+      v.x+=v.speed*dt;v.odo+=v.speed*dt
+      if(!v.horned&&v.x>-260){v.horned=true;this.emit('trainHorn')}
+      if(d<=.6){v.x=STOP_X;v.speed=0;v.state='dwell';v.timer=25}
+    }
+    v.z=112;v.yaw=Math.PI/2;v.heading=v.yaw;v.steer=0
+  }
   updateTrolley(dt){
     const v=this.trolley;if(!v)return
     const tour=v.tour
@@ -720,6 +749,7 @@ export class Simulation{
     if(this.transit)tickMetro(this,input,dt)
     else{
       this.updateTrolley(dt)
+      this.updateTrain(dt)
       if(!this.riding)updateMovement(this,input,dt)
       this.checkPortal()
       impacts(this,dt)

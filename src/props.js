@@ -7,6 +7,8 @@ import {drawWorkshop} from './workshop.js'
 import {pumpPrices} from './gasprices.js'
 import {lightTree} from './holidays.js'
 import {jackpots} from './lotteries.js'
+import {drawBird} from './wildlife.js'
+import {animalById} from './animals.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -552,7 +554,7 @@ export function drawProp(batch,o,book,lod){
     for(const face of faces)f.face(face.map(i=>points[i]),color)
     return
   }
-  if(type==='model'){if(models[o.model])f.model(models[o.model]);return}
+  if(type==='model'){if(models[o.model])f.at(0,o.dy||0,0).model(models[o.model]);return}
   if(type==='tree'){
     if(o.gulf)(r()<.38?palm:liveOak)(f,size,r,lod)
     else tree(f,size,r,lod,o.species||speciesAt(x,z))
@@ -584,6 +586,37 @@ function drawBufferStop(f){
   }
   f.box(.18,1.35,0,.5,.62,3.1,timber)
   for(let i=0;i<5;i++)f.box(.48,1.35,-1.24+i*.62,.06,.5,.58,i%2?cream:red)
+}
+// Grade-crossing gate for one approach lane: mast on the right shoulder,
+// arm reaching only to the centreline (local -x), lights facing the driver
+// (+z local). Alternate red/white arm segments, crossbuck on top.
+function drawCrossingGate(f,o){
+  const span=o.span||3.3,steelM=metal('#5a6068'),darkM=metal('#2b2e33')
+  f.box(0,.35,0,.55,.7,.55,darkM)
+  f.cyl(0,1.9,0,.06,3.8,steelM,8)
+  f.ball(0,3.85,0,.09,.09,.09,metal('#c9a640'),6,4)
+  const white=surface('#f2efe6',K.paint)
+  for(const ang of [.6,-.6]){
+    const c=Math.cos(ang),sn=Math.sin(ang),L=.62,W=.11,pts=[[-L,-W],[L,-W],[L,W],[-L,W]].map(([x,y])=>[x*c-y*sn,3.78+x*sn+y*c,.06])
+    f.face(pts,white);f.face([pts[0],pts[2],pts[1],pts[3]],white)
+  }
+  for(const sx of [-1,1]){
+    f.box(sx*.22,3.32,.1,.3,.42,.12,darkM)
+    f.tube([sx*.22,3.32,.16],[sx*.22,3.32,.24],.085,lit('#ff3b30',1.5),10)
+  }
+  f.tube([-1.1,3.45,.22],[1.1,3.45,.22],.03,steelM,6)
+  const segs=5,segL=span/segs
+  for(let i=0;i<segs;i++){
+    f.box(-.3-segL*(i+.5),1.05,0,segL,.16,.06,i%2?white:surface('#c22e24',K.paint))
+  }
+  f.box(-.3-span,1.05,0,.1,.2,.1,lit('#ff3b30',1.4))
+  f.box(.3,1.05,0,.35,.3,.3,darkM)
+}
+// Flush crossing panels: the road surface continues over the rails.
+function drawCrossPanel(f,o){
+  const panel=surface('#8f8c85',K.stone),w=o.w||9.6
+  f.box(0,.1,0,w,.14,1.15,panel)
+  for(const s of [-1,1])f.box(0,.1,s*1.5,w,.14,.75,panel)
 }
 function drawTrain(f){
   // Steam-era local train along local +x: loco, tender, three coaches.
@@ -617,6 +650,9 @@ function drawTrain(f){
   car(-9.6,7.4,coachM);car(-17.8,7.4,coachM);car(-26,7.4,surface('#274435',K.paint))
 }
   if(type==='train'){drawTrain(f);return}
+  if(type==='birdmodel'){const sp=animalById(o.species);if(sp)drawBird(f,sp,true);return}
+  if(type==='crossinggate'){drawCrossingGate(f,o);return}
+  if(type==='crosspanel'){drawCrossPanel(f,o);return}
   if(type==='bufferstop'){drawBufferStop(f);return}
   if(type==='silo'){
     f.cyl(0,6.6,0,3.418,13.2,surface('#aab2b3',K.roof),24)
