@@ -174,8 +174,9 @@ export class Guide {
         const pool=this.filler.filter(f=>{
           if(typeof f==='string'||!f.tag)return mode==='trolley'
           if(f.near)return mode==='trolley'&&this.scene?.nearId===f.near
-          // Contextual lines play from a vehicle (trolley or car), never on foot.
-          if(contextual(f))return (mode==='trolley'||mode==='drive')&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
+          // Contextual lines play aboard the trolley only, never on foot or
+          // in a private car (no guide chatter outside the tour).
+          if(contextual(f))return mode==='trolley'&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
           if(mode!=='trolley')return false
           return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
             (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
