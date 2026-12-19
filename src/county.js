@@ -87,20 +87,23 @@ export function countryside(seed='Anytown'){
   prop('board',150,24,Math.PI,1,{text:'IDEAS WANTED'})
   prop('flag',140,38,0,1.4)
   prop('flag',190,38,0,1.4)
-  // Union Depot station: track behind the depot (south side) with a proper
-  // platform between building and rails, clear of Court Street sidewalks.
-  // The line ends before the Workshop to the east.
-  for(let x=-161;x<=105;x+=7)prop('model',x,112,0,1,{model:'track'})
+  // Union Depot station: the end of the line. Rails come in from the west
+  // (out of town, across the avenues at signalled crossings) and terminate
+  // at a buffer stop just east of the depot — how the traveler arrived.
+  for(let x=-578;x<=94;x+=7)prop('model',x,112,0,1,{model:'track'})
+  prop('drive',-242,112,S,5,{length:680})
+  prop('bufferstop',95.5,112,Math.PI,1)
+  prop('board',97,107,Math.PI,1,{text:'END OF LINE'})
+  for(const cx of [-172,-60,16])for(const [dx,dz] of [[-5,-3.5],[5,3.5]]){
+    prop('model',cx+dx,112+dz,0,1,{model:'crossing-signal'})
+    prop('model',cx+dx*1.6,112+dz,0,1,{model:'crossbuck'})
+  }
   prop('train',58,112,0,1)
   prop('drive',59,104,S,8,{length:64})
   prop('drive',46,104,S,7,{length:14})
   prop('sign',68,100.5,0,1,{text:'ANYTOWN'})
   prop('bench',52,106,0);prop('bench',66,106,0)
   prop('lamp',48,107,0);prop('lamp',70,107,0)
-  for(const cx of [16,100])for(const [dx,dz] of [[-5,-3.5],[5,3.5]]){
-    prop('model',cx+dx,112+dz,0,1,{model:'crossing-signal'})
-    prop('model',cx+dx*1.6,112+dz,0,1,{model:'crossbuck'})
-  }
   // Dale's Rentals: three rental cars by the gas station, board by the road.
   prop('board',20,7,Math.PI,1,{text:'RENTALS'})
   ride('compact',22,11.5,S,'#5287a3',false,{rental:true})

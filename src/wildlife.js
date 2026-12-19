@@ -32,10 +32,15 @@ export function speciesFor(world,month){
 }
 
 function wingGeometry(spec,side,mat){
-  const b=new Batch(),f=b.at(0,0,0,side>0?0:Math.PI),s=spec.size,span=spec.wing
+  const b=new Batch(),f=b.at(0,0,0,side>0?0:Math.PI),s=spec.size,span=spec.wing*s
   const wm=surface(spec.wingCol||spec.body,34)
-  f.box(span*.3*s,0,0,span*.62*s,.016*s,span*.42*s,wm)
-  f.at(span*.72*s,0,-span*.1*s,side>0?-.42:Math.PI+.42).box(span*.2*s,0,0,span*.44*s,.014*s,span*.26*s,wm)
+  const lead=.17*s,trail=-.15*s
+  const P=(x,y,z)=>[x,y,side>0?z:-z]
+  const rootL=P(0,0,lead),rootT=P(0,0,trail),midL=P(span*.55,.02*s,lead*.5),midT=P(span*.55,.02*s,trail*.8),tip=P(span,0,-trail*.15)
+  for(const tri of [[rootL,midL,midT],[rootL,midT,rootT],[midL,tip,midT]]){
+    f.face(tri,wm)
+    f.face([tri[0],tri[2],tri[1]],wm)
+  }
   const mesh=new Mesh(b.geometry(),mat)
   mesh.userData.side=side
   return mesh
@@ -80,34 +85,47 @@ export class Wildlife{
     if(!this.geos.has(spec.id))this.geos.set(spec.id,birdGeometries(spec,this.mat))
     return this.geos.get(spec.id)
   }
-  makeAgent(game,spec){
+  landingSpot(game,spec){
     const focus=game.focus
-    const a=Math.random()*TAU,ring=70+Math.random()*170
-    let x=focus.x+Math.sin(a)*ring,z=focus.z+Math.cos(a)*ring,mode='ground',perchY=0
     if(spec.habitat==='perch'){
-      const trees=(game.world.props||[]).filter(p=>p.type==='tree'&&distance(p,focus)>30&&distance(p,focus)<260)
+      const trees=(game.world.props||[]).filter(p=>p.type==='tree'&&distance(p,focus)>25&&distance(p,focus)<260)
       if(trees.length){
         const t=trees[(Math.random()*trees.length)|0]
-        x=t.x+(Math.random()-.5)*2;z=t.z+(Math.random()-.5)*2;mode='perch'
-        perchY=groundY(game.world,t)+(t.size||6)*.55
+        return {x:t.x+(Math.random()-.5)*2,z:t.z+(Math.random()-.5)*2,y:groundY(game.world,t)+(t.size||6)*.55,mode:'perch'}
       }
-    }else if(spec.habitat==='water'){
+    }
+    if(spec.habitat==='water'){
       const pool=(game.world.props||[]).find(p=>p.type==='pool')
       if(pool){
         const x0=pool.legs[0][0],x1=pool.legs.at(-1)[0]
-        x=pool.x+x0+Math.random()*(x1-x0)
-        z=pool.z+(Math.random()<.5?-1:1)*(pool.width/2+.4+Math.random()*1.4)
-        mode='wade'
+        const x=pool.x+x0+Math.random()*(x1-x0),z=pool.z+(Math.random()<.5?-1:1)*(pool.width/2+.4+Math.random()*1.4)
+        return {x,z,y:groundY(game.world,{x,z}),mode:'wade'}
       }
-    }else if(spec.habitat==='fly'&&Math.random()<.7){
-      mode='fly'
     }
-    if(game.world.streets&&mode==='ground'){
-      for(const seg of game.world.streets.near({x,z},14)){
+    for(let tries=0;tries<8;tries++){
+      const a=Math.random()*TAU,ring=45+Math.random()*165
+      const x=focus.x+Math.sin(a)*ring,z=focus.z+Math.cos(a)*ring
+      let onRoad=false
+      if(game.world.streets)for(const seg of game.world.streets.near({x,z},14)){
         const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z,l2=dx*dx+dz*dz||1
         const t=clamp(((x-seg.a.x)*dx+(z-seg.a.z)*dz)/l2,0,1)
-        if(Math.hypot(x-(seg.a.x+dx*t),z-(seg.a.z+dz*t))<seg.width/2+1.4)return null
+        if(Math.hypot(x-(seg.a.x+dx*t),z-(seg.a.z+dz*t))<seg.width/2+1.4){onRoad=true;break}
       }
+      if(!onRoad)return {x,z,y:groundY(game.world,{x,z}),mode:'ground'}
+    }
+    return null
+  }
+  makeAgent(game,spec){
+    const focus=game.focus
+    const spot=this.landingSpot(game,spec)
+    if(!spot)return null
+    let {x,z,y,mode}=spot,tx=x,tz=z,ty=y,heading=Math.random()*TAU
+    if(spec.fly>0&&Math.random()<.45){
+      // Arrive from out of view: start beyond the cull ring, fly to the spot.
+      const back=Math.atan2(spot.x-focus.x,spot.z-focus.z)
+      x=focus.x+Math.sin(back)*300;z=focus.z+Math.cos(back)*300
+      y=24+Math.random()*20;ty=y;tx=spot.x;tz=spot.z;mode='fly'
+      heading=Math.atan2(tx-x,tz-z)
     }
     const geo=this.geometry(spec)
     const group=new Group()
@@ -115,17 +133,15 @@ export class Wildlife{
     let wl=null,wr=null
     if(geo.wingL){
       wl=geo.wingL.clone();wr=geo.wingR.clone()
-      const s=spec.size
-      wl.position.set(-.05*s,(spec.leg+spec.neck)*s+.1*s,.02*s)
-      wr.position.set(.05*s,(spec.leg+spec.neck)*s+.1*s,.02*s)
+      const sz=spec.size
+      wl.position.set(-.05*sz,(spec.leg+spec.neck)*sz+.1*sz,.02*sz)
+      wr.position.set(.05*sz,(spec.leg+spec.neck)*sz+.1*sz,.02*sz)
       group.add(wl,wr)
     }
-    const y=mode==='fly'?22+Math.random()*26:(mode==='perch'?perchY:groundY(game.world,{x,z}))
     group.position.set(x,y,z)
     this.scene.add(group)
-    const heading=Math.random()*TAU
-    return {spec,group,wl,wr,mode,x,y,z,heading,vy:0,timer:1+Math.random()*3,seed:Math.random()*100,
-      tx:x,tz:z,ty:y,phase:Math.random()*TAU}
+    return {spec,group,wl,wr,mode,x,y,z,heading,vy:0,timer:2+Math.random()*5,seed:Math.random()*100,
+      tx,tz,ty,spot,depart:false,phase:Math.random()*TAU}
   }
   remove(a){
     this.scene.remove(a.group)
@@ -146,7 +162,7 @@ export class Wildlife{
       })
       if(!night){
         let grounded=this.agents.filter(a=>a.mode!=='fly').length
-        let flyers=this.agents.filter(a=>a.mode==='fly'||a.mode==='takeoff').length
+        let flyers=this.agents.filter(a=>a.mode==='fly'||a.mode==='takeoff'||a.mode==='land').length
         const pool=speciesFor(game.world,month)
         let tries=0
         while(grounded+flyers<12&&tries++<3&&pool.length){
@@ -154,7 +170,7 @@ export class Wildlife{
           if(spec.habitat==='fly'&&flyers>=3)continue
           if(spec.habitat!=='fly'&&grounded>=9)continue
           const a=this.makeAgent(game,spec)
-          if(a){this.agents.push(a);a.phase=Math.random()*TAU;if(a.mode==='fly'){a.tx=fx+(Math.random()-.5)*300;a.tz=fz+(Math.random()-.5)*300}a.mode=a.mode==='fly'?'fly':a.mode;grounded+=a.mode==='fly'?0:1;flyers+=a.mode==='fly'?1:0}
+          if(a){this.agents.push(a);grounded+=a.mode==='fly'?0:1;flyers+=a.mode==='fly'?1:0}
         }
       }
     }
@@ -165,10 +181,12 @@ export class Wildlife{
     const focus=game.focus,spec=a.spec
     const distF=Math.hypot(a.x-focus.x,a.z-focus.z)
     const flushR=spec.flush*(1+clamp(focusSpeed/8,0,1.2))
-    if(a.mode!=='fly'&&a.mode!=='takeoff'&&distF<flushR&&!spec.lizard){
-      a.mode='takeoff';a.timer=0
+    if(a.mode!=='fly'&&a.mode!=='takeoff'&&a.mode!=='land'&&distF<flushR&&!spec.lizard){
       const away=Math.atan2(a.x-focus.x,a.z-focus.z)
-      a.tx=a.x+Math.sin(away)*260;a.tz=a.z+Math.cos(away)*260;a.heading=away
+      const spot=this.landingSpot(game,spec)
+      a.spot=spot||{x:a.x+Math.sin(away)*150,z:a.z+Math.cos(away)*150,y:groundY(game.world,a),mode:'ground'}
+      a.mode='takeoff';a.timer=0;a.depart=false
+      a.tx=a.spot.x;a.tz=a.spot.z;a.ty=26+((a.seed*37)%18);a.heading=away
     }
     if(spec.lizard){
       a.timer-=dt
@@ -193,29 +211,84 @@ export class Wildlife{
       a.group.rotation.z=Math.sin(this.t*22+a.seed)*.06*(a.mode==='dash'?1:0)
       return
     }
-    if(a.mode==='takeoff'||a.mode==='fly'){
+    if(a.mode==='takeoff'||a.mode==='fly'||a.mode==='land'){
       a.timer+=dt
-      const cruiseY=a.mode==='takeoff'?Math.min(a.y+8*dt,26+((a.seed*37)%18)):a.y
-      a.y+=(a.mode==='takeoff'?9:Math.sin(this.t*.7+a.phase)*.6)*dt
-      if(a.mode==='fly')a.y=clamp(a.y,18,55)
-      const toTarget=Math.atan2(a.tx-a.x,a.tz-a.z)
-      let turn=((toTarget-a.heading+Math.PI)%TAU+TAU)%TAU-Math.PI
-      a.heading+=clamp(turn,-1.2*dt,1.2*dt)
-      const sp=spec.fly*(a.mode==='takeoff'?1:.7+.3*Math.sin(this.t*.9+a.phase))
+      const steerTo=(tx,tz,maxTurn)=>{
+        const to=Math.atan2(tx-a.x,tz-a.z)
+        let turn=((to-a.heading+Math.PI)%TAU+TAU)%TAU-Math.PI
+        a.heading+=clamp(turn,-maxTurn*dt,maxTurn*dt)
+      }
+      if(a.mode==='takeoff'){
+        a.y+=9*dt
+        steerTo(a.tx,a.tz,1.6)
+        const sp=spec.fly*.8
+        a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt
+        a.group.position.set(a.x,a.y,a.z)
+        a.group.rotation.y=a.heading;a.group.rotation.x=-.18
+        this.flap(a,true)
+        if(a.y>=a.ty)a.mode='fly'
+        return
+      }
+      if(a.mode==='fly'){
+        const d=Math.hypot(a.tx-a.x,a.tz-a.z)
+        if(!a.depart&&d<16){a.mode='land';return}
+        steerTo(a.tx,a.tz,1.1)
+        const sp=spec.fly*(.75+.25*Math.sin(this.t*.9+a.phase))
+        a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt
+        a.y+=clamp(a.ty-a.y,-2*dt,2*dt)+Math.sin(this.t*.7+a.phase)*.5*dt
+        a.group.position.set(a.x,a.y,a.z)
+        a.group.rotation.y=a.heading
+        a.group.rotation.x=clamp((a.tx-a.x)*Math.sin(a.heading)+(a.tz-a.z)*Math.cos(a.heading),-.05,.12)
+        this.flap(a,true)
+        return
+      }
+      // land: final approach to the spot, flare, touch down.
+      const spot=a.spot||{x:a.tx,z:a.tz,y:a.ty,mode:'ground'}
+      const d=Math.hypot(spot.x-a.x,spot.z-a.z)
+      steerTo(spot.x,spot.z,1.8)
+      const sp=clamp(d*.75,1.1,spec.fly*.55)
       a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt
+      const targetY=spot.y+clamp(d*.32,0,9)
+      a.y+=clamp(targetY-a.y,-4.2*dt,2.5*dt)
       a.group.position.set(a.x,a.y,a.z)
       a.group.rotation.y=a.heading
-      a.group.rotation.x=clamp((a.y-cruiseY)*.02,-.15,.25)
-      this.flap(a,true)
+      a.group.rotation.x=.4*clamp(1-d/14,0,1)
+      this.flap(a,true,true)
+      if(d<1.2&&Math.abs(a.y-spot.y)<.7){
+        a.mode=spot.mode;a.y=spot.y;a.timer=6+Math.random()*16
+        a.group.rotation.x=0
+      }
       return
     }
     // Ground / wade / perch: folded wings, forage hops, occasional peck.
+    // When the stay timer ends a flying bird relocates to a new spot nearby
+    // or departs out of view entirely; grounded birds simply move on a bit.
     this.flap(a,false)
     a.timer-=dt
-    if(a.mode!=='perch'&&a.timer<=0){
+    if(a.timer<=0){
+      if(spec.fly>0){
+        const r=Math.random()
+        if(r<.35){
+          const away=Math.atan2(a.x-focus.x,a.z-focus.z)
+          a.depart=true;a.mode='takeoff';a.timer=0
+          a.tx=a.x+Math.sin(away)*430;a.tz=a.z+Math.cos(away)*430;a.ty=28+((a.seed*37)%18);a.heading=away
+          return
+        }
+        if(r<.8){
+          const spot=this.landingSpot(game,spec)
+          if(spot){
+            a.spot=spot;a.depart=false;a.mode='takeoff';a.timer=0
+            a.tx=spot.x;a.tz=spot.z;a.ty=26+((a.seed*37)%18)
+            a.heading=Math.atan2(spot.x-a.x,spot.z-a.z)
+            return
+          }
+        }
+      }
       a.timer=1.5+Math.random()*4
-      const ang=Math.random()*TAU,r=.8+Math.random()*3.4
-      a.tx=a.x+Math.sin(ang)*r;a.tz=a.z+Math.cos(ang)*r
+      if(a.mode!=='perch'){
+        const ang=Math.random()*TAU,r=.8+Math.random()*3.4
+        a.tx=a.x+Math.sin(ang)*r;a.tz=a.z+Math.cos(ang)*r
+      }
     }
     const d=Math.hypot(a.tx-a.x,a.tz-a.z)
     if(a.mode!=='perch'&&d>.25&&a.timer>0){
@@ -231,7 +304,7 @@ export class Wildlife{
     a.group.rotation.x=a.mode==='perch'?0:.28*Math.max(0,Math.sin(this.t*1.7+a.phase))*(spec.leg>.2?0:1)
     a.group.rotation.z=Math.sin(this.t*7+a.phase)*.04
   }
-  flap(a,flying){
+  flap(a,flying,force=false){
     if(!a.wl)return
     if(!flying){
       a.wr.rotation.z=-.12;a.wl.rotation.z=.12
@@ -240,7 +313,7 @@ export class Wildlife{
     }
     a.wr.rotation.y=0;a.wl.rotation.y=0
     let f
-    if(a.spec.glide){
+    if(a.spec.glide&&!force){
       const cyc=((this.t*.22+a.phase)%1+1)%1
       f=cyc<.45?Math.sin(this.t*a.spec.flap*TAU+a.phase)*.75:.34
     }else f=Math.sin(this.t*a.spec.flap*TAU+a.phase)*.85

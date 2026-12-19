@@ -8,7 +8,12 @@ import {distance} from '../src/math.js'
 test('Anytown opens at the station with a train present',()=>{
   const w=prepare(countryside())
   assert.ok(w.props.some(p=>p.type==='train'),'train prop present')
-  assert.ok(w.props.filter(p=>p.type==='model'&&p.model==='track').length>=40,'track sections')
+  const tracks=w.props.filter(p=>p.type==='model'&&p.model==='track')
+  assert.ok(tracks.length>=8,'track sections '+tracks.length)
+  const line=tracks.filter(p=>p.z>100)
+  assert.ok(line.length>=40&&Math.min(...line.map(p=>p.x))<-400&&Math.max(...line.map(p=>p.x))<=98,'line comes in from the west and ends at the station buffer')
+  assert.equal(w.props.filter(p=>p.type==='bufferstop'&&p.z>100).length,1,'exactly one buffer stop (east end)')
+  assert.ok(w.props.some(p=>p.type==='bufferstop'),'buffer stops mark the end of the line')
   const depot=w.buildings.find(b=>b.role==='depot')
   assert.ok(depot&&distance(w.spawn,depot)<20,'spawn at the depot, d='+distance(w.spawn,depot))
   const train=w.props.find(p=>p.type==='train')

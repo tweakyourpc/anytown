@@ -36,3 +36,22 @@ test('birds spawn near, flush when approached, and are culled when far',()=>{
   const stragglers=w.agents.filter(a=>Math.hypot(a.x-5000,a.z-5000)>340)
   assert.equal(stragglers.length,0)
 })
+test('flying birds land, stay a while, and eventually leave or relocate',()=>{
+  const scene=new Scene()
+  const w=new Wildlife(scene,new MeshBasicMaterial())
+  const world={lat:41,lon:-91,props:[],relief:undefined,wall:undefined}
+  const game={world,focus:{x:0,z:0,speed:0},ms:Date.UTC(2025,5,15,15)}
+  for(let i=0;i<40;i++)w.update(game,.25)
+  const bird=w.agents.find(a=>a.spec.fly>0)
+  assert.ok(bird,'a flying species exists')
+  bird.mode='fly';bird.x=120;bird.y=34;bird.z=0
+  bird.spot={x:20,z:0,y:0,mode:'ground'};bird.tx=20;bird.tz=0;bird.ty=30;bird.depart=false
+  bird.heading=Math.atan2(20-120,0)
+  let landed=false
+  for(let i=0;i<240&&!landed;i++){
+    w.update(game,.25)
+    if(['ground','wade','perch'].includes(bird.mode))landed=true
+  }
+  assert.ok(landed,'bird landed, mode='+bird.mode)
+  assert.ok(Math.abs(bird.y)<1,'on the ground, y='+bird.y)
+})

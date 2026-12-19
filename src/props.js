@@ -576,6 +576,15 @@ export function drawProp(batch,o,book,lod){
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}
   if(type==='mile'){mileSign(f.at(0,o.deck,0),o.mile,book);return}
+function drawBufferStop(f){
+  const timber=surface('#6e5136',K.wood),red=surface('#b33324',K.paint),cream=surface('#e8e4da',K.paint)
+  for(const s of [-1,1]){
+    f.box(0,.75,s*1.15,.5,1.5,.42,timber)
+    f.box(-.85,.3,s*1.15,1.7,.34,.4,timber)
+  }
+  f.box(.18,1.35,0,.5,.62,3.1,timber)
+  for(let i=0;i<5;i++)f.box(.48,1.35,-1.24+i*.62,.06,.5,.58,i%2?cream:red)
+}
 function drawTrain(f){
   // Steam-era local train along local +x: loco, tender, three coaches.
   const paint=surface('#274435',K.paint),darkM=metal('#2b2e33'),roofM=surface('#4a4d52',K.roof)
@@ -608,6 +617,7 @@ function drawTrain(f){
   car(-9.6,7.4,coachM);car(-17.8,7.4,coachM);car(-26,7.4,surface('#274435',K.paint))
 }
   if(type==='train'){drawTrain(f);return}
+  if(type==='bufferstop'){drawBufferStop(f);return}
   if(type==='silo'){
     f.cyl(0,6.6,0,3.418,13.2,surface('#aab2b3',K.roof),24)
     f.ball(0,13.13,0,3.43,2.54,3.43,metal('#8d9599'),18,10)
