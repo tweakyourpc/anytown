@@ -23,7 +23,6 @@ import {loadJackpots,lotteryState} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
-import {Multi} from './multi.js'
 import {skuFor,issueUrl} from './skus.js'
 import {densify,buildSchedule,secondsToCue,CRUISE,sideWord} from './tour-route.js'
 import tourData,{tourAudio} from './tour-data.js'
@@ -49,7 +48,7 @@ import {community,features,workshopLink,STOP} from './community.js'
 import {catalog} from './workshop.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,multi,kiosk
+let trip,abort,loading,air,flags,wildlife,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -1259,26 +1258,6 @@ function communityPage(){
   open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/feature/lincoln-memorial/FEATURES.md')
   open("The maintainer's other GitHub projects",'https://github.com/tweakyourpc?tab=repositories')
   open('Follow the project','https://github.com/tweakyourpc')
-  node('h3','Live world (shared testing)')
-  const liStatus=node('p',multi.statusText());liStatus.id='listatus'
-  node('p','Join a shared session: up to 6 players in one live Anytown. You will see each other walking and driving, and can chat here. If the world is full, the game says so and keeps you single-player — no broken half-session.')
-  go(multi.state==='off'||multi.state==='full'?'Join live world':'Leave live world',()=>{
-    if(multi.state==='off'||multi.state==='full'){
-      multi.join(profile.appearance?.name||'Traveler').then(result=>{
-        liStatus.textContent=multi.statusText()
-        game.message(result==='full'?'Live world is full — single-player town instead':result==='hosting'?'You are hosting the live world':'Connected to the live world',6)
-      })
-    }else multi.leave()
-  })
-  const chatLog=node('div','',box,'chatlog');chatLog.id='chatlog'
-  for(const m of multi.chatLog)node('div',m.name+': '+m.text,chatLog)
-  const chatForm=node('form','',box,'search')
-  const chatInput=node('input','',chatForm)
-  chatInput.placeholder='Message the live world…'
-  chatInput.setAttribute('aria-label','Live world chat')
-  node('button','Send',chatForm,'primary')
-  chatForm.onsubmit=e=>{e.preventDefault();multi.chat(chatInput.value);chatInput.value=''}
-  open('Follow the project','https://github.com/tweakyourpc')
   go('Back to the street',()=>{},false)
 }
 function introPlace(){
@@ -2149,7 +2128,6 @@ function frame(dt,elapsed=dt){
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
     wildlife.update(game,dt||.016)
-    multi.update(game,dt||.016)
   }
   const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
@@ -2212,11 +2190,10 @@ async function boot(){
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)
   wildlife=new Wildlife(view.scene,view.mat)
-  multi=new Multi(view.scene,view.mat,view.book,{onChat:(n,t)=>{game?.message(n+': '+t,5);const log=document.querySelector('#chatlog');if(log){const d=document.createElement('div');d.textContent=n+': '+t;log.append(d);log.scrollTop=log.scrollHeight}},onStatus:txt=>{const el=document.querySelector('#listatus');if(el)el.textContent=txt}})
   controls();sound(false)
   if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get multi(){return multi},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

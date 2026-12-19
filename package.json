@@ -16,7 +16,6 @@
   "dependencies": {
     "@mapbox/vector-tile": "2.0.4",
     "pbf": "4.0.1",
-    "peerjs": "^1.5.5",
     "three": "0.180.0"
   },
   "devDependencies": {
