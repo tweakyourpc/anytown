@@ -562,12 +562,20 @@ function load(data,stream=null,metroStart=null){
       // Reflecting Pool: water ribbon on the Mall axis, Lincoln steps to WWII.
       {
         const west=mapPoint(world,{lat:38.88932,lon:-77.0493}),east=mapPoint(world,{lat:38.88932,lon:-77.0424})
-        const mid={x:(west.x+east.x)/2,z:(west.z+east.z)/2},base=groundY(world,mid),legs=[]
+        const mid={x:(west.x+east.x)/2,z:(west.z+east.z)/2},rawG=[],legs=[]
         for(let i=0;i<=40;i++){
           const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
-          legs.push([p.x-mid.x,p.z-mid.z,groundY(world,p)+.16-base])
+          rawG.push(groundY(world,p))
         }
-        world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:52})
+        // Smoothed grade along the axis; the water sits a few inches below
+        // it (see drawPool in src/props.js for coping and paths).
+        const smooth=rawG.map((_,i)=>{let a=0,n=0;for(let k=-2;k<=2;k++){const j=i+k;if(rawG[j]!=null){a+=rawG[j];n++}}return a/n})
+        const base=smooth[20]
+        for(let i=0;i<=40;i++){
+          const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
+          legs.push([p.x-mid.x,p.z-mid.z,smooth[i]-.18-base,smooth[i]-base])
+        }
+        world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:58})
       }
       // Tidal Basin cherries: a ring on the basin shore, pink in season
       // (species/bloom windows in src/props.js).

@@ -422,13 +422,38 @@ function drawRockTree(f){
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
 function drawPool(f,o){
-  const water=surface('#5f7f96',K.water)
-  const legs=o.legs||[]
+  // A few inches below grade: water surface, wet inner wall, pale granite
+  // coping, gravel paths both sides, and a low chain fence on the path's
+  // outer edge. Legs carry [dx,dz,waterY,groundY] relative to the frame.
+  const water=surface('#93a8b2',K.water),wet=surface('#6b6f6a',K.stone),cope=surface('#cfd0c8',K.stone)
+  const path=surface('#b3aa9c',K.dirt),fenceM=metal('#3c4147')
+  const legs=o.legs||[],W=(o.width||58)/2
   for(let i=0;i<legs.length-1;i++){
-    const [x0,z0,y0]=legs[i],[x1,z1,y1]=legs[i+1]
-    const mx=(x0+x1)/2,mz=(z0+z1)/2,len=Math.hypot(x1-x0,z1-z0)+1
-    const yaw=-Math.atan2(z1-z0,x1-x0)
-    f.at(mx,0,mz,yaw).box(0,(y0+y1)/2-.12,0,len,.24,o.width||52,water)
+    const [x0,z0,w0,g0=w0+.2]=legs[i],[x1,z1,w1,g1=w1+.2]=legs[i+1]
+    const mx=(x0+x1)/2,mz=(z0+z1)/2,len=Math.hypot(x1-x0,z1-z0)+1.2
+    const yaw=-Math.atan2(z1-z0,x1-x0),p=f.at(mx,0,mz,yaw)
+    const wy=(w0+w1)/2,gy=(g0+g1)/2
+    p.box(0,wy-.06,0,len,.12,W*2,water)
+    for(const s of [-1,1]){
+      p.box(0,(gy+wy)/2,s*(W+.35),len,(gy-wy)+.14,.7,wet)
+      p.box(0,gy-.05,s*(W+.75),len,.22,1.5,cope)
+      p.box(0,gy-.045,s*(W+3.6),len,.13,4.2,path)
+      // Chain fence: a post plus two sagging rails per segment.
+      const fx=s*(W+5.85)
+      p.cyl(len/2-.4,gy+.42,fx,.03,.85,fenceM,6)
+      if(i%2===0)p.cyl(-len/2+.4,gy+.42,fx,.03,.85,fenceM,6)
+      for(const ry of [.8,.45]){
+        const mid=[0,gy+ry-.09,fx]
+        p.tube([-len/2,gy+ry,fx],mid,.014,fenceM,4)
+        p.tube(mid,[len/2,gy+ry,fx],.014,fenceM,4)
+      }
+    }
+  }
+  // End coping where the pool meets the plazas.
+  for(const [leg,next] of [[legs[0],legs[1]],[legs.at(-1),legs.at(-2)]]){
+    if(!leg||!next)continue
+    const yaw=-Math.atan2(leg[1]-next[1],leg[0]-next[0])
+    f.at(leg[0],0,leg[1],yaw).box(0,(leg[3]??leg[2]+.2)-.05,0,1.6,.22,W*2+3,cope)
   }
 }
 // Washington Monument: a true tapered obelisk (square shaft with a continuous
