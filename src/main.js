@@ -1787,6 +1787,20 @@ function identifyAt(cx,cy){
     if(angle<.05&&(!best||angle<best.angle))best={angle,text:`${a.name}${a.type?' · '+a.type:''} — ${fmt.altitude(a.alt)} · ${lengthText(Math.hypot(o.x,o.z))} away · ${air.mode==='projected'?'projected path':'live estimate'}`}
   }
   if(best){game.say('Telescope',best.text);game.message(best.text,5);return}
+  // Hero monuments are props, not buildings, so buildingAlongRay misses
+  // them: raycast their axes too and open the same Wikipedia panel.
+  const heroSpecs={obelisk:[9,172],lincoln:[30,34],hero:[18,80]}
+  let heroProp=null,heroT=Infinity
+  for(const pr of game.world.props){
+    const spec=heroSpecs[pr.type];if(!spec)continue
+    const [r,hh]=spec,den=ray[0]*ray[0]+ray[2]*ray[2]
+    if(den<1e-4)continue
+    const t=-((pos.x-pr.x)*ray[0]+(pos.z-pr.z)*ray[2])/den
+    if(t<0||t>heroT)continue
+    const px=pos.x+ray[0]*t,pz=pos.z+ray[2]*t,py=pos.y+ray[1]*t
+    if(Math.hypot(px-pr.x,pz-pr.z)<=r&&py>=-2&&py<=hh){heroT=t;heroProp=pr}
+  }
+  if(heroProp){buildingPanel(heroProp);return}
   if(ray[1]<.35){
     const b=buildingAlongRay(game.world,pos,ray)
     if(b){buildingPanel(b);return}
