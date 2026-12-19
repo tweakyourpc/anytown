@@ -406,7 +406,10 @@ export class Simulation{
           this.message('Vietnam Veterans Memorial · get off here and walk the Wall — the trolley picks you up at the west end',8)
         }
         tour.seg=(tour.seg+1)%tour.path.length
-        if(tour.state==='return'&&tour.seg===tour.home){tour.state='wait';tour.dwell=0}
+        if(tour.state==='return'&&tour.seg===tour.home){
+          tour.state='wait';tour.dwell=0
+          tour.curb={x:v.x-Math.cos(v.yaw)*2.4,z:v.z+Math.sin(v.yaw)*2.4,yaw:v.yaw}
+        }
       }
       if(tour.dwell>0){
         // Dwelling at a stop: roll straight to a halt, never steer — turning
@@ -454,7 +457,20 @@ export class Simulation{
         v.speed+=clamp(targetSpeed-v.speed,-9*dt,4*dt)
       }
       v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
-    }else v.speed=0
+    }else{
+      v.speed=0
+      if(tour?.curb){
+        const dx=tour.curb.x-v.x,dz=tour.curb.z-v.z,d=Math.hypot(dx,dz)
+        const norm=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
+        if(d>.4){
+          v.yaw+=clamp(norm(Math.atan2(dx,dz)-v.yaw),-.4*dt,.4*dt);v.heading=v.yaw
+          v.speed=Math.min(1.6,d*1.2)
+          v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
+        }else{
+          v.yaw+=clamp(norm(tour.curb.yaw-v.yaw),-.4*dt,.4*dt);v.heading=v.yaw;v.speed=0
+        }
+      }
+    }
     if(this.riding===v)Object.assign(this.player,{x:v.x,z:v.z,yaw:v.yaw,wantedYaw:v.yaw,speed:0})
   }
   boardTrolley(id){

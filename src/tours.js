@@ -45,6 +45,11 @@ export const FILLER=[
     if(n.featured)return `The papers are full of ${n.featured} today. I'll spare you the details — you're on holiday.`
     return null
   }},
+  {near:'lincoln-memorial',text:"And there it is, folks, the Lincoln Memorial — 36 columns, 87 steps, and one very thoughtful gentleman in Georgia marble. We'll stop right here; have a look inside if you like."},
+  {near:'wwii-memorial',text:"To your right, the World War II Memorial — 56 granite pillars for the states and territories, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours."},
+  {near:'obelisk',text:"The Washington Monument, folks — 555 feet of marble obelisk, the tallest masonry structure on Earth when it was capped in 1884."},
+  {near:'smithsonian',text:"The Smithsonian station — if you're staying in Washington, this is your stop for the museums, security and lunch permitting."},
+  {near:'vietnam-wall',text:"The Vietnam Veterans Memorial is just through the trees here. The guide will fall quiet for a bit — some stops are for looking, not talking."},
   {tag:'weather',lines:{
     clear:"Beautiful day for a trolley ride — the kind of Washington day that makes you forgive the traffic. Nearly.",
     rain:"Rainy day rules: slow down, look twice, and if you're on foot, congratulations on the free shower from that passing cab.",
@@ -168,14 +173,18 @@ export class Guide {
         const contextual=f=>typeof f!=='string'&&f.tag&&['xmas','homes','traffic'].includes(f.tag)
         const pool=this.filler.filter(f=>{
           if(typeof f==='string'||!f.tag)return mode==='trolley'
+          if(f.near)return mode==='trolley'&&this.scene?.nearId===f.near
           // Contextual lines play from a vehicle (trolley or car), never on foot.
           if(contextual(f))return (mode==='trolley'||mode==='drive')&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
           if(mode!=='trolley')return false
           return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
             (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
         })
-        for(let tries=0;tries<pool.length;tries++){
-          const f=pool[this.fillerIdx%pool.length];this.fillerIdx++
+        // Landmark lines for wherever the trolley actually is take priority.
+        const nearPool=pool.filter(f=>typeof f!=='string'&&f.near)
+        const usePool=nearPool.length?nearPool:pool
+        for(let tries=0;tries<usePool.length;tries++){
+          const f=usePool[this.fillerIdx%usePool.length];this.fillerIdx++
           const e=typeof f==='string'?{text:f}:f
           let line=null
           if(e.make)line=e.make(this.scene?.news)

@@ -50,6 +50,16 @@ function decorate(f,b,w,state,show,far){
   const width=porch?Math.min(w-.4,9):w
   if(porch)line(-width/2,2.83,2.087,width,.094)
   if(!porch||b.height-b.rise>4.2)line(-w/2+.06,roof,.5,w-.12,.085)
+  if(!far){
+    // Icicle lights along the front eave: short drops with a bulb at the tip.
+    const n=Math.floor((w-.2)/.45)
+    for(let i=0;i<=n;i++){
+      const x=-w/2+.15+i*.45,len=.28+((i*7)%3)*.13
+      f.panel(x,roof-.05-len/2,.53,.02,len,'#203b2e')
+      bulb(x,roof-.08-len,.53,i)
+      if(i%3===0)bulb(x,roof-.08-len*.55,.53,i+2)
+    }
+  }
   if(porch&&(show||level===4)){
     const n=Math.ceil((w/2+.39)/(far?.48:.256))
     for(const side of [-1,1])for(let i=0;i<n;i++){
@@ -58,6 +68,15 @@ function decorate(f,b,w,state,show,far){
     }
   }
   if(level<3||far)return
+  // Full-roof coverage at high decoration levels: both gable slopes and the ridge.
+  if(b.rise>.3)for(const side of [-1,1]){
+    const n=Math.ceil((w/2+.39)/.256)
+    for(let i=0;i<n;i++){
+      const t=i/n
+      bulb(side*(w/2+.39)*(1-t),roof+(b.rise+.16)*t,.584,i)
+    }
+  }
+  line(-w*.32,b.height-.08,0,w*.64,.05)
   for(const side of [-1,1]){
     const post=porch?side*(width-.25)/6:x+side*.97
     f.panel(post,1.575,porch?1.824:canopy-.023,.018,2.17,cord)

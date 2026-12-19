@@ -618,10 +618,12 @@ function load(data,stream=null,metroStart=null){
         }
         if(tours.mall){
           const s=mallStops[0]
-          const trolley=ride('trolley',{x:s.x,z:s.z,yaw:Math.atan2(mallStops[1].x-s.x,mallStops[1].z-s.z)},'mall-trolley','#7a1f1f',true)
+          const yaw0=Math.atan2(mallStops[1].x-s.x,mallStops[1].z-s.z)
+          const trolley=ride('trolley',{x:s.x-Math.cos(yaw0)*2.4,z:s.z+Math.sin(yaw0)*2.4,yaw:yaw0},'mall-trolley','#7a1f1f',true)
           trolley.trolley=true
           trolley.tours=tours;trolley.toursList=toursList
           trolley.tour=tours.mall
+          trolley.tour.curb={x:trolley.x,z:trolley.z,yaw:yaw0}
           // Closing line on return to the start (order 99: last in sequence).
           tourPacks.push({id:'trolley-home',x:s.x,z:s.z,radius:70,mode:'trolley',order:99,
             text:{en:`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`},
@@ -1954,7 +1956,9 @@ function frame(dt,elapsed=dt){
     if(guide.bloomKey!==bloomKey){guide.bloomKey=bloomKey;view.district?.refresh((type,p)=>type==='prop'&&p.type==='tree')}
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
     const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
-    guide.scene={news:guide.newsInfo||null,moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,
+    let nearId=null,nearD=1e9
+    for(const p of guide.packs||[]){const d=Math.hypot(p.x-game.body.x,p.z-game.body.z);if(d<nearD){nearD=d;nearId=p.id}}
+    guide.scene={news:guide.newsInfo||null,nearId:nearD<200?nearId:null,moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,
       houses:[...game.world.terrain.near(game.body,45)].some(b=>b.kind===1),
       weather:/snow/i.test(wk)?'snow':/rain|storm/i.test(wk)?'rain':/fog/i.test(wk)?'fog':/ice/i.test(wk)?'ice':/wind/i.test(wk)?'wind':'clear',
       traffic:game.cars.some(c=>c!==game.trolley&&c!==game.vehicle&&Math.abs(c.speed||0)>2&&Math.hypot(c.x-game.body.x,c.z-game.body.z)<22),
