@@ -367,7 +367,7 @@ function drawLotteryBoard(f,o,book){
 }
 // ALPR camera (Flock Safety style): pole, base cabinet, tilted camera head
 // and a sloped solar panel on top. Placed from OpenStreetMap locations.
-function drawFlockCam(f,o){
+function drawFlockCam(f){
   const grey=metal('#6a7076'),dark=metal('#2e3236')
   f.cyl(0,2.3,0,.07,4.6,grey,8)
   f.box(0,.55,0,.62,1.1,.42,dark)
@@ -481,7 +481,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='obelisk'){drawObelisk(f,o);return}
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
-  if(type==='flockcam'){drawFlockCam(f,o);return}
+  if(type==='flockcam'){drawFlockCam(f);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
