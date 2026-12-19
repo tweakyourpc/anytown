@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {countryside} from '../src/county.js'
-import {prepare} from '../src/world.js'
+import {blocked,prepare} from '../src/world.js'
 import {Simulation,rentalPrice} from '../src/simulation.js'
 import {distance} from '../src/math.js'
 
@@ -11,6 +11,11 @@ test('Anytown opens at the station with a train present',()=>{
   assert.ok(w.props.filter(p=>p.type==='model'&&p.model==='track').length>=40,'track sections')
   const depot=w.buildings.find(b=>b.role==='depot')
   assert.ok(depot&&distance(w.spawn,depot)<20,'spawn at the depot, d='+distance(w.spawn,depot))
+  const train=w.props.find(p=>p.type==='train')
+  assert.ok(train)
+  assert.ok(blocked(w,{x:train.x,z:train.z},.3),'train consist is solid')
+  assert.ok(blocked(w,{x:train.x-20,z:train.z},.3),'rear cars are solid too')
+  assert.ok(!blocked(w,{x:16,z:train.z},.3),'crossing at x=16 is clear of the parked train')
 })
 
 test('Rental cars prompt, rent, drive and return',()=>{

@@ -91,7 +91,7 @@ export function countryside(seed='Anytown'){
   // platform between building and rails, clear of Court Street sidewalks.
   // The line ends before the Workshop to the east.
   for(let x=-161;x<=105;x+=7)prop('model',x,112,0,1,{model:'track'})
-  prop('train',34,112,0,1)
+  prop('train',58,112,0,1)
   prop('drive',59,104,S,8,{length:64})
   prop('drive',46,104,S,7,{length:14})
   prop('sign',68,100.5,0,1,{text:'ANYTOWN'})

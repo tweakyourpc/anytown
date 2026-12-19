@@ -426,6 +426,15 @@ export function prepare(data){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]
     if(radius&&radius>.32)world.solids.add({...item,radius},item,radius)
   }
+  // Trains are immovable: a long solid along the consist so cars and
+  // people wait or go around, never through (and it never gets bumped).
+  for(const pr of world.props)if(pr.type==='train'){
+    const c=Math.cos(pr.yaw||0),sn=Math.sin(pr.yaw||0),pts=[]
+    for(const [lx,lz] of [[-31,-1.8],[-31,1.8],[9,1.8],[9,-1.8]])
+      pts.push({x:pr.x+c*lx+sn*lz,z:pr.z+c*lz-sn*lx})
+    const box=bounds(pts)
+    world.solids.add({points:pts,...box,height:4.2},box)
+  }
   for(const w of world.walls||[]){const box=bounds(w.points);Object.assign(w,box);world.solids.add(w,box)}
   for(const [i,f] of world.fields.entries()){
     f.id=i
