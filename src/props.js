@@ -398,11 +398,26 @@ function drawDistanceSign(f,o,book){
 // rink, up for the season only (roughly late November to mid-January).
 function drawRockTree(f){
   if(treeSeasonDay<-10||treeSeasonDay>45)return
-  f.cyl(0,.5,-4,.55,1,metal('#5a4632'),8)
-  lightTree(f.at(0,0,-4),9,0)
-  f.ball(0,25.2,-4,1,1.1,1,surface('#ffdb59',K.bulb,1.2),7,5)
+  f.cyl(0,.5,-4,.7,1,metal('#5a4632'),8)
+  lightTree(f.at(0,0,-4),9.5,0)
+  // Spiral garland strands wrapping the cone, plus the star topper and glow.
+  const cols=['#ff2839','#ffce42','#34ea85','#559aff','#ff7933']
+  for(const phase of [0,2.1,4.2]){
+    const steps=42
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,y=2.5+t*20,a=phase+t*Math.PI*5,r=9.6-7*t
+      f.ball(Math.cos(a)*r,y,-4+Math.sin(a)*r,.16,.16,.16,surface(cols[(i+((phase*10)|0))%5],K.festoon,0),6,4)
+    }
+  }
+  f.ball(0,26.2,-4,1.3,1.4,1.3,surface('#ffdb59',K.bulb,1.2),7,5)
+  f.glow(0,12,-4,'#ffd9a0',30,1.1)
   f.cyl(0,.08,13,15,.16,surface('#bcd9e8',K.water),36)
   f.cyl(0,.18,13,15.4,.05,surface('#e8e2d2',K.stone),36)
+  for(let i=0;i<40;i++){
+    const a=i/40*Math.PI*2
+    f.ball(Math.cos(a)*15.4,.42,13+Math.sin(a)*15.4,.14,.14,.14,surface(cols[i%5],K.festoon,0),6,4)
+  }
+  f.pool(0,13,20,'#ffe2b0',1.2)
 }
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
