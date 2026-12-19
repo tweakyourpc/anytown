@@ -208,6 +208,10 @@ all interfaces and is meant for local use. Projected traffic needs no server.
 into `maps/landmarks.json` for the next build. Extracts are CC BY-SA 4.0 and
 link to the full article.
 
+## Audio tours
+
+Choose Ride Metro at Smithsonian, press J for Tour Guide and N for sound, or use Sound & radio. [Walk the two stops or contribute a landmark](TOURS.md).
+
 ## Characters in Blender
 
 Game characters are seeded procedural figures (`src/people.js`) with a real bone

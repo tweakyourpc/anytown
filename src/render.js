@@ -1,3 +1,5 @@
+import {WallView} from './wall-view.js'
+import {bank,length as wallLength} from './wall.js'
 import {seasonalMesh} from './holidays.js'
 import {lawnClock,lawnWind,seasonDay} from './season.js'
 import {animateFans} from './inflatables.js'
@@ -140,6 +142,7 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
       localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),
       lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
@@ -198,6 +201,8 @@ export class Renderer {
     this.output.material.uniforms.px.value.set(1/width,1/height)
   }
   setWorld(world){
+    this.wallView?.dispose();this.wallView=null
+    this.uniforms.cut.value.set(0,0,0,0)
     this.metro?.dispose()
     this.metro=null
     if(this.district){
@@ -383,6 +388,18 @@ export class Renderer {
     }else slot.set(0,0,0,0)
     let day=this.uniforms.daylight.value
     if(!underground){
+      const wall=game.world.wall
+      if(wall&&distance(wall.origin,focus)<220){
+        if(!this.wallView){
+          const [a,b]=wall.arms
+          this.uniforms.cut.value.set(wall.origin.x,wall.origin.z,wallLength,bank)
+          this.uniforms.axes.value.set(a.x,a.z,b.x,b.z)
+          this.wallView=new WallView(scene,wall,this.mat)
+        }
+        this.wallView.update(focus)
+      }else if(this.wallView){
+        this.wallView.dispose();this.wallView=null;this.uniforms.cut.value.z=0
+      }
       this.uniforms.localFloor.value=levelOf(game.world,focus)
       this.land.userData.follow?.(focus)
       const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)

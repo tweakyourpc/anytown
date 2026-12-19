@@ -18,6 +18,7 @@ export const models={
   roadster:{name:'Marigold',size:[1.794,4.377,1.237],wheels:[.815,1.328,-1.332,.33]},
   tractor:{name:'Tractor',size:[2.23,3.94,2.76],wheels:[.966,1.344,-1.023,.521,.826]},
   combine:{name:'Combine',size:[3.04,6.4,3.87],wheels:[1.341,1.364,-1.771,.89,.546]},
+  trolley:{name:'Mall Trolley',size:[2.2,6.8,2.7],wheels:[.95,2.25,-2.25,.42]},
   horse:{name:'Horse',animal:true,size:[.72,2.26,1.9]},
   cow:{name:'Cow',animal:true,size:[.83,2.29,1.61]}
 }
@@ -238,10 +239,55 @@ function wheelPair(parent,mat,spec,z,radius,farm,detail){
   return {group,axle,radius}
 }
 
+// Open-sided Mall trolley: bench rows under a canopy roof, MALL TOUR board
+// on the front. Driven by its own tour loop (src/simulation.js updateTrolley);
+// passengers ride seated while the Guide narrates (src/tours.js).
+function trolleyBody(f,v,spec,book,detail){
+  const [w,l]=spec.size
+  const paint=surface(v.color,K.paint),cream=surface('#f2e7c9',K.paint),dark=metal('#3c3a36')
+  const bench=surface('#274435',K.wood),floor=surface('#5a4632',K.wood)
+  f.box(0,.6,0,w,.48,l,rubber)
+  f.box(0,.9,0,w*.96,.1,l*.97,floor)
+  for(const s of [-1,1]){
+    f.box(s*(w/2-.04),1.18,-.25,.07,.52,l-1.1,paint)
+    f.box(s*(w/2-.04),1.5,-.25,.07,.13,l-1.1,cream)
+    f.box(s*(w/2-.04),.82,l/2-.5,.07,.3,1.1,paint)
+    f.box(s*(w/2-.04),.82,-l/2+.4,.07,.3,.9,paint)
+  }
+  f.box(0,1.22,l/2-.62,w*.94,.8,1.15,paint)
+  f.box(0,1.98,l/2-.78,w*.88,.78,.06,glass)
+  f.box(0,1.02,-l/2+.3,w*.94,.42,.55,paint)
+  f.box(0,1.45,-l/2+.28,w*.9,.3,.06,'#f7ecd2')
+  for(let i=0;i<4;i++){
+    const z=l/2-1.65-i*1.35
+    f.box(0,1.12,z,w-.55,.13,.48,bench)
+    f.box(0,1.44,z-.27,w-.55,.52,.08,bench)
+  }
+  f.box(-.52,1.12,l/2-1.15,.62,.13,.5,bench)
+  f.box(-.52,1.44,l/2-1.42,.62,.52,.08,bench)
+  if(detail)for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    f.tube([-0.55+Math.cos(a)*.19,1.52,l/2-1.05+Math.sin(a)*.19*.4],[-0.55+Math.cos(a+.78)*.19,1.52,l/2-1.05+Math.sin(a+.78)*.19*.4],.022,black,3)
+  }
+  for(const s of [-1,1])for(const z of [-l/2+.38,-l/6,l/6,l/2-.38])
+    f.box(s*(w/2-.1),2.08,z,.09,1.55,.09,dark)
+  f.box(0,2.86,0,w+.18,.08,l+.12,cream)
+  f.box(0,2.74,0,w+.04,.14,l,paint)
+  for(const s of [-1,1]){
+    f.tube([s*(w/2-.3),1.2,l/2],[s*(w/2-.3),1.2,l/2+.07],.11,headlight,10)
+    f.box(s*(w/2-.3),1.18,-l/2-.02,.2,.14,.05,surface('#d42a20',K.tail))
+    f.box(s*(w/2-.06),1.9,l/2-.62,.05,.22,.32,black)
+  }
+  f.box(0,.78,l/2+.04,w*.72,.17,.09,chrome)
+  f.box(0,.78,-l/2-.04,w*.72,.17,.09,chrome)
+  book.write(f,0,2.5,l/2+.06,w-.35,.44,'MALL TOUR','#7a1f1f','#f7ecd2','bold','',.9,true)
+}
+
 export function vehicleMesh(v,mat,book,detail){
   const batch=new Batch(),g=new Group(),spec=models[v.type]
   const farm=['tractor','combine'].includes(v.type)
   if(farm)implementBody(batch.at(),v,detail)
+  else if(v.type==='trolley')trolleyBody(batch.at(),v,spec,book,detail)
   else roadCar(batch.at(),v,spec,book,detail)
   const body=batch.mesh(mat)
   g.add(body)

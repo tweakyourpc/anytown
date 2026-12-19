@@ -9,7 +9,9 @@
     "lint": "eslint src scripts test",
     "test": "node --test",
     "browser": "npm run build && node scripts/browser.mjs play street",
-    "check": "npm run lint && npm test && npm run browser"
+    "check": "npm run lint && npm test && npm run browser",
+    "packs": "node scripts/packs.mjs",
+    "preview": "node scripts/build.mjs --preview"
   },
   "dependencies": {
     "@mapbox/vector-tile": "2.0.4",

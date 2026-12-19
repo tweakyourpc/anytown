@@ -1,8 +1,8 @@
+import {baseSpot,nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
-import {groundY,levelOf} from './elevation.js'
-import {names as vietnamNames} from './vietnam-names.js'
+import {groundY} from './elevation.js'
 import {population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
@@ -218,7 +218,9 @@ export class Simulation{
   setTarget(p){
     this.endTrip(false)
     this.target=p?{x:p.x,z:p.z,name:p.name||'Map pin',town:p.town}:null
-    this.path=p?route(this.world,this.focus,p):[]
+    this.wallPath=p&&!this.vehicle&&wallRoute(this.world,this.focus,p)
+    this.path=this.wallPath||(p?route(this.world,this.focus,p):[])
+    this.reading=p?.entry?.panel?p:null
     this.next=0
   }
   roadTrip(stops){
@@ -235,7 +237,7 @@ export class Simulation{
     if(town.country)this.world.country=town.country
     this.setTarget(this.itinerary[0])
     this.emit('sound','success')
-    this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(town.note?' · '+town.note:'')+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
+    this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
   }
   startTrip(){
     if(this.transit)return 'Return to street level first.'
@@ -321,6 +323,14 @@ export class Simulation{
     if(this.drone)return {label:'Return to you',kind:'return'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
+    if(this.world.wall){
+      if(this.reading&&distance(p,this.reading)<1.3)return {label:"Read "+this.reading.name,kind:"inscription",object:this.reading.entry}
+      if(this.world.wall.arms.some(a=>distance(p,a.stand)<4))return {label:"Find a Name",kind:"directory"}
+      const name=this.rubbing()
+      if(name)return {label:'Make a rubbing · '+name.entry.name,kind:'rubbing',object:name.entry}
+      const base=baseSpot(this.world.wall,p)
+      if(base)return {label:'Leave a memento',kind:'memento',object:base}
+    }
     let best,score=Infinity
     const consider=(object,range,kind,label,bias=0)=>{
       const d=distance(p,object)
@@ -332,7 +342,8 @@ export class Simulation{
       if(v.lift || v.ai&&Math.abs(v.speed)>1.59)continue
       const verb=v.animal?'Ride ':v.owned?'Enter ':'Take '
       const range=v.type==='combine'?4.7:v.animal?2.3:3.38
-      consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
+      if(v.type==='trolley')consider(v,4.4,'trolleyRide','Board the Mall Trolley',-.4)
+      else consider(v,range,'ride',verb+models[v.type].name,v===this.cars[0]?-.76:-.327)
     }
     for(const spot of this.world.places){
       if(spot.role==='station'){
@@ -345,16 +356,13 @@ export class Simulation{
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }
-    for(const prop of this.world.props){
-      if(prop.type!=='vietnam')continue
-      for(const face of prop.nameFaces||[]){
-        const ax=prop.x+face.ax,az=prop.z+face.az,bx=prop.x+face.bx,bz=prop.z+face.bz
-        const dx=bx-ax,dz=bz-az,t=Math.min(1,Math.max(0,((p.x-ax)*dx+(p.z-az)*dz)/((dx*dx+dz*dz)||1)))
-        consider({x:ax+dx*t,z:az+dz*t,prop,face,t},3.4,'rubbing','Rub a name · paper & pencil',-.6)
-      }
-    }
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
     return best||null
+  }
+  // Recorded names within reach on foot. main.js supplies the parsed roster.
+  rubbing(){
+    if(this.transit||this.drone||this.vehicle||!this.world.wall)return null
+    return nameNear(this.world.wall,this.names,this.player,this.reading?.entry)
   }
   interact(action=this.prompt()){
     if(this.transit)return metroAction(this)
@@ -364,6 +372,15 @@ export class Simulation{
     }
     const o=action.object
     switch(action.kind){
+      case 'inscription':case 'directory':case 'rubbing':case 'memento':this.emit(action.kind,o);break
+      case 'trolleyRide':
+        this.vehicle=o;this.riding=o
+        if(o.tour){o.tour.state='drive';o.tour.dwell=0}
+        Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
+        if(!this.profile.guide){this.profile.guide=true;this.emit('save')}
+        this.message('Mall Trolley · sit back and enjoy the tour — F to get off',5)
+        this.emit('sound','door')
+        break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
       case 'ride':this.enter(o);break
@@ -379,30 +396,35 @@ export class Simulation{
           o.spoken=(o.spoken||0)+1
         }
         break
-      case 'rubbing':{
-        const {prop,face,t}=o
-        const base=groundY(this.world,prop),eye=levelOf(this.world,this.player)+1.71
-        const row=Math.min(12,Math.max(0,Math.round((1-(eye-(base+.25))/2.6)*12)))
-        const col=Math.min(47,Math.floor(t*48))
-        const [name,branchCode,stateCode]=(vietnamNames[face.start+row*48+col]||'').split('|')
-        if(!name)break
-        const title=s=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
-        const branches={A:'U.S. Army',M:'U.S. Marine Corps',N:'U.S. Navy',F:'U.S. Air Force'}
-        const states=Object.fromEntries('AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|PR Puerto Rico|GU Guam|VI U.S. Virgin Islands|AS American Samoa|MP Northern Mariana Islands|XP Philippines'.split('|').map(s=>s.split(' ')))
-        const rubbings=this.profile.flags.rubbings??=[]
-        rubbings.push({n:name,b:branchCode,s:stateCode})
-        if(rubbings.length>24)rubbings.shift()
-        this.profile.flags.rubbings=rubbings
-        this.emit('card',{title:'Rubbing · '+title(name),lines:[
-          (branches[branchCode]||'U.S. Armed Forces')+' · from '+(states[stateCode]||stateCode||'the United States'),
-          `Paper rubbed at the Wall · kept in your journal (${rubbings.length})`,
-        ]})
-        this.message('Souvenir kept · '+title(name),5)
-        this.emit('sound','success')
-        this.emit('save')
-        break
-      }
     }
+  }
+  // The Mall Trolley drives its own loop (src/main.js builds the route from
+  // the tour packs); a rider is carried along and the Guide narrates by
+  // proximity. Empty, it returns to the Smithsonian stop and waits.
+  updateTrolley(dt){
+    const v=this.trolley;if(!v)return
+    const tour=v.tour
+    if(tour&&(tour.state==='drive'||tour.state==='return')&&tour.path.length){
+      const target=tour.path[tour.seg],dx=target.x-v.x,dz=target.z-v.z,dist=Math.hypot(dx,dz)
+      if(dist<7){
+        if(tour.stops.has(tour.seg))tour.dwell=5
+        tour.seg=(tour.seg+1)%tour.path.length
+        if(tour.state==='return'&&tour.seg===tour.home){tour.state='wait';tour.dwell=0}
+      }
+      const desired=Math.atan2(dx,dz)
+      let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
+      v.yaw+=clamp(diff,-.5*dt,.5*dt);v.heading=v.yaw
+      v.steer=clamp(diff*1.4,-.55,.55)
+      if(tour.dwell>0){
+        tour.dwell-=dt
+        v.speed=Math.max(0,v.speed-9*dt)
+      }else{
+        const targetSpeed=Math.abs(diff)>.45?3.2:7
+        v.speed+=clamp(targetSpeed-v.speed,-9*dt,4*dt)
+      }
+      v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
+    }else v.speed=0
+    if(this.riding===v)Object.assign(this.player,{x:v.x,z:v.z,yaw:v.yaw,wantedYaw:v.yaw,speed:0})
   }
   enter(v){
     if(this.transit || this.walking || this.vehicle || !v || this.drone)return
@@ -419,6 +441,22 @@ export class Simulation{
   leave(){
     const v=this.vehicle
     if(!v)return
+    if(this.riding===v){
+      const [w,l]=models[v.type].size
+      let loc
+      for(const [a,b] of [[0,w/2+.726],[0,-w/2-.726],[-l/2-.936,0],[l/2+.944,0]]){
+        const p=forward(v,v.yaw,a,b)
+        if(!blocked(this.world,p,.28)&&!this.cars.some(q=>touchesVehicle(p,q,.244))){loc=p;break}
+      }
+      if(!loc){this.message('Wait until the trolley has room beside it.');return}
+      Object.assign(this.player,loc,{speed:0,yaw:v.yaw,wantedYaw:v.yaw})
+      this.vehicle=null;this.riding=null
+      if(v.tour)v.tour.state='return'
+      this.message('Mall Trolley · back on its loop')
+      this.emit('sound','step')
+      this.emit('save')
+      return
+    }
     if(Math.abs(v.speed)>4 && !this.autopilot){this.message('Slow down to get out.');return}
     if(v.lift){this.message('Wait for the wheels to touch down.');return}
     this.endTrip(false)
@@ -558,7 +596,8 @@ export class Simulation{
     }
     if(this.transit)tickMetro(this,input,dt)
     else{
-      updateMovement(this,input,dt)
+      this.updateTrolley(dt)
+      if(!this.riding)updateMovement(this,input,dt)
       this.checkPortal()
       impacts(this,dt)
       moveNPCs(this,dt)
@@ -572,8 +611,10 @@ export class Simulation{
       this.checkTown()
       if(this.world.metro)enterStairs(this)
     }
-    if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<3.4){
+    if(this.target&&!this.target.town&&!this.job&&!this.autopilot&&distance(this.focus,this.target)<(this.reading ? .85 : 3.4)){
+      const reading=this.reading
       this.message('Arrived · '+this.target.name);this.setTarget(null)
+      this.reading=reading
     }
     if(this.notice?.until<this.time)this.notice=null
     if(this.subtitle?.until<this.time)this.subtitle=null

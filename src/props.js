@@ -4,7 +4,6 @@ import {liveOak,palm} from './gulf.js'
 import {brands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
-import {names as vietnamNames} from './vietnam-names.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -326,29 +325,6 @@ function drawLincoln(batch, o, book, lod) {
   f.shade(0, 0, 46, 30, .5)
 }
 
-// Engraved names on the Vietnam slab's two long faces: canvas tiles drawn
-// from the real Wall roster (src/vietnam-names.js; 624 names per face, 48x13,
-// in the same row-major layout the rubbing interaction in src/simulation.js
-// reads). Names are shown abbreviated (LAST + initials) to fit the cell.
-function drawNamePanels(f,o,book){
-  for(const [k,face] of (o.nameFaces||[]).entries()){
-    const dx=face.bx-face.ax,dz=face.bz-face.az,len=Math.hypot(dx,dz)||1
-    const uv=book.tile('vietnam-names-'+k,2048,416,(c,w,h)=>{
-      c.fillStyle='#26262b';c.fillRect(0,0,w,h)
-      c.fillStyle='#d9dee3';c.textBaseline='top'
-      for(let i=0;i<624;i++){
-        const words=((vietnamNames[face.start+i]||'').split('|')[0]).split(' ')
-        const label=(words.at(-1)+' '+words.slice(0,-1).map(x=>x[0]).join(' ')).trim()
-        let fs=12;c.font=fs+'px Arial'
-        while(fs>7&&c.measureText(label).width>w/48-4){fs--;c.font=fs+'px Arial'}
-        c.fillText(label,4+(i%48)*(w/48),6+((i/48)|0)*32)
-      }
-    })
-    const yaw=-Math.atan2(dz,dx),nx=-dz/len,nz=dx/len
-    f.at((face.ax+face.bx)/2+nx*.08,1.55,(face.az+face.bz)/2+nz*.08,yaw)
-      .panel(0,0,0,len-1,2.6,surface(0xffffff,K.sign,.8),uv)
-  }
-}
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
 function drawPool(f,o){
@@ -406,6 +382,12 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='workshop'){drawWorkshop(f,o,book,lod);return}
+  if(type==='attraction'){
+    const {vertices,faces,scale,offset,color}=o.visual
+    const points=vertices.map(([x,y,z])=>[x*scale,y*scale+offset,z*scale])
+    for(const face of faces)f.face(face.map(i=>points[i]),color)
+    return
+  }
   if(type==='model'){if(models[o.model])f.model(models[o.model]);return}
   if(type==='tree'){(o.gulf?r()<.38?palm:liveOak:tree)(f,size,r,lod);return}
   if(type==='lamp'){streetlamp(f,!lod);return}
@@ -415,7 +397,6 @@ export function drawProp(batch,o,book,lod){
   if(type==='gas'){gas(f,book);return}
   if(type==='hero'){drawHero(f,o);return}
   if(type==='lincoln'){if(lod===2)drawHero(batch.at(x,0,z,0),o);else drawLincoln(batch,o,book,lod);return}
-  if(type==='vietnam'){drawHero(f,o);drawNamePanels(f,o,book);return}
   if(type==='pool'){drawPool(f,o);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}

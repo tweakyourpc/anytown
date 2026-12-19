@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url'
 import {performance} from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 
-const root=tmpdir()
+const root=process.env.SHOTS||tmpdir()
 const width=Number(process.env.WIDTH||1280),height=Number(process.env.HEIGHT||800)
 const gpu=process.env.ANYTOWN_GPU==='1'
 const browser=await chromium.launch(gpu?{channel:'chromium',args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
@@ -14,7 +14,7 @@ const errors=[]
 try{
   const mobile=process.argv.includes('touch')
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width,height},hasTouch:mobile,
-    reducedMotion:mobile?'no-preference':'reduce'})
+    reducedMotion:mobile||process.env.MOTION==='1'?'no-preference':'reduce'})
   if(process.argv.includes('lights')){
     const saved={introSeen:true,liveClock:false,liveWeather:false,liveDefaults:1,harvest:73,flags:{coffee:true}}
     await page.addInitScript(data=>localStorage.setItem('anytown-v1',JSON.stringify(data)),saved)
@@ -24,6 +24,7 @@ try{
   const now=performance.now()
   const url=pathToFileURL(resolve('dist/anytown.html'))
   url.searchParams.set('qa','1')
+  if(process.argv.includes('wall')){url.searchParams.set('metro','federal-triangle');url.searchParams.set('walk','1')}
   if(process.argv.includes('metro'))url.searchParams.set('metro','smithsonian')
   url.searchParams.set('quality',process.env.QUALITY||'auto')
   await page.goto(url.href,{timeout:90000})
@@ -34,6 +35,18 @@ try{
     console.log(name,await page.evaluate(()=>window.CountyQA?.view.stats),Math.round(performance.now()-now))
   }
   await shot('main')
+  if(process.argv.includes('wall')){
+    const {wallWalk}=await import('./wall-walk.mjs')
+    await wallWalk(page,shot,mobile)
+  }
+  if(process.argv.includes('rubbing')){
+    const {rubbingWalk}=await import('./rubbing-walk.mjs')
+    await rubbingWalk(page,shot,mobile,root)
+  }
+  if(process.argv.includes('extras')){
+    const {wallExtras}=await import('./wall-extras.mjs')
+    await wallExtras(page,shot,mobile)
+  }
   if(process.argv.includes('metro')){
     const {metroWalk}=await import('./metro-walk.mjs')
     await metroWalk(page,shot)

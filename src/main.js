@@ -1,3 +1,9 @@
+import {baseSpot,joint,ladderFor,length as wallLength,locationOf,nameHeight,nameSpot,title as wallTitle} from './wall.js'
+import {roster} from './inscriptions.js'
+import {Souvenirs,caption,fileName} from './rubbing.js'
+import {renderSheet,rubFor,rubbingStage,sheetCanvas} from './rubbing-view.js'
+import {Mementos,kinds,visitors} from './mementos.js'
+import {NameIndex,placeOf} from './name-search.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
 import {levelOf,groundY} from './elevation.js'
 import {Vector3} from 'three'
@@ -6,16 +12,18 @@ import {Renderer} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare,stopSign,closestRoad} from './world.js'
+import {prepare,stopSign,closestRoad,route} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
-import {walkingMode} from './traffic.js'
+import {walkingMode,ride} from './traffic.js'
+import {Guide,installTours} from './tours.js'
+import tourData from './tour-data.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
-import {distance,clamp,inside} from './math.js'
+import {distance,clamp,inside,direction,turn} from './math.js'
 
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
@@ -44,6 +52,12 @@ canvas.insertAdjacentHTML('afterend',screenUI)
 const panel=$('panel'),box=$('contents')
 for(const el of document.querySelectorAll('[data-i]'))el.innerHTML=icon(el.dataset.i)
 const params=new URLSearchParams(location.search),qa=params.has('qa')
+const previewPoint=params.has('coords')?document.createElement('output'):null
+if(previewPoint){
+  previewPoint.className='pill'
+  previewPoint.style.cssText='position:absolute;left:12px;top:45%;padding:0 12px;pointer-events:none'
+  $('hud').append(previewPoint)
+}
 const visit=workshopLink(params,catalog)
 community.load(catalog)
 features.developer=qa&&params.has('unlock')
@@ -72,8 +86,26 @@ if(profile.volumes)Object.assign(audio.levels,profile.volumes)
 audio.cast=profile.cast||={}
 audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
+const guide=new Guide(audio,text=>{
+  $('tour').hidden=!text
+  $('cue').textContent=text
+},window.speechSynthesis,window.SpeechSynthesisUtterance,navigator.language)
+audio.beforeSpeech=()=>guide.stop()
+function toggleGuide(){
+  profile.guide=!profile.guide
+  if(!profile.guide)guide.stop()
+  save()
+  game.message(profile.guide?'Tour Guide on'+(audio.enabled?'':' · N for sound'):'Tour Guide off')
+}
+$('replay').onclick=()=>guide.replay()
+$('skip').onclick=()=>guide.stop()
+$('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
+  if(key==='directory')directory()
+  if(key==='inscription')inscription(value)
+  if(key==='rubbing')rubbing(value)
+  if(key==='memento')mementoPage(value)
   if(key==='scenery')scenery()
   if(key==='metroView'){
     cam.switch(game,'first')
@@ -89,6 +121,7 @@ function emit(key,value){
   }
   if(key==='metroMap')metroPanel()
   if(key==='portal'){
+    guide.stop()
     const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
     if(value.kind==='district'){
       loading?.stop()
@@ -121,6 +154,243 @@ function emit(key,value){
   }
   if(key==='place')place(value)
 }
+// Memorial directory
+function visitWall(){
+  return embeddedMap('washington').then(data=>{
+    load(data)
+    const {approach,arms}=game.world.wall
+    const yaw=direction(approach,arms[0].point(2,1.7))
+    Object.assign(game.player,approach,{yaw,wantedYaw:yaw,speed:0,deck:0})
+    cam.switch(game,'first')
+    cam.heading=yaw;cam.alt=.13
+    frame(0)
+  })
+}
+function directory(){
+  show('Find a Name','directory')
+  const entries=roster()
+  node('p','Partial directory · '+entries.length+' inscriptions on '+new Set(entries.map(e=>e.panel)).size+' of 140 numbered panels. Unverified names and symbols are left blank.')
+  const link=node('a','Search all names at the Vietnam Veterans Memorial Fund')
+  link.href='https://www.vvmf.org/Wall-of-Faces/'
+  link.target='_blank';link.rel='noopener'
+  const input=node('input')
+  input.type='search';input.placeholder='Name or panel'
+  input.setAttribute('aria-label',input.placeholder)
+  const status=node('p');status.setAttribute('role','status')
+  const list=node('div','',box,'stack')
+  const refresh=()=>{
+    list.replaceChildren()
+    const q=input.value.trim().toUpperCase()
+    const hits=entries.filter(e=>e.name.toUpperCase().includes(q)||e.panel===q)
+    status.textContent=hits.length?hits.length+(hits.length===1?' match':' matches')+' · Select an inscription for walking directions.':'No local match. Check the full directory above.'
+    for(const e of hits)button(e.name+' · '+e.panel+' · Row '+e.row,()=>{
+      const dest={...locationOf(game.world.wall,e),entry:e}
+      game.setTarget(dest)
+      const next=game.path[1]
+      cam.switch(game,'first')
+      cam.heading=direction(game.player,next);cam.alt=.12
+      close()
+    },false,list)
+  }
+  input.oninput=refresh;refresh();input.focus()
+}
+function inscription(e){
+  show('Panel '+e.panel+' · Row '+e.row,'directory')
+  node('p',e.name+(e.symbol?' '+e.symbol:''),box,'engraving')
+  node('p','Position '+e.slot+' of '+e.slots+' from the left. Rows count from the top.')
+  node('small','Partial transcription · Only verified details are shown.')
+  button('Make a rubbing',()=>rubbing(e),true)
+  const base=baseSpot(game.world.wall,game.player)
+  if(base)button('Leave a memento',()=>mementoPage(base))
+  button('Find another name',directory)
+  button('Return to the Wall',close)
+}
+// Name rubbings. The roster is parsed once; entries are only ever text.
+let names,keepsakes
+const wallNames=()=>names??=roster()
+function souvenirStore(){
+  if(!keepsakes){
+    let storage=null
+    try{if(!visit)storage=localStorage}catch{ /* Storage can be unavailable. */ }
+    keepsakes=new Souvenirs(storage,wallNames())
+  }
+  return keepsakes
+}
+const neighbours=e=>wallNames().filter(n=>n!==e&&n.panel===e.panel&&n.row===e.row&&Math.abs(n.slot-e.slot)===1)
+// A step ladder stands at a high name while the player is close to it.
+let ladder=null,raised=false
+function rubbing(e){
+  const wall=game.world.wall
+  ladder=null
+  if(wall){
+    const spot=nameSpot(wall,e)
+    ladder=ladderFor(wall,e)
+    if(ladder)Object.assign(game.player,{x:ladder.x,z:ladder.z})
+    game.player.speed=0
+    game.player.yaw=game.player.wantedYaw=direction(game.player,spot)
+    cam.switch(game,'first')
+    cam.heading=game.player.yaw
+  }
+  show('Rubbing · '+e.panel+', Row '+e.row,'rubbing')
+  const stage=node('canvas','',node('div','',box,'rubstage'))
+  stage.tabIndex=0
+  stage.setAttribute('aria-label','Paper held against panel '+e.panel+' over '+e.name+'. Drag or swipe across the paper to rub. Enter rubs one pass.')
+  const hint=node('p','',box,'rubhint');hint.setAttribute('role','status')
+  const row=node('div','',box,'row')
+  const ready='Rub across the paper. Short strokes are enough; the name comes through as you go.'
+  const rub=rubbingStage({stage,hint,entry:e,neighbours:neighbours(e),reduced,signal:abort.signal,steps:ladder?.steps||0,
+    skin:profile.appearance?.skin||'#d39767',sleeve:profile.appearance?.jacket||'#c47834',
+    onClimbed:()=>{if(!rub?.full)hint.textContent=reduced?'':'Raising the paper…'},
+    onReady:()=>{if(!rub?.full)hint.textContent=ready;stage.focus({preventScroll:true})},
+    onFull:()=>{hint.textContent='The name has come through. Select Done to see the rubbing.';done.classList.add('primary')}})
+  const done=button('Done',()=>{rub.finish(true);rubbed(e,new Date(),true)},false,row)
+  // The ladder is optional: the choice stays available for the whole rubbing.
+  const skip=ladder?button('Skip the ladder',()=>{
+    const climbing=rub.climbing
+    rub.skipLadder();ladder=null;skip.remove()
+    if(climbing&&!rub.full)hint.textContent='Raising the paper…'
+  },false,row):null
+  button('Cancel',close,false,row)
+}
+function rubbed(e,date,fresh){
+  if(!fresh)rubFor(e,neighbours(e))
+  const lines=[...caption(e,date,navigator.language),'Rubbing made in Anytown, USA']
+  show('Rubbing · '+e.name,'souvenir')
+  const tall=window.innerHeight>window.innerWidth
+  const sheet=renderSheet(sheetCanvas(),lines,tall?1000:1500,tall?1300:1000)
+  sheet.setAttribute('role','img')
+  sheet.setAttribute('aria-label','Pencil rubbing of '+e.name+'. '+lines.join('. '))
+  node('div','',box,'sheet').append(sheet)
+  const status=node('p','',box,'sheetnote');status.setAttribute('role','status')
+  if(fresh)status.textContent=souvenirStore().keep(e,date)?'Kept in Souvenirs on this device.':'Kept in Souvenirs for this visit only. This browser is not saving data.'
+  const row=node('div','',box,'row')
+  button('Save as PNG',()=>new Promise((resolve,reject)=>sheet.toBlob(blob=>{
+    if(!blob){reject(Error('This browser could not make the image.'));return}
+    const url=URL.createObjectURL(blob),a=document.createElement('a')
+    a.href=url;a.download=fileName(e);document.body.append(a);a.click();a.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),5000)
+    status.textContent='Saved as '+a.download+'.'
+    resolve()
+  },'image/png')),true,row)
+  button('Souvenirs',souvenirPage,false,row)
+  button(game.world.wall?'Return to the Wall':'Return to the game',close,false,row)
+}
+// Mementos: a short chooser, and only the kind of item is kept.
+let tokens
+function mementoStore(){
+  if(!tokens){
+    let storage=null
+    try{if(!visit)storage=localStorage}catch{ /* Storage can be unavailable. */ }
+    tokens=new Mementos(storage,wallLength)
+  }
+  return tokens
+}
+function mementoPage(spot){
+  show('Leave a memento','memento')
+  node('p','Choose something to leave at the foot of the Wall, in front of panel '+Math.max(1,Math.ceil(spot.s/(wallLength/74)))+spot.side+'. It stays on this device; the twelve most recent remain.')
+  const grid=node('div','',box,'stack')
+  for(const [kind,label] of Object.entries(kinds))button(label,()=>{
+    const kept=mementoStore().leave(kind,spot)
+    close()
+    game.message(label+' left at the Wall'+(kept?'':' for this visit'),4)
+  },false,grid)
+  button('Not now',close)
+}
+// Name search: the index is built the first time the panel opens.
+let nameIndex,searchTimer,glide=null,pendingGlow=null
+function searchPage(){
+  show('Search names','namesearch')
+  nameIndex??=new NameIndex(wallNames())
+  node('p','Search the '+nameIndex.entries.length+' names recorded in this game. It holds only part of the Wall. Choosing a name takes you to it.')
+  const input=node('input')
+  input.type='search';input.placeholder='Name or panel, such as 28W'
+  input.setAttribute('aria-label','Search names on the Wall')
+  input.autocomplete='off';input.spellcheck=false;input.enterKeyHint='search'
+  const status=node('p');status.setAttribute('role','status')
+  const list=node('div','',box,'stack results')
+  const signal=abort.signal
+  const run=()=>{
+    if(signal.aborted)return
+    const {hits,total,query}=nameIndex.find(input.value)
+    list.replaceChildren()
+    if(!query)status.textContent='Type part of a name. Case, accents and extra spaces do not matter.'
+    else if(!total)status.textContent='No name here matches “'+input.value.trim()+'”.'
+    else status.textContent=total>hits.length?'Showing the first '+hits.length+' of '+total+'. Keep typing to narrow the list.':
+      total+(total===1?' name':' names')+' · Select one to go to it.'
+    for(const e of hits){
+      const b=button('',()=>jumpTo(e),false,list)
+      b.classList.add('result')
+      node('strong',e.name,b);node('small',placeOf(e),b)
+    }
+  }
+  input.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(run,140)}
+  input.onkeydown=ev=>{
+    if(ev.key!=='Enter')return
+    clearTimeout(searchTimer);run()
+    list.querySelector('button')?.focus()
+  }
+  signal.addEventListener('abort',()=>clearTimeout(searchTimer))
+  run();input.focus()
+}
+async function jumpTo(e){
+  close()
+  const near=game.world.wall&&!game.transit&&!game.vehicle&&!game.drone&&distance(game.body,game.world.wall.origin)<180
+  if(!near)await visitWall()
+  // Glide only along the walk: from anywhere else, start at the east approach.
+  const wall=game.world.wall
+  const onWalk=wall.arms.some(a=>{const {s,d}=a.local(game.player);return d>=0&&d<=3.6&&s>=joint*d-.3&&s<=wallLength+2})
+  if(!onWalk)Object.assign(game.player,wall.approach,{speed:0})
+  const dest={...locationOf(wall,e),entry:e}
+  game.setTarget(dest)
+  const path=(game.wallPath||[game.player,dest]).map(({x,z})=>({x,z}))
+  path[0]={x:game.player.x,z:game.player.z}
+  let len=0
+  for(let i=1;i<path.length;i++)len+=distance(path[i-1],path[i])
+  glide={path,len,d:0,entry:e,speed:Math.max(5,len/2.6)}
+  cam.switch(game,'first');cam.alt=.13
+  if(reduced)arrive()
+}
+function glideStep(dt){
+  glide.d=Math.min(glide.len,glide.d+dt*glide.speed)
+  let d=glide.d,i=1
+  while(i<glide.path.length-1&&d>distance(glide.path[i-1],glide.path[i])){d-=distance(glide.path[i-1],glide.path[i]);i++}
+  const a=glide.path[i-1],b=glide.path[i],f=Math.min(1,d/(distance(a,b)||1))
+  const yaw=direction(a,b)
+  Object.assign(game.player,{x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,speed:0,yaw,wantedYaw:yaw})
+  cam.heading=yaw
+  if(glide.d>=glide.len)arrive()
+}
+function arrive(){
+  const e=glide.entry,wall=game.world.wall
+  glide=null
+  const dest=locationOf(wall,e),spot=nameSpot(wall,e),yaw=direction(dest,spot)
+  Object.assign(game.player,{x:dest.x,z:dest.z,speed:0,yaw,wantedYaw:yaw})
+  cam.switch(game,'first');cam.heading=yaw;cam.aim=null
+  // Look up or down at the name from eye height (positive alt looks down).
+  cam.alt=clamp(-.8*Math.atan2(nameHeight(wall,e)-1.6,1.45),-.6,.5)
+  pendingGlow=e
+  ladder=ladderFor(wall,e)
+  game.message(e.name+' · '+placeOf(e)+(ladderFor(wall,e)?' · A step ladder is ready':''),7)
+}
+function souvenirPage(){
+  show('Souvenirs','souvenirs')
+  const list=souvenirStore().list
+  node('p',list.length?'Name rubbings from the Wall, kept on this device. Select one to view or save it.':'No rubbings yet. At the Vietnam Veterans Memorial Wall, stand by a recorded name and choose Make a rubbing.')
+  const grid=node('div','',box,'stack keepsakes')
+  const signal=abort.signal
+  // Thumbnails redraw from the stored location, one per task.
+  list.forEach(({entry,date},i)=>{
+    const b=button('',()=>rubbed(entry,date,false),false,grid)
+    const thumb=document.createElement('canvas');thumb.width=300;thumb.height=200
+    b.append(thumb,node('span',entry.name+' · '+caption(entry,date,navigator.language)[1],b))
+    setTimeout(()=>{
+      if(signal.aborted)return
+      rubFor(entry,neighbours(entry))
+      renderSheet(thumb,[],300,200)
+    },i*30)
+  })
+  if(game.world.wall)button('Return to the Wall',close)
+}
 function scenery(){
   actors?.dispose();corn?.dispose()
   view.setWorld(game.world)
@@ -132,7 +402,11 @@ function scenery(){
 function load(data,stream=null,metroStart=null){
   const world=prepare(data)
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
+  const tourPacks=installTours(world,world.id==='washington'?tourData():[])
+  guide.load(tourPacks)
   const next=new Simulation(world,profile,emit)
+  if(world.wall)next.names=wallNames()
+  ladder=null;glide=null;raised=false
   liveWeather.stop()
   if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
@@ -148,6 +422,7 @@ function load(data,stream=null,metroStart=null){
       const heroes=JSON.parse(__DCMONUMENTS__||'{}').heroes||[]
       const polys=[],centres={}
       for(const hero of heroes){
+        if(world.wall&&hero.name==='Vietnam Veterans Memorial')continue
         const pts=hero.footprint.map(([lon,lat])=>mapPoint(world,{lat,lon}))
         const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cz=pts.reduce((s,p)=>s+p.z,0)/pts.length
         polys.push(pts);centres[hero.name]={x:cx,z:cz}
@@ -177,21 +452,6 @@ function load(data,stream=null,metroStart=null){
             {x0:cx+41,x1:cx+62,z0:cz-18,z1:cz+18,y0:stylob,y1:base},
             {x0:cx+11.65,x1:cx+20.2,z0:cz-4,z1:cz+4,y0:floorY,y1:stylob},
           ]
-        }else if(hero.name==='Vietnam Veterans Memorial'){
-          // The slab is unchanged (classic hero prism); the two longest
-          // footprint edges carry the engraved names and the rubbing prompt.
-          const local=pts.map(p=>[p.x-cx,p.z-cz])
-          const edges=local.map((p,i)=>{const q=local[(i+1)%local.length];return {a:p,b:q,i,len:Math.hypot(q[0]-p[0],q[1]-p[1])}}).sort((x,y)=>y.len-x.len)
-          const ends=e=>[e.i,(e.i+1)%local.length]
-          const faceEdges=[edges[0],edges.find(e=>ends(e).every(v=>!ends(edges[0]).includes(v)))]
-          const nameFaces=faceEdges.map((e,k)=>{
-            let [ax,az]=e.a,[bx,bz]=e.b
-            const dx=bx-ax,dz=bz-az
-            if((-dz)*(ax+bx)/2+dx*(az+bz)/2<0)[ax,az,bx,bz]=[bx,bz,ax,az]
-            return {ax,az,bx,bz,start:k*624}
-          })
-          world.props.push({type:'vietnam',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
-            footprint:local,nameFaces})
         }else world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
           footprint:pts.map(p=>[p.x-cx,p.z-cz])})
       }
@@ -212,19 +472,6 @@ function load(data,stream=null,metroStart=null){
           for(const [key,items] of world.solids.cells)world.solids.cells.set(key,items.filter(item=>!removed.has(item)))
         }
       }
-      // Mall tour: the memorials on one axis — Monument, WWII, Reflecting Pool,
-      // Lincoln (step inside), Vietnam (walk the Wall). Run from Map & directions.
-      const C=name=>centres[name]
-      if(C('Lincoln Memorial')&&C('Vietnam Veterans Memorial')&&C('Washington Monument')&&C('World War II Memorial')){
-        const lin=C('Lincoln Memorial'),viet=C('Vietnam Veterans Memorial'),mon=C('Washington Monument'),ww2=C('World War II Memorial')
-        world.mallTour=[
-          {name:'Washington Monument',x:mon.x+110,z:mon.z+70,town:true,landmark:true,note:'169 m obelisk — every state’s stone is in the shaft'},
-          ...(ww2?[{name:'World War II Memorial',x:ww2.x,z:ww2.z,town:true,landmark:true,note:'56 pillars around the Rainbow Pool'}]:[]),
-          {name:'Reflecting Pool',x:(lin.x+ww2.x)/2,z:(lin.z+ww2.z)/2,town:true,landmark:true,note:'The long still water of the Mall axis'},
-          {name:'Lincoln Memorial',x:lin.x+34,z:lin.z,town:true,landmark:true,note:'Up the steps and inside — statue, inscriptions, amber ceiling'},
-          {name:'Vietnam Veterans Memorial',x:viet.x,z:viet.z,town:true,landmark:true,note:'Walk the path beside the Wall'},
-        ]
-      }
       // Reflecting Pool: water ribbon on the Mall axis, Lincoln steps to WWII.
       {
         const west=mapPoint(world,{lat:38.88932,lon:-77.0493}),east=mapPoint(world,{lat:38.88932,lon:-77.0424})
@@ -234,6 +481,30 @@ function load(data,stream=null,metroStart=null){
           legs.push([p.x-mid.x,p.z-mid.z,groundY(world,p)+.02-base])
         }
         world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:52})
+      }
+      // Mall Trolley: chauffeured loop through the tour packs (Guide narrates
+      // by proximity; see src/simulation.js updateTrolley). Waits at the
+      // Smithsonian stop until boarded, then drives the loop.
+      if(tourPacks.length&&world.wall){
+        const byId=id=>tourPacks.find(p=>p.id===id)
+        const stops=['smithsonian','obelisk','wwii-memorial','reflecting-pool','lincoln-memorial','vietnam-wall']
+          .map(byId).filter(Boolean).map(p=>({x:p.x,z:p.z}))
+        stops.splice(5,0,{x:world.wall.approach.x,z:world.wall.approach.z})
+        if(stops.length>2){
+          const path=[],stopIdx=new Set()
+          for(let i=0;i<stops.length;i++){
+            const leg=route(world,{x:stops[i].x,z:stops[i].z,yaw:0,speed:0},stops[(i+1)%stops.length])
+            for(const p of leg)if(!path.length||distance(path.at(-1),p)>2)path.push(p)
+            if(leg.length)stopIdx.add(path.length-1)
+          }
+          if(path.length>2){
+            const s=stops[0]
+            const trolley=ride('trolley',{x:s.x,z:s.z,yaw:Math.atan2(stops[1].x-s.x,stops[1].z-s.z)},'mall-trolley','#7a1f1f',true)
+            trolley.trolley=true
+            trolley.tour={path,seg:0,stops:stopIdx,home:path.length-1,state:'wait',dwell:0}
+            game.cars.push(trolley);game.trolley=trolley
+          }
+        }
       }
     }catch{ /* Hero monuments are garnish; plain footprints still draw */ }
     try{
@@ -270,6 +541,7 @@ function load(data,stream=null,metroStart=null){
   kiosk?.sync()
 }
 function sound(on){
+  if(!on)guide.hush()
   audio.enable(on)
   if(!on&&station)stopRadio()
   const button=document.querySelector('[data-act=sound]')
@@ -297,6 +569,7 @@ function close(){
 }
 function show(title,id){
   clearSample()
+  guide.hush()
   audio.quiet()
   cancelPanel()
   clear()
@@ -372,7 +645,7 @@ function menu(){
     node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
-  for(const [label,action] of [['Map & directions','map'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
+  for(const [label,action] of [['Map & directions','map'],['Search names','search'],['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks'],['Character','builder'],['Sky & weather','sky'],['Flights','flights'],['Sound & radio','radio'],['Display & controls','display'],['Controls & credits','help']]){
     if(game.walking&&action==='planner')continue
     button(label,()=>act(action))
   }
@@ -732,7 +1005,8 @@ function mapPage(){
   }
   function refresh(){
     select.replaceChildren()
-    const matches=list.filter(p=>p.name.toLowerCase().includes(search.value.toLowerCase()))
+    const q=search.value.trim().toLowerCase()
+    const matches=list.filter(p=>p.name.toLowerCase().includes(q)||p.role==='memorial'&&['the wall','vietnam wall','vietnam memorial'].includes(q))
     node('option',matches.length?'Select destination':'No matching stops',select)
     for(const p of matches)node('option',p.name,select)
     select.onchange=()=>{if(select.selectedIndex>0){game.setTarget(matches[select.selectedIndex-1]);draw()}}
@@ -792,11 +1066,6 @@ function mapPage(){
   },true,area)
   go('Follow on my own',()=>{},false,area)
   if(!game.walking)button('Road trip',planner,false,area)
-  if(game.world.mallTour?.length)button('Walk the Mall tour',()=>{
-    game.roadTrip(game.world.mallTour.map(s=>({...s})))
-    game.message('Mall tour · first stop, '+game.world.mallTour[0].name+' — on foot is best',6)
-    close()
-  },false,area)
   button('Wikipedia landmarks',()=>landmarks(),false,area)
   go('Clear route',()=>game.roadTrip([]),false,area)
   button('Drone survey',()=>act('survey'),false,area)
@@ -845,6 +1114,7 @@ function towns(){
     loading?.stop()
     results.replaceChildren()
     const q=query.value.trim(),id=++request
+    if(/^(wall|the wall|vietnam( veterans)?( memorial)?( wall)?)$/i.test(q)){button(wallTitle,visitWall,false,results);status.textContent='Washington, DC · East approach';return}
     if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     status.textContent='Searching for towns…'
     try{
@@ -859,6 +1129,7 @@ function towns(){
   button('Anytown · Countryside',()=>load(countryside('Anytown')))
   button('Washington, DC · National Mall',async()=>load(await embeddedMap('washington')))
   button('Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian'))
+  button(wallTitle,visitWall)
   node('h3','Saved places & place codes')
   const hereNow=position(game.world,game.body)
   const myCode=placeCode(hereNow.lat,hereNow.lon)
@@ -1057,7 +1328,7 @@ function reception(){
     return
   }
   const fade=clamp((1-d/range)*3,.04,1)
-  audio.stream.volume=.48*fade*audio.levels.radio
+  audio.reception(.48*fade*audio.levels.radio)
   audio.setStatic((1-fade)*.9)
   $('station').hidden=!audio.enabled
   $('station').textContent=station.name+' · '+lengthText(1000*d)
@@ -1070,6 +1341,16 @@ function radio(){
   const row=node('div','',box,'row')
   button(audio.enabled?'Mute sound':'Turn on sound',()=>{sound(!audio.enabled);radio()},false,row)
   if(station)button('Stop '+station.name,()=>{stopRadio();radio()},false,row)
+  button('Tour Guide · '+(profile.guide?'On':'Off')+' (J)',()=>{toggleGuide();radio()},false,row)
+    .setAttribute('aria-pressed',String(!!profile.guide))
+  if(game.world.id==='washington'){
+    options(node('label','Tour stops'),['Explore freely','Smithsonian to the Wall'],v=>{
+      profile.ordered=v!=='Explore freely'
+      guide.stop()
+      save()
+    },profile.ordered?'Smithsonian to the Wall':'Explore freely')
+    node('small','Start at Smithsonian on foot. Local voices follow dialogue settings. Captions work without sound.')
+  }
   button('Dialogue voices',voices,false,row)
   for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Procedural music'],['radio','Radio']]){
     const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
@@ -1078,6 +1359,7 @@ function radio(){
     input.setAttribute('aria-label',label+' volume')
     input.oninput=()=>{
       audio.setLevel(key,input.value/100)
+      if(key==='radio'&&station)reception()
       profile.volumes={...audio.levels};save()
       row.firstChild.textContent=label+' · '+input.value+'%'
     }
@@ -1186,7 +1468,12 @@ function help(){
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
-  if(k==='seat'){toggleSeat(game);return}
+  if(glide&&(k==='interact'||k==='skipglide')){arrive();return}
+  if(k==='seat'){
+    const name=!game.transit&&game.rubbing()
+    if(name)rubbing(name.entry);else toggleSeat(game)
+    return
+  }
   if(game.transit?.train&&k==='cycle'){cam.cycle(game);return}
   if(game.transit&&['drone','orbit','land','survey','cycle','block','first','street','planner','landmarks','flights'].includes(k)){
     game.message('Use the stairs to return to street level.')
@@ -1214,7 +1501,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -1270,8 +1557,8 @@ function controls(){
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
-  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
-    KeyT:'land',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
+  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
+    KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
     if(e.code==='Space'&&e.target.tagName==='BUTTON')return
@@ -1285,7 +1572,7 @@ function controls(){
   window.addEventListener('blur',clear)
   window.addEventListener('pagehide',save)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map'||panelPage==='metro')mapPage()})
-  document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden)audio.quiet()})
+  document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden){guide.stop();audio.quiet()}})
   canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
     canvas.onpointerup=e=>{
     if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6)identifyAt(e.clientX,e.clientY)
@@ -1406,8 +1693,11 @@ function hud(){
     }
   }else flyEl.hidden=true
   const prompt=g.prompt()
-  $('actions').hidden=!prompt
-  $('action').hidden=!prompt
+  const rub=!glide&&prompt?.kind!=='rubbing'&&g.rubbing()
+  $('actions').hidden=!prompt&&!rub&&!glide
+  $('action').hidden=!prompt||!!glide
+  $('rub').hidden=!rub
+  $('glide').hidden=!glide
   document.querySelector('#action span').textContent=prompt?.label||''
   const nearbyMetro=prompt?.object?.metro
   $('location').textContent=g.transit?g.transit.stop.name+' · DC Metro':
@@ -1422,7 +1712,14 @@ function hud(){
   for(const el of document.querySelectorAll('#views button'))el.setAttribute('aria-pressed',String(cam.mode===el.dataset.act))
   const msg=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''}
   msg('notice',g.notice?.text)
-  msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
+  if(g.wallPath&&g.target&&!g.job){
+    const path=g.wallPath
+    while(path.length>2&&distance(g.body,path[1])<2)path.shift()
+    const angle=turn(cam.heading,direction(g.body,path[1]))
+    const cue=Math.abs(angle)<.18?'↑':Math.abs(angle)>2.7?'↓':angle>0?'←':'→'
+    const label=path.length===2?g.target.name:g.reading?'Via the apex':'Across the Mall'
+    msg('objective',cue+' '+label+' · '+lengthText(distance(g.body,path[1])))
+  }else msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
   $('hazard').hidden=!v?.hazards
   $('filterBtn').title='View filter: '+styles[g.styleIndex]+' (F6)'
   msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
@@ -1440,6 +1737,19 @@ function hud(){
   }
   if(!rear&&(g.time>=radar||!last)){map.render($('radar'),g,cam,true);radar=g.time+.085}
 }
+// Ladder height, mementos and a search highlight, only while the Wall is drawn.
+function wallExtras(){
+  const wv=view.wallView
+  if(ladder&&(!game.world.wall||distance(game.player,ladder)>5))ladder=null
+  // Standing on the ladder raises the character; stepping off returns to the walk.
+  if(ladder&&!game.transit&&distance(game.player,ladder)<.4){game.player.deck=ladder.rise;raised=true}
+  else if(raised){game.player.deck=0;raised=false}
+  if(!wv)return
+  wv.ladder(ladder)
+  const mine=mementoStore().list
+  if(wv.listed!==mine){wv.listed=mine;wv.mementos([...visitors,...mine])}
+  if(pendingGlow){wv.highlight(pendingGlow,4500);pendingGlow=null}
+}
 function follow(){
   trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
@@ -1449,9 +1759,11 @@ function frame(dt,elapsed=dt){
     const input={x:touch.x+Number(held('KeyD'))-Number(held('KeyA')),z:touch.z+Number(held('KeyW'))-Number(held('KeyS')),
       sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('ControlLeft')||held('crouch'),heading:cam.heading,keysSteer:held('KeyA')||held('KeyD')||held('ArrowLeft')||held('ArrowRight')}
     if(held('ArrowRight')||held('ArrowLeft'))cam.orbit((held('ArrowRight')?-1:1)*dt*292,0,game)
+    if(glide)glideStep(dt)
     then+=dt
     while(then>=1/60){game.tick(1/60,input);then-=1/60}
   }
+  wallExtras()
   if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
     if(navigator.onLine)liveWeather.update(game)
     game.weatherCheck=game.time+4
@@ -1464,6 +1776,10 @@ function frame(dt,elapsed=dt){
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
   }
+  const mode=profile.guide&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
+    ?game.riding?'trolley':game.vehicle?'drive':'walk':null
+  if(profile.guide||guide.active)guide.update(game.body,mode,game.time,profile.ordered)
+  if(previewPoint)previewPoint.textContent='x '+Math.round(game.body.x)+' · z '+Math.round(game.body.z)
   audio.update(game)
   view.render(game,camera,instruments())
   reception()

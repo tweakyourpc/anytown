@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "lincoln-memorial",
+  "x": -1620, "z": 190, "radius": 120, "mode": "trolley", "order": 5,
+  "text": {"en":"Ahead is the Lincoln Memorial. Climb the steps and go in: the seated statue, the two great inscriptions and the amber skylight ceiling are all open to you."},
+  "references": ["https://www.nps.gov/linc/planyourvisit/index.htm"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

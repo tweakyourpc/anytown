@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "wwii-memorial",
+  "x": -1119, "z": 70, "radius": 110, "mode": "trolley", "order": 3,
+  "text": {"en":"The World War II Memorial's 56 pillars stand for the states and territories, around the Rainbow Pool at the east end of the Reflecting Pool."},
+  "references": ["https://www.nps.gov/nationalmallplanyourvisit/world-war-ii-memorial.htm"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

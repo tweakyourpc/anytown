@@ -1,14 +1,18 @@
+import {importWall} from '../src/inscriptions.js'
 import {build} from 'esbuild'
 import {readFile, mkdir, writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {basename} from 'node:path'
+import {discover} from './packs.mjs'
 import {models} from '../src/models.js'
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const read = path => readFile(path,'utf8')
 const pack = async path => gzipSync(await readFile(path),{level:9}).toString('base64')
+const wall=await read('maps/wall.tsv')
+console.log(importWall(wall).length,'verified Wall entries')
 const maps = {
   tipton:await pack('maps/tipton.osmcity'),
   washington:await pack('maps/washington.osmcity')
@@ -17,10 +21,11 @@ const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify
 const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
 // Pack only data. Keep the original Sculta and GIS imports for Node tools and
 // tests, then restore the same values with the map reader's native gzip codec.
-const tables={models}
+const tables={models,tours:JSON.stringify(discover('attractions',process.argv.includes('--demo')))}
 const assets={name:'offline-tables',setup(builder){
+  builder.onLoad({filter:/\/src\/tour-data\.js$/},()=>({contents:'export default ()=>JSON.parse(__TABLES__.tours)'}))
   builder.onLoad({filter:/\/src\/models\.js$/},()=>({contents:'export const models=__TABLES__.models'}))
-  builder.onLoad({filter:/\/maps\/(states-10m|florida-mileposts|sarasota-heights|vietnam-names)\.json$/},async({path})=>{
+  builder.onLoad({filter:/\/maps\/(states-10m|florida-mileposts|sarasota-heights)\.json$/},async({path})=>{
     const id=basename(path)
     tables[id]=JSON.parse(await read(path))
     return {contents:'export default __TABLES__['+JSON.stringify(id)+']'}
@@ -29,7 +34,7 @@ const assets={name:'offline-tables',setup(builder){
 const result=await build({
   plugins:[assets],
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
-  minify:true,legalComments:'none',define:{__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
+  minify:true,legalComments:'none',define:{__WALL__:JSON.stringify(wall),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
 })
 const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),
@@ -51,3 +56,4 @@ console.log(file, Buffer.byteLength(html),'bytes /',gzip.length,'gzip')
 if(Buffer.byteLength(html)>5*1474560) throw Error('Over the five-floppy size budget (7.2 MB)')
 await writeFile(file,html)
 await writeFile(file+'.gz',gzip)
+if(process.argv.includes('--preview'))console.log(pathToFileURL(file).href+'?metro=smithsonian&coords')

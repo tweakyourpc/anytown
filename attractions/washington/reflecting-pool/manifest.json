@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "reflecting-pool",
+  "x": -1350, "z": 60, "radius": 130, "mode": "trolley", "order": 4,
+  "text": {"en":"The Reflecting Pool runs 618 metres from the Lincoln Memorial to the World War II Memorial. On a still morning it mirrors the Washington Monument."},
+  "references": ["https://www.nps.gov/nationalmallplanyourvisit/reflecting-pool.htm"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

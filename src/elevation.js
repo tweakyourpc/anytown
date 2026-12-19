@@ -1,3 +1,4 @@
+import {descent} from './wall.js'
 import {clamp,project,hash} from './math.js'
 import {mapPoint} from './geography.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
@@ -35,7 +36,7 @@ function fallbackRelief(world){
   }
   return (x,z)=>(noise(x,z,210)-.5)*4.6+(noise(x,z,63)-.5)*1.1
 }
-export const groundY=(world,p)=>world.relief?.(p.x,p.z)||0
+export const groundY=(world,p)=>(world.relief?.(p.x,p.z)||0)+descent(world.wall,p)
 
 // OSM layers indicate ordering, not measured clearance. Carry a smooth grade
 // out along the connected carriageway, never across to the street underneath.

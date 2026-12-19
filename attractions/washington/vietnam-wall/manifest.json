@@ -1,0 +1,7 @@
+{
+  "version": 1, "city": "washington", "id": "vietnam-wall",
+  "x": -1450, "z": -260, "radius": 110, "mode": "trolley", "order": 6,
+  "text": {"en":"Next stop is Constitution Gardens and the Vietnam Veterans Memorial. The guide falls quiet at the Wall itself. Take your time along it."},
+  "references": ["https://www.vvmf.org/About-The-Wall"],
+  "author": "Anytown contributors (AI-assisted)", "license": "CC0-1.0"
+}

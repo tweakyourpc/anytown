@@ -1,3 +1,5 @@
+uniform vec4 cut;
+uniform vec4 axes;
 uniform float localHour;
 uniform float displayTime;
 uniform float localFloor;
@@ -51,6 +53,11 @@ float shadow(){
 }
 
 void main(){
+  if(param==-99.&&cut.z>0.){
+    vec2 p=pos.xz-cut.xy;
+    float e=dot(p,vec2(-axes.y,axes.x)),w=dot(p,vec2(axes.w,-axes.z));
+    if(min(e,w)>=0.&&min(e,w)<cut.w&&dot(p,e<w?axes.xy:axes.zw)<cut.z)discard;
+  }
   if(stairwell.z!=0.||stairwell.w!=0.){
     vec2 delta=pos.xz-stairwell.xy;
     float d=dot(delta,stairwell.zw);
@@ -63,6 +70,7 @@ void main(){
   vec3 N=normalize(norm);
   if(!gl_FrontFacing)N=-N;
   vec3 A=tint;
+  if(param==-99.&&cut.z>0.)A=mix(vec3(.43,.55,.29),A,smoothstep(84.,106.,length(pos.xz-cut.xy)));
   vec3 sky=zenith;
   vec3 emission=vec3(0.);
   float night=1.-daylight;
@@ -72,7 +80,13 @@ void main(){
   vec4 grit=texture2D(grain,h*.156);
   float speck=(grit.r-.5);
   float soft=grit.b-.5;
-  if(kind==1){
+  if(kind==36){
+    float seam=1.-(1.-smoothstep(0.,.006,min(coords.x,1.-coords.x)))*(1.-smoothstep(.008,.045,fwidth(coords.x)));
+    A*=seam*(.94+speck*.18);polish=.22*seam;shine=.14;
+  }else if(kind==37){
+    vec2 edge=min(coords,1.-coords);
+    A*=(.97+soft*.24+speck*.11)*(.64+.36*smoothstep(0.,.009,min(edge.x,edge.y)));
+  }else if(kind==1){
     vec3 b=texture2D(bricks,h/vec2(2.37,2.07)).rgb;
     A*=b*1.3+soft*.32+speck*.075;
     A+=vec3(.094)*sat((b.g-b.r+.024)*15.);
@@ -164,7 +178,7 @@ void main(){
     emission=A*.36;
   }else if(kind==29){
     A*=.6+.4*coords.y+soft*.23;
-  }else if(kind==36){
+  }else if(kind==38){
     // Hero monuments: stone shading, but the skyline stays readable at Mall
     // distances (see the fog exemption below).
     A*=.97+soft*.34+speck*.156;
@@ -249,7 +263,7 @@ void main(){
   }
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
-  if(kind==36)fogAmount*=.15;
+  if(kind==38)fogAmount*=.15;
   color=mix(color,horizon,fogAmount);
   gl_FragColor=vec4(max(vec3(.0),color),1.);
 }

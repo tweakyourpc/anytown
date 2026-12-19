@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "city": "washington",
+  "id": "marker",
+  "x": -76,
+  "z": 106,
+  "radius": 12,
+  "references": [
+    "original"
+  ],
+  "author": "Anytown contributors (AI-assisted)",
+  "license": "CC0-1.0",
+  "visual": {
+    "yaw": 15,
+    "scale": 1,
+    "offset": 0.05,
+    "color": "#ff4818",
+    "vertices": [
+      [
+        -1,
+        0,
+        -1
+      ],
+      [
+        1,
+        0,
+        -1
+      ],
+      [
+        1,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        1
+      ],
+      [
+        0,
+        3,
+        0
+      ]
+    ],
+    "faces": [
+      [
+        0,
+        4,
+        1
+      ],
+      [
+        1,
+        4,
+        2
+      ],
+      [
+        2,
+        4,
+        3
+      ],
+      [
+        3,
+        4,
+        0
+      ],
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        2,
+        3
+      ]
+    ]
+  }
+}
