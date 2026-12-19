@@ -4,6 +4,7 @@ import {liveOak,palm} from './gulf.js'
 import {brands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
+import {names as vietnamNames} from './vietnam-names.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -186,7 +187,7 @@ function drawHero(f,o){
   if(!ring0?.length)return
   const cx=ring0.reduce((s,p)=>s+p[0],0)/ring0.length,cz=ring0.reduce((s,p)=>s+p[1],0)/ring0.length
   const at=scale=>ring0.map(([x,z])=>({x:cx+(x-cx)*scale,z:cz+(z-cz)*scale}))
-  const mat=surface(o.color||'#cfc8b8',K.paint),roof=surface(o.roof||o.color||'#a89a7e',K.roof)
+  const mat=surface(o.color||'#cfc8b8',K.hero),roof=surface(o.roof||o.color||'#a89a7e',K.hero)
   let y=0
   for(const seg of o.segments||[]){
     const h=seg.to-y
@@ -213,6 +214,151 @@ function drawHero(f,o){
         d-=len
       }
     }
+  }
+}
+// Lincoln Memorial: high-fidelity packed models (scripts/export-lincoln.py ->
+// scripts/sculta-models.mjs) drawn through the same Batch/shader as every other
+// prop, so fog, snow, night and the post pass apply unchanged. Model-local axes
+// are glTF: x = memorial north, y = up from the stylobate, z = east (front).
+// The frame y offset puts the plaza (4.27 m below the stylobate) at street
+// level; terrace, steps and interior floor are walked via world.floors
+// (src/elevation.js floorAt). Inscriptions
+// and murals are canvas panels (see lincolnText/lincolnMural): the .blend FONT
+// objects do not survive glTF, and the packed model format carries no UVs.
+const muralImages = {}
+let muralBook = null
+function muralImage(key, b64) {
+  if (!muralImages[key]) {
+    const im = muralImages[key] = new Image()
+    im.onload = () => {
+      if (muralBook) for (const k of Object.keys(muralImages)) muralBook.repaint('lincoln-mural-' + k, ['loaded'], (c, w, h) => lincolnMuralPaint(c, w, h, k))
+    }
+    im.src = 'data:image/jpeg;base64,' + b64
+  }
+  return muralImages[key]
+}
+function lincolnMuralPaint(c, w, h, key) {
+  const im = muralImages[key]
+  if (im?.complete && im.naturalWidth) { c.drawImage(im, 0, 0, w, h); return }
+  const g = c.createLinearGradient(0, 0, 0, h)
+  if (key === 'unity') { g.addColorStop(0, '#33465e'); g.addColorStop(1, '#8a6f3c') }
+  else { g.addColorStop(0, '#5e4630'); g.addColorStop(1, '#2e3a4a') }
+  c.fillStyle = g; c.fillRect(0, 0, w, h)
+}
+function wrapLines(c, text, maxW) {
+  const lines = []
+  for (const word of text.split(/\s+/)) {
+    const last = lines[lines.length - 1]
+    if (last && c.measureText(last + ' ' + word).width <= maxW) lines[lines.length - 1] = last + ' ' + word
+    else lines.push(word)
+  }
+  return lines
+}
+function lincolnTextTile(book, key, w, h, draw) {
+  return book.tile(key, w, h, (c) => {
+    c.fillStyle = '#c9bda0'; c.fillRect(0, 0, w, h)
+    c.fillStyle = '#5a4630'; c.textBaseline = 'top'
+    draw(c, w, h)
+  })
+}
+function inscriptionPanel(book, f, key, draw, w, h, tw, th) {
+  const uv = lincolnTextTile(book, key, tw, th, draw)
+  f.panel(0, 0, 0, w, h, surface(0xffffff, K.sign, .55), uv)
+}
+function drawLincoln(batch, o, book, lod) {
+  if (lod === 2) { drawHero(batch.at(o.x, 0, o.z, 0), o); return }
+  const arch = models['lincoln-arch'], statue = models['lincoln-statue']
+  if (!arch?.palette) { drawHero(batch.at(o.x, 0, o.z, 0), o); return }
+  muralBook = book
+  const f = batch.at(o.x, 0, o.z, o.yaw ?? Math.PI / 2).at(0, 4.27, 0)
+  f.model(arch)
+  if (statue?.palette) f.model(statue)
+  const texts = arch.texts || {}
+  // Epitaph on the west wall (model z=-11.65), above the statue, facing east (+z).
+  if (texts.epitaph) {
+    const ep = f.at(0, 15.2, -11.45, 0)
+    inscriptionPanel(book, ep, 'lincoln-epitaph', (c, w) => {
+      c.font = '34px Georgia, serif'; c.textAlign = 'center'
+      try { c.letterSpacing = '3px' } catch {}
+      texts.epitaph.forEach((line, i) => c.fillText(line, w / 2, 18 + i * 44))
+    }, 15, 3.4, 1024, 256)
+  }
+  // Inscription walls + murals: north (x=+20.75) faces -x, south (x=-20.75) faces +x.
+  const walls = [
+    {x: 20.45, yaw: -Math.PI / 2, text: texts.inaugural, key: 'inaugural', mural: 'unity'},
+    {x: -20.45, yaw: Math.PI / 2, text: texts.gettysburg, key: 'gettysburg', mural: 'emancipation'},
+  ]
+  for (const wall of walls) {
+    if (wall.text) {
+      const p = f.at(wall.x, 9.6, 0, wall.yaw)
+      if (wall.key === 'inaugural') {
+        inscriptionPanel(book, p, 'lincoln-inaugural', (c, w) => {
+          c.font = '19px Georgia, serif'; c.textAlign = 'left'
+          const words = wall.text.split(/\s+/), third = Math.ceil(words.length / 3)
+          for (let col = 0; col < 3; col++) {
+            const lines = wrapLines(c, words.slice(col * third, (col + 1) * third).join(' '), w / 3 - 30)
+            lines.forEach((line, i) => c.fillText(line, 15 + col * (w / 3), 12 + i * 24))
+          }
+        }, 21, 9.5, 1536, 672)
+      } else {
+        inscriptionPanel(book, p, 'lincoln-gettysburg', (c, w) => {
+          c.font = '22px Georgia, serif'; c.textAlign = 'center'
+          wrapLines(c, wall.text, w - 64).forEach((line, i) => c.fillText(line, w / 2, 12 + i * 29))
+        }, 14, 9.5, 1024, 704)
+      }
+    }
+    if (arch.murals?.[wall.mural]) {
+      const p = f.at(wall.x, 16.6, 0, wall.yaw)
+      const uv = book.tile('lincoln-mural-' + wall.mural, 1024, 230, (c, w, h) => lincolnMuralPaint(c, w, h, wall.mural))
+      muralImage(wall.mural, arch.murals[wall.mural])
+      if (muralImages[wall.mural]?.complete && muralImages[wall.mural]?.naturalWidth)
+        book.repaint('lincoln-mural-' + wall.mural, ['loaded'], (c, w, h) => lincolnMuralPaint(c, w, h, wall.mural))
+      p.panel(0, 0, 0, 17.8, 3.9, surface(0xffffff, K.sign, .85), uv)
+    }
+  }
+  // Warm interior light from the amber ceiling and onto the statue (light-texture
+  // stamps, same system as streetlamp glows), plus grounding shade under the mass.
+  f.glow(0, 19.5, 0, '#ffb45e', 16, .85)
+  f.glow(-10, 19.5, 0, '#ffb45e', 12, .6)
+  f.glow(10, 19.5, 0, '#ffb45e', 12, .6)
+  f.glow(0, 9, -4, '#ffe2b0', 7, .9)
+  f.pool(0, -2, 9, '#ffd9a0', 1.1)
+  f.shade(0, 0, 46, 30, .5)
+}
+
+// Engraved names on the Vietnam slab's two long faces: canvas tiles drawn
+// from the real Wall roster (src/vietnam-names.js; 624 names per face, 48x13,
+// in the same row-major layout the rubbing interaction in src/simulation.js
+// reads). Names are shown abbreviated (LAST + initials) to fit the cell.
+function drawNamePanels(f,o,book){
+  for(const [k,face] of (o.nameFaces||[]).entries()){
+    const dx=face.bx-face.ax,dz=face.bz-face.az,len=Math.hypot(dx,dz)||1
+    const uv=book.tile('vietnam-names-'+k,2048,416,(c,w,h)=>{
+      c.fillStyle='#26262b';c.fillRect(0,0,w,h)
+      c.fillStyle='#d9dee3';c.textBaseline='top'
+      for(let i=0;i<624;i++){
+        const words=((vietnamNames[face.start+i]||'').split('|')[0]).split(' ')
+        const label=(words.at(-1)+' '+words.slice(0,-1).map(x=>x[0]).join(' ')).trim()
+        let fs=12;c.font=fs+'px Arial'
+        while(fs>7&&c.measureText(label).width>w/48-4){fs--;c.font=fs+'px Arial'}
+        c.fillText(label,4+(i%48)*(w/48),6+((i/48)|0)*32)
+      }
+    })
+    const yaw=-Math.atan2(dz,dx),nx=-dz/len,nz=dx/len
+    f.at((face.ax+face.bx)/2+nx*.08,1.55,(face.az+face.bz)/2+nz*.08,yaw)
+      .panel(0,0,0,len-1,2.6,surface(0xffffff,K.sign,.8),uv)
+  }
+}
+// Reflecting Pool: a water ribbon following the terrain (legs carry heights
+// relative to the prop centre, matching fitMesh's base offset).
+function drawPool(f,o){
+  const water=surface('#7d94a4',K.water)
+  const legs=o.legs||[]
+  for(let i=0;i<legs.length-1;i++){
+    const [x0,z0,y0]=legs[i],[x1,z1,y1]=legs[i+1]
+    const mx=(x0+x1)/2,mz=(z0+z1)/2,len=Math.hypot(x1-x0,z1-z0)+1
+    const yaw=-Math.atan2(z1-z0,x1-x0)
+    f.at(mx,0,mz,yaw).box(0,(y0+y1)/2-.12,0,len,.24,o.width||52,water)
   }
 }
 function drawStatue(f,o){
@@ -268,6 +414,9 @@ export function drawProp(batch,o,book,lod){
   if(type==='bike'){bicycle(f);return}
   if(type==='gas'){gas(f,book);return}
   if(type==='hero'){drawHero(f,o);return}
+  if(type==='lincoln'){if(lod===2)drawHero(batch.at(x,0,z,0),o);else drawLincoln(batch,o,book,lod);return}
+  if(type==='vietnam'){drawHero(f,o);drawNamePanels(f,o,book);return}
+  if(type==='pool'){drawPool(f,o);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}

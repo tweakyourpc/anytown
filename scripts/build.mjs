@@ -20,7 +20,7 @@ const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.P
 const tables={models}
 const assets={name:'offline-tables',setup(builder){
   builder.onLoad({filter:/\/src\/models\.js$/},()=>({contents:'export const models=__TABLES__.models'}))
-  builder.onLoad({filter:/\/maps\/(states-10m|florida-mileposts|sarasota-heights)\.json$/},async({path})=>{
+  builder.onLoad({filter:/\/maps\/(states-10m|florida-mileposts|sarasota-heights|vietnam-names)\.json$/},async({path})=>{
     const id=basename(path)
     tables[id]=JSON.parse(await read(path))
     return {contents:'export default __TABLES__['+JSON.stringify(id)+']'}

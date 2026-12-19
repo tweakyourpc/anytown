@@ -15,9 +15,16 @@ function bucketize(world){
     const tile=tiles.get(id)
     tile.items.push({p,type})
     tile.extra=Math.max(tile.extra,r)
+    return tile
   }
   for(const b of world.buildings)add('block',b,b,Math.max(b.z1-b.z0,b.x1-b.x0)*.5)
-  for(const p of world.props)add('prop',p,p,p.reach||0)
+  for(const p of world.props){
+    const tile=add('prop',p,p,p.reach||0)
+    // Hero monuments stay resident at far LOD across the district so the Mall
+    // sightline (Lincoln steps -> Reflecting Pool -> Washington Monument) holds.
+    if(['hero','lincoln','pool'].includes(p.type))tile.hero=true
+    if(p.type==='lincoln')tile.lincoln=true
+  }
   for(const l of world.lots)add('lot',l,bounds(l.points))
   for(const r of world.segments)add('road',r,r,r.len*.5)
   for(const n of world.junctions)add('junction',n)
@@ -42,7 +49,7 @@ export class District {
       const start=batch.pos.length,glows=batch.glows.length
       batch.conform=type==='road'&&(p.graded||world.relief)
       if(type==='prop'){
-        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','hero','statue','portal','workshop','footway','metroEntry'].includes(p.type))continue
+        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','hero','lincoln','pool','statue','portal','workshop','footway','metroEntry'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }
@@ -64,7 +71,7 @@ export class District {
     for(const t of this.tiles){
       const depth=distance(point,t)
       const distanceToTile=depth-t.extra
-      if(distanceToTile>range+38){
+      if(!t.hero&&distanceToTile>range+38){
         if(t.mesh)this.scene.remove(t.mesh)
         t.mesh=null;t.lod=null
         continue
@@ -72,6 +79,9 @@ export class District {
       const near=high?56:39,mid=high?116:77
       let lod=depth<near+(t.lod===0?7:0)?0:depth<mid+(t.lod===1?10:0)?1:2
       if(t.extra>22 && distanceToTile<near)lod=Math.min(lod,1)
+      // The packed Memorial model is the hero of the district: keep it at full
+      // detail across the Reflecting Pool approaches, prism only beyond 340 m.
+      if(t.lincoln)lod=depth<170?0:depth<340?1:2
       t.frame=frame
       targets.push({t,depth,lod})
     }
@@ -79,7 +89,7 @@ export class District {
     let used=0
     for(const {t,depth,lod} of targets){
       if(lod!==t.lod){
-        if(!t.versions.has(lod) && (flush || used<2 || depth<32)){
+        if(!t.versions.has(lod) && (flush || used<2 || depth<32 || t.hero)){
           t.versions.set(lod,this.build(t,lod))
           used++
         }

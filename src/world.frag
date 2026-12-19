@@ -164,6 +164,11 @@ void main(){
     emission=A*.36;
   }else if(kind==29){
     A*=.6+.4*coords.y+soft*.23;
+  }else if(kind==36){
+    // Hero monuments: stone shading, but the skyline stays readable at Mall
+    // distances (see the fog exemption below).
+    A*=.97+soft*.34+speck*.156;
+    shine=.04;
   }else{
     A*=1.+speck*.04;
   }
@@ -244,6 +249,7 @@ void main(){
   }
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
+  if(kind==36)fogAmount*=.15;
   color=mix(color,horizon,fogAmount);
   gl_FragColor=vec4(max(vec3(.0),color),1.);
 }

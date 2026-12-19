@@ -1,7 +1,8 @@
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
-import {groundY} from './elevation.js'
+import {groundY,levelOf} from './elevation.js'
+import {names as vietnamNames} from './vietnam-names.js'
 import {population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
@@ -234,7 +235,7 @@ export class Simulation{
     if(town.country)this.world.country=town.country
     this.setTarget(this.itinerary[0])
     this.emit('sound','success')
-    this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
+    this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(town.note?' · '+town.note:'')+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
   }
   startTrip(){
     if(this.transit)return 'Return to street level first.'
@@ -344,6 +345,14 @@ export class Simulation{
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }
+    for(const prop of this.world.props){
+      if(prop.type!=='vietnam')continue
+      for(const face of prop.nameFaces||[]){
+        const ax=prop.x+face.ax,az=prop.z+face.az,bx=prop.x+face.bx,bz=prop.z+face.bz
+        const dx=bx-ax,dz=bz-az,t=Math.min(1,Math.max(0,((p.x-ax)*dx+(p.z-az)*dz)/((dx*dx+dz*dz)||1)))
+        consider({x:ax+dx*t,z:az+dz*t,prop,face,t},3.4,'rubbing','Rub a name · paper & pencil',-.6)
+      }
+    }
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
     return best||null
   }
@@ -370,6 +379,29 @@ export class Simulation{
           o.spoken=(o.spoken||0)+1
         }
         break
+      case 'rubbing':{
+        const {prop,face,t}=o
+        const base=groundY(this.world,prop),eye=levelOf(this.world,this.player)+1.71
+        const row=Math.min(12,Math.max(0,Math.round((1-(eye-(base+.25))/2.6)*12)))
+        const col=Math.min(47,Math.floor(t*48))
+        const [name,branchCode,stateCode]=(vietnamNames[face.start+row*48+col]||'').split('|')
+        if(!name)break
+        const title=s=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+        const branches={A:'U.S. Army',M:'U.S. Marine Corps',N:'U.S. Navy',F:'U.S. Air Force'}
+        const states=Object.fromEntries('AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|PR Puerto Rico|GU Guam|VI U.S. Virgin Islands|AS American Samoa|MP Northern Mariana Islands|XP Philippines'.split('|').map(s=>s.split(' ')))
+        const rubbings=this.profile.flags.rubbings??=[]
+        rubbings.push({n:name,b:branchCode,s:stateCode})
+        if(rubbings.length>24)rubbings.shift()
+        this.profile.flags.rubbings=rubbings
+        this.emit('card',{title:'Rubbing · '+title(name),lines:[
+          (branches[branchCode]||'U.S. Armed Forces')+' · from '+(states[stateCode]||stateCode||'the United States'),
+          `Paper rubbed at the Wall · kept in your journal (${rubbings.length})`,
+        ]})
+        this.message('Souvenir kept · '+title(name),5)
+        this.emit('sound','success')
+        this.emit('save')
+        break
+      }
     }
   }
   enter(v){

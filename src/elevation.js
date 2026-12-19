@@ -108,5 +108,22 @@ export function fitMesh(batch,world,from,glows,type,p){
     a[1]+=(world.relief?.(a[0],a[2])||0)+fixed
   }
 }
-export const levelOf=(world,p)=>groundY(world,p)+(p.deck??(roadAtHeight(world,p)?.y||0))
+// Built floors (memorial terrace/interior): axis-aligned rects at absolute Y,
+// optionally ramping along x from y0 to y1. Actors walk on the highest floor
+// whose rect contains them, so stairs and terraces can be climbed on foot.
+export function floorAt(world,p){
+  if(!world.floors)return null
+  let best=null
+  for(const f of world.floors){
+    if(p.x<f.x0||p.x>f.x1||p.z<f.z0||p.z>f.z1)continue
+    const y=f.y1!=null?f.y0+(f.y1-f.y0)*((p.x-f.x0)/((f.x1-f.x0)||1)):f.y
+    if(best==null||y>best)best=y
+  }
+  return best
+}
+export const levelOf=(world,p)=>{
+  const base=groundY(world,p)+(p.deck??(roadAtHeight(world,p)?.y||0))
+  const floor=floorAt(world,p)
+  return floor!=null?Math.max(base,floor):base
+}
 export const sameLevel=(a,b)=>Math.abs((a.deck||0)-(b.deck||0))<2.45

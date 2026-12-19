@@ -131,7 +131,7 @@ export class Renderer {
     this.device=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):''
     this.software=/swiftshader|llvmpipe|softpipe/i.test(this.device)
     this.scene=new Scene()
-    this.eye=new PerspectiveCamera(39,1,.16,650)
+    this.eye=new PerspectiveCamera(39,1,.16,1600)
     this.rearEye=new PerspectiveCamera(backup.fov,16/9,.08,155)
     this.reflected=new PerspectiveCamera()
     this.light=new OrthographicCamera(-46,46,46,-46,.1,260)
@@ -231,7 +231,7 @@ export class Renderer {
     const pale=clamp(fog*.96+cloud*.38)
     u.daylight.value=day;u.dusk.value=dusk
     u.time.value=time;u.wet.value=wet;u.cloud.value=cloud
-    u.fog.value=.00156+fog*.028+cloud*.00135
+    u.fog.value=.0009+fog*.028+cloud*.00135
     u.mist.value=this.settings.range*.98
     u.wind.value=.47+game.conditions.wind*.24
     u.zenith.value.copy(pick([.006,.014,.038],[.21,.49,.798],day)).addScaledVector(new Vector3(.038,.052,.121),dusk)

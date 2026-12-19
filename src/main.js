@@ -1,5 +1,5 @@
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
-import {levelOf} from './elevation.js'
+import {levelOf,groundY} from './elevation.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer} from './render.js'
@@ -146,15 +146,95 @@ function load(data,stream=null,metroStart=null){
   if(world.id==='washington'){
     try{
       const heroes=JSON.parse(__DCMONUMENTS__||'{}').heroes||[]
-      const polys=[]
+      const polys=[],centres={}
       for(const hero of heroes){
         const pts=hero.footprint.map(([lon,lat])=>mapPoint(world,{lat,lon}))
         const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cz=pts.reduce((s,p)=>s+p.z,0)/pts.length
-        polys.push(pts)
-        world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
+        polys.push(pts);centres[hero.name]={x:cx,z:cz}
+        if(hero.name==='Lincoln Memorial'){
+          // High-fidelity packed model (src/props.js drawLincoln); the prism data
+          // rides along as the far-LOD fallback. Collision: cella walls with the
+          // east doorway gap, and the statue pedestal. Game offsets from model
+          // axes (x=north, z=east): dx=model z, dz=-model x.
+          world.props.push({type:'lincoln',x:cx,z:cz,yaw:Math.PI/2,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
+            footprint:pts.map(p=>[p.x-cx,p.z-cz])})
+          const solid=(dx0,dx1,dz0,dz1)=>{const item={points:[[cx+dx0,cz+dz0],[cx+dx1,cz+dz0],[cx+dx1,cz+dz1],[cx+dx0,cz+dz1]],x0:cx+dx0,x1:cx+dx1,z0:cz+dz0,z1:cz+dz1,height:20}
+            world.solids.add(item,item)}
+          solid(-13,13,-22.3,-20.75);solid(-13,13,20.75,22.3)
+          solid(-13,-11.65,-22.3,22.3)
+          solid(11.65,13,4,22.3);solid(11.65,13,-22.3,-4)
+          solid(-9.8,-5.2,-1.8,1.8)
+          // Terrace retaining edges (gap at the east stair, dz -18..18).
+          solid(-25.8,-25,-52,52);solid(-25,41,-52.8,-52);solid(-25,41,52,52.8)
+          solid(41,45.2,-52,-18);solid(41,45.2,18,52)
+          // Walkable floors: plaza is street level; stylobate +4.27, interior
+          // floor +6.71 (see floorAt in src/elevation.js). Rects in game axes
+          // (dx = model z east, dz = -model x north).
+          const base=groundY(world,{x:cx,z:cz}),stylob=base+4.27,floorY=base+6.71
+          world.floors=[
+            {x0:cx-25,x1:cx+42,z0:cz-52,z1:cz+52,y:stylob},
+            {x0:cx-11.65,x1:cx+11.65,z0:cz-20.75,z1:cz+20.75,y:floorY},
+            {x0:cx+41,x1:cx+62,z0:cz-18,z1:cz+18,y0:stylob,y1:base},
+            {x0:cx+11.65,x1:cx+20.2,z0:cz-4,z1:cz+4,y0:floorY,y1:stylob},
+          ]
+        }else if(hero.name==='Vietnam Veterans Memorial'){
+          // The slab is unchanged (classic hero prism); the two longest
+          // footprint edges carry the engraved names and the rubbing prompt.
+          const local=pts.map(p=>[p.x-cx,p.z-cz])
+          const edges=local.map((p,i)=>{const q=local[(i+1)%local.length];return {a:p,b:q,i,len:Math.hypot(q[0]-p[0],q[1]-p[1])}}).sort((x,y)=>y.len-x.len)
+          const ends=e=>[e.i,(e.i+1)%local.length]
+          const faceEdges=[edges[0],edges.find(e=>ends(e).every(v=>!ends(edges[0]).includes(v)))]
+          const nameFaces=faceEdges.map((e,k)=>{
+            let [ax,az]=e.a,[bx,bz]=e.b
+            const dx=bx-ax,dz=bz-az
+            if((-dz)*(ax+bx)/2+dx*(az+bz)/2<0)[ax,az,bx,bz]=[bx,bz,ax,az]
+            return {ax,az,bx,bz,start:k*624}
+          })
+          world.props.push({type:'vietnam',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
+            footprint:local,nameFaces})
+        }else world.props.push({type:'hero',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,segments:hero.segments,columns:hero.columns,
           footprint:pts.map(p=>[p.x-cx,p.z-cz])})
       }
       if(polys.length)world.buildings=world.buildings.filter(b=>!polys.some(poly=>inside(b,poly)))
+      // Keep the Mall axis open: mapped slabs and estimated infill homes along
+      // the Reflecting Pool strip would sit between the memorials. Remove the
+      // buildings and their collision solids; museums off-axis are untouched.
+      {
+        const lin=centres['Lincoln Memorial'],mon=centres['Washington Monument']
+        const zc=(lin.z+mon.z)/2
+        const strip={x0:Math.min(lin.x,mon.x)-60,x1:Math.max(lin.x,mon.x)+180,z0:zc-42,z1:zc+42}
+        const inStrip=b=>b.x1>strip.x0&&b.x0<strip.x1&&b.z1>strip.z0&&b.z0<strip.z1
+        // Only unnamed slabs and estimated infill go: named mapped structures
+        // (Freedom Wall, museum buildings) stay exactly as OSM mapped them.
+        const removed=new Set(world.buildings.filter(b=>inStrip(b)&&(!b.name||b.estimated)))
+        if(removed.size){
+          world.buildings=world.buildings.filter(b=>!removed.has(b))
+          for(const [key,items] of world.solids.cells)world.solids.cells.set(key,items.filter(item=>!removed.has(item)))
+        }
+      }
+      // Mall tour: the memorials on one axis — Monument, WWII, Reflecting Pool,
+      // Lincoln (step inside), Vietnam (walk the Wall). Run from Map & directions.
+      const C=name=>centres[name]
+      if(C('Lincoln Memorial')&&C('Vietnam Veterans Memorial')&&C('Washington Monument')&&C('World War II Memorial')){
+        const lin=C('Lincoln Memorial'),viet=C('Vietnam Veterans Memorial'),mon=C('Washington Monument'),ww2=C('World War II Memorial')
+        world.mallTour=[
+          {name:'Washington Monument',x:mon.x+110,z:mon.z+70,town:true,landmark:true,note:'169 m obelisk — every state’s stone is in the shaft'},
+          ...(ww2?[{name:'World War II Memorial',x:ww2.x,z:ww2.z,town:true,landmark:true,note:'56 pillars around the Rainbow Pool'}]:[]),
+          {name:'Reflecting Pool',x:(lin.x+ww2.x)/2,z:(lin.z+ww2.z)/2,town:true,landmark:true,note:'The long still water of the Mall axis'},
+          {name:'Lincoln Memorial',x:lin.x+34,z:lin.z,town:true,landmark:true,note:'Up the steps and inside — statue, inscriptions, amber ceiling'},
+          {name:'Vietnam Veterans Memorial',x:viet.x,z:viet.z,town:true,landmark:true,note:'Walk the path beside the Wall'},
+        ]
+      }
+      // Reflecting Pool: water ribbon on the Mall axis, Lincoln steps to WWII.
+      {
+        const west=mapPoint(world,{lat:38.88932,lon:-77.0493}),east=mapPoint(world,{lat:38.88932,lon:-77.0424})
+        const mid={x:(west.x+east.x)/2,z:(west.z+east.z)/2},base=groundY(world,mid),legs=[]
+        for(let i=0;i<=40;i++){
+          const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
+          legs.push([p.x-mid.x,p.z-mid.z,groundY(world,p)+.02-base])
+        }
+        world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:52})
+      }
     }catch{ /* Hero monuments are garnish; plain footprints still draw */ }
     try{
       const statues=JSON.parse(__DCSTATUES__||'{}').statues||[]
@@ -712,6 +792,11 @@ function mapPage(){
   },true,area)
   go('Follow on my own',()=>{},false,area)
   if(!game.walking)button('Road trip',planner,false,area)
+  if(game.world.mallTour?.length)button('Walk the Mall tour',()=>{
+    game.roadTrip(game.world.mallTour.map(s=>({...s})))
+    game.message('Mall tour · first stop, '+game.world.mallTour[0].name+' — on foot is best',6)
+    close()
+  },false,area)
   button('Wikipedia landmarks',()=>landmarks(),false,area)
   go('Clear route',()=>game.roadTrip([]),false,area)
   button('Drone survey',()=>act('survey'),false,area)
