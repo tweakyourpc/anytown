@@ -23,7 +23,7 @@ import tourData from './tour-data.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
-import {distance,clamp,inside,direction,turn} from './math.js'
+import {distance,clamp,inside,direction,turn,forward} from './math.js'
 
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
@@ -102,6 +102,7 @@ $('skip').onclick=()=>guide.stop()
 $('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
+  if(key==='trolleyBoard')sound(true)
   if(key==='directory')directory()
   if(key==='inscription')inscription(value)
   if(key==='rubbing')rubbing(value)
@@ -403,7 +404,7 @@ function load(data,stream=null,metroStart=null){
   const world=prepare(data)
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   const tourPacks=installTours(world,world.id==='washington'?tourData():[])
-  guide.load(tourPacks)
+  guide.load(tourPacks,undefined,world.wall?.origin||null)
   const next=new Simulation(world,profile,emit)
   if(world.wall)next.names=wallNames()
   ladder=null;glide=null;raised=false
@@ -496,6 +497,15 @@ function load(data,stream=null,metroStart=null){
             const leg=route(world,{x:stops[i].x,z:stops[i].z,yaw:0,speed:0},stops[(i+1)%stops.length])
             for(const p of leg)if(!path.length||distance(path.at(-1),p)>2)path.push(p)
             if(leg.length)stopIdx.add(path.length-1)
+          }
+          // Ride the right-hand lane, like the game's own automatic driving
+          // (src/driving.js lanes()): offset each centreline point by the
+          // road's laneOffset in the direction of travel.
+          for(let i=0;i<path.length;i++){
+            const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)]
+            const yaw=direction(a,b)
+            const seg=closestRoad(world,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},20)?.road
+            path[i]=forward(path[i],yaw,0,-(seg?.laneOffset??1.3))
           }
           if(path.length>2){
             const s=stops[0]

@@ -378,6 +378,7 @@ export class Simulation{
         if(o.tour){o.tour.state='drive';o.tour.dwell=0}
         Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
         if(!this.profile.guide){this.profile.guide=true;this.emit('save')}
+        this.emit('trolleyBoard')
         this.message('Mall Trolley · sit back and enjoy the tour — F to get off',5)
         this.emit('sound','door')
         break
