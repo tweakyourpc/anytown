@@ -1,0 +1,220 @@
+# Anytown, Feature Canon
+
+The maintained list of what the game does. Anytown (the fictional starter
+town) is the prototype block: new features debut there in miniature, then
+spread to generated and downloaded districts. Everything is procedural, 
+one self-contained HTML file, drawn and synthesised in code, no binary
+assets except the packed Lincoln Memorial model and optional tour voice
+clips. Hard constraints: single file, build fails over
+5 × 1,474,560 bytes (`scripts/build.mjs`), `npm run lint` and `npm test`
+must stay green. Nothing is pushed or published without an explicit go-ahead.
+
+## World and districts
+- Fictional Anytown, USA (seeded procedural county: grid streets, farms,
+  fields, groves, Main Street businesses), also the showcase street.
+- Downloaded real towns/cities from OSM tiles around any searched place
+  (named search, coordinates, place codes), streamed in tiles as you travel.
+- Embedded offline districts: Washington, DC (National Mall, Metro) and
+  Tipton, Iowa.
+- Road trips between towns (planner), driving to another town mid-trip.
+
+## Roads, traffic and terrain
+- Right-hand-lane autopilot traffic with signals, stop signs, turns,
+  parking; drive, walk and drone modes; vehicles you can borrow/own/repair.
+- Terrain from surveyed elevation where present, gentle seeded relief
+  elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so
+  roads sit in the landscape. Bridge decks (6.9 m) only where OSM says a
+  real bridge is, never from `layer` alone, never by default.
+- Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by
+  paint, parking and traffic.
+
+## Buildings, businesses and signs
+- Procedural buildings: houses (gabled/hip, shingle/metal, wood/brick/stone
+  styles), shops, diners, cinemas, banks, schools, civic blocks, farms.
+- Real brand facades/signs for mapped chains (grocers, pharmacies, fuel,
+  restaurants, banks) drawn on canvas tiles.
+- Signage families: town signs, speed-limit signs, green distance signs to
+  the three nearest towns (unit-aware), exit/gore signs, lottery jackpot
+  billboards, fuel price pylons, bank LED clock/temperature signs,
+  camera (flock/ALPR) poles at real OSM locations.
+- Street furniture: lamps with night glow/pools, benches, bins, hydrants,
+  mailboxes, bike racks, notice boards, produce stands, power lines,
+  fences, bus-stop and parking details.
+
+## Vehicles
+- Cars, pickups, wagons, vans, taxis, roadsters, tractors, combines,
+  horses/cows (livestock), the Mall Trolley; your own car persists and
+  travels with you; damage/repair at Dale's.
+
+## People and character
+- NPC townsfolk with routines, conversations and encounters.
+- Character builder: name, presentation, build (to Heavier), skin, hair
+  colour/style (short, swept-back, long, bun, bald, cap), beard (full,
+  stubble, clean-shaven), eyes, jacket, trousers. Default look is Chris's
+  photo preset (also one tap in Character: "Use Chris's look (photo preset)").
+
+## Wildlife
+- Regional, seasonal birds and lizards, pooled and culled beyond ~340 m
+  (nothing tracked district-wide): egrets, herons, spoonbills, ducks and
+  geese at water; parakeets, grackles and pigeons in towns; robins,
+  sparrows, cardinals, crows; small lizards in warm months. Ground birds
+  forage and flush when approached; flyers cross overhead and glide.
+
+## Weather, seasons and nature
+- Live weather (temperature, wind speed/direction, rain, snow, fog, ice)
+  with matching sky, precipitation and road/wind effects; flags stream and
+  gust with the same wind.
+- Tree species by region with bloom windows (cherries at the Tidal Basin,
+  dogwoods, redbuds, elms), seasonal colour, snow.
+- Holidays: Christmas lights/icicles/rooflines, the Rockefeller Center
+  tree and rink in season, jack-o'-lanterns/Halloween, seasonal greetings.
+
+## Water
+- Reflecting Pool: below-grade waterline, granite coping, wet inner walls,
+  gravel paths and chain fences on both banks.
+- Flooded/storm water effects during rain; ponds and showcase park water.
+
+## Washington, DC and monuments
+- High-fidelity Lincoln Memorial (packed Blender model): terrace and
+  87-step approach, walkable floors/ramps, statue, inscriptions, murals,
+  epitaph; collisions throughout.
+- Washington Monument: tapered obelisk, 50 state flags in the real 240-ft
+  ring animated by live wind, floodlit at night, pyramidion warning lights.
+- Vietnam Veterans Memorial: graded Wall path, the verified name directory
+  (17 inscription records, rights/verification policy in `maps/WALL.md`),
+  name search at the Wall, rubbings, mementos, step ladder; quiet zone.
+- WWII/Korean memorials, DC War Memorial, Reflecting Pool vista, Tidal
+  Basin cherry ring, Capitol/White House/Supreme Court/Libra­ry skyline,
+  Smithsonian museums row massing.
+- Clicking a hero monument opens its panel and Wikipedia article.
+
+## Transit
+- DC Metro: enterable stations (stairs, mezzanine, gates), trains you can
+  ride with openable doors, line map, next-train departures, aisle/door
+  views; trashy stations (litter, graffiti, spills, dead lights).
+- Mall Trolley: chauffeured, lane-keeping, brakes for live obstacles,
+  overtakes or tows blockers (your car to the curb; others fined $1,000),
+  three timed tours.
+
+## Tours and guide
+- Distance-timed itinerary narration (fires by route arc-length so lines
+  finish on arrival), landmark cues with computed left/right/ahead,
+  road/direction/weather/traffic/news small talk between cues (landmark-led,
+  minimal jokes), silent near the Wall.
+- On-foot walk guide by proximity with ordered packs; guide only talks
+  aboard the trolley or on foot in DC, never in your own car.
+- Voices: system TTS kept in sync (sentence-chunked), optional pre-rendered
+  PA-filtered clips for walk packs.
+
+## Live data (refreshed, cached, with offline fallbacks)
+- Gas prices: live AAA-backed state averages; pump displays (regular
+  cream, diesel green) and LED pylons (REG/PLUS/SUPER amber, DSL green)
+  in every town and at the Anytown station.
+- Lottery jackpots (Powerball, Mega Millions) on roadside billboards in
+  participating states; build-time snapshot fallback.
+- Flock/ALPR cameras from OSM Overpass per district.
+- Wikipedia news and on-this-day lines for the trolley driver.
+- Live clock/weather where enabled.
+
+## Sound
+- Procedural ambience, engines, horns, PA-filtered speech chain, radio
+  (live streams), subway/train sounds; all synthesis in code.
+
+## Exploration and records
+- Walk/drive/fly anywhere; survey/photography jobs and captures.
+- Souvenirs collection (rubbings, mementos, sights) with journal.
+- Diary/profile persistence (character, car, collections, recent towns).
+
+## Interface
+- Grouped main menu (Explore / You / World / Sound & display / Help);
+  toolbar with search gated to the Wall; Choose-a-town with famous
+  destinations dropdown; maps and directions; Wikipedia landmarks list;
+  flights board; sky/weather controls; view filters (Normal, Pixel,
+  ASCII, Cyber, Cinema, plus hidden 16-Bit), Konami code
+  ↑↑↓↓←→←→BA unlocks 16-Bit; controllers, touch and keyboard.
+- View filters apply to the whole scene incl. DC and Metro.
+
+## The Anytown showcase street (prototype canon)
+East Main Street, Anytown (north side + park opposite), one of everything:
+six house styles, Chase bank with LED time/temp sign, Dale's gas station
+with big LED price pylon and priced pumps, full vehicle row (compact,
+sedan, pickup, wagon, van, taxi, roadster), sign cluster (speed limit,
+distance sign to real Iowa towns, lottery billboard, exit sign, flock
+camera), town signs, lamps/benches/bins, and Showcase Park (pond on a
+bank swell, paths, benches, lamps, lit flags, trees). New features land
+here first, get verified against real references, then generalise.
+
+## Tracking work: SKUs, issues and the board
+
+Borrowed from how game studios run production, shrunk to one person + AI
+tools: a living design doc (this file), an asset registry (SKUs), a Kanban
+backlog (GitHub Issues + Projects board), issue/PR templates, milestones
+for releases, and a Definition of Done. Anytown itself is the in-world
+face of the database, the showcase street is the vertical slice where
+work is prototyped and verified against references before it spreads.
+
+- **Every trackable object has a SKU** (`AT-B` buildings, `AT-S` signs &
+  street furniture, `AT-V` vehicles, `AT-W` water features, `AT-P` props,
+  `AT-M` monuments), deterministic from type/name/position (`src/skus.js`),
+  so the same object keeps its SKU in every session.
+- **Walk-up reporting:** click any building or hero monument in-game; its
+  panel shows the SKU and a "Report this (GitHub issue)" button that opens
+  a prefilled GitHub issue (SKU, object, district/coordinates, checklist).
+  Submitting needs a free GitHub sign-in; only the repo owner and
+  authorized collaborators can triage, assign or merge, the public can
+  file and propose, never land changes directly.
+- **Labels (created, live on the repo):** `bug`, `enhancement`, `triage`,
+  `sku`, `good first task`, `help wanted`, `needs reference`, `prototype`,
+  `community`, plus `area:buildings|signs|vehicles|water|wildlife|tours|dc|
+  metro|ui|audio|data`. Templates live in `.github/ISSUE_TEMPLATE/`.
+- **Roadmap = GitHub Milestones** (live): [v0.1 Canon and Showcase]
+  (https://github.com/tweakyourpc/anytown/milestone/1) ·
+  [v0.2 Community Contributions](https://github.com/tweakyourpc/anytown/milestone/2) ·
+  [v0.3 World Depth](https://github.com/tweakyourpc/anytown/milestone/3) ·
+  [v1.0 Public Release](https://github.com/tweakyourpc/anytown/milestone/4).
+- **Board (one manual step left):** a GitHub Projects board needs the
+  `project` OAuth scope, which the current `gh` login lacks. Either run
+  `gh auth refresh -s project` and ask an agent to build the board, or in
+  the web UI: Projects → New project → Board, link `tweakyourpc/anytown`,
+  rename columns to Backlog / Ready / In progress / Review / Done
+  (WIP limit ~3). Issues filed in-world land in Backlog as `triage`;
+  anything with a reference photo and Anytown prototype moves to Ready.
+- **Community posture:** Anytown is crowd-sourced on purpose. The game
+  nudges contribution instead of hoping for it: every object shows its SKU,
+  the Contribute & roadmap panel (in-game, Help section) links straight to
+  filing, and the showcase park has an IDEAS WANTED board. The standing
+  answer to "AI made this" comments: _"Ideas, references, photos and
+  direction come from people, players included. AI tools help with the
+  structural components under human direction. If you spot something off,
+  click it in-game, grab its SKU, and tell us how it should look: that's a
+  contribution, and good first tasks are labelled on the repo."_
+- **Definition of Done** (in the PR template): SKU referenced, prototype
+  visible in Anytown, checked against reference imagery/dimensions,
+  lint/test/build green, screenshot attached, this canon updated.
+
+### Showcase SKU registry (Anytown prototype block)
+
+| SKU | Object | Where |
+| AT-B-SVK3C | house, gable/shingle/wood (`g--11`) | x 92, z -17 |
+| AT-B-OJDSD | house, hip/shingle/wood (`h--11`) | x 113, z -17 |
+| AT-B-JNM7P | house, hip/metal/wood (`h--21`) | x 134, z -17 |
+| AT-B-IGY8W | house, gable/shingle/stone (`g--01`) | x 155, z -17 |
+| AT-B-NS04C | house, gable/wood/wood (`g-w01`) | x 176, z -17 |
+| AT-B-4E0MT | house, gable/metal/brick (`g--21`) | x 197, z -17 |
+| AT-B-DABBG | Chase bank + LED time/temp sign | x 228, z -17 |
+| AT-S-O3HVL | speed-limit sign 35 | x 221, z -6.5 |
+| AT-S-9TNVJ | distance sign (Iowa towns) | x 224, z 8 |
+| AT-S-MRICS | lottery jackpot billboard | x 208, z 9 |
+| AT-S-WWX42 | exit/gore sign | x 240, z -6 |
+| AT-S-S694L | flock camera pole | x 214, z -8 |
+| AT-S-TAZGM | gas price pylon (Dale's station) | x 28.5, z 1.5 |
+| AT-W-Z07GF | park pond | x 165, z 38 |
+| AT-S-13BNK | park flag (lit by lamps) | x 140, z 38 |
+| AT-S-WAE7H | park flag (lit by lamps) | x 190, z 38 |
+
+## Development
+- `npm run lint`, `npm test`, `npm run build` (< budget or it throws).
+- Local server on port 8801 (`scripts/serve.mjs`, portbroker `anytown-web`);
+  heavy asset work (Blender) runs on legion, never falls back to CPU.
+- Branch `feature/lincoln-memorial` holds un-merged work; merge to `main`
+  and publish `dist/anytown.html` → `docs/index.html` only on go-ahead.

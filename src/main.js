@@ -22,6 +22,8 @@ import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryState} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
+import {Wildlife} from './wildlife.js'
+import {skuFor,issueUrl} from './skus.js'
 import {densify,buildSchedule,secondsToCue,CRUISE,sideWord} from './tour-route.js'
 import tourData,{tourAudio} from './tour-data.js'
 import {Sound} from './sound.js'
@@ -46,7 +48,7 @@ import {community,features,workshopLink,STOP} from './community.js'
 import {catalog} from './workshop.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,kiosk
+let trip,abort,loading,air,flags,wildlife,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -896,7 +898,7 @@ function menu(){
     ['You',[['Character','builder']]],
     ['World',[['Sky & weather','sky'],['Flights','flights']]],
     ['Sound & display',[['Sound & radio','radio'],['Display & controls','display']]],
-    ['Help',[['Controls & credits','help']]],
+    ['Help',[['Controls & credits','help'],['Contribute & roadmap','contribute']]],
   ]
   for(const [head,items] of groups){
     node('h4',head)
@@ -986,6 +988,9 @@ function buildingPanel(b){
   if(b.height)facts.push(Math.round(b.height)+' m tall')
   if(b.floors)facts.push(b.floors+' floors')
   if(facts.length)node('p',facts.join(' · '))
+  const sku=skuFor(b)
+  node('p',`SKU ${sku} · ${b.role||b.type||'building'}`)
+  go('Report this (GitHub issue)',()=>window.open(issueUrl(sku,name,b.address||'',`district "${game.world.name}" near ${Math.round(b.x)}, ${Math.round(b.z)}`),'_blank','noopener'))
   const lm=[...(game.world.landmarks||[])].sort((a,c)=>distance(b,a)-distance(b,c)).find(p=>distance(b,p)<80)
   const wiki=(place&&wikiKey(place))?place:(b.wikipedia||b.wikidata)?{...b,wikipedia:b.wikipedia,wikidata:b.wikidata,x:b.x,z:b.z}:null
   if(wiki)go('Read on Wikipedia',()=>article(place||wiki),true)
@@ -1704,6 +1709,17 @@ function voices(){
   },true)
   button('Back to radio',radio)
 }
+function contributePage(){
+  show('Contribute & roadmap','contribute')
+  node('p',"Anytown is built by people, with AI tools doing structural legwork under human direction. Ideas, photos, references and taste come from players — you. Found something off? Walk up to it, click it, and use its SKU to file an issue, or propose the change yourself as a pull request. Complaints become contributions here.")
+  node('p',"Every object has a SKU (shown on its panel). Reference it and the maintainers can find the exact thing you mean. Start small: a photo, a dimension, a colour. Good first tasks are labelled in the repo.")
+  const open=(label,url)=>go(label,()=>window.open(url,'_blank','noopener'))
+  open('Open the GitHub repo','https://github.com/tweakyourpc/anytown')
+  open('File an issue / propose a change','https://github.com/tweakyourpc/anytown/issues/new/choose')
+  open('Roadmap (milestones)','https://github.com/tweakyourpc/anytown/milestones')
+  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/main/FEATURES.md')
+  go('Back',menu,false)
+}
 function help(){
   show('Controls','help')
   for(const text of [
@@ -1764,7 +1780,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={contribute:contributePage,guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -2060,6 +2076,7 @@ function frame(dt,elapsed=dt){
     actors.update(camera.hide);corn.update(game.focus)
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
+    wildlife.update(game,dt||.016)
   }
   const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
@@ -2121,10 +2138,11 @@ async function boot(){
   view=new Renderer(canvas,params.get('quality')||'auto')
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)
+  wildlife=new Wildlife(view.scene,view.mat)
   controls();sound(false)
   if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{
