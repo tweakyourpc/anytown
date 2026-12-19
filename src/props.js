@@ -396,7 +396,7 @@ function drawDistanceSign(f,o,book){
 }
 // Rockefeller Center Christmas Tree: a giant light-covered spruce over the
 // rink, up for the season only (roughly late November to mid-January).
-function drawRockTree(f,o){
+function drawRockTree(f){
   if(treeSeasonDay<-10||treeSeasonDay>45)return
   f.cyl(0,.5,-4,.55,1,metal('#5a4632'),8)
   lightTree(f.at(0,0,-4),9,0)
@@ -511,7 +511,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
   if(type==='distancesign'){drawDistanceSign(f,o,book);return}
-  if(type==='rocktree'){drawRockTree(f,o);return}
+  if(type==='rocktree'){drawRockTree(f);return}
   if(type==='flockcam'){drawFlockCam(f);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}
