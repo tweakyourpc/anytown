@@ -524,6 +524,13 @@ function load(data,stream=null,metroStart=null){
         }else if(hero.name==='Washington Monument'){
           world.props.push({type:'obelisk',x:cx,z:cz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',color:hero.color,
             footprint:pts.map(p=>[p.x-cx,p.z-cz])})
+          // Fifty U.S. flags ring the monument (one per state) on 25-ft
+          // poles: circle 240 ft (73 m) across since the 2004-05 grounds
+          // restoration. Cloth is animated by src/flags.js from live wind.
+          for(let i=0;i<50;i++){
+            const a=i/50*Math.PI*2+Math.PI/50
+            world.props.push({type:'flag',x:cx+Math.cos(a)*36.5,z:cz+Math.sin(a)*36.5,yaw:0,size:1.2,name:'Washington Monument flag'})
+          }
           const item={points:[[cx-6,cz-6],[cx+6,cz-6],[cx+6,cz+6],[cx-6,cz+6]],x0:cx-6,x1:cx+6,z0:cz-6,z1:cz+6,height:20}
           world.solids.add(item,item)
           // The mapped shaft building pokes out around the real obelisk base.

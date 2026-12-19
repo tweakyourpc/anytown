@@ -437,7 +437,7 @@ function drawPool(f,o){
 // where the quarry changed mid-construction.
 function drawObelisk(f,o){
   const col=o.color||'#b3a284'
-  const lower=surface(tint(col,1.02),K.hero),upper=surface(tint(col,1.12),K.hero),plinth=surface(tint(col,1.08),K.hero)
+  const lower=surface(tint(col,1.02),K.hero,.5),upper=surface(tint(col,1.12),K.hero,.62),plinth=surface(tint(col,1.08),K.hero,.3)
   f.box(0,.75,0,21,1.5,21,plinth)
   f.box(0,1.9,0,16.5,1.1,16.5,lower)
   const y0=2.45,top=152,apex=169.3
@@ -457,6 +457,22 @@ function drawObelisk(f,o){
     const t=(s+1)%4
     f.face([[t2[s][0],top,t2[s][1]],[t2[t][0],top,t2[t][1]],[0,apex,0]],upper)
   }
+  // Pyramidion aircraft-warning lights, two per face (real detail).
+  for(let s=0;s<4;s++){
+    const a=s*Math.PI/2+Math.PI/4
+    for(const y of [148,156])for(const off of [-1,1]){
+      const px=Math.cos(a)*3.4+off*.7*Math.cos(a+Math.PI/2),pz=Math.sin(a)*3.4+off*.7*Math.sin(a+Math.PI/2)
+      f.box(px,y,pz,.22,.22,.22,lit('#ff3b30',1.4))
+    }
+  }
+  // Floodlight fixtures at the plinth corners and their ground spill; the
+  // shaft wash itself is the hero-kind floodlight term in world.frag.
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    f.box(sx*9.5,.42,sz*9.5,.7,.5,.7,metal('#3c4147'))
+    f.box(sx*9.5,.72,sz*9.5,.45,.12,.45,lit('#ffd9a0',1.3))
+    f.glow(sx*9.5,1.2,sz*9.5,'#ffd9a0',7,.8)
+  }
+  f.pool(0,0,30,'#ffdfae',.75)
 }
 function drawStatue(f,o){
   const h=o.height||5,u=h/5
@@ -579,9 +595,10 @@ export function drawProp(batch,o,book,lod){
   }else if(type==='drive'){
     f.flat(0,.018,0,size,o.length,surface('#baa885',K.dirt))
   }else if(type==='flag'){
-    f.cyl(0,4.5,0,.054,9,zinc,8)
-    f.box(0,9.06,0,.14,.14,.14,metal('#c9a640'))
-    f.box(0,.1,0,.36,.2,.36,surface('#9a9890',K.stone))
+    const fs=o.size||1
+    f.cyl(0,4.5*fs,0,.054*fs,9*fs,zinc,8)
+    f.box(0,9.06*fs,0,.14*fs,.14*fs,.14*fs,metal('#c9a640'))
+    f.box(0,.1*fs,0,.36*fs,.2*fs,.36*fs,surface('#9a9890',K.stone))
   }else if(type==='sign'){
     for(const s of [-1,1])f.box(s*1.36,1.57,0,.122,3.16,.113,wood)
     f.box(0,2.41,0,4.25,1.38,.15,wood)

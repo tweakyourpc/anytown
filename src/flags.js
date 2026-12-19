@@ -3,7 +3,7 @@ import {BufferAttribute,BufferGeometry,Mesh,Sphere} from 'three'
 import {K} from './mesh.js'
 import {clamp,distance,hash} from './math.js'
 
-const NU=14,NV=8,COUNT=(NU+1)*(NV+1),MAX=16
+const NU=14,NV=8,COUNT=(NU+1)*(NV+1),MAX=64
 
 function drawFlag(c,w,h){
   const stripe=h/13

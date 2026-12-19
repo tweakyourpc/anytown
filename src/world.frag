@@ -184,8 +184,10 @@ void main(){
     A*=.6+.4*coords.y+soft*.23;
   }else if(kind==38){
     // Hero monuments: stone shading, but the skyline stays readable at Mall
-    // distances (see the fog exemption below).
+    // distances (see the fog exemption below). param > 0 is floodlighting:
+    // the Washington Monument's night wash, negligible by day.
     A*=.97+soft*.34+speck*.156;
+    emission=A*param*(.05+.95*night+.2*dusk);
     shine=.04;
   }else{
     A*=1.+speck*.04;

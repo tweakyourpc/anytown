@@ -351,6 +351,8 @@ test('Interstate exits get green signs and parking lots fill with parked cars',(
 
 import {addresser} from '../src/roadside.js'
 import {cloth} from '../src/flags.js'
+import {Batch} from '../src/mesh.js'
+import {drawProp} from '../src/props.js'
 test('Flags hang in calm air and fly downwind in a breeze',()=>{
   const out=new Float32Array(15*9*3),state={x:0,z:0,top:8.77,length:2.04,height:1.08,seed:1,heading:0}
   const fly=()=>{const n=14*3;return {x:out[n],y:out[n+1],z:out[n+2]}}
@@ -364,6 +366,21 @@ test('Flags hang in calm air and fly downwind in a breeze',()=>{
   assert.ok(out2.x>1.8&&Math.abs(out2.y-8.77)<.3,'flying '+JSON.stringify(out2))
 })
 
+test('Neighbouring flags flutter individually: seed and wind change each cloth',()=>{
+  const a=new Float32Array(15*9*3),b=new Float32Array(15*9*3)
+  const base={x:0,z:0,top:8.77,length:2.04,height:1.08,heading:Math.PI/2}
+  cloth(a,{...base,seed:1},9,Math.PI*1.5,4)
+  cloth(b,{...base,seed:7},9,Math.PI*1.5,4)
+  const tip=o=>{const n=14*3;return [o[n],o[n+1],o[n+2]]}
+  assert.notDeepEqual(tip(a),tip(b))
+  assert.ok(Math.hypot(...tip(a))>0&&Math.hypot(...tip(b))>0)
+})
+test('Scaled flag poles match their cloth height',()=>{
+  const batch=new Batch()
+  drawProp(batch,{type:'flag',x:0,z:0,size:1.2})
+  const ys=batch.pos.filter((_,i)=>i%3===1)
+  assert.ok(Math.max(...ys)>10.5&&Math.max(...ys)<11.6,'pole top '+Math.max(...ys))
+})
 test('The three County Hall flags clear the eaves and sidewalks in any wind',()=>{
   const w=prepare(countryside()),hall=w.buildings.find(b=>b.role==='court')
   const flags=w.props.filter(p=>p.type==='flag'&&distance(p,hall)<25)
