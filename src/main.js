@@ -1223,7 +1223,7 @@ function article(p){
 // Guided first visit: Anytown is the procedural playground — a walkable
 // version of the repo where every system is prototyped in miniature.
 const TOUR_STOPS=[
-  {name:'Union Depot station',x:57,z:82,yaw:0,text:"You stepped off the train — this is your arrival in Anytown, the fictional prototype town. Everything in the real game is rehearsed here first, in miniature, before it spreads to real mapped towns."},
+  {name:'Union Depot station',x:57,z:103,yaw:0,text:"You stepped off the train — this is your arrival in Anytown, the fictional prototype town. Everything in the real game is rehearsed here first, in miniature, before it spreads to real mapped towns."},
   {name:'Showcase houses',x:150,z:-2,yaw:Math.PI,text:"Six house types in a row: gabled and hip roofs, shingle and metal, wood, brick and stone. Every downloaded town draws its homes from the same families."},
   {name:'Chase bank and the sign cluster',x:228,z:-2,yaw:Math.PI,text:"A real Chase branch with a live LED clock/temp sign, beside speed-limit, distance, lottery, exit and camera signs — each one a tracked SKU you can click and report."},
   {name:"Dale's gas and rentals",x:34,z:-3,yaw:0,text:"Live Iowa gas prices on the pumps and the big LED pylon. Next door, Dale's Rentals: rent a car by walking up and pressing F — no stealing cars in Anytown. Mapped rental companies in real towns stock cars the same way."},

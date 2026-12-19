@@ -15,7 +15,7 @@ export function countryside(seed='Anytown'){
   const world={id:'country',name:'Anytown',seed:seed.trim().slice(0,40)||'Anytown',
     zone:'America/Chicago',lat:41.77,lon:-91.13,osm:false,limit:{x0:-585,z0:-585,x1:585,z1:585},
     roads:[],buildings:[],lots:[],signals:[],fields:[],props:[],groves:[],places:[],rides:[],
-    spawn:{x:57,z:83.8,yaw:0},startCar:{x:54,z:83.8,yaw:S}}
+    spawn:{x:47,z:104,yaw:0},startCar:{x:44,z:104,yaw:-S}}
   const rng=random(world.seed)
   const street=(name,width,points,sidewalk=false)=>world.roads.push({
     name,width,gravel:['Old Quarry Road','Depot Street','West Fork Road','Limestone Road','Larkspur Drive'].includes(name),points:points.map(([x,z])=>({x,z})),sidewalk,oneway:0
@@ -87,16 +87,19 @@ export function countryside(seed='Anytown'){
   prop('board',150,24,Math.PI,1,{text:'IDEAS WANTED'})
   prop('flag',140,38,0,1.4)
   prop('flag',190,38,0,1.4)
-  // Union Depot station: track along Court Street, platform, train at rest.
-  for(let x=-161;x<=196;x+=7)prop('model',x,86,0,1,{model:'track'})
-  prop('train',34,86,0,1)
-  prop('drive',59,85,S,6,{length:64})
-  prop('sign',52,83,0,1,{text:'ANYTOWN'})
-  prop('bench',52,84.5,Math.PI);prop('bench',66,84.5,Math.PI)
-  prop('lamp',48,84,0);prop('lamp',70,84,0)
+  // Union Depot station: track behind the depot (south side) with a proper
+  // platform between building and rails, clear of Court Street sidewalks.
+  // The line ends before the Workshop to the east.
+  for(let x=-161;x<=105;x+=7)prop('model',x,112,0,1,{model:'track'})
+  prop('train',34,112,0,1)
+  prop('drive',59,104,S,8,{length:64})
+  prop('drive',46,104,S,7,{length:14})
+  prop('sign',68,100.5,0,1,{text:'ANYTOWN'})
+  prop('bench',52,106,0);prop('bench',66,106,0)
+  prop('lamp',48,107,0);prop('lamp',70,107,0)
   for(const cx of [16,100])for(const [dx,dz] of [[-5,-3.5],[5,3.5]]){
-    prop('model',cx+dx,86+dz,0,1,{model:'crossing-signal'})
-    prop('model',cx+dx*1.6,86+dz,0,1,{model:'crossbuck'})
+    prop('model',cx+dx,112+dz,0,1,{model:'crossing-signal'})
+    prop('model',cx+dx*1.6,112+dz,0,1,{model:'crossbuck'})
   }
   // Dale's Rentals: three rental cars by the gas station, board by the road.
   prop('board',20,7,Math.PI,1,{text:'RENTALS'})
@@ -107,7 +110,7 @@ export function countryside(seed='Anytown'){
   building(37,21,Math.PI,19,14,5.6,'garage','Dale’s Motors','#b9956b')
   building(-42,22,Math.PI,15,11,5.1,'market','Vale Market','#a8704e')
   building(-87,-27,0,21,18,6.5,'mill','Hollow Grain Co.','#b49065',2)
-  building(59,95,Math.PI,22,14,8.5,'depot','Union Depot','#964e39',3)
+  building(59,92,0,22,14,8.5,'depot','Union Depot','#964e39',3)
   building(-30,-50,Math.PI,19,13,8.5,'court','County Hall','#b89065',2)
   building(-140,49,S,11,22,11,'church','Pine Chapel','#e6d9b1',4)
   building(-1,262,0,14,11,6.1,'house','Anytown Farm','#e5d4ab',2.4)

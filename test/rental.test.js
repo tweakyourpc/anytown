@@ -10,7 +10,7 @@ test('Anytown opens at the station with a train present',()=>{
   assert.ok(w.props.some(p=>p.type==='train'),'train prop present')
   assert.ok(w.props.filter(p=>p.type==='model'&&p.model==='track').length>=40,'track sections')
   const depot=w.buildings.find(b=>b.role==='depot')
-  assert.ok(depot&&distance(w.spawn,depot)<16,'spawn at the depot, d='+distance(w.spawn,depot))
+  assert.ok(depot&&distance(w.spawn,depot)<20,'spawn at the depot, d='+distance(w.spawn,depot))
 })
 
 test('Rental cars prompt, rent, drive and return',()=>{

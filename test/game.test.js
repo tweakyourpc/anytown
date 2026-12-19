@@ -15,6 +15,7 @@ test('Repeatable county and reachable story stops',()=>{
 })
 test('Country car, drive, exit, farm navigation and manual override',()=>{
   const g=new Simulation(prepare(countryside()))
+  Object.assign(g.player,{x:g.cars[0].x+2,z:g.cars[0].z})
   g.interact()
   assert.equal(g.vehicle.id,'mazda')
   for(let i=0;i<60;i++)g.tick(1/60,{z:1})
@@ -532,8 +533,10 @@ test('Flying locator reports position, heading and nearby things',()=>{
 })
 test('Assisted lane hold straightens hands-off driving',()=>{
   const g=new Simulation(prepare(countryside()))
+  Object.assign(g.player,{x:g.cars[0].x+2,z:g.cars[0].z})
   g.interact()
   const v=g.vehicle
+  Object.assign(v,{x:0,z:79.5,yaw:-Math.PI/2,heading:-Math.PI/2,speed:0})
   const roadYaw=v.yaw
   v.yaw+=.25;v.heading=v.yaw
   for(let i=0;i<240;i++)g.tick(1/60,{z:1})
