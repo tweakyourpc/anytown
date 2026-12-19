@@ -399,16 +399,33 @@ export class Simulation{
     const tour=v.tour
     if(tour&&(tour.state==='drive'||tour.state==='return')&&tour.path.length){
       const target=tour.path[tour.seg],dx=target.x-v.x,dz=target.z-v.z,dist=Math.hypot(dx,dz)
+      // Distance-timed narration: fire each scheduled cue when the route
+      // progress reaches its cue point, so lines finish as stops arrive.
+      tour.s=tour.cum?.[tour.seg]??tour.s??0
+      if(this.riding===v&&tour.schedule)for(const e of tour.schedule){
+        if(!e.played&&tour.s>=e.cueS){e.played=true;this.emit('trolleyCue',e)}
+      }
       if(dist<4.5){
-        if(tour.stops.has(tour.seg))tour.dwell=tour.seg===tour.westSeg?20:5
-        if(tour.seg===tour.approachSeg&&this.riding===v&&!tour.announcedWall){
-          tour.announcedWall=true
-          this.message('Vietnam Veterans Memorial · get off here and walk the Wall — the trolley picks you up at the west end',8)
+        const stop=tour.stopsByIdx?.get(tour.seg)
+        if(stop){
+          tour.dwell=stop.dwell||0
+          // Fallback: a cue the schedule missed (detour, tow) fires on arrival.
+          if(!stop.played){stop.played=true;if(this.riding===v)this.emit('trolleyCue',stop)}
+          if(this.riding===v&&stop.id==='lincoln-memorial')this.message('Lincoln Memorial · we stop here a while — F to get off and climb the steps',8)
+          if(this.riding===v&&stop.id==='vietnam-wall')this.message('Vietnam Veterans Memorial · get off here and walk the Wall — pickup at the west end',8)
+          if(this.riding===v&&stop.id==='vietnam-west')this.message('West end of the Wall · back aboard',8)
         }
-        tour.seg=(tour.seg+1)%tour.path.length
         if(tour.state==='return'&&tour.seg===tour.home){
           tour.state='wait';tour.dwell=0
+          for(const e of tour.schedule||[])e.played=false
           tour.curb={x:v.x-Math.cos(v.yaw)*2.4,z:v.z+Math.sin(v.yaw)*2.4,yaw:v.yaw}
+        }else{
+          tour.seg++
+          if(tour.seg>=tour.path.length){
+            tour.seg=0
+            for(const e of tour.schedule||[])e.played=false
+          }
+          tour.s=tour.cum?.[tour.seg]??tour.s
         }
       }
       if(tour.dwell>0){
@@ -502,7 +519,9 @@ export class Simulation{
     const o=this.trolley
     if(!o||this.vehicle||this.transit||this.drone)return
     const tour=o.tours?.[id];if(!tour)return
-    o.tour=tour;tour.state='drive';tour.dwell=0;tour.announcedWall=false
+    o.tour=tour;tour.dwell=0
+    if(tour.state==='wait'){tour.state='drive';tour.seg=0;tour.s=0;for(const e of tour.schedule||[])e.played=false}
+    else for(const e of tour.schedule||[])if(e.cueS<(tour.s||0)-5)e.played=true
     this.vehicle=o;this.riding=o
     Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
     this.emit('trolleyBoard')

@@ -1,30 +1,27 @@
 import {voiceSettings} from './sound.js'
+import {estimateSeconds,sideWord} from './tour-route.js'
+
+const contextualTag=f=>typeof f!=='string'&&f.tag&&['xmas','homes','traffic'].includes(f.tag)
 
 // Filler commentary for the Mall Trolley: played between pack cues so the
 // ride never falls silent, and withheld near the Wall (quiet zone). Entries
 // may carry a tag ('homes' | 'xmas') and only play in matching context
 // (guide.scene, set by the caller).
 export const FILLER=[
-  {clip:'chat1',text:"Morning, folks, welcome aboard! Where is everybody from today? Shout it out — bonus points if you travelled further than the last group, and yes, we do keep score."},
-  {clip:'chat2',text:"I see somebody taking notes back there. Don't worry, there will not be a quiz. We had a quiz once. It went badly."},
-  {clip:'chat3',text:"Wave at the Monument as we pass. 169 metres of it. It waves back on clear days, mostly with its shadow."},
-  {clip:'chat4',text:"This is the only traffic jam in Washington that isn't political. Everybody just look natural and enjoy the view."},
-  {clip:'chat5',text:"If your ears pop on this trolley, you're sitting too close to the driver. That's not altitude, that's my voice."},
-  "This is the National Mall, laid out in L'Enfant's 1791 plan — America's front yard: two miles of lawn, museums and arguments, all unsupervised.",
-  "Constitution Avenue up ahead is lined with federal buildings, including the National Archives — the Declaration, the Constitution and the Bill of Rights live in there, when they're not out on tour themselves.",
-  "The elms along here were planted in the thirties and they fight Dutch elm disease like it's a second job. So far the trees are winning.",
-  {near:'obelisk',text:"See the colour change a third of the way up the Monument? Construction paused for the Civil War, and the new marble came from a different quarry. Even obelisks have seams."},
-  "For over a century this ground is where Americans gather to be heard. In August 1963 a quarter of a million people filled this Mall for the March on Washington, listening to Dr King from the Lincoln steps.",
-  "Along the Mall stands the Smithsonian row — natural history, air and space, American history — most of them free, and every one worth an afternoon.",
-  {near:'lincoln-memorial',text:"The Lincoln Memorial has 87 steps from the plaza to the statue chamber. Inside, look for the Second Inaugural on the north wall and the Gettysburg Address on the south."},
-  "That obelisk ahead is 555 feet tall with 896 steps inside, though there's an elevator — nobody has to earn the view. It was the tallest structure in the world when it was capped in 1884.",
-  "Constitution Avenue up ahead is lined with federal buildings in the neoclassical style. The National Archives over there keeps the Declaration of Independence and the Constitution itself.",
-  "The Reflecting Pool holds about six and three-quarter million gallons of water and was dug by hand and horse-drawn scoops between 1914 and 1920. It only looks effortless.",
-  "The Lincoln Memorial's hall is ringed by 36 Doric columns, one for each state of 1922, with 48 state names carved around the frieze. The statue itself is 19 feet of Georgia marble.",
-  {near:'wwii-memorial',text:"The World War II Memorial has 56 pillars, one for each state and territory of 1944, around a fountain pool. It opened in 2004 — sixty years after D-Day."},
-  {near:'lincoln-memorial',text:"Just north of here is the Korean War Veterans Memorial: 19 stainless-steel soldiers on patrol through a field of juniper. A quiet place, worth the short walk after we pass."},
-  {near:'capitol',text:"That dome is 288 feet of cast iron painted to look like stone, topped by the Statue of Freedom, 19 and a half feet of bronze. Congress still argues under it most days."},
-  "Ahead on your right is the Smithsonian Castle in red sandstone, the oldest of the Mall museums. Nine museums and the National Zoo, most of them free.",
+  // Generic small talk only: nothing here claims a landmark is anywhere.
+  // Place-specific lines live on the tour itinerary (src/main.js) and are
+  // timed by arc length; these fill the gaps between cues.
+  "Morning, folks, welcome aboard! Where is everybody from today? Shout it out — bonus points if you travelled further than the last group. Yes, we keep score.",
+  "I see somebody taking notes back there. Don't worry, there will not be a quiz. We had a quiz once. It went badly.",
+  "This is the only traffic jam in Washington that isn't political. Everybody just look natural and enjoy the view.",
+  "If your ears pop on this trolley, you're sitting too close to the driver. That's not altitude, that's my voice.",
+  "House rules: cameras ready, questions welcome, and if I get a fact wrong, the next stop is free. There is no next stop is free.",
+  "We'll be rolling for a good while, folks. Stretch your legs in your seats, hydrate, and wave at absolutely everyone. They love it here.",
+  "Fun fact about trolleys: the bell is not decoration. That ding means I am a professional. Also, move, please.",
+  "Somewhere ahead of us there's a view that used to be somebody's postcard. Keep those cameras warm.",
+  "I have driven this route in rain, shine and one memorable hailstorm. The trolley has opinions about all three.",
+  "If you're keeping a tally of monuments spotted, pencils ready. No cheating, and yes, the tall one counts twice.",
+  "That breeze is the capital's air conditioning. You're welcome.",
   {tag:'homes',text:"Those houses slipping by are real Washington now. A nice little row house around here will set you back about a million dollars. The lawn in front of it? Priceless. Literally — you cannot buy the Mall."},
   {tag:'homes',text:"See those homes? In this city a parking space costs more than some of the houses I grew up near. My advice: marry well, or inherit a rowhouse."},
   {tag:'xmas',text:"Somebody has been busy — look at those decorations. I rate every porch we pass, and yes, the inflatable Santa on the corner is currently winning by a landslide."},
@@ -42,14 +39,8 @@ export const FILLER=[
     if(!n)return null
     if(n.headline)return `Hot off the press, folks: ${n.headline} That's the news as of today — the trolley remains blissfully above it all.`
     if(n.event)return `On this date in history: ${n.event} Remember that next time somebody says nothing ever happens in Washington.`
-    if(n.featured)return `The papers are full of ${n.featured} today. I'll spare you the details — you're on holiday.`
     return null
   }},
-  {near:'lincoln-memorial',text:"And there it is, folks, the Lincoln Memorial — 36 columns, 87 steps, and one very thoughtful gentleman in Georgia marble. We'll stop right here; have a look inside if you like."},
-  {near:'wwii-memorial',text:"The World War II Memorial is {side} — 56 granite pillars for the states and territories, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours."},
-  {near:'obelisk',text:"The Washington Monument, folks — 555 feet of marble obelisk, the tallest masonry structure on Earth when it was capped in 1884."},
-  {near:'smithsonian',text:"The Smithsonian station — if you're staying in Washington, this is your stop for the museums, security and lunch permitting."},
-  {near:'vietnam-wall',text:"The Vietnam Veterans Memorial is just through the trees here. The guide will fall quiet for a bit — some stops are for looking, not talking."},
   {tag:'weather',lines:{
     clear:"Beautiful day for a trolley ride — the kind of Washington day that makes you forgive the traffic. Nearly.",
     rain:"Rainy day rules: slow down, look twice, and if you're on foot, congratulations on the free shower from that passing cab.",
@@ -80,6 +71,7 @@ export class Guide {
   }
   load(packs,filler=FILLER,quiet=null){
     this.stop()
+    this.now=0;this.pos={x:0,z:0,yaw:0}
     this.packs=packs
     this.filler=filler
     this.quiet=quiet
@@ -98,6 +90,24 @@ export class Guide {
     this.hush()
     this.active=null
     this.caption('')
+  }
+  // Play a distance-timed trolley cue now (src/simulation.js fires these
+  // when the route schedule says so). Pre-empts filler. {side} in the text
+  // is resolved against the trolley's actual heading and the stop point.
+  playCue(entry){
+    if(!entry?.text)return
+    let text=entry.text
+    if(text.includes('{side}')&&Number.isFinite(entry.x))text=text.replaceAll('{side}',sideWord(this.pos,entry))
+    this.hush()
+    this.active={id:'cue:'+entry.id,text:{en:text},radius:1e9}
+    if(entry.packId)this.seen.add(entry.packId)
+    const est=estimateSeconds(text)
+    this.until=this.now+est+6
+    this.next=this.now+est+2
+    this.replay()
+  }
+  resetTour(ids=[]){
+    for(const id of ids)this.seen.delete(id)
   }
   replay(){
     this.hush()
@@ -156,6 +166,7 @@ export class Guide {
   }
   update({x,z,yaw},mode,time,ordered){
     const distance=p=>Math.hypot(x-p.x,z-p.z)
+    this.now=time;this.pos={x,z,yaw}
     if(!mode||this.mode!==mode){
       this.mode=mode
       if(this.active)this.stop()
@@ -169,33 +180,33 @@ export class Guide {
     }
     if(time<this.next)return
     this.next=time+.2
-    let first=Infinity
-    if(ordered)for(const p of this.packs)if(p.order&&!this.seen.has(p.id))first=Math.min(first,p.order)
-    const cue=this.packs.find(p=>!this.seen.has(p.id)&&(!ordered||p.order===first)&&
-      (!p.mode||p.mode===mode||mode==='trolley'&&p.mode==='walk')&&
-      distance(p)<=(mode==='trolley'?Math.max(p.radius,90):p.radius)&&
-      (p.direction===undefined||Math.cos(yaw-p.direction*Math.PI/180)>.707))
+    // Aboard the trolley, narration is distance-timed by the itinerary
+    // (playCue, fired from src/simulation.js) — never proximity. Proximity
+    // packs are the on-foot walk tour only.
+    let cue=null
+    if(mode!=='trolley'){
+      let first=Infinity
+      if(ordered)for(const p of this.packs)if(p.order&&!this.seen.has(p.id))first=Math.min(first,p.order)
+      cue=this.packs.find(p=>!this.seen.has(p.id)&&(!ordered||p.order===first)&&
+        (!p.mode||p.mode===mode)&&
+        distance(p)<=p.radius&&
+        (p.direction===undefined||Math.cos(yaw-p.direction*Math.PI/180)>.707))
+    }
     if(!cue){
-      // Filler commentary between stops, silent near the Wall. Contextual
-      // lines (decorations, homes, traffic) also play on foot or by car.
+      // Filler small talk between timed cues, silent near the Wall. A line
+      // only starts if it can finish well before the next scheduled cue
+      // (scene.nextCueIn, seconds, set by the caller from the itinerary).
       if(this.filler?.length&&this.scene?.moving!==false&&(!this.quiet||Math.hypot(x-this.quiet.x,z-this.quiet.z)>280)){
-        const contextual=f=>typeof f!=='string'&&f.tag&&['xmas','homes','traffic'].includes(f.tag)
         const pool=this.filler.filter(f=>{
           if(typeof f==='string'||!f.tag)return mode==='trolley'
-          if(f.near)return mode==='trolley'&&this.scene?.nearId===f.near
-          // Contextual lines play aboard the trolley only, never on foot or
-          // in a private car (no guide chatter outside the tour).
-          if(contextual(f))return mode==='trolley'&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
+          if(contextualTag(f))return mode==='trolley'&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
           if(mode!=='trolley')return false
           return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
             (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
         })
-        // Landmark lines for wherever the trolley actually is take every
-        // third filler slot; small talk fills the rest.
-        const nearPool=pool.filter(f=>typeof f!=='string'&&f.near)
-        const usePool=nearPool.length&&this.fillerIdx%3===0?nearPool:pool.filter(f=>!(typeof f!=='string'&&f.near))
-        for(let tries=0;tries<usePool.length;tries++){
-          const f=usePool[this.fillerIdx%usePool.length];this.fillerIdx++
+        const nextCueIn=this.scene?.nextCueIn
+        for(let tries=0;tries<pool.length;tries++){
+          const f=pool[this.fillerIdx%pool.length];this.fillerIdx++
           const e=typeof f==='string'?{text:f}:f
           let line=null
           if(e.make)line=e.make(this.scene?.news)
@@ -203,20 +214,12 @@ export class Guide {
           else if(e.templates)line=e.templates[this.fillerIdx%e.templates.length]
             .replace('{road}',this.scene?.road||'this road').replace('{dir}',this.scene?.direction||'along')
           else line=e.text
-          if(line&&line.includes('{side}')){
-            const pack=this.packs.find(p=>p.id===e.near)
-            let side='ahead'
-            if(pack){
-              const b=Math.atan2(pack.x-x,pack.z-z)
-              const d=((b-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
-              side=Math.abs(d)<.6?'straight ahead':Math.abs(d)>2.4?'behind you':d>0?'on your left':'on your right'
-            }
-            line=line.replace('{side}',side)
-          }
           if(!line)continue
+          const est=estimateSeconds(line)
+          if(mode==='trolley'&&Number.isFinite(nextCueIn)&&est+8>=nextCueIn)continue
           this.active={id:'filler',text:{en:line},clipData:e.clipData||null,radius:1e9}
-          this.until=time+30
-          this.next=time+26
+          this.until=time+est+6
+          this.next=time+est+5
           this.onFiller?.(e.tag)
           this.replay()
           break
@@ -226,8 +229,9 @@ export class Guide {
     }
     this.active=cue
     this.seen.add(cue.id)
-    this.until=time+20
-    this.next=time+12
+    const est=estimateSeconds(cue.text.en||'')
+    this.until=time+est+8
+    this.next=time+est+2
     this.replay()
   }
 }

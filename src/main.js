@@ -22,6 +22,7 @@ import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryState} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
+import {densify,buildSchedule,secondsToCue,CRUISE} from './tour-route.js'
 import tourData,{tourAudio} from './tour-data.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
@@ -134,7 +135,8 @@ $('skip').onclick=()=>guide.stop()
 $('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
-  if(key==='trolleyBoard'){guideSession=true;sound(true);fetchNews()}
+  if(key==='trolleyBoard'){guideSession=true;sound(true);fetchNews();guide.stop();guide.resetTour((game.trolley?.tour?.schedule||[]).flatMap(e=>[e.id,e.packId].filter(Boolean)))}
+  if(key==='trolleyCue')guide.playCue(value)
   if(key==='trolleyChoice')trolleyChoice()
   if(key==='trolleyOff'){guideSession=false;guide.stop()}
   if(key==='directory')directory()
@@ -566,8 +568,12 @@ function load(data,stream=null,metroStart=null){
         if(blocked(world,{x:px,z:pz},1.5))continue
         world.props.push({type:'tree',species:'cherry',x:px,z:pz,size:7+(i%3),yaw:a})
       }
-      // Mall Trolley: chauffeured loop through the tour packs (Guide narrates
-      // by proximity; see src/simulation.js updateTrolley). Waits at the
+      // Mall Trolley: chauffeured loop on a distance-timed itinerary.
+      // Waypoints are road-snapped pack points in travel order; the route
+      // between them follows real roads (route()), densified and shifted
+      // into the right-hand lane. Each stop's narration is scheduled by
+      // arc length so it finishes as the trolley arrives (tour-route.js);
+      // src/simulation.js fires cues from that schedule. Waits at the
       // Smithsonian stop until boarded, then drives the loop.
       if(tourPacks.length&&world.wall){
         const byId=id=>tourPacks.find(p=>p.id===id)
@@ -581,55 +587,79 @@ function load(data,stream=null,metroStart=null){
           }
           return bd<=Math.max(p.radius||60,90)?best:{x:p.x,z:p.z}
         }
-        const packStops=ids=>ids.map(byId).filter(Boolean).map(p=>roadPoint(p))
-        const mallStops=packStops(['smithsonian','obelisk','wwii-memorial','reflecting-pool','lincoln-memorial','vietnam-wall'])
-        mallStops.splice(5,0,{x:world.wall.approach.x,z:world.wall.approach.z})
-        mallStops.splice(6,0,world.wall.arms[1].point(78,2))
-        const buildTour=(pts,approachAt,westAt)=>{
-          const path=[],stopIdx=new Set()
-          for(let i=0;i<pts.length;i++){
-            const leg=route(world,{x:pts[i].x,z:pts[i].z,yaw:0,speed:0},pts[(i+1)%pts.length])
-            for(const p of leg)if(!path.length||distance(path.at(-1),p)>2)path.push(p)
-            if(leg.length)stopIdx.add(path.length-1)
-          }
-          // Ride the right-hand lane, like the game's own automatic driving
-          // (src/driving.js lanes()): offset each centreline point by the
-          // road's laneOffset in the direction of travel.
-          for(let i=0;i<path.length;i++){
-            const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)]
-            const yaw=direction(a,b)
-            const seg=closestRoad(world,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},20)?.road
-            path[i]=forward(path[i],yaw,0,-(seg?.laneOffset??1.3))
-          }
-          if(path.length<=2)return null
-          const list=[...stopIdx]
-          return {path,seg:0,stops:stopIdx,home:path.length-1,state:'wait',dwell:0,
-            approachSeg:list[approachAt],westSeg:list[westAt],
-            length:path.reduce((s,p,i)=>i?s+distance(path[i-1],p):0,0)}
-        }
+        const at=(id,text,dwell,extra={})=>({id,...extra,x:roadPoint(byId(id)).x,z:roadPoint(byId(id)).z,text,dwell,packId:id})
+        const start=byId('smithsonian')
+        const smithsonianStop=(text)=>({id:'smithsonian',packId:'smithsonian',x:roadPoint(start).x,z:roadPoint(start).z,text,dwell:0})
+        const homeStop=(text)=>({id:'home',x:roadPoint(start).x,z:roadPoint(start).z,text,dwell:0})
+        const closing=`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`
+        const dest=(id,text,dwell)=>at(id,text,dwell)
         const tourDefs=[
-          {id:'mall',label:'The Mall & Memorials',pts:mallStops,approachAt:5,westAt:6},
-          {id:'whitehouse',label:'White House & Pennsylvania Avenue',pts:packStops(['smithsonian','white-house','obelisk'])},
-          {id:'capitol',label:'Capitol & Constitution Avenue',pts:packStops(['smithsonian','capitol','library-congress','supreme-court'])},
+          {id:'mall',label:'The Mall & Memorials',stops:[
+            smithsonianStop("Welcome aboard the Mall Trolley, folks! We're heading west along the National Mall — the Monument first, then the memorials, the Reflecting Pool and the Lincoln Memorial. Cameras ready, questions welcome."),
+            dest('obelisk',"The Washington Monument is {side} — 555 feet of marble, the tallest masonry structure on Earth when it was capped in 1884. See the colour change a third of the way up? Building paused for the Civil War, and the new marble came from a different quarry.",12),
+            dest('wwii-memorial',"The World War II Memorial is {side} — 56 granite pillars, one for each state and territory of 1944, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours.",15),
+            dest('reflecting-pool',"The Reflecting Pool is {side} — 618 metres of still water from here to the Lincoln Memorial, holding about six and three-quarter million gallons. On a calm morning it mirrors the Monument perfectly.",8),
+            dest('lincoln-memorial',"And there it is, folks, the Lincoln Memorial — 36 Doric columns, 87 steps up to the chamber, and one very thoughtful gentleman in Georgia marble. We'll stop here a while; climb up and look inside if you like.",25),
+            {id:'vietnam-wall',packId:'vietnam-wall',x:world.wall.approach.x,z:world.wall.approach.z,dwell:25,
+              text:"Next stop, the Vietnam Veterans Memorial. If you'd like to walk the Wall, this is your stop — the path begins just here. The trolley will pick you up again at the far, west end. For a little while now, I'll let the place speak for itself."},
+            {id:'vietnam-west',x:world.wall.arms[1].point(78,2).x,z:world.wall.arms[1].point(78,2).z,dwell:30,
+              text:"West end of the Wall — anyone walking the memorial, back aboard, mind the step. We'll roll on quietly from here until we're clear of the grounds."},
+            homeStop(closing),
+          ]},
+          {id:'whitehouse',label:'White House & Pennsylvania Avenue',stops:[
+            smithsonianStop("Welcome aboard, folks! This route takes Pennsylvania Avenue up to the White House, then swings back past the Monument. We're rolling — cameras ready."),
+            dest('white-house',"Up ahead is the White House at 1600 Pennsylvania Avenue, home to every president since John Adams. We're passing the north front — the famous one — on 16th Street. The Oval Office sits on the south lawn side, away from us.",15),
+            dest('obelisk',"And back to the Washington Monument, {side} — 555 feet of it. From here it's a short roll back to the Smithsonian to finish the loop.",12),
+            homeStop(closing),
+          ]},
+          {id:'capitol',label:'Capitol & Constitution Avenue',stops:[
+            smithsonianStop("Welcome aboard, folks! We're heading east along the Mall to the Capitol, then past the Library of Congress and the Supreme Court. Cameras ready."),
+            dest('capitol',"The United States Capitol is {side} — that dome is 288 feet of cast iron painted to look like stone, topped by the Statue of Freedom. We're approaching the west front, where presidents are inaugurated.",15),
+            dest('library-congress',"Next door is the Library of Congress, the largest library in the world with over 170 million items. Thomas Jefferson's own books started the collection after the British burned the Capitol in 1814.",12),
+            dest('supreme-court',"And right beside it, the Supreme Court, where nine justices decide what the Constitution means this week. Marble steps, famous columns, famously hard to get into.",12),
+            homeStop(closing),
+          ]},
         ]
+        const buildTour=def=>{
+          const centre=[]
+          for(let i=0;i<def.stops.length-1;i++){
+            const leg=route(world,{x:def.stops[i].x,z:def.stops[i].z,yaw:0,speed:0},def.stops[i+1])
+            for(const p of leg)if(!centre.length||distance(centre.at(-1),p)>2)centre.push(p)
+          }
+          if(centre.length<3)return null
+          const dense=densify(centre,10)
+          // Right-hand lane, like the game's own automatic driving
+          // (src/driving.js lanes()): offset along the travel direction.
+          const path=dense.points.map((p,i)=>{
+            const a=dense.points[Math.max(0,i-1)],b=dense.points[Math.min(dense.points.length-1,i+1)]
+            const yaw=direction(a,b)
+            const seg=closestRoad(world,p,20)?.road
+            return forward(p,yaw,0,-(seg?.laneOffset??1.3))
+          })
+          const sched=buildSchedule({points:path,cum:dense.cum,length:dense.length},
+            def.stops.map(s=>({...s})))
+          // The closing stop must be the final path point.
+          const home=sched.stops.at(-1)
+          home.idx=path.length-1;home.s=dense.length
+          home.cueS=Math.min(home.cueS,dense.length-(home.est+8)*CRUISE)
+          const stopsByIdx=new Map(sched.stops.map(e=>[e.idx,e]))
+          return {path,cum:dense.cum,seg:0,s:0,stops:new Set(stopsByIdx.keys()),stopsByIdx,
+            schedule:sched.stops,home:path.length-1,state:'wait',dwell:0,
+            length:dense.length,label:def.label,id:def.id}
+        }
         const tours={},toursList=[]
         for(const def of tourDefs){
-          if(def.pts.length<2)continue
-          const routeObj=buildTour(def.pts,def.approachAt,def.westAt)
-          if(routeObj){routeObj.label=def.label;tours[def.id]=routeObj;toursList.push({id:def.id,label:def.label})}
+          const routeObj=buildTour(def)
+          if(routeObj)tours[def.id]=routeObj,toursList.push({id:def.id,label:def.label})
         }
         if(tours.mall){
-          const s=mallStops[0]
-          const yaw0=Math.atan2(mallStops[1].x-s.x,mallStops[1].z-s.z)
-          const trolley=ride('trolley',{x:s.x-Math.cos(yaw0)*2.4,z:s.z+Math.sin(yaw0)*2.4,yaw:yaw0},'mall-trolley','#7a1f1f',true)
+          const s=tours.mall.path[0]
+          const yaw0=direction(tours.mall.path[0],tours.mall.path[Math.min(5,tours.mall.path.length-1)])
+          const trolley=ride('trolley',{x:s.x,z:s.z,yaw:yaw0},'mall-trolley','#7a1f1f',true)
           trolley.trolley=true
           trolley.tours=tours;trolley.toursList=toursList
           trolley.tour=tours.mall
-          trolley.tour.curb={x:trolley.x,z:trolley.z,yaw:yaw0}
-          // Closing line on return to the start (order 99: last in sequence).
-          tourPacks.push({id:'trolley-home',x:s.x,z:s.z,radius:70,mode:'trolley',order:99,
-            text:{en:`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`},
-            references:['https://www.nps.gov/nationalmallplanyourvisit/'],author:'Anytown contributors (AI-assisted)',license:'CC0-1.0'})
+          trolley.tour.curb={x:s.x,z:s.z,yaw:yaw0}
           // Keep the trolley's waiting spot clear of parked traffic.
           for(const c of game.cars){
             if(Math.hypot(c.x-s.x,c.z-s.z)<12){
@@ -1982,9 +2012,10 @@ function frame(dt,elapsed=dt){
     if(guide.bloomKey!==bloomKey){guide.bloomKey=bloomKey;view.district?.refresh((type,p)=>type==='prop'&&p.type==='tree')}
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
     const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
-    let nearId=null,nearD=1e9
-    for(const p of guide.packs||[]){const d=Math.hypot(p.x-game.body.x,p.z-game.body.z);if(d<nearD){nearD=d;nearId=p.id}}
-    guide.scene={news:guide.newsInfo||null,nearId:nearD<200?nearId:null,moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,
+    const activeTour=game.riding&&game.trolley?.tour?.schedule?game.trolley.tour:null
+    guide.scene={news:guide.newsInfo||null,nearId:null,
+      nextCueIn:activeTour?secondsToCue(activeTour.schedule,activeTour.s||0,Math.max(Math.abs(game.body.speed||0),CRUISE*.6)):Infinity,
+      moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,
       houses:[...game.world.terrain.near(game.body,45)].some(b=>b.kind===1),
       weather:/snow/i.test(wk)?'snow':/rain|storm/i.test(wk)?'rain':/fog/i.test(wk)?'fog':/ice/i.test(wk)?'ice':/wind/i.test(wk)?'wind':'clear',
       traffic:game.cars.some(c=>c!==game.trolley&&c!==game.vehicle&&Math.abs(c.speed||0)>2&&Math.hypot(c.x-game.body.x,c.z-game.body.z)<22),
