@@ -32,6 +32,7 @@ void main(){
   vec2 p=uvp;
   if(style==1.)p=(floor(uvp/px/4.)*4.+2.)*px;
   if(style==2.)p=(floor(uvp/px/vec2(8.,12.))+.5)*px*vec2(8.,12.);
+  if(style==5.)p=(floor(uvp/px/3.)*3.+1.5)*px;
   vec3 color=texture2D(image,p).rgb;
   if(quality>.5){
     float z=depth(p);
@@ -66,6 +67,10 @@ void main(){
     float l=dot(texture2D(image,p+px*2.).rgb,vec3(.333));
     color=mix(vec3(.08,.0,.19),vec3(.02,1.,.89),lum)+vec3(1.,.05,.57)*abs(lum-l)*4.;
     color*=.84+.16*sin(uvp.y/px.y*3.14);
+  }
+  if(style==5.){
+    color=mix(vec3(lum),color,1.3);
+    color=floor(clamp(color,0.,1.)*6.+.5)/6.;
   }
   if(style==4.){
     color*=vec3(1.064,1.,.91);

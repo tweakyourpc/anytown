@@ -22,7 +22,7 @@ import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryState} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
-import {densify,buildSchedule,secondsToCue,CRUISE} from './tour-route.js'
+import {densify,buildSchedule,secondsToCue,CRUISE,sideWord} from './tour-route.js'
 import tourData,{tourAudio} from './tour-data.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
@@ -74,6 +74,7 @@ const held=key=>keys.has(key)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const storageKey='anytown-v1'
 try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{ /* Local file storage can be unavailable. */ }
+if(profile.flags?.konami16&&!styles.includes('16-Bit'))styles.push('16-Bit')
 if(params.get('walk')==='1')profile.mode=walkingMode
 profile.units??=defaultUnits(navigator.language)
 if(!profile.liveDefaults)Object.assign(profile,{liveWeather:location.protocol!=='file:',liveClock:true,liveDefaults:1})
@@ -98,6 +99,7 @@ const guide=new Guide(audio,text=>{
   $('tour').hidden=!text
   $('cue').textContent=text
 },window.speechSynthesis,window.SpeechSynthesisUtterance,navigator.language)
+const PACK_NAMES={smithsonian:'Smithsonian station',obelisk:'Washington Monument','wwii-memorial':'World War II Memorial','reflecting-pool':'Reflecting Pool','lincoln-memorial':'Lincoln Memorial','vietnam-wall':'Vietnam Veterans Memorial','white-house':'White House',capitol:'U.S. Capitol','library-congress':'Library of Congress','supreme-court':'Supreme Court'}
 audio.beforeSpeech=()=>guide.stop()
 guide.onFiller=tag=>{if(tag==='speed'&&game?.riding&&game.trolley)game.trolley.tour.boostUntil=game.time+18}
 // Live news for the trolley driver, fetched once when first boarding (date
@@ -595,40 +597,52 @@ function load(data,stream=null,metroStart=null){
         }
         // Each stop carries road (where the trolley stops) and x/z (the
         // landmark itself, for accurate {side} wording at narration time).
-        const at=(id,text,dwell)=>{const pack=byId(id);return {id,packId:id,road:roadPoint(pack),x:pack.x,z:pack.z,text,dwell}}
+        const at=(id,text,dwell)=>{const pack=byId(id);if(!pack)throw new Error('no pack '+id);return {id,packId:id,label:PACK_NAMES[id],road:roadPoint(pack),x:pack.x,z:pack.z,text,dwell}}
         const start=byId('smithsonian')
-        const smithsonianStop=(text)=>({id:'smithsonian',packId:'smithsonian',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
-        const homeStop=(text)=>({id:'home',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
+        const smithsonianStop=(text)=>({id:'smithsonian',packId:'smithsonian',label:'Smithsonian station',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
+        const homeStop=(text)=>({id:'home',label:'Smithsonian station',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
+        // A landmark cue placed part-way between two anchored stops.
+        const betweenCue=(id,lm,from,to,frac,text)=>{const pack=byId(lm);if(!pack)throw new Error('no lm pack '+lm);return {id,between:[from,to],frac,x:pack.x,z:pack.z,text,dwell:0}}
         const closing=`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`
         const dest=(id,text,dwell)=>at(id,text,dwell)
         const tourDefs=[
           {id:'mall',label:'The Mall & Memorials',stops:[
             smithsonianStop("Welcome aboard the Mall Trolley, folks! We're heading west along the National Mall — the Monument first, then the memorials, the Reflecting Pool and the Lincoln Memorial. Cameras ready, questions welcome."),
+            betweenCue('mall-museums','smithsonian','smithsonian','obelisk',.45,"We're on the National Mall now. The Smithsonian museums line it from here to the Capitol — most of them free, and the red sandstone Castle is the oldest of the lot."),
             dest('obelisk',"The Washington Monument is {side} — 555 feet of marble, the tallest masonry structure on Earth when it was capped in 1884. See the colour change a third of the way up? Building paused for the Civil War, and the new marble came from a different quarry.",12),
             dest('wwii-memorial',"The World War II Memorial is {side} — 56 granite pillars, one for each state and territory of 1944, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours. From here the Reflecting Pool runs 618 metres west to the Lincoln Memorial — six and three-quarter million gallons, dug by hand and horse-drawn scoops.",15),
+            betweenCue('mall-pool','lincoln-memorial','wwii-memorial','lincoln-memorial',.35,"The Lincoln Memorial is {side}, at the far end of the Reflecting Pool. We're skirting the water on {road} to reach it."),
             dest('lincoln-memorial',"And there it is, folks, the Lincoln Memorial — 36 Doric columns, 87 steps up to the chamber, and one very thoughtful gentleman in Georgia marble. We'll stop here a while; climb up and look inside if you like.",25),
-            {id:'vietnam-wall',packId:'vietnam-wall',road:{x:world.wall.approach.x,z:world.wall.approach.z},x:world.wall.origin.x,z:world.wall.origin.z,dwell:25,
+            betweenCue('mall-constitution-gardens','vietnam-wall','lincoln-memorial','vietnam-wall',.5,"Through the trees {side} is the Vietnam Veterans Memorial, in Constitution Gardens. I'll fall quiet once we're at the Wall itself."),
+            {id:'vietnam-wall',packId:'vietnam-wall',label:'Vietnam Veterans Memorial',road:{x:world.wall.approach.x,z:world.wall.approach.z},x:world.wall.origin.x,z:world.wall.origin.z,dwell:25,
               text:"Next stop, the Vietnam Veterans Memorial. If you'd like to walk the Wall, this is your stop — the path begins just here. The trolley will pick you up again at the far, west end. For a little while now, I'll let the place speak for itself."},
-            {id:'vietnam-west',road:world.wall.arms[1].point(78,2),x:world.wall.arms[1].point(78,2).x,z:world.wall.arms[1].point(78,2).z,dwell:30,
+            {id:'vietnam-west',label:'Vietnam Veterans Memorial (west end)',road:world.wall.arms[1].point(78,2),x:world.wall.arms[1].point(78,2).x,z:world.wall.arms[1].point(78,2).z,dwell:30,
               text:"West end of the Wall — anyone walking the memorial, back aboard, mind the step. We'll roll on quietly from here until we're clear of the grounds."},
+            betweenCue('mall-return-roads','vietnam-wall','vietnam-west','home',.3,"We're heading {dir} back on {road}. The Vietnam Veterans Memorial is {side} behind the trees."),
+            betweenCue('mall-return-museums','smithsonian','vietnam-west','home',.68,"The Smithsonian museums are {side} as we come back up to the Mall — nearly back where we started."),
             homeStop(closing),
           ]},
           {id:'whitehouse',label:'White House & Pennsylvania Avenue',stops:[
             smithsonianStop("Welcome aboard, folks! This route takes Pennsylvania Avenue up to the White House, then swings back past the Monument. We're rolling — cameras ready."),
+            betweenCue('wh-approach','white-house','smithsonian','white-house',.5,"We're rolling {dir} on {road} toward downtown. The White House is {side} — the Pennsylvania Avenue end of the route."),
             dest('white-house',"Up ahead is the White House at 1600 Pennsylvania Avenue, home to every president since John Adams. We're passing its east lawn on 15th Street; the north front, the famous one, faces Lafayette Park. The Oval Office sits on the south lawn side.",15),
+            betweenCue('wh-monument','obelisk','white-house','obelisk',.5,"The Washington Monument is {side} from here — we'll pass its base on the way back."),
             dest('obelisk',"And back to the Washington Monument, {side} — 555 feet of it. From here it's a short roll back to the Smithsonian to finish the loop.",12),
             homeStop(closing),
           ]},
           {id:'capitol',label:'Capitol & Constitution Avenue',stops:[
             smithsonianStop("Welcome aboard, folks! We're heading east along the Mall to the Capitol, then past the Library of Congress and the Supreme Court. Cameras ready."),
+            betweenCue('capitol-mall-east','capitol','smithsonian','capitol',.4,"We're heading {dir} on {road} past the east end of the Mall. The Capitol is {side}."),
+            betweenCue('capitol-hill','library-congress','smithsonian','capitol',.78,"This is Capitol Hill. The Library of Congress is {side}, and the Supreme Court just beyond it."),
             dest('capitol',"The United States Capitol is {side} — that dome is 288 feet of cast iron painted to look like stone, topped by the Statue of Freedom. We're approaching the west front, where presidents are inaugurated.",15),
             dest('library-congress',"Next door is the Library of Congress, the largest library in the world with over 170 million items. Thomas Jefferson's own books started the collection after the British burned the Capitol in 1814.",12),
             dest('supreme-court',"And right beside it, the Supreme Court, where nine justices decide what the Constitution means this week. Marble steps, famous columns, famously hard to get into.",12),
+            betweenCue('capitol-return','capitol','supreme-court','home',.45,"We're heading {dir} back on {road}, with the Capitol {side}."),
             homeStop(closing),
           ]},
         ]
         const buildTour=def=>{
-          const routeStops=def.stops.filter(s2=>!s2.driveBy)
+          const routeStops=def.stops.filter(s2=>!s2.driveBy&&!s2.between)
           const centre=[],waypointAt=[0]
           for(let i=0;i<routeStops.length-1;i++){
             const leg=route(world,{x:routeStops[i].road.x,z:routeStops[i].road.z,yaw:0,speed:0},routeStops[i+1].road)
@@ -647,7 +661,7 @@ function load(data,stream=null,metroStart=null){
           })
           let routeIdx=-1
           const sched=buildSchedule({points:path,cum:dense.cum,length:dense.length},
-            def.stops.map(s2=>s2.driveBy?{...s2}:{...s2,idx:dense.anchors[waypointAt[++routeIdx]]}))
+            def.stops.map(s2=>(s2.driveBy||s2.between)?{...s2}:{...s2,idx:dense.anchors[waypointAt[++routeIdx]]}))
           const stopsByIdx=new Map(sched.stops.map(e=>[e.idx,e]))
           return {path,cum:dense.cum,seg:0,s:0,stops:new Set(stopsByIdx.keys()),stopsByIdx,
             schedule:sched.stops,home:path.length-1,state:'wait',dwell:0,
@@ -1795,6 +1809,14 @@ function controls(){
     if(hotkeys[e.code]||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
     if(e.repeat)return
     seq=(seq+({ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[e.code]||e.key.toLowerCase())).slice(-10)
+    if(seq==='uuddlrlrba'){
+      seq=''
+      if(!styles.includes('16-Bit'))styles.push('16-Bit')
+      profile.flags={...profile.flags,konami16:true};save()
+      game.styleIndex=styles.indexOf('16-Bit')
+      game.message('16-BIT MODE UNLOCKED! (F6 cycles filters)',6)
+      audio.play('horn')
+    }
     if(hotkeys[e.code])act(hotkeys[e.code])
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
@@ -2019,7 +2041,22 @@ function frame(dt,elapsed=dt){
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
     const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
     const activeTour=game.riding&&game.trolley?.tour?.schedule?game.trolley.tour:null
-    guide.scene={news:guide.newsInfo||null,nearId:null,
+    // Live landmarks for scene filler: next labelled stop, the stop just
+    // passed, and the nearest tour landmark — distances and sides computed
+    // from the trolley's actual position and heading.
+    let nextStop=null,passedStop=null,landmark=null
+    if(activeTour){
+      const sNow=activeTour.s||0
+      const nx=activeTour.schedule.find(e=>e.label&&e.s>sNow+5)
+      if(nx)nextStop={name:nx.label,dist:nx.s-sNow}
+      const pv=[...activeTour.schedule].reverse().find(e=>e.label&&e.s<sNow-5)
+      if(pv&&sNow-pv.s<450)passedStop={name:pv.label,dist:sNow-pv.s,side:sideWord(game.body,{x:pv.x,z:pv.z})}
+    }
+    for(const pk of guide.packs||[]){
+      const d=Math.hypot(pk.x-game.body.x,pk.z-game.body.z)
+      if(d<320&&(!landmark||d<landmark.dist))landmark={name:PACK_NAMES[pk.id]||pk.id,dist:d,side:sideWord(game.body,pk),id:pk.id}
+    }
+    guide.scene={news:guide.newsInfo||null,nearId:null,nextStop,passed:passedStop,landmark,
       nextCueIn:activeTour?secondsToCue(activeTour.schedule,activeTour.s||0,Math.max(Math.abs(game.body.speed||0),CRUISE*.6)):Infinity,
       moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,
       houses:[...game.world.terrain.near(game.body,45)].some(b=>b.kind===1),

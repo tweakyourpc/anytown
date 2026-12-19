@@ -8,48 +8,36 @@ const contextualTag=f=>typeof f!=='string'&&f.tag&&['xmas','homes','traffic'].in
 // may carry a tag ('homes' | 'xmas') and only play in matching context
 // (guide.scene, set by the caller).
 export const FILLER=[
-  // Generic small talk only: nothing here claims a landmark is anywhere.
-  // Place-specific lines live on the tour itinerary (src/main.js) and are
-  // timed by arc length; these fill the gaps between cues.
-  "Morning, folks, welcome aboard! Where is everybody from today? Shout it out — bonus points if you travelled further than the last group. Yes, we keep score.",
-  "I see somebody taking notes back there. Don't worry, there will not be a quiz. We had a quiz once. It went badly.",
-  "This is the only traffic jam in Washington that isn't political. Everybody just look natural and enjoy the view.",
-  "If your ears pop on this trolley, you're sitting too close to the driver. That's not altitude, that's my voice.",
-  "House rules: cameras ready, questions welcome, and if I get a fact wrong, the next stop is free. There is no next stop is free.",
-  "We'll be rolling for a good while, folks. Stretch your legs in your seats, hydrate, and wave at absolutely everyone. They love it here.",
-  "Fun fact about trolleys: the bell is not decoration. That ding means I am a professional. Also, move, please.",
-  "Somewhere ahead of us there's a view that used to be somebody's postcard. Keep those cameras warm.",
-  "I have driven this route in rain, shine and one memorable hailstorm. The trolley has opinions about all three.",
-  "If you're keeping a tally of monuments spotted, pencils ready. No cheating, and yes, the tall one counts twice.",
-  "That breeze is the capital's air conditioning. You're welcome.",
-  {tag:'homes',text:"Those houses slipping by are real Washington now. A nice little row house around here will set you back about a million dollars. The lawn in front of it? Priceless. Literally — you cannot buy the Mall."},
-  {tag:'homes',text:"See those homes? In this city a parking space costs more than some of the houses I grew up near. My advice: marry well, or inherit a rowhouse."},
-  {tag:'xmas',text:"Somebody has been busy — look at those decorations. I rate every porch we pass, and yes, the inflatable Santa on the corner is currently winning by a landslide."},
-  {tag:'xmas',text:"Christmas in the city! Half the houses we pass are in a friendly arms race of lights. My money is on the corner place with the tree on the roof."},
-  {tag:'traffic',text:"Nice turn signal there, friend. Truly a rare antique in this city. Round of applause, please."},
-  {tag:'traffic',text:"I love our fellow motorists. Fearless. Half of them haven't found the blinker since the Eisenhower administration."},
-  {tag:'traffic',text:"Somebody's driving that car like they owe it money. Easy, friend, the monument isn't going anywhere."},
-  {tag:'speed',text:"Who wants me to drive a little faster? ...Anybody? Going once. Hold on to your hats, folks."},
+  // Between-cue commentary is computed from the live scene (next stop,
+  // nearest landmark, road, direction — set in src/main.js), so the driver
+  // talks about what is actually around the trolley. Place-specific timed
+  // lines live on the itinerary in src/main.js.
+  {tag:'scene',make:s=>s?.nextStop?`Next stop is the ${s.nextStop.name}, about ${Math.max(10,Math.round(s.nextStop.dist/10)*10)} metres ahead.`:null},
+  {tag:'scene',make:s=>{const l=s?.landmark;return l?`The ${l.name} is ${l.side}, about ${Math.max(10,Math.round(l.dist/10)*10)} metres away.`:null}},
+  {tag:'scene',make:s=>{const l=s?.passed;return l?`That was the ${l.name} — it is ${l.side} now as we leave it behind.`:null}},
   {tag:'road',templates:[
-    "We're heading {dir} down {road} now — nowhere prettier to be stuck in traffic, honestly.",
-    "Next up on {road} — keep those cameras ready, folks. {dir} is definitely the scenic direction today.",
-    "Rolling {dir} along {road}. If anybody sees a famous landmark coming, shout — I can't turn my head and drive at the same time.",
+    "We're heading {dir} on {road} now.",
+    "Rolling {dir} along {road} toward the next stop.",
   ]},
+  {tag:'weather',lines:{
+    clear:"Clear skies over the capital today — good light for photographs.",
+    rain:"Rain today, so the roads are wet and we're taking extra care.",
+    snow:"Snow on the ground today — the Mall looks quiet in white.",
+    fog:"Fog today — landmarks are appearing out of it one by one.",
+    ice:"Icy patches today, so we're keeping the speed gentle.",
+    wind:"It's windy today — hold on to hats and loose paper.",
+    default:"We'll keep rolling whatever the sky is doing.",
+  }},
   {tag:'news',make:n=>{
     if(!n)return null
-    if(n.headline)return `Hot off the press, folks: ${n.headline} That's the news as of today — the trolley remains blissfully above it all.`
-    if(n.event)return `On this date in history: ${n.event} Remember that next time somebody says nothing ever happens in Washington.`
+    if(n.headline)return `From today's news: ${n.headline}`
+    if(n.event)return `On this date in history: ${n.event}`
     return null
   }},
-  {tag:'weather',lines:{
-    clear:"Beautiful day for a trolley ride — the kind of Washington day that makes you forgive the traffic. Nearly.",
-    rain:"Rainy day rules: slow down, look twice, and if you're on foot, congratulations on the free shower from that passing cab.",
-    snow:"Snow day! Watch the driver ahead reconsider every life choice that led to being in a hurry today.",
-    fog:"Foggy morning — Washington's favourite filter. Everything looks mysterious, including the traffic.",
-    ice:"Icy roads today, folks, so we're taking it gentle. The trolley is many things, but a figure-skating act is not one of them.",
-    wind:"Wind is up today. Hold on to your hats, and if a federal building gets blown over, I'll try to drive around it.",
-    default:"Whatever the sky is doing today, this trolley has seen worse. Usually it's doing it back.",
-  }},
+  {tag:'xmas',text:"Homes along this stretch are dressed for the season — keep an eye out for the best-lit porch."},
+  {tag:'homes',text:"We're passing through a residential stretch now — row houses like these are typical Washington."},
+  {tag:'traffic',text:"There's traffic around us here; we're keeping to the tour pace."},
+  "Keep your cameras ready — the next landmark is coming up on the route.",
 ]
 
 // The city owns the data. The district owns and evicts the resulting batches.
@@ -98,6 +86,8 @@ export class Guide {
     if(!entry?.text)return
     let text=entry.text
     if(text.includes('{side}')&&Number.isFinite(entry.x))text=text.replaceAll('{side}',sideWord(this.pos,entry))
+    if(text.includes('{road}'))text=text.replaceAll('{road}',this.scene?.road||'this road')
+    if(text.includes('{dir}'))text=text.replaceAll('{dir}',this.scene?.direction||'along')
     this.hush()
     // Claim trolley mode now: the boarding frame fires the first cue from
     // the simulator before Guide.update sees the mode change, and that
@@ -205,7 +195,7 @@ export class Guide {
           if(typeof f==='string'||!f.tag)return mode==='trolley'
           if(contextualTag(f))return mode==='trolley'&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
           if(mode!=='trolley')return false
-          return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
+          return f.tag==='scene'?(this.scene?.nextStop||this.scene?.landmark||this.scene?.passed):f.tag==='weather'||(f.tag==='road'&&this.scene?.road)||
             (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
         })
         const nextCueIn=this.scene?.nextCueIn
@@ -213,7 +203,7 @@ export class Guide {
           const f=pool[this.fillerIdx%pool.length];this.fillerIdx++
           const e=typeof f==='string'?{text:f}:f
           let line=null
-          if(e.make)line=e.make(this.scene?.news)
+          if(e.make)line=e.make(f.tag==='scene'?this.scene:this.scene?.news)
           else if(e.lines)line=e.lines[this.scene?.weather]||e.lines.default
           else if(e.templates)line=e.templates[this.fillerIdx%e.templates.length]
             .replace('{road}',this.scene?.road||'this road').replace('{dir}',this.scene?.direction||'along')

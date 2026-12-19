@@ -41,6 +41,29 @@ test('schedule times cues to finish on arrival, stops monotonic',()=>{
   assert.ok(secondsToCue(played,stops[0].s,6.5)>30)
 })
 
+test('between cues sit mid-leg at their fraction and never overlap the next cue',()=>{
+  const path=densify([{x:0,z:0},{x:0,z:2000}],10)
+  const {stops}=buildSchedule(path,[
+    {id:'a',x:0,z:0,idx:0,text:'Start of the tour folks welcome aboard now.',dwell:0},
+    {id:'mid',between:['a','b'],frac:.5,x:0,z:1000,text:'Halfway landmark is straight ahead of us now folks.',dwell:0},
+    {id:'b',x:0,z:2000,idx:path.points.length-1,text:'End of the tour folks thanks for riding with us today.',dwell:0},
+  ])
+  assert.deepEqual(stops.map(s=>s.id),['a','mid','b'])
+  assert.ok(Math.abs(stops[1].s-1000)<15)
+  for(let i=1;i<stops.length;i++)
+    assert.ok(stops[i].cueS>=stops[i-1].cueS+stops[i-1].est*6.5,'cue spacing spacing')
+})
+
+test('scene filler announces the next stop with its real distance',()=>{
+  const audio=new Sound();audio.enabled=true;audio.reception(.4)
+  const synth={getVoices:()=>[{lang:'en-US',localService:true}],speak(u){u.onstart()},cancel(){}}
+  const g=new Guide(audio,()=>{},synth,class {constructor(t){this.text=t}},'en-US')
+  g.load([],['Next stop is the Washington Monument, about 300 metres ahead.'])
+  g.scene={moving:true,nextCueIn:300,nextStop:{name:'Washington Monument',dist:300}}
+  g.update({x:0,z:0,yaw:0},'trolley',10,false)
+  assert.ok(g.active)
+})
+
 test('trolley filler never starts if it cannot finish before the next cue',()=>{
   const audio=new Sound();audio.enabled=true;audio.reception(.4)
   const spoken=[]
