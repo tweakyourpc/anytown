@@ -451,8 +451,8 @@ export class Simulation{
           const {fwd,lat}=ocOf(o)
           return fwd>-2&&fwd<20&&lat>1.6&&lat<5.6
         })
-        const la=Math.min(dist,clamp(v.speed*.9,4,9))
-        let tx=v.x+dx/dist*la,tz=v.z+dz/dist*la
+        const la=Math.min(Math.max(dist,.01),clamp(v.speed*.9,4,9))
+        let tx=v.x+dx/Math.max(dist,.01)*la,tz=v.z+dz/Math.max(dist,.01)*la
         if(overtake){tx+=ofz*3.4;tz+=-ofx*3.4}
         const desired=Math.atan2(tx-v.x,tz-v.z)
         let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI

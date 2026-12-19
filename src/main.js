@@ -577,38 +577,46 @@ function load(data,stream=null,metroStart=null){
       // Smithsonian stop until boarded, then drives the loop.
       if(tourPacks.length&&world.wall){
         const byId=id=>tourPacks.find(p=>p.id===id)
+        // Snap a landmark to a drivable road: prefer a proper street
+        // (width >= 7) within 320m — tiny service fragments around big
+        // buildings are often disconnected from the road graph, which
+        // truncated routes and sent the trolley across the grass.
         const roadPoint=p=>{
-          let best={x:p.x,z:p.z},bd=Infinity
-          for(const s of world.streets.near(p,Math.max(p.radius||60,90))){
+          let wide=null,wd=Infinity,any={x:p.x,z:p.z},ad=Infinity
+          for(const s of world.streets.near(p,350)){
             const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,l2=dx*dx+dz*dz||1
             const t=Math.min(1,Math.max(0,((p.x-s.a.x)*dx+(p.z-s.a.z)*dz)/l2))
             const qx=s.a.x+dx*t,qz=s.a.z+dz*t,d=Math.hypot(p.x-qx,p.z-qz)
-            if(d<bd){bd=d;best={x:qx,z:qz}}
+            if(d<ad){ad=d;any={x:qx,z:qz}}
+            if(s.width>=7&&d<wd){wd=d;wide={x:qx,z:qz}}
           }
-          return bd<=Math.max(p.radius||60,90)?best:{x:p.x,z:p.z}
+          if(wide&&wd<=320)return wide
+          return ad<=Math.max(p.radius||60,90)?any:{x:p.x,z:p.z}
         }
-        const at=(id,text,dwell,extra={})=>({id,...extra,x:roadPoint(byId(id)).x,z:roadPoint(byId(id)).z,text,dwell,packId:id})
+        // Each stop carries road (where the trolley stops) and x/z (the
+        // landmark itself, for accurate {side} wording at narration time).
+        const at=(id,text,dwell)=>{const pack=byId(id);return {id,packId:id,road:roadPoint(pack),x:pack.x,z:pack.z,text,dwell}}
         const start=byId('smithsonian')
-        const smithsonianStop=(text)=>({id:'smithsonian',packId:'smithsonian',x:roadPoint(start).x,z:roadPoint(start).z,text,dwell:0})
-        const homeStop=(text)=>({id:'home',x:roadPoint(start).x,z:roadPoint(start).z,text,dwell:0})
+        const smithsonianStop=(text)=>({id:'smithsonian',packId:'smithsonian',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
+        const homeStop=(text)=>({id:'home',road:roadPoint(start),x:start.x,z:start.z,text,dwell:0})
+        const driveBy=(id,text)=>{const pack=byId(id);return {id,packId:id,driveBy:true,x:pack.x,z:pack.z,text,dwell:0}}
         const closing=`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`
         const dest=(id,text,dwell)=>at(id,text,dwell)
         const tourDefs=[
           {id:'mall',label:'The Mall & Memorials',stops:[
             smithsonianStop("Welcome aboard the Mall Trolley, folks! We're heading west along the National Mall — the Monument first, then the memorials, the Reflecting Pool and the Lincoln Memorial. Cameras ready, questions welcome."),
             dest('obelisk',"The Washington Monument is {side} — 555 feet of marble, the tallest masonry structure on Earth when it was capped in 1884. See the colour change a third of the way up? Building paused for the Civil War, and the new marble came from a different quarry.",12),
-            dest('wwii-memorial',"The World War II Memorial is {side} — 56 granite pillars, one for each state and territory of 1944, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours.",15),
-            dest('reflecting-pool',"The Reflecting Pool is {side} — 618 metres of still water from here to the Lincoln Memorial, holding about six and three-quarter million gallons. On a calm morning it mirrors the Monument perfectly.",8),
+            dest('wwii-memorial',"The World War II Memorial is {side} — 56 granite pillars, one for each state and territory of 1944, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours. From here the Reflecting Pool runs 618 metres west to the Lincoln Memorial — six and three-quarter million gallons, dug by hand and horse-drawn scoops.",15),
             dest('lincoln-memorial',"And there it is, folks, the Lincoln Memorial — 36 Doric columns, 87 steps up to the chamber, and one very thoughtful gentleman in Georgia marble. We'll stop here a while; climb up and look inside if you like.",25),
-            {id:'vietnam-wall',packId:'vietnam-wall',x:world.wall.approach.x,z:world.wall.approach.z,dwell:25,
+            {id:'vietnam-wall',packId:'vietnam-wall',road:{x:world.wall.approach.x,z:world.wall.approach.z},x:world.wall.origin.x,z:world.wall.origin.z,dwell:25,
               text:"Next stop, the Vietnam Veterans Memorial. If you'd like to walk the Wall, this is your stop — the path begins just here. The trolley will pick you up again at the far, west end. For a little while now, I'll let the place speak for itself."},
-            {id:'vietnam-west',x:world.wall.arms[1].point(78,2).x,z:world.wall.arms[1].point(78,2).z,dwell:30,
+            {id:'vietnam-west',road:world.wall.arms[1].point(78,2),x:world.wall.arms[1].point(78,2).x,z:world.wall.arms[1].point(78,2).z,dwell:30,
               text:"West end of the Wall — anyone walking the memorial, back aboard, mind the step. We'll roll on quietly from here until we're clear of the grounds."},
             homeStop(closing),
           ]},
           {id:'whitehouse',label:'White House & Pennsylvania Avenue',stops:[
             smithsonianStop("Welcome aboard, folks! This route takes Pennsylvania Avenue up to the White House, then swings back past the Monument. We're rolling — cameras ready."),
-            dest('white-house',"Up ahead is the White House at 1600 Pennsylvania Avenue, home to every president since John Adams. We're passing the north front — the famous one — on 16th Street. The Oval Office sits on the south lawn side, away from us.",15),
+            dest('white-house',"Up ahead is the White House at 1600 Pennsylvania Avenue, home to every president since John Adams. We're passing its east lawn on 15th Street; the north front, the famous one, faces Lafayette Park. The Oval Office sits on the south lawn side.",15),
             dest('obelisk',"And back to the Washington Monument, {side} — 555 feet of it. From here it's a short roll back to the Smithsonian to finish the loop.",12),
             homeStop(closing),
           ]},
@@ -621,10 +629,12 @@ function load(data,stream=null,metroStart=null){
           ]},
         ]
         const buildTour=def=>{
-          const centre=[]
-          for(let i=0;i<def.stops.length-1;i++){
-            const leg=route(world,{x:def.stops[i].x,z:def.stops[i].z,yaw:0,speed:0},def.stops[i+1])
-            for(const p of leg)if(!centre.length||distance(centre.at(-1),p)>2)centre.push(p)
+          const routeStops=def.stops.filter(s2=>!s2.driveBy)
+          const centre=[],waypointAt=[0]
+          for(let i=0;i<routeStops.length-1;i++){
+            const leg=route(world,{x:routeStops[i].road.x,z:routeStops[i].road.z,yaw:0,speed:0},routeStops[i+1].road)
+            for(const q of leg)if(!centre.length||distance(centre.at(-1),q)>2)centre.push(q)
+            waypointAt.push(centre.length-1)
           }
           if(centre.length<3)return null
           const dense=densify(centre,10)
@@ -636,12 +646,9 @@ function load(data,stream=null,metroStart=null){
             const seg=closestRoad(world,p,20)?.road
             return forward(p,yaw,0,-(seg?.laneOffset??1.3))
           })
+          let routeIdx=-1
           const sched=buildSchedule({points:path,cum:dense.cum,length:dense.length},
-            def.stops.map(s=>({...s})))
-          // The closing stop must be the final path point.
-          const home=sched.stops.at(-1)
-          home.idx=path.length-1;home.s=dense.length
-          home.cueS=Math.min(home.cueS,dense.length-(home.est+8)*CRUISE)
+            def.stops.map(s2=>s2.driveBy?{...s2}:{...s2,idx:dense.anchors[waypointAt[++routeIdx]]}))
           const stopsByIdx=new Map(sched.stops.map(e=>[e.idx,e]))
           return {path,cum:dense.cum,seg:0,s:0,stops:new Set(stopsByIdx.keys()),stopsByIdx,
             schedule:sched.stops,home:path.length-1,state:'wait',dwell:0,

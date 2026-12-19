@@ -32,11 +32,11 @@ export function sideWord(from,to){
 // Densify a centreline polyline to points at most `step` metres apart,
 // keeping every corner, and track cumulative arc length.
 export function densify(points,step=10){
-  const out=[],cum=[]
+  const out=[],cum=[],anchors=[]
   let total=0
   for(let i=0;i<points.length;i++){
     const p=points[i]
-    if(!i){out.push({x:p.x,z:p.z});cum.push(0);continue}
+    if(!i){out.push({x:p.x,z:p.z});cum.push(0);anchors.push(0);continue}
     const a=points[i-1],len=distance(a,p)
     const n=Math.max(1,Math.round(len/step))
     for(let k=1;k<=n;k++){
@@ -44,8 +44,9 @@ export function densify(points,step=10){
       out.push({x:a.x+(p.x-a.x)*t,z:a.z+(p.z-a.z)*t})
       total+=len/n;cum.push(total)
     }
+    anchors.push(out.length-1)
   }
-  return {points:out,cum,length:total}
+  return {points:out,cum,length:total,anchors}
 }
 
 // Place stops (in travel order) on a densified path and time their cues.
@@ -57,10 +58,21 @@ export function buildSchedule(path, stops, {cruise=CRUISE}={}){
   const out=[]
   let fromIdx=0,prevS=0
   for(const stop of stops){
-    let idx=fromIdx,best=Infinity
-    for(let i=fromIdx;i<points.length;i++){
-      const d=distance(points[i],stop)
-      if(d<best){best=d;idx=i}
+    fromIdx=Math.min(fromIdx,points.length-1)
+    let idx
+    if(Number.isFinite(stop.idx)){
+      // Anchored stop (leg boundary from route building): exact, no search.
+      idx=clamp(Math.round(stop.idx),fromIdx,points.length-1)
+    }else{
+      let best=Infinity
+      for(let i=fromIdx;i<points.length;i++){
+        const d=distance(points[i],stop)
+        if(d<best)best=d
+      }
+      // Earliest point within tolerance of the best: a loop's first and last
+      // points are the same place, and the opening stop must match the start.
+      idx=fromIdx
+      while(idx<points.length-1&&distance(points[idx],stop)>best+3)idx++
     }
     // Don't let two stops collapse onto (nearly) the same spot.
     if(out.length&&cum[idx]<prevS+20){
