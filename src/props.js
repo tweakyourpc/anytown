@@ -1,7 +1,7 @@
 import {K,lit,metal,surface,tint,pane} from './mesh.js'
 import {random, TAU} from './math.js'
 import {liveOak,palm} from './gulf.js'
-import {brands} from './brands.js'
+import {brands,fuelBrands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
 import {pumpPrices} from './gasprices.js'
@@ -495,6 +495,17 @@ export function drawProp(batch,o,book,lod){
     f.box(0,5.65,0,4.86,.22,.59,b.band||b.ink)
     f.box(0,6.55,0,4.78,1.51,.4,b.plate||b.wall)
     for(const dir of [0,Math.PI])book.brand(f.at(0,0,0,dir),0,6.55,.215,4.61,1.15,b,1.12)
+    if(fuelBrands.has(b.key)){
+      // LED price board under the brand sign: live state averages, diesel green.
+      const prices=pumpPrices(),fmt=v=>'$'+Number(v).toFixed(2)
+      const rows=[['REG '+fmt(prices.regular),'#ffc46b'],['PLUS '+fmt(prices.midGrade),'#ffc46b'],
+        ['SUPER '+fmt(prices.premium),'#ffc46b'],['DSL '+fmt(prices.diesel),'#3ddc68']]
+      f.box(0,4.62,0,3.7,1.72,.3,'#14161a')
+      for(const dir of [0,Math.PI]){
+        const p=f.at(0,0,0,dir)
+        rows.forEach(([txt,fg],i)=>book.write(p,0,5.28-i*.4,.17,3.3,.34,txt,'#14161a',fg,'bold','',.95,true))
+      }
+    }
     f.box(0,.32,0,3.91,.64,.86,surface('#9a9890',K.stone))
   }else if(type==='gore'){
     f.box(0,1.15,0,.09,2.3,.09,metal('#9aa09d'))
