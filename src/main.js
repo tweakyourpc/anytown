@@ -12,15 +12,15 @@ import {Renderer} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare,stopSign,closestRoad,route} from './world.js'
+import {prepare,stopSign,closestRoad,route,clearSpot} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
-import {Guide,installTours} from './tours.js'
-import tourData from './tour-data.js'
+import {Guide,installTours,FILLER} from './tours.js'
+import tourData,{tourAudio} from './tour-data.js'
 import {Sound} from './sound.js'
 import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
@@ -88,6 +88,7 @@ if(profile.volumes)Object.assign(audio.levels,profile.volumes)
 audio.cast=profile.cast||={}
 audio.tuning=profile.tuning||={}
 audio.voice=profile.voice??true
+let guideSession=false
 const guide=new Guide(audio,text=>{
   $('tour').hidden=!text
   $('cue').textContent=text
@@ -129,7 +130,8 @@ $('skip').onclick=()=>guide.stop()
 $('offGuide').onclick=toggleGuide
 function save(){if(visit)return;try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{game?.message('Progress will last for this tab only.')}}
 function emit(key,value){
-  if(key==='trolleyBoard'){sound(true);fetchNews()}
+  if(key==='trolleyBoard'){guideSession=true;sound(true);fetchNews()}
+  if(key==='trolleyOff'){guideSession=false;guide.stop()}
   if(key==='directory')directory()
   if(key==='inscription')inscription(value)
   if(key==='rubbing')rubbing(value)
@@ -432,8 +434,10 @@ function load(data,stream=null,metroStart=null){
   gasPrices.stateCode=stateCodeAt(world.lat,world.lon)
   loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
+  guideSession=false
   const tourPacks=installTours(world,world.id==='washington'?tourData():[])
-  guide.load(tourPacks,undefined,world.wall?.origin||null)
+  const clips=tourAudio()
+  guide.load(tourPacks,FILLER.map(f=>typeof f==='string'?f:{...f,clipData:clips[f.clip]||null}),world.wall?.origin||null)
   const next=new Simulation(world,profile,emit)
   if(world.wall)next.names=wallNames()
   ladder=null;glide=null;raised=false
@@ -569,6 +573,13 @@ function load(data,stream=null,metroStart=null){
             tourPacks.push({id:'trolley-home',x:stops[0].x,z:stops[0].z,radius:70,mode:'trolley',order:99,
               text:{en:`And we're back where we started, folks. Thanks for riding the Mall Trolley — enjoy your stay in ${world.name}. Mind the step on your way out.`},
               references:['https://www.nps.gov/nationalmallplanyourvisit/'],author:'Anytown contributors (AI-assisted)',license:'CC0-1.0'})
+            // Keep the trolley's waiting spot clear of parked traffic.
+            for(const c of game.cars){
+              if(Math.hypot(c.x-s.x,c.z-s.z)<12){
+                const spot=clearSpot(world,{x:c.x+9,z:c.z+9},1.3,24)
+                if(spot)Object.assign(c,{x:spot.x,z:spot.z})
+              }
+            }
             game.cars.push(trolley);game.trolley=trolley
           }
         }
@@ -1843,14 +1854,14 @@ function frame(dt,elapsed=dt){
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
   }
-  const mode=profile.guide&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
+  const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
   if(game.time>=(guide.nextContext||0)){
     guide.nextContext=game.time+2
     const day=seasonDay(game.ms,game.zoneOffset)
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
     const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
-    guide.scene={news:guide.newsInfo||null,christmas:day>=-2&&day<=38,
+    guide.scene={news:guide.newsInfo||null,moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,
       houses:[...game.world.terrain.near(game.body,45)].some(b=>b.kind===1),
       weather:/snow/i.test(wk)?'snow':/rain|storm/i.test(wk)?'rain':/fog/i.test(wk)?'fog':/ice/i.test(wk)?'ice':/wind/i.test(wk)?'wind':'clear',
       traffic:game.cars.some(c=>c!==game.trolley&&c!==game.vehicle&&Math.abs(c.speed||0)>2&&Math.hypot(c.x-game.body.x,c.z-game.body.z)<22),

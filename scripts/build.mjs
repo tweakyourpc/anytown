@@ -21,9 +21,16 @@ const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify
 const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
 // Pack only data. Keep the original Sculta and GIS imports for Node tools and
 // tests, then restore the same values with the map reader's native gzip codec.
-const tables={models,tours:JSON.stringify(discover('attractions',process.argv.includes('--demo')))}
+const tourAudio={}
+for(const id of ['smithsonian','obelisk','wwii-memorial','reflecting-pool','lincoln-memorial','vietnam-wall']){
+  try{tourAudio[id]=(await readFile(`attractions/washington/${id}/audio.mp3`)).toString('base64')}catch{}
+}
+for(const n of ['chat1','chat2','chat3','chat4','chat5']){
+  try{tourAudio[n]=(await readFile(`tour-clips/${n}.mp3`)).toString('base64')}catch{}
+}
+const tables={models,tours:JSON.stringify(discover('attractions',process.argv.includes('--demo'))),tourAudio:JSON.stringify(tourAudio)}
 const assets={name:'offline-tables',setup(builder){
-  builder.onLoad({filter:/\/src\/tour-data\.js$/},()=>({contents:'export default ()=>JSON.parse(__TABLES__.tours)'}))
+  builder.onLoad({filter:/\/src\/tour-data\.js$/},()=>({contents:`export default ()=>{const packs=JSON.parse(__TABLES__.tours);const a=JSON.parse(__TABLES__.tourAudio||'{}');for(const p of packs)if(a[p.id])p.audio=a[p.id];return packs};export const tourAudio=()=>JSON.parse(__TABLES__.tourAudio||'{}')`} ))
   builder.onLoad({filter:/\/src\/models\.js$/},()=>({contents:'export const models=__TABLES__.models'}))
   builder.onLoad({filter:/\/maps\/(states-10m|florida-mileposts|sarasota-heights)\.json$/},async({path})=>{
     const id=basename(path)

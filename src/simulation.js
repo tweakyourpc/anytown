@@ -377,7 +377,6 @@ export class Simulation{
         this.vehicle=o;this.riding=o
         if(o.tour){o.tour.state='drive';o.tour.dwell=0;o.tour.announcedWall=false}
         Object.assign(this.player,{x:o.x,z:o.z,yaw:o.yaw,wantedYaw:o.yaw,speed:0})
-        if(!this.profile.guide){this.profile.guide=true;this.emit('save')}
         this.emit('trolleyBoard')
         this.message('Mall Trolley · sit back and enjoy the tour — F to get off',5)
         this.emit('sound','door')
@@ -416,36 +415,49 @@ export class Simulation{
         tour.seg=(tour.seg+1)%tour.path.length
         if(tour.state==='return'&&tour.seg===tour.home){tour.state='wait';tour.dwell=0}
       }
-      // Pure-pursuit lookahead along the lane-offset path, plus brake-ahead
-      // obstacle checks: the trolley keeps its lane and stops for traffic,
-      // people and blocked road instead of driving through them.
-      let tx=target.x,tz=target.z
-      {
-        const la=clamp(v.speed*1.4,5,14)
-        let acc=0,prev={x:v.x,z:v.z}
-        for(let k=0;k<tour.path.length;k++){
-          const p=tour.path[(tour.seg+k)%tour.path.length],d=Math.hypot(p.x-prev.x,p.z-prev.z)
-          if(acc+d>=la){const t=d?(la-acc)/d:0;tx=prev.x+(p.x-prev.x)*t;tz=prev.z+(p.z-prev.z)*t;break}
-          acc+=d;prev=p;tx=p.x;tz=p.z
-        }
-      }
-      const desired=Math.atan2(tx-v.x,tz-v.z)
-      let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
-      v.yaw+=clamp(diff,-.5*dt,.5*dt);v.heading=v.yaw
-      v.steer=clamp(diff*1.4,-.55,.55)
       if(tour.dwell>0){
+        // Dwelling at a stop: roll straight to a halt, never steer — turning
+        // while stopped is what swung the trolley sideways across the road.
         tour.dwell-=dt
         v.speed=Math.max(0,v.speed-9*dt)
+        v.steer=0
       }else{
-        const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw)
-        const inCorridor=(o,maxFwd,maxLat)=>{
-          const rx=o.x-v.x,rz=o.z-v.z,fwd=rx*fx+rz*fz
-          return fwd>1.5&&fwd<v.speed*1.1+7&&Math.abs(rx*fz-rz*fx)<maxLat
+        // Pure-pursuit lookahead along the lane-offset path, plus brake-ahead
+        // obstacle checks: the trolley keeps its lane and stops for traffic,
+        // people and blocked road instead of driving through them.
+        let tx=target.x,tz=target.z
+        {
+          const la=clamp(v.speed*1.4,5,14)
+          let acc=0,prev={x:v.x,z:v.z}
+          for(let k=0;k<tour.path.length;k++){
+            const p=tour.path[(tour.seg+k)%tour.path.length],d=Math.hypot(p.x-prev.x,p.z-prev.z)
+            if(acc+d>=la){const t=d?(la-acc)/d:0;tx=prev.x+(p.x-prev.x)*t;tz=prev.z+(p.z-prev.z)*t;break}
+            acc+=d;prev=p;tx=p.x;tz=p.z
+          }
         }
-        const blockedAhead=blocked(this.world,{x:v.x+fx*(v.speed*1.1+5),z:v.z+fz*(v.speed*1.1+5)},1.15)||
-          this.cars.some(o=>o!==v&&inCorridor(o,7,2.4))||
-          this.people.some(o=>inCorridor(o,6,1.6))
-        const targetSpeed=blockedAhead?0:Math.abs(diff)>.45?3.2:(tour.boostUntil>this.time?10.5:7)
+        const desired=Math.atan2(tx-v.x,tz-v.z)
+        let diff=((desired-v.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
+        v.yaw+=clamp(diff,-.5*dt,.5*dt);v.heading=v.yaw
+        v.steer=clamp(diff*1.4,-.55,.55)
+        const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw)
+        const corridor=o=>{
+          const rx=o.x-v.x,rz=o.z-v.z
+          return {fwd:rx*fx+rz*fz,lat:Math.abs(rx*fz-rz*fx)}
+        }
+        // Brake only for obstacles actually in the lane: moving cars dead
+        // ahead, people in the path, or a blocked probe. Parked cars at the
+        // curb (stopped, offset to the side) are squeezed past, and anything
+        // still blocking after 6 s gets a slow creep instead of a standstill.
+        const carAhead=this.cars.some(o=>{
+          if(o===v)return false
+          const {fwd,lat}=corridor(o)
+          if(fwd<=2||fwd>=v.speed*1.4+9)return false
+          return Math.abs(o.speed||0)<.5?lat<1.2:lat<1.9
+        })
+        const blockedAhead=blocked(this.world,{x:v.x+fx*(v.speed*1.1+4),z:v.z+fz*(v.speed*1.1+4)},.9)||
+          carAhead||this.people.some(o=>{const {fwd,lat}=corridor(o);return fwd>1.5&&fwd<v.speed*1.4+8&&lat<1.3})
+        tour.stuckT=blockedAhead&&v.speed<.3?(tour.stuckT||0)+dt:0
+        const targetSpeed=blockedAhead&&tour.stuckT<=6?0:Math.abs(diff)>.45?3.2:(tour.boostUntil>this.time?10.5:7)
         v.speed+=clamp(targetSpeed-v.speed,-9*dt,4*dt)
       }
       v.x+=Math.sin(v.yaw)*v.speed*dt;v.z+=Math.cos(v.yaw)*v.speed*dt;v.odo+=v.speed*dt
@@ -477,6 +489,7 @@ export class Simulation{
       if(!loc){this.message('Wait until the trolley has room beside it.');return}
       Object.assign(this.player,loc,{speed:0,yaw:v.yaw,wantedYaw:v.yaw})
       this.vehicle=null;this.riding=null
+      this.emit('trolleyOff')
       if(v.tour)v.tour.state='return'
       this.message('Mall Trolley · back on its loop')
       this.emit('sound','step')

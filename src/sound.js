@@ -118,6 +118,27 @@ export class Sound {
     else if(key==='horn'){this.tone(330,329,.6,.3);this.tone(412,409,.57,.27)}
     else this.tone(key==='step'?113:215,35,.17,key==='step'?.067:.25)
   }
+  // Play a decoded buffer through a PA-style chain: band-limited telephone
+  // EQ, soft clipping, compression and a slap-back echo tap.
+  pa(buffer){
+    const a=this.ctx;if(!a||!this.master)return null
+    const src=a.createBufferSource();src.buffer=buffer
+    const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=340
+    const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;lp.Q.value=.4
+    const shaper=a.createWaveShaper()
+    if(!this._paCurve){const curve=new Float32Array(512);for(let i=0;i<512;i++){const x=i/256-1;curve[i]=Math.tanh(1.6*x)}this._paCurve=curve}
+    shaper.curve=this._paCurve
+    const comp=a.createDynamicsCompressor()
+    comp.threshold.value=-18;comp.ratio.value=6;comp.attack.value=.004;comp.release.value=.18
+    const out=a.createGain();out.gain.value=.95
+    src.connect(hp);hp.connect(lp);lp.connect(shaper);shaper.connect(comp);comp.connect(out);out.connect(this.master)
+    const wet=a.createGain();wet.gain.value=.14
+    const dly=a.createDelay(.5);dly.delayTime.value=.09
+    const fb=a.createGain();fb.gain.value=.18
+    comp.connect(dly);dly.connect(fb);fb.connect(dly);dly.connect(wet);wet.connect(out)
+    src.start()
+    return src
+  }
   speak({name,line},preview=false){
     this.beforeSpeech?.()
     if(this.enabled && (preview||this.voice) && window.speechSynthesis){

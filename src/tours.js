@@ -5,11 +5,11 @@ import {voiceSettings} from './sound.js'
 // may carry a tag ('homes' | 'xmas') and only play in matching context
 // (guide.scene, set by the caller).
 export const FILLER=[
-  "Morning, folks, welcome aboard! Where is everybody from today? Shout it out — bonus points if you travelled further than the last group, and yes, we do keep score.",
-  "I see somebody taking notes back there. Don't worry, there will not be a quiz. We had a quiz once. It went badly.",
-  "Wave at the Monument as we pass. 169 metres of it. It waves back on clear days, mostly with its shadow.",
-  "This is the only traffic jam in Washington that isn't political. Everybody just look natural and enjoy the view.",
-  "If your ears pop on this trolley, you're sitting too close to the driver. That's not altitude, that's my voice.",
+  {clip:'chat1',text:"Morning, folks, welcome aboard! Where is everybody from today? Shout it out — bonus points if you travelled further than the last group, and yes, we do keep score."},
+  {clip:'chat2',text:"I see somebody taking notes back there. Don't worry, there will not be a quiz. We had a quiz once. It went badly."},
+  {clip:'chat3',text:"Wave at the Monument as we pass. 169 metres of it. It waves back on clear days, mostly with its shadow."},
+  {clip:'chat4',text:"This is the only traffic jam in Washington that isn't political. Everybody just look natural and enjoy the view."},
+  {clip:'chat5',text:"If your ears pop on this trolley, you're sitting too close to the driver. That's not altitude, that's my voice."},
   "This is the National Mall, laid out in L'Enfant's 1791 plan — America's front yard: two miles of lawn, museums and arguments, all unsupervised.",
   "Constitution Avenue up ahead is lined with federal buildings, including the National Archives — the Declaration, the Constitution and the Bill of Rights live in there, when they're not out on tour themselves.",
   "The elms along here were planted in the thirties and they fight Dutch elm disease like it's a second job. So far the trees are winning.",
@@ -82,6 +82,7 @@ export class Guide {
     this.next=0
   }
   hush(){
+    if(this.voice?.stop){try{this.voice.stop()}catch{}}
     if(!this.voice)return
     this.voice=null
     clearTimeout(this.timer)
@@ -100,7 +101,22 @@ export class Guide {
     const lang=[this.language,this.language.split('-')[0],'en'].find(k=>text[k])
     this.caption(text[lang])
     const {audio,synth}=this
-    if(!audio.enabled||!audio.voice||!audio.levels.voice||!synth||synth.speaking||synth.pending)return
+    if(!audio.enabled||!audio.voice||!audio.levels.voice)return
+    const clipData=this.active.clipData||this.active.audio
+    if(clipData&&audio.ctx&&audio.pa){
+      const bytes=Uint8Array.from(atob(clipData),c=>c.charCodeAt(0))
+      this.clipCache??=new Map()
+      let pending=this.clipCache.get(clipData)
+      if(!pending){pending=audio.ctx.decodeAudioData(bytes.buffer.slice(0));this.clipCache.set(clipData,pending)}
+      pending.then(buffer=>{
+        if(!this.active||(this.active.clipData||this.active.audio)!==clipData)return
+        const src=audio.pa(buffer);if(!src)return
+        this.voice=src;audio.duck(true)
+        src.onended=()=>{if(this.voice===src){this.voice=null;audio.duck(false)}}
+      }).catch(()=>{})
+      return
+    }
+    if(!synth||synth.speaking||synth.pending)return
     try{
       const voices=synth.getVoices(),local=voices.filter(v=>v.localService)
       const persona=this.mode==='trolley'?'TrolleyDriver':'Guide'
@@ -148,11 +164,12 @@ export class Guide {
     if(!cue){
       // Filler commentary between stops, silent near the Wall. Contextual
       // lines (decorations, homes, traffic) also play on foot or by car.
-      if(this.filler?.length&&(!this.quiet||Math.hypot(x-this.quiet.x,z-this.quiet.z)>280)){
+      if(this.filler?.length&&this.scene?.moving!==false&&(!this.quiet||Math.hypot(x-this.quiet.x,z-this.quiet.z)>280)){
         const contextual=f=>typeof f!=='string'&&f.tag&&['xmas','homes','traffic'].includes(f.tag)
         const pool=this.filler.filter(f=>{
           if(typeof f==='string'||!f.tag)return mode==='trolley'
-          if(contextual(f))return f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic
+          // Contextual lines play from a vehicle (trolley or car), never on foot.
+          if(contextual(f))return (mode==='trolley'||mode==='drive')&&(f.tag==='xmas'?this.scene?.christmas:f.tag==='homes'?this.scene?.houses:this.scene?.traffic)
           if(mode!=='trolley')return false
           return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
             (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
@@ -167,7 +184,7 @@ export class Guide {
             .replace('{road}',this.scene?.road||'this road').replace('{dir}',this.scene?.direction||'along')
           else line=e.text
           if(!line)continue
-          this.active={id:'filler',text:{en:line},radius:1e9}
+          this.active={id:'filler',text:{en:line},clipData:e.clipData||null,radius:1e9}
           this.until=time+30
           this.next=time+26
           this.onFiller?.(e.tag)

@@ -38,7 +38,7 @@ export function validate(p){
 }
 function read(dir){
   const path=dir+'/manifest.json'
-  check(!lstatSync(dir).isSymbolicLink()&&readdirSync(dir).join()==='manifest.json','expected only manifest.json')
+  check(!lstatSync(dir).isSymbolicLink()&&['manifest.json','audio.mp3,manifest.json'].includes(readdirSync(dir).join()),'expected manifest.json and optional audio.mp3')
   const s=lstatSync(path)
   check(s.isFile()&&!(s.mode&0o111)&&s.size<=16384,'file type or size')
   return JSON.parse(readFileSync(path,'utf8'))
