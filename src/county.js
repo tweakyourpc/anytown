@@ -14,7 +14,8 @@ const NEAR = [
 
 export function countryside(seed='Anytown'){
   const world={id:'country',name:'Anytown',seed:seed.trim().slice(0,40)||'Anytown',
-    zone:'America/Chicago',lat:40.978,lon:-91.551,osm:false, // co-located with Mount Pleasant, IA in a parallel dimension (see FEATURES.md),limit:{x0:-585,z0:-585,x1:585,z1:585},
+    // Co-located with Mount Pleasant, IA in a parallel dimension (see FEATURES.md).
+    zone:'America/Chicago',lat:40.978,lon:-91.551,osm:false,limit:{x0:-585,z0:-585,x1:585,z1:585},
     roads:[],buildings:[],lots:[],signals:[],fields:[],props:[],groves:[],places:[],rides:[],
     spawn:{x:47,z:104,yaw:0},startCar:{x:44,z:104,yaw:-S}}
   const rng=random(world.seed)

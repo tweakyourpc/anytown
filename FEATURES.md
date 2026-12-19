@@ -12,6 +12,12 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 ## World and districts
 - Fictional Anytown, USA (seeded procedural county: grid streets, farms,
   fields, groves, Main Street businesses), also the showcase street.
+  Canon: Anytown is co-located with **Mount Pleasant, Iowa** (40.978°N,
+  91.551°W) in a parallel dimension, same map spot, fictional town, so
+  the fake and the real never collide. Its distance signs use Mount
+  Pleasant road miles (Iowa City 55, Cedar Rapids 75, Des Moines 135).
+  Switching to a real town is a **portal** step between dimensions;
+  search results are labelled "Portal to …" accordingly.
 - Downloaded real towns/cities from OSM tiles around any searched place
   (named search, coordinates, place codes), streamed in tiles as you travel.
 - Embedded offline districts: Washington, DC (National Mall, Metro) and
