@@ -13,18 +13,18 @@ export const FILLER=[
   "This is the National Mall, laid out in L'Enfant's 1791 plan — America's front yard: two miles of lawn, museums and arguments, all unsupervised.",
   "Constitution Avenue up ahead is lined with federal buildings, including the National Archives — the Declaration, the Constitution and the Bill of Rights live in there, when they're not out on tour themselves.",
   "The elms along here were planted in the thirties and they fight Dutch elm disease like it's a second job. So far the trees are winning.",
-  "See the colour change a third of the way up the Monument? Construction paused for the Civil War, and the new marble came from a different quarry. Even obelisks have seams.",
+  {near:'obelisk',text:"See the colour change a third of the way up the Monument? Construction paused for the Civil War, and the new marble came from a different quarry. Even obelisks have seams."},
   "For over a century this ground is where Americans gather to be heard. In August 1963 a quarter of a million people filled this Mall for the March on Washington, listening to Dr King from the Lincoln steps.",
   "Along the Mall stands the Smithsonian row — natural history, air and space, American history — most of them free, and every one worth an afternoon.",
-  "The Lincoln Memorial has 87 steps from the plaza to the statue chamber. Inside, look for the Second Inaugural on the north wall and the Gettysburg Address on the south.",
+  {near:'lincoln-memorial',text:"The Lincoln Memorial has 87 steps from the plaza to the statue chamber. Inside, look for the Second Inaugural on the north wall and the Gettysburg Address on the south."},
   "That obelisk ahead is 555 feet tall with 896 steps inside, though there's an elevator — nobody has to earn the view. It was the tallest structure in the world when it was capped in 1884.",
   "Constitution Avenue up ahead is lined with federal buildings in the neoclassical style. The National Archives over there keeps the Declaration of Independence and the Constitution itself.",
   "The Reflecting Pool holds about six and three-quarter million gallons of water and was dug by hand and horse-drawn scoops between 1914 and 1920. It only looks effortless.",
   "The Lincoln Memorial's hall is ringed by 36 Doric columns, one for each state of 1922, with 48 state names carved around the frieze. The statue itself is 19 feet of Georgia marble.",
-  "The World War II Memorial has 56 pillars, one for each state and territory of 1944, around a fountain pool. It opened in 2004 — sixty years after D-Day.",
-  "Just north of here is the Korean War Veterans Memorial: 19 stainless-steel soldiers on patrol through a field of juniper. A quiet place, worth the short walk after we pass.",
+  {near:'wwii-memorial',text:"The World War II Memorial has 56 pillars, one for each state and territory of 1944, around a fountain pool. It opened in 2004 — sixty years after D-Day."},
+  {near:'lincoln-memorial',text:"Just north of here is the Korean War Veterans Memorial: 19 stainless-steel soldiers on patrol through a field of juniper. A quiet place, worth the short walk after we pass."},
+  {near:'capitol',text:"That dome is 288 feet of cast iron painted to look like stone, topped by the Statue of Freedom, 19 and a half feet of bronze. Congress still argues under it most days."},
   "Ahead on your right is the Smithsonian Castle in red sandstone, the oldest of the Mall museums. Nine museums and the National Zoo, most of them free.",
-  "The Capitol dome you can see over there is 288 feet of cast iron painted to look like stone, topped by the Statue of Freedom, 19 and a half feet of bronze.",
   {tag:'homes',text:"Those houses slipping by are real Washington now. A nice little row house around here will set you back about a million dollars. The lawn in front of it? Priceless. Literally — you cannot buy the Mall."},
   {tag:'homes',text:"See those homes? In this city a parking space costs more than some of the houses I grew up near. My advice: marry well, or inherit a rowhouse."},
   {tag:'xmas',text:"Somebody has been busy — look at those decorations. I rate every porch we pass, and yes, the inflatable Santa on the corner is currently winning by a landslide."},
@@ -131,21 +131,27 @@ export class Guide {
         us.find(v=>/rhvoice|alan|bdl|slt/i.test(v.name))||us.find(v=>v.localService)||us[0]||
         local.find(v=>v.lang===lang)||local.find(v=>v.lang.split('-')[0]===lang.split('-')[0])||settings.voice
       if(!voice)return
-      const u=new this.utterance(text[lang])
-      this.voice=u
-      u.voice=voice
-      u.lang=voice.lang
-      u.volume=audio.levels.voice
-      if(voice===settings.voice){u.pitch=settings.pitch;u.rate=settings.rate*(persona==='TrolleyDriver'?.94:1)}
-      u.onstart=()=>{if(this.voice===u)audio.duck(true)}
-      u.onend=u.onerror=()=>{
-        if(this.voice!==u)return
-        this.voice=null
-        clearTimeout(this.timer)
-        audio.duck(false)
+      // Speak sentence by sentence: some engines (espeak via speech-dispatcher)
+      // truncate or drop long utterances, which sounded like cut-off speech.
+      const sentences=text[lang].match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g)||[text[lang]]
+      const speakNext=i=>{
+        if(!this.active||i>=sentences.length)return
+        const u=new this.utterance(sentences[i])
+        this.voice=u
+        u.voice=voice
+        u.lang=voice.lang
+        u.volume=audio.levels.voice
+        if(voice===settings.voice){u.pitch=settings.pitch;u.rate=settings.rate*(persona==='TrolleyDriver'?.94:1)}
+        u.onstart=()=>{if(this.voice===u)audio.duck(true)}
+        u.onend=u.onerror=()=>{
+          if(this.voice!==u)return
+          if(i+1<sentences.length)speakNext(i+1)
+          else{this.voice=null;clearTimeout(this.timer);audio.duck(false)}
+        }
+        synth.speak(u)
       }
       this.timer=setTimeout(()=>this.hush(),35000)
-      synth.speak(u)
+      speakNext(0)
     }catch{this.hush()}
   }
   update({x,z,yaw},mode,time,ordered){
@@ -156,7 +162,9 @@ export class Guide {
       if(!mode)return
     }
     if(this.active){
-      if(distance(this.active)>this.active.radius+8||time>this.until&&!this.voice)this.stop()
+      // Aboard the trolley a cue plays to the end of its text even as the
+      // trolley drives out of the pack radius; on foot, leaving range stops it.
+      if((mode!=='trolley'&&distance(this.active)>this.active.radius+8)||time>this.until&&!this.voice)this.stop()
       return
     }
     if(time<this.next)return
@@ -164,7 +172,8 @@ export class Guide {
     let first=Infinity
     if(ordered)for(const p of this.packs)if(p.order&&!this.seen.has(p.id))first=Math.min(first,p.order)
     const cue=this.packs.find(p=>!this.seen.has(p.id)&&(!ordered||p.order===first)&&
-      (!p.mode||p.mode===mode||mode==='trolley'&&p.mode==='walk')&&distance(p)<=p.radius&&
+      (!p.mode||p.mode===mode||mode==='trolley'&&p.mode==='walk')&&
+      distance(p)<=(mode==='trolley'?Math.max(p.radius,90):p.radius)&&
       (p.direction===undefined||Math.cos(yaw-p.direction*Math.PI/180)>.707))
     if(!cue){
       // Filler commentary between stops, silent near the Wall. Contextual
