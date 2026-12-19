@@ -12,6 +12,22 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const read = path => readFile(path,'utf8')
 const pack = async path => gzipSync(await readFile(path),{level:9}).toString('base64')
 const wall=await read('maps/wall.tsv')
+// Fresh jackpot snapshot for the shipped game (refreshed live at runtime when
+// the feeds are reachable; this is the offline floor, dated at build time).
+let lotterySnapshot={powerball:60000000,mega:70000000,date:'2026-12-18'}
+try{
+  const UA={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'}
+  const [pbv,mmv]=await Promise.allSettled([
+    fetch('https://nylottery.ny.gov/nyl-api/games/powerball/draws',{headers:UA}).then(r=>r.json()),
+    fetch('https://megamillions.com/cmspages/utilservice.asmx/GetLatestDrawData',{method:'POST',headers:{...UA,'Content-Type':'application/json',Accept:'application/json',Origin:'https://megamillions.com',Referer:'https://megamillions.com/'}}).then(r=>r.json()),
+  ])
+  const pb=pbv.status==='fulfilled'?pbv.value?.data?.draws?.find(x=>x.estimatedJackpot>0)?.estimatedJackpot:null
+  const mm=mmv.status==='fulfilled'?JSON.parse(mmv.value.d)?.Jackpot?.NextPrizePool:null
+  if(pb)lotterySnapshot.powerball=pb
+  if(mm)lotterySnapshot.mega=mm
+  if(pb||mm)lotterySnapshot.date=new Date().toISOString().slice(0,10)
+}catch{}
+console.log('lottery snapshot',lotterySnapshot)
 console.log(importWall(wall).length,'verified Wall entries')
 const maps = {
   tipton:await pack('maps/tipton.osmcity'),
@@ -41,7 +57,7 @@ const assets={name:'offline-tables',setup(builder){
 const result=await build({
   plugins:[assets],
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
-  minify:true,legalComments:'none',define:{__WALL__:JSON.stringify(wall),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
+  minify:true,legalComments:'none',define:{__WALL__:JSON.stringify(wall),__LOTTERY_SNAPSHOT__:JSON.stringify(lotterySnapshot),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
 })
 const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),

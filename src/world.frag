@@ -170,8 +170,8 @@ void main(){
     if(!yellow)A*=.28;
   }else if(kind==17 ||kind==18){
     float phase=mod(time+param,20.);
-    bool on=phase<9.3;
-    if((kind==18)==on)emission=A*1.65;
+    bool on=kind==18?phase<6.3:phase>=9.3;
+    if(on)emission=A*1.65;
     else A*=.284;
   }else if(kind==19 ||kind==20||kind==30){
     emission=A*(kind==19?1.22:.84)*(.25+night+.3*cloud);

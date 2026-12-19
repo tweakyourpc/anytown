@@ -16,6 +16,19 @@ const server=createServer(async (req,res)=>{
       return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-cache'}).end(snapshot)
     }catch{return res.writeHead(404).end()}
   }
+  if(path==='/api/jackpots'){
+    const out={date:new Date().toISOString().slice(0,10)}
+    try{
+      const d=await (await fetch('https://nylottery.ny.gov/nyl-api/games/powerball/draws',{headers:{'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'}})).json()
+      out.powerball=d.data.draws.find(x=>x.estimatedJackpot>0)?.estimatedJackpot||null
+    }catch{out.powerball=null}
+    try{
+      const r=await fetch('https://megamillions.com/cmspages/utilservice.asmx/GetLatestDrawData',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',Origin:'https://megamillions.com',Referer:'https://megamillions.com/','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'}})
+      const j=JSON.parse((await r.json()).d)
+      out.mega=j?.Jackpot?.NextPrizePool||null
+    }catch{out.mega=null}
+    return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=900'}).end(JSON.stringify(out))
+  }
   if(path==='/api/aircraft')return flights(req,res)
   if(path==='/maps/flights-pack.json'){
     try{const data=await readFile(new URL('../maps/flights-pack.json',import.meta.url))

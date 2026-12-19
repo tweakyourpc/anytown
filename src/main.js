@@ -12,13 +12,15 @@ import {Renderer} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare,stopSign,closestRoad,route,clearSpot} from './world.js'
+import {prepare,stopSign,closestRoad,route,clearSpot,blocked} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
+import {loadJackpots,lotteryState} from './lotteries.js'
+import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import tourData,{tourAudio} from './tour-data.js'
 import {Sound} from './sound.js'
@@ -29,6 +31,7 @@ import {distance,clamp,inside,direction,turn,forward} from './math.js'
 import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
 import {seasonDay} from './season.js'
+import {setTreeSeason} from './props.js'
 import {defaultAppearance} from './people.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
@@ -440,6 +443,24 @@ function load(data,stream=null,metroStart=null){
   const world=prepare(data)
   gasPrices.stateCode=stateCodeAt(world.lat,world.lon)
   loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
+  loadJackpots().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='prop'&&p.type==='lotteryboard')})
+  fetchFlock(world).then(pts=>{
+    for(const pt of pts||[]){
+      let yaw=pt.yaw
+      if(yaw==null){
+        let best=null,bd=Infinity
+        for(const s of world.streets.near(pt,30)){
+          const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,l2=dx*dx+dz*dz||1
+          const t=Math.min(1,Math.max(0,((pt.x-s.a.x)*dx+(pt.z-s.a.z)*dz)/l2))
+          const qx=s.a.x+dx*t,qz=s.a.z+dz*t,d=Math.hypot(pt.x-qx,pt.z-qz)
+          if(d<bd){bd=d;best={x:qx,z:qz}}
+        }
+        yaw=best?direction(pt,best):0
+      }
+      world.props.push({type:'flockcam',x:pt.x,z:pt.z,yaw})
+    }
+    if(pts?.length)view.district?.refresh((type,p)=>type==='prop'&&p.type==='flockcam')
+  }).catch(()=>{})
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   guideSession=false
   const tourPacks=installTours(world,world.id==='washington'?tourData():[])
@@ -534,6 +555,14 @@ function load(data,stream=null,metroStart=null){
         }
         world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:52})
       }
+      // Tidal Basin cherries: a ring on the basin shore, pink in season
+      // (species/bloom windows in src/props.js).
+      for(let i=0;i<44;i++){
+        const a=i/44*Math.PI*2+((i*37)%10)*.01
+        const px=-1126+Math.cos(a)*455,pz=500+Math.sin(a)*245
+        if(blocked(world,{x:px,z:pz},1.5))continue
+        world.props.push({type:'tree',species:'cherry',x:px,z:pz,size:7+(i%3),yaw:a})
+      }
       // Mall Trolley: chauffeured loop through the tour packs (Guide narrates
       // by proximity; see src/simulation.js updateTrolley). Waits at the
       // Smithsonian stop until boarded, then drives the loop.
@@ -616,6 +645,20 @@ function load(data,stream=null,metroStart=null){
         world.props.push({type:'statue',x:p.x,z:p.z,yaw:((st.name.length*37)%628)/100,kind:st.kind,height:st.height,name:st.name})
       }
     }catch{ /* Statues are garnish too */ }
+  }
+  // Lottery jackpot billboards along the bigger roads (participating states).
+  if(world.osm&&lotteryState(gasPrices.stateCode)){
+    let acc=0
+    for(const s of world.segments){
+      if(!(s.len>50&&s.width>=9&&['motorway','trunk','primary','secondary'].includes(s.kind)))continue
+      acc+=s.len
+      if(acc<900)continue
+      acc=0
+      const mx=(s.a.x+s.b.x)/2,mz=(s.a.z+s.b.z)/2
+      const px=mx-Math.cos(s.yaw)*(s.width/2+8),pz=mz+Math.sin(s.yaw)*(s.width/2+8)
+      if(blocked(world,{x:px,z:pz},2))continue
+      world.props.push({type:'lotteryboard',x:px,z:pz,yaw:s.yaw+Math.PI,name:'Jackpot billboard'})
+    }
   }
   if(world.freeway&&!game.walking)game.enter(game.cars[0])
   if(profile.liveClock)game.setHour('live')
@@ -1881,6 +1924,9 @@ function frame(dt,elapsed=dt){
   if(game.time>=(guide.nextContext||0)){
     guide.nextContext=game.time+2
     const day=seasonDay(game.ms,game.zoneOffset)
+    setTreeSeason(day)
+    const bloomKey=`${day>=104&&day<=140}:${day>=115&&day<=150}:${day>=95&&day<=135}`
+    if(guide.bloomKey!==bloomKey){guide.bloomKey=bloomKey;view.district?.refresh((type,p)=>type==='prop'&&p.type==='tree')}
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
     const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
     guide.scene={news:guide.newsInfo||null,moving:Math.abs(game.body.speed||0)>.5,christmas:day>=-2&&day<=38,

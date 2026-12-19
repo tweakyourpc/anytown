@@ -5,14 +5,33 @@ import {brands,fuelBrands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
 import {pumpPrices} from './gasprices.js'
+import {jackpots} from './lotteries.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
 
-function tree(f,h,r,lod){
+// Species by place (Tidal Basin cherries, Mall elms, scattered dogwood/redbud
+// elsewhere) with bloom windows in seasonDay units (days since Dec 1).
+let treeSeasonDay=-999
+export function setTreeSeason(day){treeSeasonDay=day}
+const BLOOM={cherry:[104,140],dogwood:[115,150],redbud:[95,135]}
+function speciesAt(x,z){
+  const ex=(x+1126)/470,ez=(z-500)/270
+  if(ex*ex+ez*ez<1.15)return 'cherry'
+  if(z>15&&z<135&&x>-2050&&x<-600)return 'elm'
+  const h=Math.abs(Math.round(x*3.7+z*9.1))%11
+  return h===0?'dogwood':h===1?'redbud':'oak'
+}
+
+function tree(f,h,r,lod,species='oak'){
   const bark=surface('#5e4533',K.bark)
-  const color=r.pick(['#718244','#7c883e','#83793c','#758a48','#5c804c','#c47731','#b49b45','#73844f'])
-  const size=h*r.range(.254,.358),base=h-size
+  const bloom=BLOOM[species]
+  const inBloom=bloom&&treeSeasonDay>=bloom[0]&&treeSeasonDay<=bloom[1]
+  const color=inBloom?r.pick(species==='cherry'?['#f2b8c6','#f7cdd8','#efaabd']:species==='redbud'?['#c86a9e','#d47fb0']:['#f5f0e6','#efe6d4'])
+    :species==='cherry'?r.pick(['#7fa653','#86ac58','#759a4c'])
+    :species==='elm'?r.pick(['#6f8f3e','#7d9b45','#66853a'])
+    :r.pick(['#718244','#7c883e','#83793c','#758a48','#5c804c','#c47731','#b49b45','#73844f'])
+  const size=h*r.range(.254,.358)*(species==='cherry'?1.18:species==='elm'?.84:1),base=h-size
   f.cyl(0,h*.282,0,h*.027,h*.56,bark,lod?5:8,h*.014)
   f.shade(0,0,size*1.35,size*1.35,.91)
   if(lod===2){
@@ -328,6 +347,34 @@ function drawLincoln(batch, o, book, lod) {
   f.shade(0, 0, 46, 30, .5)
 }
 
+// Lottery jackpot billboard: live Powerball/Mega Millions estimates
+// (src/lotteries.js), redrawn when the amounts bucket changes.
+function drawLotteryBoard(f,o,book){
+  const steel=metal('#3c3f42')
+  for(const s of [-1,1])f.box(s*4.3,2.6,0,.34,5.2,.34,steel)
+  f.box(0,6.3,0,11.4,3.5,.35,surface('#101c3f',K.paint))
+  const fmt=v=>!v?'—':v>=1e9?'$'+(v/1e9).toFixed(2)+' BILLION':'$'+Math.round(v/1e6)+' MILLION'
+  const uv=book.tile('lottery-'+jackpots.powerball+'-'+jackpots.mega,1024,320,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1b2f6e');g.addColorStop(1,'#0a1226')
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+    c.textAlign='center';c.textBaseline='middle'
+    c.fillStyle='#ff5a4e';c.font='bold 34px Arial';c.fillText('POWERBALL',w/2,44)
+    c.fillStyle='#fff3d6';c.font='900 92px Arial';c.fillText(fmt(jackpots.powerball),w/2,118)
+    c.fillStyle='#f2c14e';c.font='bold 34px Arial';c.fillText('MEGA MILLIONS',w/2,196)
+    c.fillStyle='#fff3d6';c.font='900 92px Arial';c.fillText(fmt(jackpots.mega),w/2,268)
+  })
+  for(const dir of [0,Math.PI])f.at(0,6.3,0,dir).panel(0,0,.19,11,3.2,surface(0xffffff,K.sign,.9),uv)
+}
+// ALPR camera (Flock Safety style): pole, base cabinet, tilted camera head
+// and a sloped solar panel on top. Placed from OpenStreetMap locations.
+function drawFlockCam(f,o){
+  const grey=metal('#6a7076'),dark=metal('#2e3236')
+  f.cyl(0,2.3,0,.07,4.6,grey,8)
+  f.box(0,.55,0,.62,1.1,.42,dark)
+  f.box(0,4.35,.22,.5,.34,.85,dark)
+  f.tube([0,4.3,.62],[0,4.16,.8],.11,surface('#15181c',K.plain),10)
+  f.face([[-.42,4.62,-.38],[.42,4.62,-.38],[.42,4.95,.28],[-.42,4.95,.28]],surface('#1d2f4d',K.glass))
+}
 // Reflecting Pool: a water ribbon following the terrain (legs carry heights
 // relative to the prop centre, matching fitMesh's base offset).
 function drawPool(f,o){
@@ -419,7 +466,11 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='model'){if(models[o.model])f.model(models[o.model]);return}
-  if(type==='tree'){(o.gulf?r()<.38?palm:liveOak:tree)(f,size,r,lod);return}
+  if(type==='tree'){
+    if(o.gulf)(r()<.38?palm:liveOak)(f,size,r,lod)
+    else tree(f,size,r,lod,o.species||speciesAt(x,z))
+    return
+  }
   if(type==='lamp'){streetlamp(f,!lod);return}
   if(type==='tower'){tower(f,book,lod);return}
   if(type==='windmill'){windmill(f);return}
@@ -429,6 +480,8 @@ export function drawProp(batch,o,book,lod){
   if(type==='lincoln'){if(lod===2)drawHero(batch.at(x,0,z,0),o);else drawLincoln(batch,o,book,lod);return}
   if(type==='obelisk'){drawObelisk(f,o);return}
   if(type==='pool'){drawPool(f,o);return}
+  if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
+  if(type==='flockcam'){drawFlockCam(f,o);return}
   if(type==='portal'){drawPortal(f,o);return}
   if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
