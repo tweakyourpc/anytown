@@ -46,7 +46,7 @@ export const FILLER=[
     return null
   }},
   {near:'lincoln-memorial',text:"And there it is, folks, the Lincoln Memorial — 36 columns, 87 steps, and one very thoughtful gentleman in Georgia marble. We'll stop right here; have a look inside if you like."},
-  {near:'wwii-memorial',text:"To your right, the World War II Memorial — 56 granite pillars for the states and territories, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours."},
+  {near:'wwii-memorial',text:"The World War II Memorial is {side} — 56 granite pillars for the states and territories, around the Rainbow Pool. It opened in 2004, sixty years after the landings it honours."},
   {near:'obelisk',text:"The Washington Monument, folks — 555 feet of marble obelisk, the tallest masonry structure on Earth when it was capped in 1884."},
   {near:'smithsonian',text:"The Smithsonian station — if you're staying in Washington, this is your stop for the museums, security and lunch permitting."},
   {near:'vietnam-wall',text:"The Vietnam Veterans Memorial is just through the trees here. The guide will fall quiet for a bit — some stops are for looking, not talking."},
@@ -133,7 +133,7 @@ export class Guide {
       if(!voice)return
       // Speak sentence by sentence: some engines (espeak via speech-dispatcher)
       // truncate or drop long utterances, which sounded like cut-off speech.
-      const sentences=text[lang].match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g)||[text[lang]]
+      const sentences=text[lang].length>180?(text[lang].match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g)||[text[lang]]):[text[lang]]
       const speakNext=i=>{
         if(!this.active||i>=sentences.length)return
         const u=new this.utterance(sentences[i])
@@ -190,9 +190,10 @@ export class Guide {
           return f.tag==='weather'||f.tag==='speed'||(f.tag==='road'&&this.scene?.road)||
             (f.tag==='news'&&this.scene?.news&&(this.scene.news.headline||this.scene.news.event||this.scene.news.featured))
         })
-        // Landmark lines for wherever the trolley actually is take priority.
+        // Landmark lines for wherever the trolley actually is take every
+        // third filler slot; small talk fills the rest.
         const nearPool=pool.filter(f=>typeof f!=='string'&&f.near)
-        const usePool=nearPool.length?nearPool:pool
+        const usePool=nearPool.length&&this.fillerIdx%3===0?nearPool:pool.filter(f=>!(typeof f!=='string'&&f.near))
         for(let tries=0;tries<usePool.length;tries++){
           const f=usePool[this.fillerIdx%usePool.length];this.fillerIdx++
           const e=typeof f==='string'?{text:f}:f
@@ -202,6 +203,16 @@ export class Guide {
           else if(e.templates)line=e.templates[this.fillerIdx%e.templates.length]
             .replace('{road}',this.scene?.road||'this road').replace('{dir}',this.scene?.direction||'along')
           else line=e.text
+          if(line&&line.includes('{side}')){
+            const pack=this.packs.find(p=>p.id===e.near)
+            let side='ahead'
+            if(pack){
+              const b=Math.atan2(pack.x-x,pack.z-z)
+              const d=((b-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
+              side=Math.abs(d)<.6?'straight ahead':Math.abs(d)>2.4?'behind you':d>0?'on your left':'on your right'
+            }
+            line=line.replace('{side}',side)
+          }
           if(!line)continue
           this.active={id:'filler',text:{en:line},clipData:e.clipData||null,radius:1e9}
           this.until=time+30
