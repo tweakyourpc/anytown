@@ -57,6 +57,12 @@ function material(m) {
   if (/Stair Granite/.test(name)) return ['#c9c2b2', 3, 0]
   if (/Granite Ashlar/.test(name)) return ['#bfb8a6', 3, 0]
   if (/Marble|Limestone|Granite|Paving|Plinth|Frieze/.test(name)) return [color, 3, 0]
+  // Holodeck chamber (Blender, legion2): emissive parts ride shader kind 12
+  // (lamp emission) at fixed colours — glTF drops the Blender emission inputs.
+  if (/HoloEmitter/.test(name)) return ['#59e6ff', 12, 1.6]
+  if (/HoloLens/.test(name)) return ['#bfefff', 12, 2.0]
+  if (/HoloAmber/.test(name)) return ['#e8a33d', 12, .85]
+  if (/HoloScreen/.test(name)) return ['#33b5e6', 12, 1.2]
   if ((pbr.metallicFactor ?? 0) > 0.5) return [color, KIND.metal, 0]
   return [color, KIND.plain, 0]
 }

@@ -4,7 +4,7 @@ import {hash} from './math.js'
 // from what it is and where it sits, so the same object gets the same SKU
 // in every session and every district load. SKUs are how walk-up issue
 // reports reference objects in GitHub (see FEATURES.md, "Tracking work").
-const PREFIXES={building:'AT-B',house:'AT-B',bank:'AT-B',hero:'AT-M',obelisk:'AT-M',lincoln:'AT-M',pool:'AT-W',flag:'AT-S',pylon:'AT-S',distancesign:'AT-S',lotteryboard:'AT-S',limit:'AT-S',gore:'AT-S',flockcam:'AT-S',sign:'AT-S',lamp:'AT-S'}
+const PREFIXES={building:'AT-B',house:'AT-B',bank:'AT-B',hero:'AT-M',obelisk:'AT-M',lincoln:'AT-M',whitehouse:'AT-M',pool:'AT-W',flag:'AT-S',pylon:'AT-S',distancesign:'AT-S',lotteryboard:'AT-S',limit:'AT-S',gore:'AT-S',flockcam:'AT-S',sign:'AT-S',lamp:'AT-S'}
 export function skuFor(obj){
   const kind=obj?.type||obj?.role||'prop'
   const prefix=PREFIXES[kind]||(obj?.wheels||obj?.animal||obj?.size&&obj?.type==='ride'?'AT-V':'AT-P')

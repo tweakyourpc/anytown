@@ -52,7 +52,7 @@ const departments = [
   })),
   {name:'HOLIDAY LIGHTING',code:'HL',x:21,z:-6.4,from:18,to:24,tint:'#255651',items:[
     [{lamp:'tree'},'Spiral light tree','In game'],[{lamp:'canes'},'Candy cane path','In game']]},
-  {name:'EXPERIMENTAL TECHNOLOGIES',code:'EX',x:0,z:-6,from:0,to:0,items:[
+  {name:'EXPERIMENTAL TECHNOLOGIES',code:'EX',x:0,z:-15.5,from:0,to:0,items:[
     [{feature:LIGHTS},'Anytown Lights · Year-round Edition','Public test']]},
   {name: 'COMING SOON', code: 'CS', x: 0, z: -15, from: -5, to: 5, tint: '#efe2c4', items: [
     [{crate: true}, 'School bus', 'Planned', 'AT-TR-001'],
@@ -77,7 +77,7 @@ const showroom = [
 // Every display has a SKU that stays with it from idea to release, so a vote, an issue and a commit all name the same thing.
 const sku = (code, i) => 'AT-' + code + '-' + String(i + 1).padStart(3, '0')
 export const catalog = [
-  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, figure:item.figure, feature:item.feature}))),
+  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, figure:item.figure, feature:item.feature, model:item.model||null}))),
   ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD'})),
   ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM'})),
 ]
@@ -132,6 +132,17 @@ export function placeWorkshop(world) {
   prop('workshop', -3.15, 4, 0, {part: 'board', board: 'wanted'})
   prop('workshop', 3.15, 4, 0, {part: 'board', board: 'news'})
   world.places.push({name: 'Customer Service', role: 'counter', x: X, z: Z + 5.7})
+  // Holodeck chamber in the Experimental Technologies bay: walk in through
+  // the south gap, ask the computer for an animal, watch it materialize.
+  prop('model', 0, -9, 0, {model: 'holodeck-chamber2'})
+  prop('holodeck', 0, -9, Math.PI, {reach: 9, bare: true})
+  world.places.push({name: 'Anytown Holodeck', role: 'holodeck', x: X, z: Z - 4.2})
+  world.walls ||= []
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2
+    if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.3)continue
+    world.walls.push({points:rect(X+Math.sin(a)*5.2,Z-9+Math.cos(a)*5.2,3.1,.3,a),height:4.6})
+  }
   const wall = (x, z, ww, dd, height = h + .3) => world.walls.push({points: rect(X + x, Z + z, ww, dd), height})
   world.walls ||= []
   wall(0, 4, 8.2, 1.3, 1.2)

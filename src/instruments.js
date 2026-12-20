@@ -99,9 +99,9 @@ export function locatorLines(game,heading=game.body.yaw){
 // Smallest building footprint containing a ground point (click-to-identify).
 export function buildingAtPoint(world,x,z){
   for(const p of world.props||[]){
-    if(p.type!=='hero')continue
+    if(p.type!=='hero'&&p.type!=='whitehouse')continue
     const local={x:x-p.x,z:z-p.z}
-    if(inside(local,p.footprint.map(([px,pz])=>({x:px,z:pz}))))return {...p,height:p.segments?.at(-1)?.to}
+    if(inside(local,p.footprint.map(([px,pz])=>({x:px,z:pz}))))return {...p,height:p.segments?.at(-1)?.to||p.height}
   }
   let best=null,bd=Infinity
   for(const b of world.buildings){
@@ -138,9 +138,9 @@ export function buildingAlongRay(world,pos,ray,maxDist=600){
     consider(b,x0,x1,z0,z1,b.height||10)
   }
   for(const p of world.props||[]){
-    if(p.type!=='hero')continue
+    if(p.type!=='hero'&&p.type!=='whitehouse')continue
     const ext=Math.max(...p.footprint.map(([x,z])=>Math.max(Math.abs(x),Math.abs(z))))
-    consider({...p,height:p.segments?.at(-1)?.to||10},p.x-ext,p.x+ext,p.z-ext,p.z+ext,p.segments?.at(-1)?.to||10)
+    consider({...p,height:p.segments?.at(-1)?.to||p.height||10},p.x-ext,p.x+ext,p.z-ext,p.z+ext,p.segments?.at(-1)?.to||p.height||10)
   }
   return best
 }

@@ -157,6 +157,7 @@ function emit(key,value){
   if(key==='rubbing')rubbing(value)
   if(key==='memento')mementoPage(value)
   if(key==='scenery')scenery()
+  if(key==='holodeckStage')view.district?.refresh((_type,p)=>p.type==='holodeck')
   if(key==='metroView'){
     cam.switch(game,'first')
     cam.heading=value
@@ -564,6 +565,29 @@ function load(data,stream=null,metroStart=null){
           world.solids.add(item,item)
           // The mapped shaft building pokes out around the real obelisk base.
           const gone=new Set(world.buildings.filter(b=>b.x1>cx-13&&b.x0<cx+13&&b.z1>cz-13&&b.z0<cz+13))
+          if(gone.size){
+            world.buildings=world.buildings.filter(b=>!gone.has(b))
+            for(const [key,items] of world.solids.cells)world.solids.cells.set(key,items.filter(it=>!gone.has(it)))
+          }
+        }else if(hero.name==='White House'){
+          // Measured residence (src/whitehouse.js via props.js drawWhiteHouse):
+          // bounds centre, mirrored from the studio's north-facing model.
+          // DC terrain/roads/trees carry the grounds; no grounds boxes here.
+          const bx=(Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2
+          const bz=(Math.min(...pts.map(p=>p.z))+Math.max(...pts.map(p=>p.z)))/2
+          world.props.push({type:'whitehouse',x:bx,z:bz,yaw:0,name:hero.name,wikipedia:hero.wiki||'',height:19,
+            footprint:pts.map(p=>[p.x-bx,p.z-bz])})
+          const solid=(x0,x1,z0,z1,height)=>{const item={points:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],x0,x1,z0,z1,height};world.solids.add(item,item)}
+          solid(bx-27,bx+27,bz-24,bz+24,19)
+          solid(bx-52,bx-25.5,bz-4,bz+4,5);solid(bx+25.5,bx+52,bz-4,bz+4,5)
+          solid(bx-63,bx-49,bz+1.5,bz+23.5,5.2)
+          // Pack buildings inside the residence/terrace core would sit on top
+          // of the measured model (a mapped pavilion blocks the north portico;
+          // the pack's placeholder State Ballroom mass overlaps the east
+          // terrace). Remove those and their solids; the ballroom under
+          // construction is excluded, per the study.
+          const gone=new Set(world.buildings.filter(b=>
+            b.name==='State Ballroom'||(b.x1>bx-70&&b.x0<bx+70&&b.z1>bz-32&&b.z0<bz+32)))
           if(gone.size){
             world.buildings=world.buildings.filter(b=>!gone.has(b))
             for(const [key,items] of world.solids.cells)world.solids.cells.set(key,items.filter(it=>!gone.has(it)))
@@ -1078,6 +1102,7 @@ function metroPanel(){
 }
 function place(o){
   if(o.role==='zoo')return zooPage(o.species)
+  if(o.role==='holodeck')return holodeckPage()
   if(o.role==='community')return communityPage()
   if(o.role==='workshop'||o.role==='counter')return kiosk.counter()
   if(o.role==='product')return kiosk.detail(o.sku)
@@ -1101,7 +1126,7 @@ function place(o){
       game.say('Guide','Two hours of train whistles, and that red roadster by the curb. It’ll be here next time you come to town.')
     },true)
   }
-  if(!atHome && !game.world.osm){
+  if(['diner','cafe','inn'].includes(o.role)&&!game.world.osm){
     go('Have a meal',()=>{game.say('Cook','Just like Sunday dinner. Except edible.')})
   }
   go('Back to the street',()=>{})
@@ -1295,6 +1320,30 @@ function zooPage(id){
   go('Zoo index',()=>zooPage(),false)
   go('Back to the street',()=>{},false)
 }
+function holodeckPage(){
+  show('Anytown Holodeck','holodeck')
+  node('p','Search the animal registry and materialize an exhibit on the pad: cyber grid, glyphs, pixels, then the real display model at x2.6 scale. Horse and cow stop at the pixel stage — they are rides, not display models yet. The physical zoo grounds east of the park pond keep every habitat sign and species case.')
+  const search=node('input','',box)
+  search.placeholder='Search animals — try "egret" or "horse"'
+  search.setAttribute('aria-label',search.placeholder)
+  const list=node('div','',box)
+  for(const r of REGIONS){
+    node('h3',r.name,list)
+    node('p',r.blurb,list)
+    for(const sp of ANIMALS.filter(x=>regionOf(x)===r.id))
+      go(`Summon · ${sp.common} (${sp.sku})`,()=>game.summonHolodeck(sp.id),false,list)
+  }
+  node('h3','Workshop designs',list)
+  node('p','Cycle the catalog onto the pad: signs and street furniture phase in through the same grid → glyphs → pixels → material sequence.',list)
+  for(const item of catalog.filter(i=>i.model))
+    go(`Phase in · ${item.label} (${item.sku})`,()=>game.summonDesign(item.sku),false,list)
+  go('Species cases / zoo index',()=>zooPage(),false,list)
+  go('Back to the street',()=>{},false,list)
+  search.oninput=()=>{
+    const q=search.value.toLowerCase()
+    for(const el of list.children)if(el.tagName==='BUTTON')el.hidden=!el.textContent.toLowerCase().includes(q)
+  }
+}
 function communityPage(){
   show('Community Center & Library','community')
   node('p',"Public computer — welcome, maker. Anytown is crowd-built: people bring ideas, photos, references and taste; AI tools help with the structural components under human direction. Every object in town carries an SKU — click it, read the number, and take the conversation to GitHub where it can become a fix or a pull request.")
@@ -1352,7 +1401,7 @@ function mapPage(){
       name:game.target.name||formatLatLon(position(game.world,game.target))})
     close()
   }
-  const famous=[...(game.world.landmarks||[]),...game.world.places.filter(p=>p.name&&p.role!=='station')]
+  const famous=[...(game.world.landmarks||[]),...game.world.places.filter(p=>p.name&&p.role!=='station'&&p.role!=='zoo')]
     .sort((a,b)=>distance(game.focus,a)-distance(game.focus,b)).slice(0,3)
   if(famous.length){
     node('small','Famous nearby — tap to pin a portal:',area)
@@ -1915,7 +1964,7 @@ function identifyAt(cx,cy){
   if(best){game.say('Telescope',best.text);game.message(best.text,5);return}
   // Hero monuments are props, not buildings, so buildingAlongRay misses
   // them: raycast their axes too and open the same Wikipedia panel.
-  const heroSpecs={obelisk:[9,172],lincoln:[30,34],hero:[18,80]}
+  const heroSpecs={obelisk:[9,172],lincoln:[30,34],hero:[18,80],whitehouse:[32,20]}
   let heroProp=null,heroT=Infinity
   for(const pr of game.world.props){
     const spec=heroSpecs[pr.type];if(!spec)continue

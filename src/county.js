@@ -111,9 +111,9 @@ export function countryside(seed='Anytown'){
   prop('lamp',48,107,0);prop('lamp',70,107,0)
   // Dale's Rentals: three rental cars by the gas station, board by the road.
   prop('board',20,7,Math.PI,1,{text:'RENTALS'})
-  ride('compact',22,11.5,S,'#5287a3',false,{rental:true})
-  ride('pickup',25.6,11.5,S,'#b43b25',false,{rental:true})
-  ride('van',29.4,11.5,S,'#cebe98',false,{rental:true})
+  ride('compact',19,11.5,S,'#5287a3',false,{rental:true})
+  ride('pickup',22.6,11.5,S,'#b43b25',false,{rental:true})
+  ride('van',26.4,11.5,S,'#cebe98',false,{rental:true})
   tree(138,26,7);tree(192,26,8);tree(138,50,6);tree(192,50,7);tree(165,56,8)
   // Anytown Zoo: regional exhibit grounds east of the park pond. Signs are
   // clickable places (role 'zoo') opening the species case in the registry
@@ -129,6 +129,7 @@ export function countryside(seed='Anytown'){
   }
   prop('drive',280,44,S,4.5,{length:104})
   prop('board',226,44,-S,1,{text:'ANYTOWN ZOO'})
+  // (The holodeck lives in the Workshop warehouse — see workshop.js.)
   zooSign('egret',152,28,Math.PI);zooSign('heron',178,28,Math.PI)
   zooSign('spoonbill',152,50,0);zooSign('mallard',178,50,0);zooSign('goose',196,38,S)
   fenceRect(238,24,20,14)
@@ -171,7 +172,7 @@ export function countryside(seed='Anytown'){
   prop('tower',-8,-37,0,1)
   prop('tower',-360,183,1,1)
   prop('gas',37,9,Math.PI)
-  prop('pylon',28.5,1.5,0,1)
+  prop('pylon',28.8,7.6,S,1)
   prop('sign',-8,277,.16,1,{text:'ANYTOWN FARM'})
   prop('sign',167,-7,-.5,1,{text:'ANYTOWN'})
   prop('sign',-196,7,2.68,1,{text:'ANYTOWN'})
@@ -258,7 +259,7 @@ export function countryside(seed='Anytown'){
   ride('sedan',6.6,-4.03,-S,'#e4bf81')
   ride('van',-25,4.05,S,'#cebe98')
   ride('compact',31,-4.06,-S,'#5287a3')
-  ride('pickup',37,11.5,-S,'#8f382d')
+  ride('pickup',47.5,11.5,-S,'#8f382d')
   ride('tractor',-12.4,272,1.2,'#bf3424',true)
   ride('combine',30,277,2.5,'#d19828',true)
   ride('tractor',-73,-12,-S,'#3f864f')

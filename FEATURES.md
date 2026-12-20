@@ -74,7 +74,29 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   habitat, diet, conservation status and live/prototype status in-game.
   The registry (`src/animals.js`, AT-Z-###) is the single source both the
   wildlife sim and zoo signs read; prototypes graduate to wild behaviour
-  as they earn it.
+  as they earn it. Animals are exhibits, not map destinations: the
+  destination list carries one Anytown Zoo entry.
+- **Anytown Holodeck** (Experimental Technologies bay inside the Workshop
+  warehouse; chamber modelled in Blender on legion2 and packed through
+  the Sculta pipeline): walk into the emitter chamber, search the animal
+  registry or cycle Workshop catalog designs, and the computer (a warm
+  female terminal voice — acknowledge on summon, announce on creation)
+  materializes the exhibit on the pad through four stages —
+  cyber grid, glyph cloud, pixel voxels, then the real display model
+  (x2.6 display scale for animals), with the whole view driven through
+  the engine's Cyber → ASCII → Pixel → Normal render styles in sync.
+  Horse/cow, being rides rather than display
+  models, finish at a solid pixel-stage body and say so. Anytown is the
+  parallel-dimension twin of Mount Pleasant: it pulls real-world data in
+  through its portals, rehearses ideas here where imagination becomes
+  geometry, and sends the results back out — to real mapped towns in-game
+  and to the GitHub project in the first world, where they get built for
+  real. The holodeck is that loop in miniature: search, materialize,
+  inspect, report by SKU.
+- **Moths at streetlights**: on warm-season nights (May–Oct, latitudes
+  ≤42.5°) a deterministic minority of lamps near you (~35%, nearest
+  three swarms) carry a small fluttering swarm orbiting the lamp head.
+  Nowhere near every lamp, gone by day and in winter.
 
 ## Weather, seasons and nature
 - Live weather (temperature, wind speed/direction, rain, snow, fog, ice)
@@ -99,6 +121,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Vietnam Veterans Memorial: graded Wall path, the verified name directory
   (17 inscription records, rights/verification policy in `maps/WALL.md`),
   name search at the Wall, rubbings, mementos, step ladder; quiet zone.
+- White House: measured residence (168 ft frontage) with tetrastyle north
+  portico, six-column semicircular south portico and bow, colonnade
+  terraces and a simplified West Wing mass; floodlit hero stone with some
+  warm-lit windows at night. The demolished East Wing / ballroom under
+  construction is not modelled (see the Anytown-assets study sources).
 - WWII/Korean memorials, DC War Memorial, Reflecting Pool vista, Tidal
   Basin cherry ring, Capitol/White House/Supreme Court/Libra­ry skyline,
   Smithsonian museums row massing.

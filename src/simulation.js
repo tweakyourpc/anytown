@@ -11,6 +11,9 @@ import {twilight,atHour,utcOffset} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
 import {enterStairs,metroAction,metroPrompt,tickMetro} from './metro.js'
+import {animalById} from './animals.js'
+import {HOLODECK_STAGES} from './holodeck.js'
+import {catalog} from './workshop.js'
 
 import {severe} from './season.js'
 import {weather,manual} from './climate.js'
@@ -179,6 +182,78 @@ export class Simulation{
     this.emit('portal',p)
     this.emit('scenery')
   }
+  // Holodeck: summon a registry animal onto the Workshop pad and run it
+  // through grid -> glyphs -> pixels -> material. Animals without display
+  // geometry (horse/cow) finish as a solid pixel-stage body.
+  summonHolodeck(id){
+    const sp=animalById(id),prop=this.world.props.find(p=>p.type==='holodeck')
+    if(!sp||!prop)return false
+    prop.exhibit={species:id,stage:0}
+    this.holo={prop,stage:0,at:this.time+1.3,prevStyle:this.styleIndex||0}
+    this.styleIndex=3
+    this.say('Computer',`Working. Materializing ${sp.common}.`)
+    this.emit('holodeckStage')
+    return true
+  }
+  // Cycle a Workshop catalog design onto the pad through the same stages.
+  // Designs with a packed display model materialize fully; the rest stop
+  // at a solid light-form and say so.
+  summonDesign(sku){
+    const item=catalog.find(c=>c.sku===sku),prop=this.world.props.find(p=>p.type==='holodeck')
+    if(!item||!prop)return false
+    prop.exhibit={kind:'design',model:item.model||null,label:item.label,sku:item.sku,stage:0}
+    this.holo={prop,stage:0,at:this.time+1.3,prevStyle:this.styleIndex||0}
+    this.styleIndex=3
+    this.say('Computer',`Working. Phasing in ${item.label}.`)
+    this.emit('holodeckStage')
+    return true
+  }
+  advanceHolodeck(){
+    const h=this.holo
+    if(!h)return
+    if(!this.world.props.includes(h.prop)||this.time<h.at){if(!this.world.props.includes(h.prop))this.holo=null;return}
+    h.stage++
+    h.prop.exhibit.stage=h.stage
+    const ex=h.prop.exhibit,sp=ex.species?animalById(ex.species):null
+    const name=sp?sp.common:(ex.label||'Exhibit')
+    if(h.stage>=3){
+      const full=sp?.size||ex.model
+      this.say('Computer',full?`Creation complete. ${name}, materialized on the pad.`:`Creation complete at pixel stage. ${name} has no display model yet.`)
+      this.styleIndex=h.prevStyle
+      this.holo=null
+    }else{
+      this.styleIndex=[0,2,1][h.stage]
+      this.message(`Holodeck · ${name}: ${HOLODECK_STAGES[h.stage]}…`,2.5)
+      h.at=this.time+[1.3,1.5,1.7][h.stage]
+    }
+    this.emit('holodeckStage')
+  }
+  // Door sequence: walk in, doors slide shut behind you, then vanish into
+  // the grid (holodeck canon). Walk back to the entrance wall and the
+  // doorway restores itself and opens.
+  advanceHolodeckDoor(){
+    const prop=this.world.props.find(p=>p.type==='holodeck')
+    if(!prop||this.transit)return
+    const d=this.holoDoor||={state:'open',at:0,step:-1}
+    const f=this.focus,dist=distance(f,prop)
+    const stepped=()=>{const s=Math.round((prop.doorT||0)*5);if(s!==d.step){d.step=s;this.emit('holodeckStage')}}
+    if(d.state==='open'&&dist<4.6){d.state='closing';d.at=this.time;d.step=-1}
+    else if(d.state==='closing'){
+      prop.doorT=Math.min(1,(this.time-d.at)/1.1);stepped()
+      if(prop.doorT>=1){d.state='sealed';d.at=this.time}
+    }else if(d.state==='sealed'&&this.time>d.at+.9){
+      prop.door=2;d.state='inside'
+      this.say('Computer','Holodeck ready. State your request.')
+      this.emit('holodeckStage')
+    }else if(d.state==='inside'&&f.z>prop.z+3.6&&Math.abs(f.x-prop.x)<2){
+      prop.door=1;prop.doorT=1;d.state='opening';d.at=this.time;d.step=-1
+      this.say('Computer','Doorway restored.')
+      this.emit('holodeckStage')
+    }else if(d.state==='opening'){
+      prop.doorT=Math.max(0,1-(this.time-d.at)/1.1);stepped()
+      if(prop.doorT<=0){prop.door=0;d.state='open'}
+    }
+  }
   walkHere(yaw){
     if(!this.walking||!this.drone)return
     const spot=clearSpot(this.world,this.drone,.45,20)
@@ -207,7 +282,19 @@ export class Simulation{
   }
   destinations(){
     if(this.stops)return this.stops
-    const list=this.world.places.map(({name,x,z,role})=>({name,x,z,role}))
+    // Animals are exhibits, not destinations: every zoo sign collapses to
+    // the zoo itself (centroid of its signs). The signs stay in world.places
+    // and clickable; they just never clutter the destination list.
+    const list=[];let zoo=null
+    for(const {name,x,z,role} of this.world.places){
+      if(role==='zoo'){
+        zoo??={name:'Anytown Zoo',x:0,z:0,role,n:0}
+        zoo.n++;zoo.x+=x;zoo.z+=z
+        continue
+      }
+      list.push({name,x,z,role})
+    }
+    if(zoo){zoo.x/=zoo.n;zoo.z/=zoo.n;delete zoo.n;list.push(zoo)}
     const streets=new Set()
     for(const s of [...this.world.segments].sort((a,b)=>b.len-a.len)){
       if(!s.name || streets.has(s.name)||s.len<7)continue
@@ -752,6 +839,8 @@ export class Simulation{
       this.updateTrain(dt)
       if(!this.riding)updateMovement(this,input,dt)
       this.checkPortal()
+      this.advanceHolodeck()
+      this.advanceHolodeckDoor()
       impacts(this,dt)
       moveNPCs(this,dt)
       this.storm(dt)

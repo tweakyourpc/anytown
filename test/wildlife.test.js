@@ -36,6 +36,36 @@ test('birds spawn near, flush when approached, and are culled when far',()=>{
   const stragglers=w.agents.filter(a=>Math.hypot(a.x-5000,a.z-5000)>340)
   assert.equal(stragglers.length,0)
 })
+test('moths swarm only some streetlights, only on warm nights',()=>{
+  const scene=new Scene()
+  const w=new Wildlife(scene,new MeshBasicMaterial())
+  const lamps=Array.from({length:24},(_,i)=>({type:'lamp',x:-60+i*5,z:(i%3)*8,yaw:i*.7}))
+  const world={lat:41,lon:-91,props:lamps,relief:undefined,wall:undefined}
+  const game={world,focus:{x:0,z:0,speed:0},ms:Date.UTC(2025,6,15,3)}
+  for(let i=0;i<24;i++)w.update(game,.25)
+  assert.ok(w.moths.length>0&&w.moths.length<=36,'moths '+w.moths.length)
+  const lit=new Set(w.moths.map(m=>m.lamp))
+  assert.ok(lit.size<=3&&lit.size<lamps.length,'only some lamps '+lit.size)
+  for(const m of w.moths){
+    const p=m.group.position
+    assert.ok(Math.hypot(p.x-m.head.x,p.y-m.head.y,p.z-m.head.z)<2,'near its lamp head')
+  }
+  const before=w.moths.map(m=>m.group.position.clone())
+  w.update(game,.25)
+  assert.ok(w.moths.some((m,i)=>m.group.position.distanceTo(before[i])>.02),'swarming motion')
+  game.ms=Date.UTC(2025,6,15,15)
+  for(let i=0;i<8;i++)w.update(game,.25)
+  assert.equal(w.moths.length,0,'gone by day')
+  game.ms=Date.UTC(2025,0,15,3)
+  for(let i=0;i<8;i++)w.update(game,.25)
+  assert.equal(w.moths.length,0,'gone on a cold night')
+  game.ms=Date.UTC(2025,6,15,3)
+  for(let i=0;i<8;i++)w.update(game,.25)
+  assert.ok(w.moths.length>0,'back on the next warm night')
+  game.focus={x:5000,z:5000,speed:0}
+  for(let i=0;i<8;i++)w.update(game,.25)
+  assert.equal(w.moths.length,0,'culled when far')
+})
 test('flying birds land, stay a while, and eventually leave or relocate',()=>{
   const scene=new Scene()
   const w=new Wildlife(scene,new MeshBasicMaterial())
