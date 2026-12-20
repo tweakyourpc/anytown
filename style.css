@@ -339,3 +339,42 @@ input,select{min-width:0;width:100%}
 #contents .results small{font-weight:400}
 #glide{padding:6px 16px 6px 8px;gap:8px;font-size:15px;font-weight:600}
 @media(max-width:730px),(pointer:coarse){#glide kbd{display:none}#glide{min-height:39px;padding:8px 16px}}
+
+#panel.holodeck{width:min(540px,95vw);padding:18px;background:#101e29;border:1px solid #557386;border-radius:14px}
+#panel.holodeck::backdrop{background:#07101a48;backdrop-filter:none}
+#panel.holodeck .panelhead{margin:0 0 12px}
+#panel.holodeck h2{letter-spacing:.035em;font-size:23px}
+#panel.holodeck .designScreen{display:grid;gap:4px;padding:12px 14px;background:#07121a;border:1px solid #31505d;border-radius:8px;min-height:120px;align-content:center}
+#panel.holodeck canvas{width:100%;height:auto;max-height:30dvh;object-fit:contain}
+#panel.holodeck strong{font-size:20px;color:#f4f5ee}
+#panel.holodeck .designScreen span{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;color:#8adeec}
+#panel.holodeck .deckControls{display:grid;grid-template-columns:1fr auto 1fr;gap:6px}
+#panel.holodeck #contents button{justify-content:center;border-radius:7px;text-align:center}
+#panel.holodeck small{line-height:1.4;color:#c5d5da}
+#panel.holodeck #contents button:disabled{opacity:.48;cursor:default}
+#hud.inWarehouse #mini,#hud.inWarehouse #views,#hud.inWarehouse #tools .pill,#hud.inWarehouse .vitals{display:none}
+#hud.inWarehouse #dialogue{bottom:12%;font-size:14px}
+@media(max-width:460px),(max-height:660px){
+ #panel.holodeck{padding:12px;max-height:96dvh}
+ #panel.holodeck #contents{gap:6px}
+ #panel.holodeck #contents button{padding:8px;font-size:14px}
+ #panel.holodeck canvas{max-height:22dvh}
+}
+#riverTools{position:absolute;bottom:var(--edge);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#10212bec;color:#faf1dc;border:1px solid #f7e5c139;border-radius:14px;padding:6px;pointer-events:auto;white-space:nowrap}
+#riverTools select,#riverTools button{background:#33414b;border:0;color:inherit;font:600 14px/1.2 system-ui,sans-serif;border-radius:9px;height:42px;padding:0 10px;cursor:pointer}
+#riverTools button{background:#f4b563;color:#172433}
+#riverTools select{width:auto}
+#riverTools label{display:flex;align-items:center;gap:4px;font-weight:600;color:#ffe6ba;padding-left:6px}
+#riverTools input{cursor:ew-resize;width:clamp(112px,14vw,225px);accent-color:#ffc579;border:0;background:transparent;padding:0 8px;min-width:0;height:36px}
+#hud.atFalls #mapwrap,#hud.atFalls #views,#hud.atFalls #tools .pill,#hud.atFalls #district .shield{display:none}
+#hud.atFalls #middle{bottom:86px}
+@media(max-width:940px){
+ #hud.atFalls #tools{display:none}
+}
+@media(max-width:680px){
+ #riverTools{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:min(364px,94vw)}
+ #riverTools select,#riverTools button{font-size:13px;height:39px}
+ #riverTools input{width:100%}
+ #hud.atFalls #touch{bottom:122px}
+ #hud.atFalls #middle{bottom:125px}
+}

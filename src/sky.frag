@@ -5,6 +5,7 @@ uniform vec3 moonDir;
 uniform float phase;
 uniform float daylight;
 uniform float dusk;
+uniform float evening;
 uniform float cloud;
 uniform float time;
 uniform sampler2D grain;
@@ -32,6 +33,16 @@ void main(){
   vec3 cloudCol=mix(zenith+.065,vec3(.962,.957,.91),daylight);
   cloudCol+=vec3(.38,.142,.063)*dusk*(.6+.4*sa);
   sky=mix(sky,cloudCol,c*smoothstep(.0,.18,h)*(.55+.35*cloud));
+  if(evening>0.){
+    vec3 amber=mix(vec3(.83,.345,.18),vec3(1.,.772,.374),pow(sa,6.));
+    vec3 rose=mix(amber,vec3(.565,.319,.484),smoothstep(.02,.24,h));
+    vec3 afterglow=mix(rose,zenith,smoothstep(.17,.64,h));
+    float wisps=texture2D(grain,d.xz/vec2(.4,1.)/(h+.12)*.054).b;
+    afterglow+=vec3(.19,.132,.097)*smoothstep(.47,.71,wisps)*smoothstep(.0,.19,h);
+    sky=mix(sky,afterglow,evening*.95);
+    sky+=evening*vec3(1.,.65,.205)*(.29*pow(sa,64.)+.36*pow(sa,470.));
+    sky+=vec3(1.,.91,.58)*smoothstep(.99973,.99982,sa)*evening;
+  }
   if(d.y<0.)sky=mix(sky,horizon,smoothstep(0.,.032,-d.y));
   gl_FragColor=vec4(sky,1.);
 }

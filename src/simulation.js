@@ -1,9 +1,10 @@
+import {goldenHour} from './falls.js'
 import {baseSpot,nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {blocked,clearSpot,closestRoad,route} from './world.js'
 import {groundY} from './elevation.js'
-import {population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
+import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
@@ -12,7 +13,6 @@ import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
 import {enterStairs,metroAction,metroPrompt,tickMetro} from './metro.js'
 import {animalById} from './animals.js'
-import {HOLODECK_STAGES} from './holodeck.js'
 import {catalog} from './workshop.js'
 
 import {severe} from './season.js'
@@ -42,9 +42,16 @@ export class Simulation{
     this.profile=profile
     this.emit=emit
     this.time=0;this.ms=twilight(now,world);this.rate=12
+    if(world.falls){
+      this.ms=goldenHour
+      this.rate=0
+      this.flowTime=0
+      this.flowPaused=false
+      this.fallsPitch=.012
+    }
     this.zoneOffset=utcOffset(this.ms,world)
     this.liveClock=false
-    this.weather='After rain'
+    this.weather=world.falls?'Clear':'After rain'
     this.conditions=manual(this.weather)
     this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
@@ -62,7 +69,7 @@ export class Simulation{
   }
   get body(){return this.vehicle||this.player}
   get focus(){return this.drone||this.body}
-  get walking(){return this.profile.mode===walkingMode}
+  get walking(){return !!this.world.falls||this.profile.mode===walkingMode}
   configurePlay(mode,traffic=this.profile.traffic||'Light'){
     const previous=trafficLevel(this.profile),wasWalking=this.walking
     this.profile.mode=mode
@@ -88,6 +95,7 @@ export class Simulation{
         const spot=clearSpot(this.world,this.player,.36,10,this.cars.find(c=>touchesVehicle(this.player,c)))
         if(spot)Object.assign(this.player,spot)
       }
+      this.syncWarehouseVehicle()
       this.emit('scenery')
       if(this.walking&&!this.drone)this.emit('camera','first')
     }
@@ -182,76 +190,62 @@ export class Simulation{
     this.emit('portal',p)
     this.emit('scenery')
   }
-  // Holodeck: summon a registry animal onto the Workshop pad and run it
-  // through grid -> glyphs -> pixels -> material. Animals without display
-  // geometry (horse/cow) finish as a solid pixel-stage body.
   summonHolodeck(id){
-    const sp=animalById(id),prop=this.world.props.find(p=>p.type==='holodeck')
-    if(!sp||!prop)return false
-    prop.exhibit={species:id,stage:0}
-    this.holo={prop,stage:0,at:this.time+1.3,prevStyle:this.styleIndex||0}
-    this.styleIndex=3
-    this.say('Computer',`Working. Materializing ${sp.common}.`)
-    this.emit('holodeckStage')
+    const sp=animalById(id)
+    return !!sp&&this.materialize({label:sp.common,species:id,sku:sp.sku})
+  }
+  summonDesign(sku){
+    const item=catalog.find(c=>c.sku===sku)
+    return !!(item?.model||item?.vehicle)&&this.materialize({...item,kind:'design'})
+  }
+  materialize(ex){
+    const prop=this.world.holodeck
+    if(!prop||prop.exhibit||this.vehicle||this.drone||this.transit)return false
+    prop.exhibit={...ex,stage:0}
+    this.holo={prop,start:this.time,reverse:false}
+    this.emit('holodeckView',prop.exhibit)
+    this.say('Computer',`Materializing ${ex.label}.`)
     return true
   }
-  // Cycle a Workshop catalog design onto the pad through the same stages.
-  // Designs with a packed display model materialize fully; the rest stop
-  // at a solid light-form and say so.
-  summonDesign(sku){
-    const item=catalog.find(c=>c.sku===sku),prop=this.world.props.find(p=>p.type==='holodeck')
-    if(!item||!prop)return false
-    prop.exhibit={kind:'design',model:item.model||null,label:item.label,sku:item.sku,stage:0}
-    this.holo={prop,stage:0,at:this.time+1.3,prevStyle:this.styleIndex||0}
-    this.styleIndex=3
-    this.say('Computer',`Working. Phasing in ${item.label}.`)
-    this.emit('holodeckStage')
+  syncWarehouseVehicle(){
+    const prop=this.world.holodeck,ex=prop?.exhibit
+    if(!ex?.vehicle||this.holo)return
+    ex.drivable=!this.walking
+    if(!ex.drivable)return
+    this.holoVehicle??=ride(ex.vehicle,prop,'warehouse-'+ex.sku,ex.color)
+    if(!this.cars.includes(this.holoVehicle))this.cars.push(this.holoVehicle)
+  }
+  clearHolodeck(){
+    const prop=this.world.holodeck
+    if(!prop?.exhibit||this.vehicle||this.drone||this.transit||this.holo)return false
+    if(this.holoVehicle){
+      this.cars=this.cars.filter(car=>car!==this.holoVehicle)
+      this.holoVehicle=null
+    }
+    prop.exhibit.drivable=false
+    this.holo={prop,start:this.time,reverse:true}
+    this.emit('holodeckView',prop.exhibit)
     return true
+  }
+  get projection(){
+    const h=this.holo
+    if(!h)return this.world.holodeck?.exhibit?3:-1
+    const elapsed=this.time-h.start
+    return h.reverse?Math.max(-1,3-elapsed*2.4):Math.min(3,(elapsed-.46)/1.42)
   }
   advanceHolodeck(){
     const h=this.holo
     if(!h)return
-    if(!this.world.props.includes(h.prop)||this.time<h.at){if(!this.world.props.includes(h.prop))this.holo=null;return}
-    h.stage++
-    h.prop.exhibit.stage=h.stage
-    const ex=h.prop.exhibit,sp=ex.species?animalById(ex.species):null
-    const name=sp?sp.common:(ex.label||'Exhibit')
-    if(h.stage>=3){
-      const full=sp?.size||ex.model
-      this.say('Computer',full?`Creation complete. ${name}, materialized on the pad.`:`Creation complete at pixel stage. ${name} has no display model yet.`)
-      this.styleIndex=h.prevStyle
+    const ex=h.prop.exhibit,t=this.projection
+    ex.stage=Math.max(0,Math.floor(t))
+    if(h.reverse&&t<=-1){
+      delete h.prop.exhibit
       this.holo=null
-    }else{
-      this.styleIndex=[0,2,1][h.stage]
-      this.message(`Holodeck · ${name}: ${HOLODECK_STAGES[h.stage]}…`,2.5)
-      h.at=this.time+[1.3,1.5,1.7][h.stage]
-    }
-    this.emit('holodeckStage')
-  }
-  // Door sequence: walk in, doors slide shut behind you, then vanish into
-  // the grid (holodeck canon). Walk back to the entrance wall and the
-  // doorway restores itself and opens.
-  advanceHolodeckDoor(){
-    const prop=this.world.props.find(p=>p.type==='holodeck')
-    if(!prop||this.transit)return
-    const d=this.holoDoor||={state:'open',at:0,step:-1}
-    const f=this.focus,dist=distance(f,prop)
-    const stepped=()=>{const s=Math.round((prop.doorT||0)*5);if(s!==d.step){d.step=s;this.emit('holodeckStage')}}
-    if(d.state==='open'&&dist<4.6){d.state='closing';d.at=this.time;d.step=-1}
-    else if(d.state==='closing'){
-      prop.doorT=Math.min(1,(this.time-d.at)/1.1);stepped()
-      if(prop.doorT>=1){d.state='sealed';d.at=this.time}
-    }else if(d.state==='sealed'&&this.time>d.at+.9){
-      prop.door=2;d.state='inside'
-      this.say('Computer','Holodeck ready. State your request.')
-      this.emit('holodeckStage')
-    }else if(d.state==='inside'&&f.z>prop.z+3.6&&Math.abs(f.x-prop.x)<2){
-      prop.door=1;prop.doorT=1;d.state='opening';d.at=this.time;d.step=-1
-      this.say('Computer','Doorway restored.')
-      this.emit('holodeckStage')
-    }else if(d.state==='opening'){
-      prop.doorT=Math.max(0,1-(this.time-d.at)/1.1);stepped()
-      if(prop.doorT<=0){prop.door=0;d.state='open'}
+      this.say('Computer','Design returned to memory.')
+    }else if(!h.reverse&&t>=3){
+      this.holo=null
+      this.syncWarehouseVehicle()
+      this.say('Computer',ex.label+' ready.'+(ex.drivable?' Walk up and press F to drive.':''))
     }
   }
   walkHere(yaw){
@@ -373,6 +367,12 @@ export class Simulation{
     this.liveClock=false
     return true
   }
+  restoreSunset(){
+    this.ms=goldenHour
+    this.liveClock=false
+    this.rate=0
+    this.zoneOffset=utcOffset(this.ms,this.world)
+  }
   setHour(hour){
     this.liveClock=hour==='live'
     this.ms=this.liveClock?Date.now():hour==='dusk'||hour==='dawn'?twilight(this.ms,this.world,hour==='dawn'):atHour(this.ms,this.world,Number(hour))
@@ -443,7 +443,7 @@ export class Simulation{
         continue
       }
       const aisle=spot.role==='counter'&&Math.abs(p.x-spot.x)<4&&p.z>=spot.z
-      consider(spot,aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
+      consider(spot,spot.role==='holodeck'?3.5:aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
     }
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
@@ -818,6 +818,7 @@ export class Simulation{
   }
   tick(dt,input={}){
     this.time+=dt
+    if(this.world.falls&&!this.flowPaused)this.flowTime+=dt
     if(this.liveClock)this.ms=Date.now()
     else this.ms+=this.rate*dt*1000
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
@@ -840,7 +841,6 @@ export class Simulation{
       if(!this.riding)updateMovement(this,input,dt)
       this.checkPortal()
       this.advanceHolodeck()
-      this.advanceHolodeckDoor()
       impacts(this,dt)
       moveNPCs(this,dt)
       this.storm(dt)

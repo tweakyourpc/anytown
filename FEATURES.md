@@ -76,17 +76,26 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   wildlife sim and zoo signs read; prototypes graduate to wild behaviour
   as they earn it. Animals are exhibits, not map destinations: the
   destination list carries one Anytown Zoo entry.
-- **Anytown Holodeck** (Experimental Technologies bay inside the Workshop
-  warehouse; chamber modelled in Blender on legion2 and packed through
-  the Sculta pipeline): walk into the emitter chamber, search the animal
-  registry or cycle Workshop catalog designs, and the computer (a warm
-  female terminal voice — acknowledge on summon, announce on creation)
-  materializes the exhibit on the pad through four stages —
-  cyber grid, glyph cloud, pixel voxels, then the real display model
-  (x2.6 display scale for animals), with the whole view driven through
-  the engine's Cyber → ASCII → Pixel → Normal render styles in sync.
-  Horse/cow, being rides rather than display
-  models, finish at a solid pixel-stage body and say so. Anytown is the
+- **Falls Park, Sioux Falls**. Choose the park in the F2 destination list
+  or use `?falls`. The walkable footbridge links both banks. Choose a view,
+  scrub the sun from afternoon through sunset, switch between fine and coarse
+  water cells, or pause the water separately. September 30 at 6:18 PM CDT
+  gives a clear path for the reflected sun. High quality supports up to
+  3840 × 2160 drawing pixels on compatible displays. The three spillways,
+  pink quartzite, visitor tower and former powerhouse are a compressed
+  study based on the [city park map](https://www.siouxfalls.gov/files/assets/public/v/3/parks-and-recreation/the-falls/thefallsmap.pdf)
+  and [park description](https://www.explorethefalls.org/parks-paths/falls-park).
+  The heights, footprints, paths and stream divisions are artistic approximations.
+- **Anytown Holodeck** (Mill Road warehouse east of Bell Road). On foot
+  choose Holodeck in the pause menu or use the computer with F. Open
+  `?holodeck` for a direct visit. Search by name or SKU, rotate a preview,
+  then materialize one design. The gold grid fades before the first scan.
+  Only the object passes through Cyber, ASCII and Pixel into its normal
+  model. Walk around it, or in Explore drive a vehicle through the automatic
+  bay. Recall at the computer reverses the sequence and restores the grid.
+  The monitor runs an original indexed-color Mill Creek animation.
+  The Workshop showroom and zoo remain separate destinations.
+  Anytown is the
   parallel-dimension twin of Mount Pleasant: it pulls real-world data in
   through its portals, rehearses ideas here where imagination becomes
   geometry, and sends the results back out — to real mapped towns in-game

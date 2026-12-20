@@ -1,3 +1,4 @@
+import {fallsPark,lookouts} from './falls.js'
 import {baseSpot,joint,ladderFor,length as wallLength,locationOf,nameHeight,nameSpot,title as wallTitle} from './wall.js'
 import {roster} from './inscriptions.js'
 import {Souvenirs,caption,fileName} from './rubbing.js'
@@ -48,6 +49,7 @@ import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weat
 import {LiveWeather,defaultUnits,units} from './climate.js'
 import {community,features,workshopLink,STOP} from './community.js'
 import {catalog} from './workshop.js'
+import {BAY,HOLODECK_STAGES} from './holodeck.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
 let trip,abort,loading,air,flags,wildlife,railroad,kiosk
@@ -70,6 +72,7 @@ if(previewPoint){
   $('hud').append(previewPoint)
 }
 const visit=workshopLink(params,catalog)
+const directWarehouse=params.has('holodeck')||location.pathname.endsWith('/Anytown-Holodeck.html')
 community.load(catalog)
 features.developer=qa&&params.has('unlock')
 const audio=new Sound(),keys=new Set(),touch={x:0,z:0}
@@ -157,7 +160,7 @@ function emit(key,value){
   if(key==='rubbing')rubbing(value)
   if(key==='memento')mementoPage(value)
   if(key==='scenery')scenery()
-  if(key==='holodeckStage')view.district?.refresh((_type,p)=>p.type==='holodeck')
+  if(key==='holodeckView')watchHolodeck(value)
   if(key==='metroView'){
     cam.switch(game,'first')
     cam.heading=value
@@ -507,7 +510,7 @@ function load(data,stream=null,metroStart=null){
   if(world.wall)next.names=wallNames()
   ladder=null;glide=null;raised=false
   liveWeather.stop()
-  if(profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
+  if(!world.falls&&profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
   if(air.active){air.stop();air.refresh(next)}
   trip=stream
@@ -817,14 +820,14 @@ function load(data,stream=null,metroStart=null){
       world.props.push({type:'rocktree',x:rp.x,z:rp.z,yaw:0,name:'Rockefeller Center Christmas Tree'})
   }
   if(world.freeway&&!game.walking)game.enter(game.cars[0])
-  if(profile.liveClock)game.setHour('live')
+  if(profile.liveClock&&!world.falls)game.setHour('live')
   if(world.survey)game.message('Sarasota County GIS · Buildings and traffic are stylized',5)
   else if(world.estimatedHomes>150)game.message('Homes estimated where OpenStreetMap has no building outlines',5)
   cam=new CameraRig()
   if(metroStart!==null)startAtMetro(game,metroStart)
   if(world.freeway||game.walking||metroStart!==null)cam.switch(game,'first')
   if(metroStart!==null)cam.alt=.133
-  if(game.walking&&metroStart===null)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
+  if(game.walking&&!world.falls&&metroStart===null)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
   scenery()
   $('edge').hidden=true
   $('providers').hidden=!stream
@@ -832,7 +835,10 @@ function load(data,stream=null,metroStart=null){
   last=radar=0
   close()
   kiosk=world.products?showroom(game,view,cam,{$,node,button,options,show,close},!qa||params.has('community')):null
-  if(firstLaunch&&visit)kiosk.visit(visit)
+  setupFalls()
+  if(world.falls)standAtFalls(0)
+  else if(firstLaunch&&directWarehouse&&world.holodeck)enterWarehouse()
+  else if(firstLaunch&&visit)kiosk.visit(visit)
   else if(firstLaunch&&!visit&&!qa&&metroStart===null&&!profile.introSeen)introPlace()
   frame(0)
   status.hidden=true
@@ -934,9 +940,15 @@ function menu(){
     go('Return to starting point',()=>game.recover('Back at street level'))
     return
   }
+  if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
-  const mode=node('label','Play mode')
-  options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
+  if(game.world.falls){
+    go('Return to the footbridge',()=>standAtFalls(0))
+    go('Restore sunset',()=>{game.restoreSunset();view.dirty=true})
+  }else{
+    const mode=node('label','Play mode')
+    options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
+  }
   if(game.walking){
     node('small','No cars. Walk with WASD, fly with F5 and press T to walk below the drone.')
     go(game.drone?'Return to walker':'Launch drone',()=>act('drone'))
@@ -1320,29 +1332,134 @@ function zooPage(id){
   go('Zoo index',()=>zooPage(),false)
   go('Back to the street',()=>{},false)
 }
+function standAtFalls(index){
+  const {x,z,yaw,alt,zoom}=lookouts[index]
+  cam.switch(game,'first')
+  Object.assign(game.player,{x,z,yaw,wantedYaw:yaw,speed:0,deck:0,crouch:false})
+  const portrait=index===0&&window.innerWidth<window.innerHeight
+  if(portrait)game.player.yaw=game.player.wantedYaw=-1.12
+  Object.assign(cam,{heading:game.player.yaw,aim:null,lookUntil:0,zoom:portrait?1.14:zoom,alt,cut:true})
+  view.dirty=true
+  $('riverView').selectedIndex=index
+  clear()
+}
+function setupFalls(){
+  const enabled=!!game.world.falls
+  $('hud').classList.toggle('atFalls',enabled)
+  document.querySelector('#district strong').textContent=enabled?'Big Sioux River':'Anytown, USA'
+  $('riverTools')?.remove()
+  if(!enabled)return
+  game.flowPaused=reduced
+  const row=node('div','',$('hud'))
+  row.id='riverTools'
+  const point=options(row,lookouts.map(p=>p.name),()=>standAtFalls(point.selectedIndex),lookouts[0].name)
+  point.id='riverView'
+  point.setAttribute('aria-label','Move to viewpoint')
+  const timeLabel=node('label','Sun',row)
+  const time=node('input','',timeLabel)
+  time.id='riverTime'
+  time.type='range'
+  time.min=15*60;time.max=20*60;time.step=1
+  time.setAttribute('aria-label','Afternoon and sunset, local time')
+  time.oninput=()=>{
+    game.setHour(Number(time.value)/60)
+    game.rate=0
+    view.dirty=true
+  }
+  const detail=options(row,['Fine water','Pixel water'],v=>{game.fallsPitch=v==='Fine water'?.012:.19},'Fine water')
+  detail.setAttribute('aria-label','Water detail')
+  const motion=button('',()=>{game.flowPaused=!game.flowPaused;label()},false,row)
+  function label(){motion.textContent=game.flowPaused?'Play water':'Pause water'}
+  label()
+  row.onkeydown=e=>{
+    if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Enter'].includes(e.code))e.stopPropagation()
+  }
+}
+function watchHolodeck(ex){
+  const {x,z,yaw,alt}=view.projection.vantage(ex,window.innerWidth/window.innerHeight)
+  Object.assign(game.player,{x,z,yaw,wantedYaw:yaw,speed:0,lift:0,crouch:false,deck:0})
+  cam.switch(game,'first')
+  Object.assign(cam,{heading:yaw,aim:null,alt,cut:true})
+  view.dirty=true
+}
+function enterWarehouse(){
+  if(game.vehicle||game.transit||game.climbing){
+    error('Step out on foot to visit the warehouse.')
+    return
+  }
+  if(game.drone)cam.switch(game,'first')
+  watchHolodeck()
+  frame(0)
+  holodeckPage()
+}
 function holodeckPage(){
-  show('Anytown Holodeck','holodeck')
-  node('p','Search the animal registry and materialize an exhibit on the pad: cyber grid, glyphs, pixels, then the real display model at x2.6 scale. Horse and cow stop at the pixel stage — they are rides, not display models yet. The physical zoo grounds east of the park pond keep every habitat sign and species case.')
-  const search=node('input','',box)
-  search.placeholder='Search animals — try "egret" or "horse"'
+  show('Holodeck','holodeck')
+  const active=game.world.holodeck.exhibit
+  const designs=[
+    ...catalog.filter(i=>i.vehicle).sort((a,b)=>Number(b.sku==='AT-GA-007')-Number(a.sku==='AT-GA-007')),
+    ...ANIMALS.map(sp=>({label:sp.common,department:'Wildlife',sku:sp.sku,species:sp.id})),
+    ...catalog.filter(i=>i.model)
+  ]
+  let shown=designs,index=Math.max(0,designs.findIndex(d=>d.sku===game.warehouseSelection)),angle=.87
+  const search=node('input')
+  search.type='search'
+  search.placeholder='Find a design or SKU'
   search.setAttribute('aria-label',search.placeholder)
-  const list=node('div','',box)
-  for(const r of REGIONS){
-    node('h3',r.name,list)
-    node('p',r.blurb,list)
-    for(const sp of ANIMALS.filter(x=>regionOf(x)===r.id))
-      go(`Summon · ${sp.common} (${sp.sku})`,()=>game.summonHolodeck(sp.id),false,list)
+  const display=node('div','',box,'designScreen')
+  const preview=node('canvas','',display)
+  preview.width=768
+  preview.height=352
+  preview.setAttribute('role','img')
+  const label=node('strong','',display),code=node('span','',display)
+  label.setAttribute('aria-live','polite')
+  const row=node('div','',box,'deckControls')
+  const previous=button('‹ Previous',()=>browse(-1),false,row)
+  const rotate=button('Rotate',()=>{angle+=Math.PI/4;paint()},false,row)
+  const next=button('Next ›',()=>browse(1),false,row)
+  const detail=node('small')
+  const action=button(active?'Recall '+active.label+' to memory':'Materialize',()=>{
+    const item=shown[index]
+    const ok=active?game.clearHolodeck():item.species?game.summonHolodeck(item.species):game.summonDesign(item.sku)
+    if(ok)close()
+    else error('Finish the current sequence and use the computer on foot.')
+  },true)
+  const back=button(active?'Keep inspecting':'View empty room',close)
+  function paint(){
+    const item=shown[index]
+    if(!item)return
+    preview.setAttribute('aria-label','Preview of '+item.label)
+    view.projection.preview(preview,item,angle)
   }
-  node('h3','Workshop designs',list)
-  node('p','Cycle the catalog onto the pad: signs and street furniture phase in through the same grid → glyphs → pixels → material sequence.',list)
-  for(const item of catalog.filter(i=>i.model))
-    go(`Phase in · ${item.label} (${item.sku})`,()=>game.summonDesign(item.sku),false,list)
-  go('Species cases / zoo index',()=>zooPage(),false,list)
-  go('Back to the street',()=>{},false,list)
+  function browse(step){
+    if(shown.length)index=(index+step+shown.length)%shown.length
+    const item=shown[index]
+    if(item)game.warehouseSelection=item.sku
+    angle=.87
+    label.textContent=item?.label||'No matching designs'
+    code.textContent=item?item.department+'  /  '+item.sku+'  ·  '+(index+1)+' of '+shown.length:'Try a different name or SKU.'
+    previous.disabled=next.disabled=shown.length<2
+    rotate.disabled=preview.hidden=!item
+    action.disabled=!!game.holo||(!active&&!item)
+    detail.textContent=game.holo?'Return to the room to finish the sequence.':active?'On the floor · '+active.label+'   /   Recall it before loading another design.':item?.vehicle?(game.walking?'Display only in Walk & drone. Choose Explore to drive.':'Walk up and press F to drive out to Mill Road.'):'Use WASD to walk around the design. Press F at the computer to recall it.'
+    paint()
+  }
   search.oninput=()=>{
-    const q=search.value.toLowerCase()
-    for(const el of list.children)if(el.tagName==='BUTTON')el.hidden=!el.textContent.toLowerCase().includes(q)
+    const q=search.value.trim().toLowerCase()
+    shown=designs.filter(d=>(d.label+' '+d.sku+' '+d.department).toLowerCase().includes(q))
+    index=0
+    browse(0)
   }
+  box.onkeydown=e=>{
+    if(panelPage!=='holodeck'||e.target===search)return
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault()
+      browse(e.key==='ArrowLeft'?-1:1)
+    }
+  }
+  abort.signal.addEventListener('abort',()=>{box.onkeydown=null},{once:true})
+  browse(0)
+  if(!action.disabled)action.focus({preventScroll:true})
+  else back.focus({preventScroll:true})
 }
 function communityPage(){
   show('Community Center & Library','community')
@@ -1537,6 +1654,7 @@ function towns(){
   node('h3','Famous destinations')
   const dests=[
     ['Anytown · Countryside',()=>load(countryside('Anytown'))],
+    ['Sioux Falls, SD · Falls Park',()=>load(fallsPark())],
     ['Washington, DC · National Mall',async()=>load(await embeddedMap('washington'))],
     ['Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian')],
     [wallTitle,visitWall],
@@ -1673,10 +1791,12 @@ function sky(){
     info.textContent=(liveWeather.pending?'Checking weather… ':liveWeather.failed&&profile.liveWeather?'Update failed · ':'')+details.join(' · ')
   }
   report()
+  const useLive=profile.liveWeather&&(!game.world.falls||game.fallsLiveWeather)
   const mode=node('label','Weather source')
   options(mode,['Manual','Live at game location'],async v=>{
     liveWeather.stop()
     profile.liveWeather=v!=='Manual'
+    if(game.world.falls)game.fallsLiveWeather=profile.liveWeather
     save()
     if(!profile.liveWeather){game.changeWeather(game.weather);sky();return}
     const request=liveWeather.update(game,true)
@@ -1684,8 +1804,8 @@ function sky(){
     await request
     if(panelPage==='sky')sky()
     else if(panelPage==='display')display()
-  },profile.liveWeather?'Live at game location':'Manual')
-  if(profile.liveWeather){
+  },useLive?'Live at game location':'Manual')
+  if(useLive){
     node('small','Open-Meteo model estimates for '+game.world.name+'. Updates every 15 minutes or after '+lengthText(5000)+' of travel. Road ice is simulated.')
     button('Refresh weather',async()=>{const request=liveWeather.update(game,true);report();await request;if(panelPage==='sky')sky()})
   }else{
@@ -1713,6 +1833,7 @@ function sky(){
   }
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
+  if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 let station,stationList=[]
@@ -1891,6 +2012,7 @@ function help(){
   }
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
   go('Resume',()=>{},true)
+  if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
@@ -2140,6 +2262,8 @@ function hud(){
       flyEl.replaceChildren(...locatorLines(g,cam.heading).map(line=>{const div=document.createElement('div');div.textContent=line;return div}))
     }
   }else flyEl.hidden=true
+  const insideDeck=g.world.holodeck&&!d&&Math.abs(g.focus.x-BAY.x)<BAY.w/2&&Math.abs(g.focus.z-BAY.z)<BAY.d/2
+  $('hud').classList.toggle('inWarehouse',!!insideDeck&&!v)
   const prompt=g.prompt()
   const rub=!glide&&prompt?.kind!=='rubbing'&&g.rubbing()
   $('actions').hidden=!prompt&&!rub&&!glide
@@ -2148,7 +2272,17 @@ function hud(){
   $('glide').hidden=!glide
   document.querySelector('#action span').textContent=prompt?.label||''
   const nearbyMetro=prompt?.object?.metro
-  $('location').textContent=g.transit?g.transit.stop.name+' · DC Metro':
+  if(g.world.falls){
+    const time=$('riverTime')
+    const minute=Math.floor(((g.ms+g.zoneOffset)%86400000)/60000)
+    if(time.dataset.minute!==String(minute)){
+      time.dataset.minute=String(minute)
+      time.value=minute
+      time.setAttribute('aria-valuetext',g.timeText)
+      time.title='Drag to change the sunlight · '+g.timeText
+    }
+  }
+  $('location').textContent=g.world.falls?g.world.name:insideDeck?'Holodeck  /  '+(g.holo?HOLODECK_STAGES[g.holo.prop.exhibit.stage]:g.world.holodeck.exhibit?.label||'Design warehouse'):g.transit?g.transit.stop.name+' · DC Metro':
     [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
   metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
@@ -2212,7 +2346,7 @@ function frame(dt,elapsed=dt){
     while(then>=1/60){game.tick(1/60,input);then-=1/60}
   }
   wallExtras()
-  if(profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
+  if((!game.world.falls||game.fallsLiveWeather)&&profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
     if(navigator.onLine)liveWeather.update(game)
     game.weatherCheck=game.time+4
   }
@@ -2289,7 +2423,8 @@ async function boot(){
   railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
   wildlife=new Wildlife(view.scene,view.mat)
   controls();sound(false)
-  if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
+  if(!visit&&params.has('falls'))load(fallsPark())
+  else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
   if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)

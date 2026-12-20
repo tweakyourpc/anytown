@@ -1,5 +1,6 @@
 // Anytown Workshop: a walk-in supercenter at Bell Road and Mill Road where game assets are tried before they ship.
 import {K,lit,surface,pane,metal} from './mesh.js'
+import {placeHolodeck} from './holodeck.js'
 import {rect} from './math.js'
 import {community, TIERS, unlocked, votesFor, LIGHTS, STOP} from './community.js'
 import {collection} from './inflatables.js'
@@ -77,9 +78,9 @@ const showroom = [
 // Every display has a SKU that stays with it from idea to release, so a vote, an issue and a commit all name the same thing.
 const sku = (code, i) => 'AT-' + code + '-' + String(i + 1).padStart(3, '0')
 export const catalog = [
-  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, figure:item.figure, feature:item.feature, model:item.model||null}))),
-  ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD'})),
-  ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM'})),
+  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, figure:item.figure, feature:item.feature, model:item.model||null,vehicle:d.ride?item.type:null,color:item.color}))),
+  ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD', model:r.model||'track'})),
+  ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM',vehicle:'roadster',color:c.color})),
 ]
 const votable = new Set(['Sculta prototype', 'Planned', 'Public test'])
 export function ranked() {
@@ -132,19 +133,9 @@ export function placeWorkshop(world) {
   prop('workshop', -3.15, 4, 0, {part: 'board', board: 'wanted'})
   prop('workshop', 3.15, 4, 0, {part: 'board', board: 'news'})
   world.places.push({name: 'Customer Service', role: 'counter', x: X, z: Z + 5.7})
-  // Holodeck chamber in the Experimental Technologies bay: walk in through
-  // the south gap, ask the computer for an animal, watch it materialize.
-  prop('model', 0, -9, 0, {model: 'holodeck-chamber2'})
-  prop('holodeck', 0, -9, Math.PI, {reach: 9, bare: true})
-  world.places.push({name: 'Anytown Holodeck', role: 'holodeck', x: X, z: Z - 4.2})
-  world.walls ||= []
-  for(let i=0;i<12;i++){
-    const a=i/12*Math.PI*2
-    if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.3)continue
-    world.walls.push({points:rect(X+Math.sin(a)*5.2,Z-9+Math.cos(a)*5.2,3.1,.3,a),height:4.6})
-  }
   const wall = (x, z, ww, dd, height = h + .3) => world.walls.push({points: rect(X + x, Z + z, ww, dd), height})
   world.walls ||= []
+  placeHolodeck(world)
   wall(0, 4, 8.2, 1.3, 1.2)
   wall(0, -d / 2 + .15, w, .3)
   wall(-w / 2 + .15, 0, .3, d)

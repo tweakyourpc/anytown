@@ -49,11 +49,17 @@ export class Railroad{
         group.position.set(x,0,z);group.rotation.y=yaw
         arm.rotation.z=-1.25
         scene.add(group)
-        this.gates.push({crossing:c,arm,angle:-1.25})
+        this.gates.push({crossing:c,arm,group,angle:-1.25})
       }
     }
   }
   update(game,dt){
+    const active=game.world?.id==='country'
+    if(active!==this.visible){
+      this.visible=active
+      for(const g of this.gates)g.group.visible=active
+    }
+    if(!active)return
     this.t+=dt
     const focus=game.focus||{x:0,z:0}
     const train=game.cars?.find(c=>c.type==='train')
