@@ -1,9 +1,10 @@
+import {goldenHour} from './falls.js'
 import {baseSpot,nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
 import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
-import {blocked,clearSpot,closestRoad,route} from './world.js'
+import {prepare,blocked,clearSpot,closestRoad,route} from './world.js'
 import {groundY} from './elevation.js'
-import {population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
+import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
@@ -11,6 +12,8 @@ import {twilight,atHour,utcOffset} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
 import {enterStairs,metroAction,metroPrompt,tickMetro} from './metro.js'
+import {deckDesigns} from './workshop.js'
+import {circuit} from './circuit.js'
 
 import {severe} from './season.js'
 import {weather,manual} from './climate.js'
@@ -39,9 +42,16 @@ export class Simulation{
     this.profile=profile
     this.emit=emit
     this.time=0;this.ms=twilight(now,world);this.rate=12
+    if(world.falls){
+      this.ms=goldenHour
+      this.rate=0
+      this.flowTime=0
+      this.flowPaused=false
+      this.fallsPitch=.012
+    }
     this.zoneOffset=utcOffset(this.ms,world)
     this.liveClock=false
-    this.weather='After rain'
+    this.weather=world.falls?'Clear':'After rain'
     this.conditions=manual(this.weather)
     this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
@@ -59,7 +69,7 @@ export class Simulation{
   }
   get body(){return this.vehicle||this.player}
   get focus(){return this.drone||this.body}
-  get walking(){return this.profile.mode===walkingMode}
+  get walking(){return !!this.world.falls||this.profile.mode===walkingMode}
   configurePlay(mode,traffic=this.profile.traffic||'Light'){
     const previous=trafficLevel(this.profile),wasWalking=this.walking
     this.profile.mode=mode
@@ -179,6 +189,73 @@ export class Simulation{
     this.emit('portal',p)
     this.emit('scenery')
   }
+  previewDesign(sku){
+    const room=this.world.foundry
+    if(!room||room.exhibit?.stage===3||this.scan||this.vehicle||this.drone||this.transit)return false
+    const item=deckDesigns.find(d=>d.sku===sku)
+    if(sku&&!item)return false
+    if(!item)delete room.exhibit
+    else room.exhibit={...item,stage:0,angle:item.vehicle?-.91:item.species?-.7:-.38}
+    return true
+  }
+  rotateDesign(delta){
+    const ex=this.world.foundry?.exhibit
+    if(!ex)return
+    ex.angle=(ex.angle+delta)%(Math.PI*2)
+    if(this.foundryCar)this.foundryCar.yaw=ex.angle
+  }
+  materialize(){
+    const ex=this.world.foundry?.exhibit
+    if(!ex||ex.stage!==0||this.scan||this.vehicle||this.drone||this.transit)return false
+    this.scan={elapsed:0,reverse:false}
+    this.say('Computer','Materializing '+ex.label+'.')
+    return true
+  }
+  clearFoundry(){
+    const ex=this.world.foundry?.exhibit
+    if(ex?.stage!==3||this.vehicle||this.drone||this.transit||this.scan)return false
+    this.foundryCar=null
+    this.scan={elapsed:0,reverse:true}
+    return true
+  }
+  get projection(){
+    const h=this.scan,ex=this.world.foundry?.exhibit
+    if(!h)return ex?ex.stage===3?3:.76:-1
+    return h.reverse?Math.max(-1,3-h.elapsed*2.8):Math.min(3,.76+h.elapsed*1.32)
+  }
+  advanceFoundry(dt){
+    if(!this.scan)return
+    this.scan.elapsed+=dt
+    const room=this.world.foundry,ex=room.exhibit,t=this.projection
+    ex.stage=Math.max(0,Math.floor(t))
+    if(this.scan.reverse&&t<=-1){
+      delete room.exhibit
+      this.scan=null
+      this.say('Computer','Design returned to memory.')
+    }else if(!this.scan.reverse&&t>=3){
+      this.scan=null
+      if(ex.figure!=null)ex.demo={sku:ex.sku,mode:2,elapsed:0,night:false}
+      if(ex.vehicle)this.foundryCar=ride(ex.vehicle,{...room,yaw:ex.angle},'warehouse-'+ex.sku,ex.color)
+      this.say('Computer',ex.label+' ready.'+(ex.vehicle?' Select Test drive or walk up and press F.':''))
+    }
+  }
+  startTestDrive(){
+    const v=this.foundryCar
+    if(!v||this.vehicle||this.drone||this.transit||this.scan)return
+    const track=prepare(circuit())
+    const trial=new Simulation(track,{...this.profile,mode:'Explore',traffic:'Off'},this.emit)
+    trial.returnToDeck=this
+    trial.setHour(16)
+    trial.rate=0
+    trial.changeWeather('Clear')
+    trial.cloud=trial.rain=trial.fog=trial.wet=0
+    const car=ride(v.type,track.spawn,v.id,v.color)
+    trial.cars=[car]
+    trial.vehicle=car
+    trial.message('WASD to drive · Space to brake · F to return to the Foundry',7)
+    this.emit('sound','door')
+    this.emit('driveScene',trial)
+  }
   walkHere(yaw){
     if(!this.walking||!this.drone)return
     const spot=clearSpot(this.world,this.drone,.45,20)
@@ -207,7 +284,19 @@ export class Simulation{
   }
   destinations(){
     if(this.stops)return this.stops
-    const list=this.world.places.map(({name,x,z,role})=>({name,x,z,role}))
+    // Animals are exhibits, not destinations: every zoo sign collapses to
+    // the zoo itself (centroid of its signs). The signs stay in world.places
+    // and clickable; they just never clutter the destination list.
+    const list=[];let zoo=null
+    for(const {name,x,z,role} of this.world.places){
+      if(role==='zoo'){
+        zoo??={name:'Anytown Zoo',x:0,z:0,role,n:0}
+        zoo.n++;zoo.x+=x;zoo.z+=z
+        continue
+      }
+      list.push({name,x,z,role})
+    }
+    if(zoo){zoo.x/=zoo.n;zoo.z/=zoo.n;delete zoo.n;list.push(zoo)}
     const streets=new Set()
     for(const s of [...this.world.segments].sort((a,b)=>b.len-a.len)){
       if(!s.name || streets.has(s.name)||s.len<7)continue
@@ -286,6 +375,12 @@ export class Simulation{
     this.liveClock=false
     return true
   }
+  restoreSunset(){
+    this.ms=goldenHour
+    this.liveClock=false
+    this.rate=0
+    this.zoneOffset=utcOffset(this.ms,this.world)
+  }
   setHour(hour){
     this.liveClock=hour==='live'
     this.ms=this.liveClock?Date.now():hour==='dusk'||hour==='dawn'?twilight(this.ms,this.world,hour==='dawn'):atHour(this.ms,this.world,Number(hour))
@@ -323,6 +418,7 @@ export class Simulation{
     if(this.climbing)return {label:'Step off the ladder',kind:'climbExit'}
     if(this.transit)return metroPrompt(this.transit)
     if(this.drone)return {label:'Return to you',kind:'return'}
+    if(this.returnToDeck)return {label:'Exit test drive',kind:'exit'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
     if(this.world.wall){
@@ -340,6 +436,7 @@ export class Simulation{
       score=d+bias
       best={object,kind,label}
     }
+    if(this.foundryCar)consider(this.foundryCar,3.7,'ride','Test drive '+this.world.foundry.exhibit.label,-.5)
     for(const v of this.cars){
       if(v.lift || v.ai&&Math.abs(v.speed)>1.59)continue
       const verb=v.animal?'Ride ':v.owned?'Enter ':'Take '
@@ -356,12 +453,13 @@ export class Simulation{
         continue
       }
       const aisle=spot.role==='counter'&&Math.abs(p.x-spot.x)<4&&p.z>=spot.z
-      consider(spot,aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
+      consider(spot,spot.role==='foundry'?3.5:aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
     }
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
+
     return best||null
   }
   // Recorded names within reach on foot. main.js supplies the parsed roster.
@@ -577,6 +675,7 @@ export class Simulation{
     this.emit('save')
   }
   enter(v){
+    if(v&&v===this.foundryCar)return this.startTestDrive()
     if(this.transit || this.walking || this.vehicle || !v || this.drone)return
     this.vehicle=v
     if(!v.owned)v.borrowed=true
@@ -589,6 +688,11 @@ export class Simulation{
     this.emit('save')
   }
   leave(){
+    if(this.returnToDeck){
+      this.emit('sound','door')
+      this.emit('driveScene',this.returnToDeck)
+      return
+    }
     const v=this.vehicle
     if(!v)return
     if(this.riding===v){
@@ -731,6 +835,12 @@ export class Simulation{
   }
   tick(dt,input={}){
     this.time+=dt
+    if(this.returnToDeck){
+      updateMovement(this,input,dt)
+      if(this.notice?.until<this.time)this.notice=null
+      return
+    }
+    if(this.world.falls&&!this.flowPaused)this.flowTime+=dt
     if(this.liveClock)this.ms=Date.now()
     else this.ms+=this.rate*dt*1000
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
@@ -752,6 +862,7 @@ export class Simulation{
       this.updateTrain(dt)
       if(!this.riding)updateMovement(this,input,dt)
       this.checkPortal()
+      this.advanceFoundry(dt)
       impacts(this,dt)
       moveNPCs(this,dt)
       this.storm(dt)

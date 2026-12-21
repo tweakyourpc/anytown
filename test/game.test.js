@@ -13,6 +13,21 @@ test('Repeatable county and reachable story stops',()=>{
   const w=prepare(countryside())
   for(const p of w.places)assert.ok(route(w,w.spawn,p).length,p.name)
 })
+test("Dale's gas pylon is off Main Street and faces along it",()=>{
+  const w=prepare(countryside())
+  const pylon=w.props.find(p=>p.type==='pylon'&&Math.abs(p.x-29)<3)
+  assert.ok(pylon,'pylon placed')
+  // Main Street is 10.4 m wide centred on z=0: the sign must clear it.
+  assert.ok(Math.abs(pylon.z)>5.2+1.9,pylon.z)
+  // Faces must look east/west along traffic, not across the street.
+  assert.ok(Math.abs(Math.abs(pylon.yaw)-Math.PI/2)<.01,pylon.yaw)
+})
+test("Dale's pumps are not blocked by parked rides",()=>{
+  const w=prepare(countryside())
+  // Canopy footprint at Dale's: centre (37,9), 13 x 6 m.
+  const blocking=w.rides.filter(r=>r.x>29&&r.x<45&&r.z>5&&r.z<13)
+  assert.deepEqual(blocking.map(r=>r.type),[])
+})
 test('Country car, drive, exit, farm navigation and manual override',()=>{
   const g=new Simulation(prepare(countryside()))
   Object.assign(g.player,{x:g.cars[0].x+2,z:g.cars[0].z})
@@ -454,7 +469,7 @@ import {hash as buildingHash} from '../src/math.js'
 import {grades,deck,sameLevel} from '../src/elevation.js'
 import {applySurvey} from '../src/sarasota.js'
 
-test('Webber survey retains matched addresses, measured footprints and no synthetic duplicates',()=>{
+test('Survey keeps measured footprints without residential numbers on the protected street',()=>{
   const sample=JSON.parse(readFileSync('maps/sarasota.json'))
   const lat=27.3083,lon=-82.48,rad=lat*Math.PI/180
   const projection={scale:40075016.686*Math.cos(rad)/16384,ox:(lon+180)*16384/360,oy:(1-Math.asinh(Math.tan(rad))/Math.PI)*8192}
@@ -462,8 +477,8 @@ test('Webber survey retains matched addresses, measured footprints and no synthe
   applySurvey(world,sample)
   assert.equal(world.addresses.length,0)
   const homes=world.buildings.filter(b=>b.street==='WEBBER ST')
-  for(const n of ['4060','4328','4343','4444','4504','4550'])assert.equal(homes.filter(b=>b.address===n).length,1)
-  assert.ok(homes.every(b=>b.points.length>=3&&b.style&&/^\d+$/.test(b.address)))
+  assert.ok(homes.length>0)
+  assert.ok(homes.every(b=>b.points.length>=3&&b.style&&!b.address))
 })
 
 test('Seasonal participation, removal and local midnight are repeatable',()=>{
@@ -581,7 +596,7 @@ test('Countryside fields never swallow a named building, and the gas-station tru
       assert.ok(!overlap,`${b.name} inside field at ${f.x},${f.z}`)
     }
   }
-  const truck=w.rides.find(r=>r.type==='pickup'&&Math.abs(r.x-37)<.1)
+  const truck=w.rides.find(r=>r.type==='pickup'&&Math.abs(r.x-47.5)<.1)
   assert.ok(truck,'gas-station pickup present')
   assert.ok(Math.abs(Math.sin(truck.yaw))>.9,'truck parked parallel to the street')
   assert.ok(truck.z+1.2<14,'truck clear of Dale\u2019s Motors south wall')

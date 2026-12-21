@@ -2,9 +2,15 @@
 
 ![Anytown, USA: real America, remixed](docs/hero.jpg)
 
-**Real America, remixed, in a single 3 MB HTML file.**
+**Real America, remixed, in one offline HTML file.**
 
 **[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://tweakyourpc.github.io/anytown/trailer.mp4)** (1:30)
+
+**[Enter the Procedural Asset Foundry](https://tweakyourpc.github.io/anytown/?foundry)** on Mill Road.
+Press F at the F / DESIGNS computer. Pick a category, compare the finished
+preview with the wireframe, then select **Materialize**. Take a car around
+the test circuit or see how an inflatable holds up in the wind. Use **Browse
+more** to clear the floor. GitHub feedback includes the selected design's SKU.
 
 Anytown is a small American town you can explore from orbit down to boot
 leather. Then you open the map, type the name of a real place, and drive there.
@@ -148,6 +154,7 @@ End the tour from the HUD to return to the current sky and season.
 
 | Add to the game URL | Visit |
 | --- | --- |
+| `?foundry` | Procedural Asset Foundry |
 | `?workshop=1` | Customer Service |
 | `?sku=AT-SL-001` | Snowman display |
 | `?preview=holiday-inflatables` | Interactive showroom |

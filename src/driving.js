@@ -13,6 +13,7 @@ export function touchesVehicle(p,v,r=.28){
 }
 
 function canWalk(game,p){
+  if(game.foundryCar&&touchesVehicle(p,game.foundryCar,.205))return false
   if(blocked(game.world,p,.27))return false
   for(const c of game.cars){
     if(c.lift>1.45 || c.ai)continue

@@ -1,9 +1,12 @@
-import {K,lit,metal,surface,tint,pane} from './mesh.js'
+import {drawCircuit} from './circuit.js'
+import {Batch,K,lit,metal,surface,tint,pane} from './mesh.js'
+import {whiteHouse} from './whitehouse.js'
 import {random, TAU} from './math.js'
 import {liveOak,palm} from './gulf.js'
 import {brands,fuelBrands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
+import {drawFoundry} from './foundry.js'
 import {pumpPrices} from './gasprices.js'
 import {lightTree} from './holidays.js'
 import {jackpots} from './lotteries.js'
@@ -239,6 +242,30 @@ function drawHero(f,o){
       }
     }
   }
+}
+// White House: measured residence/porticoes/terraces (src/whitehouse.js), the
+// studio study's canonical generator. That model faces local +Z north; DC game
+// axes run +z south, so emit it mirrored in z (winding flipped) into the prop
+// frame. Grounds are not drawn here: DC terrain, roads and trees already carry
+// the setting, and grounds boxes would bury them.
+function drawWhiteHouse(f,o,book,lod){
+  const tmp=new Batch()
+  whiteHouse(tmp.at(),null,book,lod,{grounds:false})
+  const b=f.b,base=b.pos.length/3
+  for(let i=0;i<tmp.pos.length;i+=3){
+    const [wx,wy,wz]=f.point(tmp.pos[i],tmp.pos[i+1],-tmp.pos[i+2])
+    b.pos.push(wx,wy,wz)
+    const nx=tmp.norm[i]/127,ny=tmp.norm[i+1]/127,nz=-tmp.norm[i+2]/127
+    const q=v=>Math.round(127*Math.max(-1,Math.min(1,v)))
+    b.norm.push(q(f.c*nx+f.s*nz),q(ny),q(f.c*nz-f.s*nx))
+    b.data.push(...tmp.data.slice(i/3*4,i/3*4+4))
+    b.uv.push(...tmp.uv.slice(i/3*2,i/3*2+2))
+    b.style.push(tmp.style[i/3])
+  }
+  for(let i=0;i<tmp.indices.length;i+=3)b.indices.push(base+tmp.indices[i],base+tmp.indices[i+2],base+tmp.indices[i+1])
+  for(const g of tmp.glows)b.glows.push({...g,pos:f.point(g.pos[0],g.pos[1],-g.pos[2])})
+  for(const p of tmp.pools)b.pools.push({...p,pos:f.point(p.pos[0],p.pos[1],-p.pos[2])})
+  for(const s of tmp.shades)b.shades.push({...s,pos:f.point(s.pos[0],s.pos[1],-s.pos[2]),yaw:f.a-s.yaw})
 }
 // Lincoln Memorial: high-fidelity packed models (scripts/export-lincoln.py ->
 // scripts/sculta-models.mjs) drawn through the same Batch/shader as every other
@@ -548,6 +575,8 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='workshop'){drawWorkshop(f,o,book,lod);return}
+  if(type==='foundry'){drawFoundry(f,o,book,lod);return}
+  if(type==='kerb'||type==='startLine'){drawCircuit(f,book,type==='startLine');return}
   if(type==='attraction'){
     const {vertices,faces,scale,offset,color}=o.visual
     const points=vertices.map(([x,y,z])=>[x*scale,y*scale+offset,z*scale])
@@ -568,6 +597,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='hero'){drawHero(f,o);return}
   if(type==='lincoln'){if(lod===2)drawHero(batch.at(x,0,z,0),o);else drawLincoln(batch,o,book,lod);return}
   if(type==='obelisk'){drawObelisk(f,o);return}
+  if(type==='whitehouse'){drawWhiteHouse(f,o,book,lod);return}
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
   if(type==='distancesign'){drawDistanceSign(f,o,book);return}

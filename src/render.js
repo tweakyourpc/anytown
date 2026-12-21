@@ -1,3 +1,6 @@
+import {fallsGeometry,poolLevel} from './falls.js'
+import riverFrag from './river.frag'
+import {Projection} from './projection.js'
 import {WallView} from './wall-view.js'
 import {bank,length as wallLength} from './wall.js'
 import {seasonalMesh} from './holidays.js'
@@ -141,7 +144,7 @@ export class Renderer {
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
-      localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      waterLine:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),
       lawnWind:new Vector2(),displayTime:0,
@@ -159,9 +162,10 @@ export class Renderer {
     this.fx=halos();this.stars=starfield()
     this.scene.add(this.atmosphere,this.stars,this.fx)
     const atlas=glyphAtlas()
+    this.projection=new Projection(this,atlas)
     this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
       rearImage:null,rearRect:new Float32Array(4),
-      night:0,quality:1,time:0,style:0,glyphs:atlas.tex,glyphCount:atlas.count}))
+      night:0,quality:1,time:0,style:0,blockSize:0,glyphs:atlas.tex,glyphCount:atlas.count}))
     this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
       void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
     this.frames=0
@@ -190,7 +194,8 @@ export class Renderer {
   }
   resize(){
     const w=window.innerWidth,h=window.innerHeight
-    const scale=Math.min(window.devicePixelRatio||1,Math.sqrt(this.settings.pixels/(w*h)))
+    const native=this.world?.falls&&this.quality==='high'
+    const scale=Math.min(window.devicePixelRatio||1,Math.sqrt((native?3840*2160:this.settings.pixels)/(w*h)))
     const width=Math.max(2,Math.round(w*scale)),height=Math.max(2,Math.round(h*scale))
     this.r.setSize(width,height,false)
     this.eye.aspect=w/h
@@ -201,6 +206,7 @@ export class Renderer {
     this.output.material.uniforms.px.value.set(1/width,1/height)
   }
   setWorld(world){
+    this.projection.reset()
     this.wallView?.dispose();this.wallView=null
     this.uniforms.cut.value.set(0,0,0,0)
     this.metro?.dispose()
@@ -211,7 +217,20 @@ export class Renderer {
     }
     if(this.decor){this.scene.remove(this.decor);this.decor.geometry.dispose();this.decor=null}
     this.season=null
+    if(this.park){
+      for(const obj of this.park){this.scene.remove(obj);obj.geometry.dispose()}
+      this.park=null
+    }
+    const resize=!!this.world?.falls!==!!world.falls
     this.world=world
+    if(resize)this.resize()
+    this.uniforms.waterLine.value=world.falls?poolLevel:0
+    if(world.falls){
+      const {solid,water}=fallsGeometry()
+      this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:riverFrag,side:DoubleSide})
+      this.park=[solid.mesh(this.mat),water.mesh(this.riverMat)]
+      this.scene.add(...this.park)
+    }
     this.book=new FacadeBook()
     this.uniforms.atlas.value=this.book.texture
     this.district=new District(world,this.scene,this.book,this.mat)
@@ -252,6 +271,15 @@ export class Renderer {
     u.lightDir.value.fromArray(key.dir)
     u.lightDir.value.y=Math.max(.46,u.lightDir.value.y)
     u.lightDir.value.normalize()
+    u.evening.value=world.falls?clamp(1-Math.abs(sun.alt-2)/17)*(1-pale):0
+    if(world.falls){
+      const gold=u.evening.value
+      if(sun.alt>0)u.lightDir.value.copy(u.sunDir.value)
+      u.horizon.value.lerp(new Vector3(1.,.548,.29),gold*.96)
+      u.zenith.value.lerp(new Vector3(.255,.218,.467),gold*.96)
+      u.flowClock.value=game.flowTime
+      u.cellSize.value=game.fallsPitch
+    }
     return day
   }
   lightingPass(game,focus,day){
@@ -323,7 +351,7 @@ export class Renderer {
   puddles(){
     const {r,scene,uniforms:u,eye,reflected:c}=this
     c.copy(eye)
-    c.position.y=2*u.localFloor.value+.052-eye.position.y
+    c.position.y=2*(u.waterLine.value||u.localFloor.value+.026)-eye.position.y
     const dir=eye.getWorldDirection(new Vector3());dir.y=-dir.y
     c.up.set(0,-1,0)
     c.lookAt(dir.add(c.position))
@@ -357,6 +385,9 @@ export class Renderer {
   render(game,camera,rearRect){
     const {eye,r,scene,settings:s}=this
     const {target,focus,pos,fov}=camera
+    const indoors=this.projection.update(game,focus)
+    const demo=indoors&&game.world.foundry?.exhibit?.stage===3?game.world.foundry.exhibit.demo:null
+    this.uniforms.sampleNight.value=demo?.night?1:0
     const live=game
     // A showroom or free tour borrows the sky, never the simulation clock.
     if(game.exhibit||game.lightTour){
@@ -370,7 +401,10 @@ export class Renderer {
       }
       game=visual
     }
-    if(camera.sample){
+    if(camera.deck){
+      const w=window.innerWidth,h=window.innerHeight
+      eye.setViewOffset(w,h,camera.deck.x,camera.deck.y,w,h)
+    }else if(camera.sample){
       const w=window.innerWidth,h=window.innerHeight
       eye.setViewOffset(w,h,w<750?0:Math.min(198,w*.21),w<750?h*.236:0,w,h)
     }else if(eye.view?.enabled)eye.clearViewOffset()
@@ -404,7 +438,7 @@ export class Renderer {
       this.land.userData.follow?.(focus)
       const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
       this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
-      this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||0)
+      this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||demo?.elapsed||0)
       this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
       if(date!==this.season||distance(this.lastDisplay,focus)>24){
         if(this.decor){scene.remove(this.decor);this.decor.geometry.dispose()}
@@ -422,10 +456,10 @@ export class Renderer {
       if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
       this.book.flush(r)
       this.lightingPass(game,focus,day)
-      if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(focus)
-      if(s.mirror&&game.wet>.015&&eye.position.y<49)this.puddles()
+      if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(game.world.falls?{x:-6,z:0}:focus)
+      if(s.mirror&&(game.world.falls||game.wet>.015)&&eye.position.y<49)this.puddles()
       else this.uniforms.reflection.value=.35
-      if(camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
+      if(indoors||camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
       else this.weatherFX.update(live)
       r.setRenderTarget(this.frame)
       r.render(scene,eye)
@@ -458,7 +492,7 @@ export class Renderer {
     q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
     q.nearPlane.value=eye.near;q.farPlane.value=eye.far
     q.quality.value=s.post;q.time.value=game.time;q.night.value=underground?.45:1-day
-    q.style.value=game.style||0
+    q.style.value=indoors?0:game.style||0
     r.setRenderTarget(null)
     r.render(this.output,this.blank)
     this.frames++;this.dirty=false

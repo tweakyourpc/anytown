@@ -9,15 +9,6 @@ import {K,surface,tint,lit} from './mesh.js'
 const white='#f1ead7', concrete=surface('#c6bda9',K.stone)
 const paint=['#eedfc7','#dcdfce','#dacbb7','#b9d3cd','#d9e3e1','#c8c9be','#eddbab','#e9dfd5','#b0c5cc']
 const trim=['#346965','#315775','#7c4035','#604c3d','#536052','#ebe6d3']
-// Observed facade accents, keyed to the county street number. The rest are seeded.
-const webber={
-  4060:['#aaa99e','#f8f3e7','#655246'],
-  4328:['#f2f3e8','#275bb2','#82786a'],
-  4343:['#f6f6ed','#b2cbcd','#878a87'],
-  4504:['#f1eadc','#a22d2e','#8c7e69'],
-  4550:['#b2b5a4','#efeadf','#746b5c'],
-  4444:['#dabb8d','#664b37','#57483d']
-}
 
 function clipPlane(poly,side){
   const out=[]
@@ -158,8 +149,7 @@ function apartments(q,book,w,floors,r,lod,accent){
 
 export function home(f,b,book,lod,world){
   const r=random(b.seed),walls=sidesOf(b.points),h=b.height-b.rise
-  const [color,accent,tiles]=b.street==='WEBBER ST'&&webber[b.address]||
-    [r.pick(paint),r.pick(trim),b.style[1]==='m'?'#a5b2ae':b.style[1]==='t'?'#ae6447':r.pick(['#716355','#696869','#5e5348','#7a7770'])]
+  const [color,accent,tiles]=[r.pick(paint),r.pick(trim),b.style[1]==='m'?'#a5b2ae':b.style[1]==='t'?'#ae6447':r.pick(['#716355','#696869','#5e5348','#7a7770'])]
   const wall=surface(color,b.style[2]==='w'?K.wood:b.style[2]==='b'?K.brick:K.stone)
   roof(f,b,walls,h,b.design==='carport'?surface(color,K.stone):wall,tiles,lod)
   if(b.kind===1&&b.plan?.drive)yard(f,b,walls,lod,world)

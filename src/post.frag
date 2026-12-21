@@ -10,6 +10,7 @@ uniform float night;
 uniform float quality;
 uniform float time;
 uniform float style;
+uniform float blockSize;
 uniform sampler2D glyphs;
 uniform float glyphCount;
 varying vec2 uvp;
@@ -34,6 +35,12 @@ void main(){
   if(style==2.)p=(floor(uvp/px/vec2(8.,12.))+.5)*px*vec2(8.,12.);
   if(style==5.)p=(floor(uvp/px/3.)*3.+1.5)*px;
   vec3 color=texture2D(image,p).rgb;
+  if(blockSize>0. && texture2D(image,uvp).a<.25){
+    vec2 tile=(floor(uvp/px/blockSize)+.5)*blockSize*px;
+    vec4 sampleColor=texture2D(image,tile);
+    if(sampleColor.a<.25)color=sampleColor.rgb;
+    color=floor(color*6.+.5)/6.;
+  }
   if(quality>.5){
     float z=depth(p);
     if(z<92.){

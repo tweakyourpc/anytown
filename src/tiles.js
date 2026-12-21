@@ -22,7 +22,7 @@ function bucketize(world){
     const tile=add('prop',p,p,p.reach||0)
     // Hero monuments stay resident at far LOD across the district so the Mall
     // sightline (Lincoln steps -> Reflecting Pool -> Washington Monument) holds.
-    if(['hero','lincoln','obelisk','pool','distancesign'].includes(p.type))tile.hero=true
+    if(['hero','lincoln','obelisk','whitehouse','pool','distancesign'].includes(p.type))tile.hero=true
     if(p.type==='lincoln')tile.lincoln=true
   }
   for(const l of world.lots)add('lot',l,bounds(l.points))
@@ -49,7 +49,7 @@ export class District {
       const start=batch.pos.length,glows=batch.glows.length
       batch.conform=type==='road'&&(p.graded||world.relief)
       if(type==='prop'){
-        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','train','crossinggate','crosspanel','bufferstop','hero','lincoln','obelisk','pool','distancesign','statue','portal','workshop','footway','metroEntry'].includes(p.type))continue
+        if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','train','crossinggate','crosspanel','bufferstop','hero','lincoln','obelisk','whitehouse','pool','distancesign','statue','portal','workshop','foundry','footway','metroEntry'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }

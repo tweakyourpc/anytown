@@ -74,7 +74,46 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   habitat, diet, conservation status and live/prototype status in-game.
   The registry (`src/animals.js`, AT-Z-###) is the single source both the
   wildlife sim and zoo signs read; prototypes graduate to wild behaviour
-  as they earn it.
+  as they earn it. Animals are exhibits, not map destinations: the
+  destination list carries one Anytown Zoo entry.
+- **Falls Park, Sioux Falls**. Choose the park in the F2 destination list
+  or use `?falls`. The walkable footbridge links both banks. Choose a view,
+  scrub the sun from afternoon through sunset, switch between fine and coarse
+  water cells, or pause the water separately. September 30 at 6:18 PM CDT
+  gives a clear path for the reflected sun. High quality supports up to
+  3840 × 2160 drawing pixels on compatible displays. The three spillways,
+  pink quartzite, visitor tower and former powerhouse are a compressed
+  study based on the [city park map](https://www.siouxfalls.gov/files/assets/public/v/3/parks-and-recreation/the-falls/thefallsmap.pdf)
+  and [park description](https://www.explorethefalls.org/parks-paths/falls-park).
+  The heights, footprints, paths and stream divisions are artistic approximations.
+- **Procedural Asset Foundry** (Mill Road warehouse east of Bell Road). On foot
+  choose Procedural Asset Foundry from the pause menu or open `?foundry`. Walk up to
+  F / DESIGNS and press F. The design terminal shows a finished preview
+  on its screen while the corresponding wireframe stands on the amber
+  grid. Filter current designs or prototypes, search names and SKUs,
+  and select a category. Moving the mouse over the grid, dragging or
+  pressing Rotate turns just the design. Use Materialize to make it
+  solid. For any of the eight inflatables, select Unlit, Lit, Wind or
+  Deflated, or watch it inflate in eight seconds and deflate in twelve.
+  Switch between day and night on the terminal without changing town time.
+  Test drive puts you on a separate Mill Road circuit. F ends
+  the drive and restores the same car. Browse more reverses the scan
+  and resumes cycling. Step away or Esc returns to walking.
+  GitHub feedback opens a linked issue or a draft tagged with the SKU.
+  The reviewed board can record a contributor handle and PR number
+  alongside the issue. Submit a design PR opens GitHub's comparison view.
+  The Workshop showroom and zoo remain separate destinations.
+  Anytown is the
+  parallel-dimension twin of Mount Pleasant: it pulls real-world data in
+  through its portals, rehearses ideas here where imagination becomes
+  geometry, and sends the results to real mapped towns in-game
+  and to the GitHub project in the first world, where they get built for
+  real. The Foundry is that loop in miniature: search, materialize,
+  inspect, report by SKU.
+- **Moths at streetlights**: on warm-season nights (May through October, latitudes
+  ≤42.5°) a deterministic minority of lamps near you (~35%, nearest
+  three swarms) carry a small fluttering swarm orbiting the lamp head.
+  Nowhere near every lamp, gone by day and in winter.
 
 ## Weather, seasons and nature
 - Live weather (temperature, wind speed/direction, rain, snow, fog, ice)
@@ -99,6 +138,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Vietnam Veterans Memorial: graded Wall path, the verified name directory
   (17 inscription records, rights/verification policy in `maps/WALL.md`),
   name search at the Wall, rubbings, mementos, step ladder; quiet zone.
+- White House: measured residence (168 ft frontage) with tetrastyle north
+  portico, six-column semicircular south portico and bow, colonnade
+  terraces and a simplified West Wing mass; floodlit hero stone with some
+  warm-lit windows at night. The demolished East Wing / ballroom under
+  construction is not modelled (see the Anytown-assets study sources).
 - WWII/Korean memorials, DC War Memorial, Reflecting Pool vista, Tidal
   Basin cherry ring, Capitol/White House/Supreme Court/Libra­ry skyline,
   Smithsonian museums row massing.

@@ -1,4 +1,8 @@
 uniform vec4 cut;
+uniform vec4 warehouse;
+uniform float sampleNight;
+uniform float bayLift;
+uniform sampler2D screenArt;
 uniform vec4 axes;
 uniform float localHour;
 uniform float displayTime;
@@ -25,6 +29,10 @@ uniform float cloud;
 uniform float reflection;
 uniform float shadowStep;
 uniform vec3 lightDir;
+uniform vec3 sunDir;
+uniform float waterLine;
+uniform float evening;
+uniform float flowClock;
 uniform vec3 horizon;
 uniform vec3 zenith;
 uniform vec2 center;
@@ -63,7 +71,7 @@ void main(){
     float d=dot(delta,stairwell.zw);
     if(d>0.&&d<6.6&&abs(dot(delta,vec2(stairwell.w,-stairwell.z)))<1.89&&pos.y<.36)discard;
   }
-  if(reflection==0. && pos.y-localFloor<.16)discard;
+  if(reflection==0. && pos.y<(waterLine>0.?waterLine:localFloor+.16))discard;
   vec3 eye=cameraPosition-pos;
   float dist=length(eye);
   vec3 V=eye/max(.001,dist);
@@ -77,6 +85,31 @@ void main(){
   float shine=.02,polish=.0;
   vec2 h=abs(N.x)>abs(N.z)?pos.zy:pos.xy;
   if(abs(N.y)>.75)h=pos.xz;
+  if(kind==42){
+    gl_FragColor=vec4(texture2D(screenArt,coords).rgb,1.);
+    return;
+  }
+  if(kind==40||kind==41){
+    if(kind==41&&pos.y<bayLift)discard;
+    vec2 offset=pos.xz-warehouse.xy;
+    float radius=length(offset);
+    float floorLight=exp(-radius*.105);
+    float wallLight=.28+.28*sin(pos.y*.31);
+    float exposure=abs(N.y)>.75?(N.y>0.?.59+floorLight:.34):wallLight;
+    vec3 panel=vec3(.061,.087,.125)*exposure;
+    if(N.y>.75)panel*=1.-warehouse.w*.5*exp(-dot(offset,offset)*.92);
+    if(warehouse.z>0.){
+      vec2 g=h*.5;
+      vec2 width=max(fwidth(g),vec2(.0001));
+      vec2 d=abs(fract(g+.5)-.5);
+      vec2 line=1.-smoothstep(vec2(.003),.008+width*.7,d);
+      float grid=max(line.x,line.y)*(1.-smoothstep(.15,.6,max(width.x,width.y)));
+      vec2 glow=1.-smoothstep(vec2(.0),.038+width,d);
+      panel+=warehouse.z*vec3(1.,.608,.115)*(.85*grid+.17*max(glow.x,glow.y));
+    }
+    gl_FragColor=vec4(panel,1.);
+    return;
+  }
   vec4 grit=texture2D(grain,h*.156);
   float speck=(grit.r-.5);
   float soft=grit.b-.5;
@@ -229,6 +262,8 @@ void main(){
   vec3 key=mix(vec3(.25,.283,.37),vec3(.59,.536,.427),daylight);
   key+=dusk*vec3(.22,.081,.041);
   key*=1.-cloud*.66;
+  key*=mix(vec3(1.),vec3(1.57,.863,.45),evening);
+  ambient*=mix(vec3(1.),vec3(1.08,.86,.95),evening);
   float rim=sat(dot(N,normalize(vec3(-.48,.66,-.48))));
   vec3 illum=ambient+key*sun*shade+vec3(.086,.096,.124)*rim;
   if(kind==13)illum+=.08;
@@ -255,6 +290,24 @@ void main(){
   color=mix(color,env,polish*(.51+.68*edge));
   color+=glint*(.31+daylight*.88)+shine*edge*vec3(.49,.567,.66)*.53;
 
+  if(waterLine>0. && (kind==7||kind==9) && param==3.){
+    // Trace the reflected eye ray to the river plane. The finite bounds
+    // prevent a pane facing the park grounds from reflecting a phantom river.
+    vec2 hit=pos.xz+R.xz*((waterLine-pos.y)/min(-.0001,R.y));
+    bool river=R.y<0. && hit.x>=-42. && hit.x<=25. && hit.y>=-79. && hit.y<6.;
+    vec3 reflected=mix(horizon,zenith,smoothstep(.0,.72,max(0.,R.y)));
+    float align=sat(dot(R,sunDir));
+    float visible=shade*(1.-cloud*.92)*smoothstep(.0,.05,sunDir.y);
+    vec3 warm=mix(vec3(1.,.94,.81),vec3(1.,.53,.16),evening);
+    if(R.y<0.)reflected=vec3(.14,.13,.17)*(.12+daylight);
+    if(river){
+      float ripple=texture2D(grain,hit*vec2(.02,.075)).a;
+      reflected=mix(vec3(.063,.22,.28),horizon,.24+.19*cos(ripple*25.-flowClock*3.));
+      reflected+=warm*pow(sat(dot(R*vec3(1.,-1.,1.),sunDir)),105.)*visible;
+    }
+    color=mix(color,reflected,(kind==9?.56:.77)+.12*edge);
+    color+=warm*visible*(.66*pow(align,45.)+2.1*pow(align,1180.));
+  }
   if((kind==2 || kind==24 || (kind==3 && pos.y-localFloor<.21)) && reflection>.0 && wet>.015){
     vec2 tex=mirrored.xy/mirrored.w*.5+.5;
     vec4 ground=texture2D(grain,pos.xz*.42);
@@ -266,6 +319,11 @@ void main(){
     color*=1.-.48*damp;
     color=mix(color,refl,amount);
     color+=glint*damp*.8+ground.r*ground.g*spill*damp*.21;
+  }
+  if(warehouse.x>0. && abs(pos.x-warehouse.x)<24. && abs(pos.z-warehouse.y)<16. && pos.y<9.94){
+    float keyLight=max(0.,dot(N,normalize(vec3(-.6,1.,.47))));
+    if(kind==34)emission=A*max(0.,param)*(.36+.52*sampleNight)*(.75+.25*abs(dot(N,V)));
+    color=A*(.62+.18*N.y+.4*keyLight)*(1.-.68*sampleNight)+vec3(.1,.16,.21)*edge+emission;
   }
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));

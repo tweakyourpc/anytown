@@ -1,5 +1,7 @@
 // Anytown Workshop: a walk-in supercenter at Bell Road and Mill Road where game assets are tried before they ship.
 import {K,lit,surface,pane,metal} from './mesh.js'
+import {ANIMALS} from './animals.js'
+import {placeFoundry} from './foundry.js'
 import {rect} from './math.js'
 import {community, TIERS, unlocked, votesFor, LIGHTS, STOP} from './community.js'
 import {collection} from './inflatables.js'
@@ -52,7 +54,7 @@ const departments = [
   })),
   {name:'HOLIDAY LIGHTING',code:'HL',x:21,z:-6.4,from:18,to:24,tint:'#255651',items:[
     [{lamp:'tree'},'Spiral light tree','In game'],[{lamp:'canes'},'Candy cane path','In game']]},
-  {name:'EXPERIMENTAL TECHNOLOGIES',code:'EX',x:0,z:-6,from:0,to:0,items:[
+  {name:'EXPERIMENTAL TECHNOLOGIES',code:'EX',x:0,z:-15.5,from:0,to:0,items:[
     [{feature:LIGHTS},'Anytown Lights · Year-round Edition','Public test']]},
   {name: 'COMING SOON', code: 'CS', x: 0, z: -15, from: -5, to: 5, tint: '#efe2c4', items: [
     [{crate: true}, 'School bus', 'Planned', 'AT-TR-001'],
@@ -77,10 +79,32 @@ const showroom = [
 // Every display has a SKU that stays with it from idea to release, so a vote, an issue and a commit all name the same thing.
 const sku = (code, i) => 'AT-' + code + '-' + String(i + 1).padStart(3, '0')
 export const catalog = [
-  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, figure:item.figure, feature:item.feature}))),
-  ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD'})),
-  ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM'})),
+  ...departments.flatMap(d => d.items.map(([item, label, status, id], i) => ({sku: id || sku(d.code, i), label, status, department: d.name, prop:!d.ride&&item.type&&!item.model?item:null,lamp:item.lamp,figure:item.figure, feature:item.feature, model:item.model||null,vehicle:d.ride?item.type:null,color:item.color}))),
+  ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD', model:r.model||'track'})),
+  ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM',vehicle:'roadster',color:c.color})),
 ]
+export const deckDesigns=[
+  ...catalog.filter(i=>i.vehicle||i.model||i.prop||i.lamp||i.figure!=null).map(item=>({
+    ...item,group:item.vehicle?'Vehicles':({
+      'HOLIDAY LIGHTING':'Lighting','OUTDOOR DECORATIONS':'Outdoor décor','SEASONAL LIVING':'Seasonal',
+      'STREET FURNITURE':'Street props'
+    })[item.department]||item.department.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),
+    prototype:item.status==='Sculta prototype'
+  })),
+  ...ANIMALS.map(a=>({sku:a.sku,label:a.common,group:'Wildlife',species:a.id,prototype:a.status==='prototype'}))
+].sort((a,b)=>Number(b.sku==='AT-GA-007')-Number(a.sku==='AT-GA-007')||
+  Number(!!b.vehicle)-Number(!!a.vehicle)||a.group.localeCompare(b.group)||a.label.localeCompare(b.label))
+
+export function findDesigns(status,group,query){
+  const words=query.toLowerCase().trim().split(/\s+/)
+  return deckDesigns.filter(d=>{
+    if(status!=='All'&&d.prototype!==(status==='Prototypes'))return false
+    if(group&&d.group!==group)return false
+    const text=[d.label,d.sku,d.group,d.department,d.species,d.vehicle,d.prop?.type].join(' ').toLowerCase()
+    return words.every(word=>text.includes(word))
+  })
+}
+
 const votable = new Set(['Sculta prototype', 'Planned', 'Public test'])
 export function ranked() {
   return catalog.filter(c => votable.has(c.status)).map(c => ({...c, votes: votesFor(c.sku)})).sort((a, b) => (b.votes??-1) - (a.votes??-1))
@@ -134,6 +158,7 @@ export function placeWorkshop(world) {
   world.places.push({name: 'Customer Service', role: 'counter', x: X, z: Z + 5.7})
   const wall = (x, z, ww, dd, height = h + .3) => world.walls.push({points: rect(X + x, Z + z, ww, dd), height})
   world.walls ||= []
+  placeFoundry(world)
   wall(0, 4, 8.2, 1.3, 1.2)
   wall(0, -d / 2 + .15, w, .3)
   wall(-w / 2 + .15, 0, .3, d)

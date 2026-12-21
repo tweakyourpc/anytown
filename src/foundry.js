@@ -1,0 +1,102 @@
+import {Box3,Group,Vector3} from 'three'
+import {Batch,lit,metal,surface} from './mesh.js'
+import {rect} from './math.js'
+import {animalById} from './animals.js'
+import {drawBird} from './wildlife.js'
+import {stockMesh} from './people.js'
+import {vehicleMesh} from './vehicles.js'
+import {models} from './models.js'
+import {inflatable} from './inflatables.js'
+import {lightTree,candyCane} from './holidays.js'
+import {drawProp} from './props.js'
+
+export const FOUNDRY_STAGES=['Wireframe','Glyphs','Pixels','Materialized']
+export const BAY={x:278,z:118,w:48,d:32,h:10,door:14,clearance:7}
+export const monitor={x:1.45,y:1.65,z:7.4,w:1.44,h:1.08}
+const {x:consoleX,z:consoleZ}=monitor
+export const inBay=p=>Math.abs(p.x-BAY.x)<BAY.w/2&&Math.abs(p.z-BAY.z)<BAY.d/2
+export const welcome='Welcome to the Procedural Asset Foundry. Press F at the design terminal to try current designs and prototypes.'
+
+export function placeFoundry(world){
+  const {x,z,w,d,h,door}=BAY
+  world.fields=world.fields.filter(p=>Math.abs(p.x-x)>(p.w+w)/2||Math.abs(p.z-z)>(p.d+d)/2)
+  world.props=world.props.filter(p=>Math.abs(p.x-x)>w/2+1||p.z<z-d/2-1||p.z>156)
+  world.foundry={type:'foundry',x,z,yaw:0,reach:30}
+  world.props.push(world.foundry)
+  const wall=(dx,dz,width,depth,height=h)=>world.walls.push({points:rect(x+dx,z+dz,width,depth),height})
+  wall(0,-d/2,w,.28)
+  for(const side of [-1,1]){
+    wall(side*w/2,0,.28,d)
+    wall(side*(w+door)/4,d/2,(w-door)/2,.28)
+  }
+  wall(consoleX,consoleZ,1.54,.65,2.3)
+  world.places.push({name:'Design terminal',role:'foundry',x:x+consoleX,z:z+consoleZ+.75})
+}
+
+export function drawFoundry(f,o,book,lod){
+  const {w,d,h,door,clearance}=BAY
+  const shell=metal('#475969'),frame=metal('#192635'),inside=surface('#1b2330',40)
+  f.box(0,h+.17,0,w+.72,.34,d+.72,shell)
+  f.box(0,h/2,-d/2-.12,w,h,.24,shell)
+  for(const s of [-1,1]){
+    f.box(s*(w/2+.12),h/2,0,.24,h,d+.48,shell)
+    f.box(s*(w+door)/4,h/2,d/2+.12,(w-door)/2,h,.24,shell)
+    f.box(s*(door/2+.15),clearance/2,d/2+.34,.3,clearance,.2,frame)
+    f.box(s*(door/2+.15),clearance/2,d/2+.45,.045,clearance,.04,lit('#ffbd55'))
+    f.box(s*(w/2-.02),h/2,0,.04,h,d,inside)
+    f.box(s*(w+door)/4,h/2,d/2-.02,(w-door)/2,h,.04,inside)
+  }
+  f.box(0,h/2,-d/2+.02,w,h,.04,inside)
+  f.box(0,(h+clearance)/2,d/2+.12,door,h-clearance,.24,shell)
+  f.box(0,(h+clearance)/2,d/2-.02,door,h-clearance,.04,inside)
+  f.box(0,clearance/2,d/2,door,clearance,.06,surface('#293440',41))
+  f.flat(0,.029,0,w,d,inside)
+  f.box(0,h-.025,0,w,.05,d,inside)
+  f.flat(0,.027,26,door+2,20,'#858989')
+  book.write(f,0,8.5,d/2+.26,18,1.9,'PROCEDURAL ASSET FOUNDRY','#192635','#f0f5f7','bold','ANYTOWN   ·   MILL ROAD',.96,true)
+  if(lod===2)return
+  const t=f.at(consoleX,0,consoleZ)
+  t.box(0,.08,0,1.32,.1,.64,frame)
+  t.box(0,.56,0,.85,1,.44,shell)
+  t.box(0,1,0,1.59,.09,.7,frame)
+  t.box(0,monitor.y,-.1,1.6,1.23,.16,shell)
+  t.box(0,monitor.y,-.014,1.53,1.16,.024,frame)
+  t.panel(0,monitor.y,0,monitor.w,monitor.h,surface('#ffffff',42))
+  for(const side of [-1,1])t.box(side*.772,monitor.y,-.008,.012,1.08,.018,lit('#70deed'))
+  t.box(0,2.326,-.085,1.58,.147,.12,frame)
+  book.write(t,0,2.326,-.019,1.46,.134,'F   /   DESIGNS','#102535','#82efff','bold','',1.16,true)
+  for(let row=0;row<3;row++)for(let i=0;i<12;i++){
+    const key=i===11?lit('#ffb452'):i<2?lit('#65c4cb'):'#536779'
+    t.box((i-5.5)*.119,1.056,.073+row*.097,.105,.023,.076,key)
+  }
+}
+
+// Both displays use this factory. A stage changes the shader, never the silhouette.
+export function designMesh(ex,material,book){
+  const sp=ex.species&&animalById(ex.species)
+  let obj
+  if(ex.vehicle)obj=vehicleMesh({type:ex.vehicle,color:ex.color},material,book,true)
+  else if(sp&&!sp.size)obj=stockMesh({type:sp.id,id:sp.id,color:'#925939',phase:0},material,true)
+  else{
+    const b=new Batch()
+    if(sp)drawBird(b.at(),{...sp,size:sp.size*2.6},true)
+    else if(ex.prop)drawProp(b,{x:0,z:0,...ex.prop},book,0)
+    else if(ex.figure!=null)inflatable(b,{x:0,y:0,z:0,yaw:0,scale:1.14,sku:ex.sku},ex.figure,null,ex.sku)
+    else if(ex.lamp==='tree')lightTree(b.at(),1.18,0)
+    else if(ex.lamp==='canes'){
+      for(const side of [-1,1])for(let i=-1;i<2;i++)candyCane(b.at(side*.659,0,i*.77),0)
+    }else b.at().model(models[ex.model])
+    obj=b.mesh(material)
+    if(b.fans)obj.userData.fans=b.fans
+  }
+  obj.userData.pose?.(0)
+  obj.updateMatrixWorld(true)
+  obj.skeleton?.update()
+  const bounds=new Box3().setFromObject(obj,true)
+  const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
+  if(!ex.vehicle)obj.position.set(-center.x,-bounds.min.y,-center.z)
+  const pivot=new Group()
+  pivot.add(obj)
+  pivot.userData.dimensions=size
+  return pivot
+}

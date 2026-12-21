@@ -1,7 +1,8 @@
 import {Group,Mesh} from 'three'
-import {Batch,surface} from './mesh.js'
+import {Batch,lit,surface} from './mesh.js'
 import {groundY} from './elevation.js'
-import {clamp,distance} from './math.js'
+import {clamp,distance,hash} from './math.js'
+import {standingBird} from './standing-bird.js'
 import {ANIMALS} from './animals.js'
 
 // Ambient wildlife, kept deliberately slight: a small pool of birds lives
@@ -32,40 +33,29 @@ function wingGeometry(spec,side,mat){
   mesh.userData.side=side
   return mesh
 }
-// Draws a bird body (no separate wings) into a Batch frame. With folded=true
-// the bird is posed perched on a stand post with wings tucked — used for zoo
-// display models via the 'birdmodel' prop in src/props.js.
 export function drawBird(f,spec,folded=false){
+  if(folded&&!spec.lizard)return standingBird(f,spec)
   const s=spec.size||1
   const bodyM=surface(spec.body,34),dark=surface('#24221e',34)
-  const leg=spec.leg*s,neck=(spec.neck||0)*s,lift=folded?.5*s:0,hy=leg+.1*s+neck+lift
+  const leg=spec.leg*s,neck=(spec.neck||0)*s,hy=leg+.1*s+neck
   if(spec.lizard){
     f.ball(0,.045*s,0,.05*s,.032*s,.13*s,bodyM,7,4)
     f.ball(0,.05*s,.13*s,.042*s,.032*s,.05*s,bodyM,6,4)
     f.tube([0,.045*s,-.11*s],[0,.03*s,-.34*s],.02*s,surface(spec.wingCol,34),6,.004)
     return
   }
-  f.ball(0,leg+lift,0,.145*s,.125*s,.3*s,bodyM,9,6)
-  if(spec.breast)f.ball(0,leg-.01*s+lift,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
-  if(neck>.08*s)f.tube([0,leg+.04*s+lift,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
+  f.ball(0,leg,0,.145*s,.125*s,.3*s,bodyM,9,6)
+  if(spec.breast)f.ball(0,leg-.01*s,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
+  if(neck>.08*s)f.tube([0,leg+.04*s,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
   f.ball(0,hy,.28*s,.082*s,.08*s,.095*s,surface(spec.head||spec.body,34),8,5)
   if(spec.crest)f.box(0,hy+.09*s,.22*s,.02,.09*s,.08*s,bodyM)
   const hz=.36*s
   if(spec.spoon)f.box(0,hy-.015*s,hz+spec.beakLen*s*.4,.075*s,.012*s,spec.beakLen*s,surface(spec.beak,34))
   else if(spec.beakLen)f.tube([0,hy-.01*s,hz],[0,hy-.035*s,hz+spec.beakLen*s],.02*s,surface(spec.beak,34),6,.002)
-  f.box(0,leg+.045*s+lift,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
-  if(folded){
-    const wm=surface(spec.wingCol||spec.body,34)
-    for(const k of [-1,1]){
-      const wf=f.at(k*.1*s,leg+lift+.03*s,-.02*s,k>0?.5:Math.PI-.5)
-      wf.box(.16*s,0,0,.34*s,.014*s,.2*s,wm)
-    }
-    f.cyl(0,lift/2,0,.03*s,lift+leg,surface('#6e5136',6),7)
-    f.box(0,lift+leg*.4,0,.5*s,.04*s,.07*s,surface('#6e5136',6))
-  }
+  f.box(0,leg+.045*s,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
   for(const k of [-1,1]){
-    f.cyl(k*.05*s,(leg+lift)/2,.02*s,.008*s,leg+lift,dark,5)
-    f.box(k*.05*s,lift+.008*s,.05*s,.05*s,.012*s,.09*s,dark)
+    f.cyl(k*.05*s,leg/2,.02*s,.008*s,leg,dark,5)
+    f.box(k*.05*s,.008*s,.05*s,.05*s,.012*s,.09*s,dark)
     f.ball(k*.062*s,hy+.02*s,.325*s,.013*s,.013*s,.013*s,dark,5,3)
   }
 }
@@ -79,9 +69,59 @@ function birdGeometries(spec,mat){
   }
 }
 
+function mothGeometries(mat){
+  const bodyM=surface('#cfc4a8',34),wingM=lit('#efe6c8',.55)
+  const bb=new Batch(),bf=bb.at()
+  bf.tube([0,0,-.09],[0,.012,.1],.022,bodyM,5)
+  bf.ball(0,.015,.115,.03,.028,.03,bodyM,6,4)
+  const body=new Mesh(bb.geometry(),mat)
+  const wing=side=>{
+    const b=new Batch(),f=b.at(0,0,0,side>0?0:Math.PI)
+    const P=(x,y,z)=>[x,y,side>0?z:-z]
+    const rootF=P(0,0,.07),rootB=P(0,0,-.08),tip=P(.26,.01,-.03),mid=P(.15,.015,-.01)
+    for(const tri of [[rootF,tip,mid],[rootF,mid,rootB]]){
+      f.face(tri,wingM)
+      f.face([tri[0],tri[2],tri[1]],wingM)
+    }
+    return new Mesh(b.geometry(),mat)
+  }
+  return {body,wl:wing(-1),wr:wing(1)}
+}
 export class Wildlife{
   constructor(scene,mat){
     this.scene=scene;this.mat=mat;this.agents=[];this.geos=new Map();this.t=0;this.next=0
+    this.moths=[];this.mothGeo=null
+  }
+  // Moths around lit streetlights on warm nights: lamps within cull range,
+  // a deterministic minority of them, nearest first. Nowhere near every lamp.
+  lampHead(world,p){
+    const yaw=p.yaw||0
+    return {x:p.x+Math.sin(yaw)*1.38,y:groundY(world,p)+5.55,z:p.z+Math.cos(yaw)*1.38}
+  }
+  makeMoth(game,lamp,head){
+    if(!this.mothGeo)this.mothGeo=mothGeometries(this.mat)
+    const group=new Group()
+    group.add(this.mothGeo.body.clone())
+    const wl=this.mothGeo.wl.clone(),wr=this.mothGeo.wr.clone()
+    wl.position.set(-.02,0,.02);wr.position.set(.02,0,.02)
+    group.add(wl,wr)
+    group.position.set(head.x,head.y,head.z)
+    group.scale.setScalar(1.5)
+    this.scene.add(group)
+    return {group,wl,wr,head,lamp,world:game.world,seed:Math.random()*100,
+      speed:2.2+Math.random()*2.6,r:.35+Math.random()*1.05,phase:Math.random()*TAU}
+  }
+  stepMoths(){
+    for(const m of this.moths){
+      const t=this.t*m.speed+m.seed
+      m.group.position.set(
+        m.head.x+Math.sin(t*1.7+m.phase)*m.r+Math.sin(t*4.3)*.13,
+        Math.max(.4,m.head.y+Math.sin(t*2.3+m.seed)*.45+Math.sin(t*7.1)*.08),
+        m.head.z+Math.cos(t*1.3+m.phase)*m.r+Math.cos(t*3.7)*.13)
+      m.group.rotation.y=t*1.7
+      const flap=Math.sin(this.t*46+m.seed*7)*.95
+      m.wl.rotation.z=flap;m.wr.rotation.z=-flap
+    }
   }
   geometry(spec){
     if(!this.geos.has(spec.id))this.geos.set(spec.id,birdGeometries(spec,this.mat))
@@ -175,9 +215,26 @@ export class Wildlife{
           if(a){this.agents.push(a);grounded+=a.mode==='fly'?0:1;flyers+=a.mode==='fly'?1:0}
         }
       }
+      const warmNight=night&&month>=4&&month<=9&&(game.world.lat??40)<=42.5
+      this.moths=this.moths.filter(m=>{
+        const keep=warmNight&&m.world===game.world&&Math.hypot(m.head.x-fx,m.head.z-fz)<190
+        if(!keep)this.scene.remove(m.group)
+        return keep
+      })
+      if(warmNight&&this.moths.length<36){
+        const lamps=(game.world.props||[])
+          .filter(p=>p.type==='lamp'&&distance(p,focus)<140&&(hash(p.x+':'+p.z)%100)<35)
+          .sort((a,b)=>distance(a,focus)-distance(b,focus))
+        for(const lamp of lamps.slice(0,3)){
+          if(this.moths.some(m=>m.lamp===lamp))continue
+          const head=this.lampHead(game.world,lamp),count=5+hash(lamp.x+':'+lamp.z)%7
+          for(let i=0;i<count;i++)this.moths.push(this.makeMoth(game,lamp,head))
+        }
+      }
     }
     const focusSpeed=Math.abs(focus.speed||0)
     for(const a of this.agents)this.step(game,a,dt,focusSpeed)
+    this.stepMoths()
   }
   step(game,a,dt,focusSpeed){
     const focus=game.focus,spec=a.spec

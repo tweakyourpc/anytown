@@ -90,7 +90,7 @@ for(const {occupants,number,points} of sites){
   const wall=/Brick/.test(info.PrimeWall_Desc)?'b':/Wood|Siding/.test(info.PrimeWall_Desc)?'w':'-'
   const parking=info.PARKSF>=350?2:info.PARKSF>0?1:0
   const style=type===1||type===2?[roof,cover,wall,parking,Math.round(info.StoryHgt||0)].join(''):''
-  rows.push([type,single?Number(number):0,streets.indexOf(street),style,...outline(points)])
+  rows.push([type,single&&street!=='WEBBER ST'?Number(number):0,streets.indexOf(street),style,...outline(points)])
   counts[type]=(counts[type]||0)+1
 }
 rows.sort((a,b)=>a[2]-b[2]||a[1]-b[1]||a[4]-b[4])
