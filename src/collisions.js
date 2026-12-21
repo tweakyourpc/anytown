@@ -3,7 +3,7 @@ import {clamp,lerp} from './math.js'
 import {models} from './vehicles.js'
 import {blocked} from './world.js'
 
-const weights={compact:1.15,sedan:1.45,taxi:1.45,wagon:1.5,pickup:1.95,van:2.05,roadster:1.2,tractor:3.6,combine:8}
+const weights={compact:1.15,sedan:1.45,taxi:1.45,wagon:1.5,pickup:1.95,van:2.05,roadster:1.2,larkspur:1.1,tractor:3.6,combine:8}
 export const mass=v=>weights[v.type]||1.5
 
 function frame(v){

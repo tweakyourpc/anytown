@@ -2,6 +2,7 @@ import {plateUV,rearOnly} from './plates.js'
 import {Group} from 'three'
 import {Batch,K,lit,surface,pane,metal,tint} from './mesh.js'
 import {TAU} from './math.js'
+import {larkspur,larkspurBody,knockOffWheel} from './larkspur.js'
 
 const silver=metal('#d0d0c8'),rubber='#17191c',black=metal('#27282a'),chrome=metal('#9ba3a6')
 const glass=pane('#172437'),headlight=surface('#fff0c6',K.headlight),tail=surface('#fc2519',K.tail)
@@ -16,6 +17,7 @@ export const models={
   van:{name:'Panel van',size:[2.065,5.422,2.327],wheels:[.951,1.71,-1.657,.41]},
   taxi:{name:'Yellow cab',size:[1.892,4.813,1.53],wheels:[.882,1.441,-1.425,.364]},
   roadster:{name:'Marigold',size:[1.794,4.377,1.237],wheels:[.815,1.328,-1.332,.33]},
+  larkspur,
   tractor:{name:'Tractor',size:[2.23,3.94,2.76],wheels:[.966,1.344,-1.023,.521,.826]},
   combine:{name:'Combine',size:[3.04,6.4,3.87],wheels:[1.341,1.364,-1.771,.89,.546]},
   trolley:{name:'Mall Trolley',size:[2.2,6.8,2.7],wheels:[.95,2.25,-2.25,.42]},
@@ -233,7 +235,11 @@ function implementBody(f,vehicle,detail){
 function wheelPair(parent,mat,spec,z,radius,farm,detail){
   const group=new Group()
   const batch=new Batch()
-  for(const s of [-1,1])wheel(batch.at(s*spec.wheels[0],0,0),s,radius,farm,detail)
+  for(const s of [-1,1]){
+    const hub=batch.at(s*spec.wheels[0],0,0)
+    if(spec.knockOff)knockOffWheel(hub,s,radius,detail)
+    else wheel(hub,s,radius,farm,detail)
+  }
   const axle=batch.mesh(mat)
   group.add(axle)
   group.position.set(0,radius,z);parent.add(group)
@@ -341,6 +347,7 @@ export function vehicleMesh(v,mat,book,detail){
   const farm=['tractor','combine'].includes(v.type)
   if(farm)implementBody(batch.at(),v,detail)
   else if(v.type==='trolley')trolleyBody(batch.at(),v,spec,book,detail)
+  else if(v.type==='larkspur')larkspurBody(batch.at(),v,book,detail)
   else roadCar(batch.at(),v,spec,book,detail)
   const body=batch.mesh(mat)
   g.add(body)

@@ -83,7 +83,12 @@ export const catalog = [
   ...railroad.filter(r => r.sku.startsWith('AT-RR')).map(r => ({sku: r.sku, label: r.label, status: r.status, department: 'RAILROAD', model:r.model||'track'})),
   ...showroom.map(c => ({sku: c.sku, label: c.name, status: c.tier + ' tier', department: 'SHOWROOM',vehicle:'roadster',color:c.color})),
 ]
+// Vehicles on trial in the Foundry. They have no Workshop display or town spawn yet.
+const trialVehicles=[
+  {sku:'AT-GA-011',label:'Larkspur',status:'Foundry prototype',department:'GARAGE',vehicle:'larkspur',color:'#1d4a35',group:'Vehicles',prototype:true},
+]
 export const deckDesigns=[
+  ...trialVehicles,
   ...catalog.filter(i=>i.vehicle||i.model||i.prop||i.lamp||i.figure!=null).map(item=>({
     ...item,group:item.vehicle?'Vehicles':({
       'HOLIDAY LIGHTING':'Lighting','OUTDOOR DECORATIONS':'Outdoor décor','SEASONAL LIVING':'Seasonal',

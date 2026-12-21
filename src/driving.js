@@ -70,7 +70,7 @@ function canDrive(game,v,p,heading){
 
 function drive(game,input,dt){
   const v=game.vehicle,animal=v.animal
-  const tractor=v.type==='tractor',combine=v.type==='combine',fast=v.type==='roadster'
+  const tractor=v.type==='tractor',combine=v.type==='combine',fast=['roadster','larkspur'].includes(v.type)
   const assist=game.profile.driving!=='Classic'&&!animal
   const axial=input.z||0
   const dirt=!game.onRoad

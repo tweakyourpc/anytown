@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Box3} from 'three'
 import {animateFans} from '../src/inflatables.js'
 import {Batch} from '../src/mesh.js'
 import {BAY,designMesh,drawFoundry,FOUNDRY_STAGES} from '../src/foundry.js'
@@ -10,6 +11,7 @@ import {countryside} from '../src/county.js'
 import {deckDesigns,findDesigns} from '../src/workshop.js'
 import {prepare,blocked} from '../src/world.js'
 import {Simulation} from '../src/simulation.js'
+import {vehicleMesh} from '../src/vehicles.js'
 import {millCreek,paletteAt,paintCreek,width,height} from '../src/mill-creek.js'
 
 const book={write(){},limit(){},tile(){return [[0,0],[1,0],[1,1],[0,1]]}}
@@ -84,6 +86,42 @@ test('the preview and floor share real geometry for all selectable SKUs',()=>{
     assert.ok(x>0&&y>0&&z>0&&y<BAY.h&&x<BAY.w&&z<BAY.d,item.sku)
     if(item.vehicle)assert.ok(z>4&&x>1.5&&y>1,item.sku)
   }
+})
+
+test('the Larkspur is a drivable prototype that stays inside the Foundry',()=>{
+  const [item]=findDesigns('Prototypes','Vehicles','larkspur')
+  assert.equal(item.sku,'AT-GA-011')
+  assert.equal(findDesigns('Current','Vehicles','larkspur').length,0)
+  const near=designMesh(item,null,book),{x,y,z}=near.userData.dimensions
+  assert.ok(Math.abs(x-1.657)<.05&&Math.abs(y-1.22)<.05&&Math.abs(z-4.453)<.08)
+  for(const detail of [true,false]){
+    let triangles=0,lowest=1
+    const mesh=vehicleMesh({type:item.vehicle,color:item.color},null,book,detail)
+    mesh.updateMatrixWorld(true)
+    mesh.traverse(o=>{
+      if(!o.isMesh)return
+      const {position}=o.geometry.attributes
+      assert.ok(position.array.every(Number.isFinite))
+      triangles+=o.geometry.index.count/3
+      lowest=Math.min(lowest,new Box3().setFromObject(o,true).min.y)
+    })
+    assert.ok(triangles<(detail?16000:3200),String(triangles))
+    // Distant wheels have ten sides, so their flats sit slightly above the road.
+    assert.ok(Math.abs(lowest)<(detail?.01:.02))
+  }
+  const g=simulation()
+  assert.ok(!g.world.rides.some(r=>r.type==='larkspur')&&!g.cars.some(c=>c.type==='larkspur'))
+  let trial
+  g.emit=(key,value)=>{if(key==='driveScene')trial=value}
+  assert.ok(g.previewDesign(item.sku)&&g.materialize())
+  run(g,3)
+  g.startTestDrive()
+  assert.equal(trial.vehicle.type,'larkspur')
+  const start=trial.vehicle.z
+  run(trial,4,{x:0,z:1})
+  assert.ok(trial.vehicle.z>start+40)
+  trial.interact()
+  assert.equal(g.foundryCar.type,'larkspur')
 })
 
 test('the terminal separates current designs and prototypes by category and SKU',()=>{

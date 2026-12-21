@@ -102,6 +102,9 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   GitHub feedback opens a linked issue or a draft tagged with the SKU.
   The reviewed board can record a contributor handle and PR number
   alongside the issue. Submit a design PR opens GitHub's comparison view.
+  Prototype vehicles: the **Larkspur** (`AT-GA-011`), a fictional 1960s
+  hardtop racer in the spirit of the E-Type Lightweight, drawn in
+  `src/larkspur.js`. It exists only in the Foundry until reviewed.
   The Workshop showroom and zoo remain separate destinations.
   Anytown is the
   parallel-dimension twin of Mount Pleasant: it pulls real-world data in
