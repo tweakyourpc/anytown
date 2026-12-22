@@ -89,8 +89,8 @@ test('the preview and floor share real geometry for all selectable SKUs',()=>{
   }
 })
 
-test('the Larkspur is a drivable prototype that stays inside the Foundry',()=>{
-  const [item]=findDesigns('Prototypes','Vehicles','larkspur')
+test('the Jaguar E-Type is a drivable prototype that stays inside the Foundry',()=>{
+  const [item]=findDesigns('Prototypes','Vehicles','jaguar e-type')
   assert.equal(item.sku,'AT-GA-011')
   assert.equal(findDesigns('Current','Vehicles','larkspur').length,0)
   const near=designMesh(item,null,book),{x,y,z}=near.userData.dimensions
@@ -146,7 +146,7 @@ test('full throttle settles at each car’s top speed and never creeps past it',
   }
 })
 
-test('the Larkspur cannot pass through a wall at top speed',()=>{
+test('the Jaguar E-Type cannot pass through a wall at top speed',()=>{
   for(let offset=0;offset<1.2;offset+=.1){
     const g=simulation()
     let trial

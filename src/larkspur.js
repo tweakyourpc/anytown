@@ -2,9 +2,9 @@ import {K,lit,metal,pane,surface,tint} from './mesh.js'
 import {plateUV} from './plates.js'
 import {clamp,TAU} from './math.js'
 
-// A fictional 1960s competition roadster. Overall size, wheelbase and track follow
+// Jaguar E-Type Lightweight, 1963. Overall size, wheelbase and track follow
 // published E-Type Lightweight figures. Top speed is 150 mph, in metres per second. The bodywork below is drawn from scratch.
-export const larkspur={name:'Larkspur',size:[1.657,4.453,1.22],wheels:[.655,1.33,-1.108,.334],knockOff:true,top:67.06}
+export const larkspur={name:'Jaguar E-Type',size:[1.657,4.453,1.22],wheels:[.655,1.33,-1.108,.334],knockOff:true,top:67.06}
 
 const [,length]=larkspur.size,[,front,rear,radius]=larkspur.wheels
 const D=length/2,opening=radius+.034,belt=.34

@@ -85,7 +85,7 @@ export const catalog = [
 ]
 // Vehicles on trial in the Foundry. They have no Workshop display or town spawn yet.
 const trialVehicles=[
-  {sku:'AT-GA-011',label:'Larkspur',status:'Foundry prototype',department:'GARAGE',vehicle:'larkspur',color:'#1d4a35',group:'Vehicles',prototype:true},
+  {sku:'AT-GA-011',label:'Jaguar E-Type',status:'Foundry prototype',department:'GARAGE',vehicle:'larkspur',color:'#1d4a35',group:'Vehicles',prototype:true},
 ]
 export const deckDesigns=[
   ...trialVehicles,
