@@ -11,6 +11,7 @@ import {countryside} from '../src/county.js'
 import {deckDesigns,findDesigns} from '../src/workshop.js'
 import {prepare,blocked} from '../src/world.js'
 import {Simulation} from '../src/simulation.js'
+import {rect} from '../src/math.js'
 import {vehicleMesh} from '../src/vehicles.js'
 import {millCreek,paletteAt,paintCreek,width,height} from '../src/mill-creek.js'
 
@@ -122,6 +123,44 @@ test('the Larkspur is a drivable prototype that stays inside the Foundry',()=>{
   assert.ok(trial.vehicle.z>start+40)
   trial.interact()
   assert.equal(g.foundryCar.type,'larkspur')
+})
+
+test('full throttle settles at each car’s top speed and never creeps past it',()=>{
+  for(const [sku,sprint,mph] of [['AT-GA-011',true,150],['AT-GA-011',false,44],['AT-GA-007',true,107],['AT-GA-001',true,72]]){
+    const g=simulation()
+    let trial
+    g.emit=(key,value)=>{if(key==='driveScene')trial=value}
+    assert.ok(g.previewDesign(sku)&&g.materialize())
+    run(g,3)
+    g.startTestDrive()
+    const car=trial.vehicle,start={x:car.x,z:car.z,yaw:car.yaw,heading:car.yaw}
+    let fastest=0
+    for(let i=0;i<120*60;i++){
+      trial.tick(1/60,{x:0,z:1,sprint})
+      if(car.z>start.z+60)Object.assign(car,start)
+      fastest=Math.max(fastest,car.speed)
+    }
+    assert.ok(Math.abs(fastest*2.23694-mph)<1,sku+' '+fastest*2.23694)
+    assert.ok(Math.abs(car.speed*2.23694-mph)<1,sku)
+  }
+})
+
+test('the Larkspur cannot pass through a wall at top speed',()=>{
+  for(let offset=0;offset<1.2;offset+=.1){
+    const g=simulation()
+    let trial
+    g.emit=(key,value)=>{if(key==='driveScene')trial=value}
+    g.previewDesign('AT-GA-011');g.materialize()
+    run(g,3)
+    g.startTestDrive()
+    const car=trial.vehicle,z=car.z+20+offset
+    const wall={points:rect(car.x,z,30,.28),height:3,x0:car.x-15,x1:car.x+15,z0:z-.14,z1:z+.14}
+    trial.world.solids.add(wall,wall)
+    assert.ok(blocked(trial.world,{x:car.x,z},.3))
+    car.speed=67
+    run(trial,1.5,{x:0,z:1,sprint:true})
+    assert.ok(car.z<z,String(offset))
+  }
 })
 
 test('the terminal separates current designs and prototypes by category and SKU',()=>{
