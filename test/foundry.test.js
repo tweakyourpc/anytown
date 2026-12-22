@@ -126,7 +126,8 @@ test('the Larkspur is a drivable prototype that stays inside the Foundry',()=>{
 })
 
 test('full throttle settles at each car’s top speed and never creeps past it',()=>{
-  for(const [sku,sprint,mph] of [['AT-GA-011',true,150],['AT-GA-011',false,44],['AT-GA-007',true,107],['AT-GA-001',true,72]]){
+  for(const [sku,sprint,mph] of [['AT-GA-011',true,150],['AT-GA-011',false,44],['AT-GA-007',true,107],['AT-GA-001',true,118],['AT-GA-001',false,44],
+    ['AT-GA-002',true,130],['AT-GA-003',true,105],['AT-GA-004',true,115],['AT-GA-005',true,95],['AT-GA-006',true,110]]){
     const g=simulation()
     let trial
     g.emit=(key,value)=>{if(key==='driveScene')trial=value}
