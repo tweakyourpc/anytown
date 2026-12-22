@@ -250,6 +250,11 @@ Anytown stands on the work of a lot of generous people.
   [GeoNames](https://www.geonames.org/) (CC BY 4.0), the National Weather
   Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
   Wikipedia and Wikidata contributors (CC BY-SA 4.0).
+- **Jaguar E-Type prototype:** creative direction by tweakyourpc, with
+  code written by AI (Claude) at his direction. Styling was inspired by
+  [1963 Jaguar E-Type Lightweight](https://sketchfab.com/3d-models/none-dee1eae5e83641d3b3740048ef5f78ac)
+  by outpiston on Sketchfab. No mesh or textures from that model are used.
+  Anytown is not affiliated with or endorsed by Jaguar.
 - **Trailer and art:** cut and finished in ArtCraft's FilmCraft, with
   establishing shots in [Blender](https://www.blender.org/), the byte counter in
   [Manim](https://www.manim.community/), narration by Kokoro-82M, and FFmpeg
