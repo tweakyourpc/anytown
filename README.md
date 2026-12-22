@@ -251,7 +251,7 @@ Anytown stands on the work of a lot of generous people.
   Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
   Wikipedia and Wikidata contributors (CC BY-SA 4.0).
 - **Jaguar E-Type prototype:** creative direction by tweakyourpc, with
-  code written by AI (Claude) at his direction. Styling was inspired by
+  code written by AI (Claude) at their direction. Styling was inspired by
   [1963 Jaguar E-Type Lightweight](https://sketchfab.com/3d-models/none-dee1eae5e83641d3b3740048ef5f78ac)
   by outpiston on Sketchfab. No mesh or textures from that model are used.
   Anytown is not affiliated with or endorsed by Jaguar.
@@ -261,6 +261,12 @@ Anytown stands on the work of a lot of generous people.
   throughout.
 
 Thank you to everyone who builds in the open.
+
+## License
+
+Anytown's own code and artwork are free to use under the [MIT license](LICENSE).
+Third-party libraries, map data and article text keep the licenses listed above.
+Brand names and logos belong to their owners.
 
 ## Privacy
 
