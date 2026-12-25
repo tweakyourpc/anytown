@@ -3,7 +3,7 @@ import {createServer} from 'node:http'
 import {execFileSync} from 'node:child_process'
 import {readFile} from 'node:fs/promises'
 
-const service='anytown-web'
+const service=process.env.ANYTOWN_SERVICE||'anytown-web'
 const port=Number(execFileSync('portbroker',['get','--name',service],{encoding:'utf8'}).trim())
 const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url)))
 const info={service,version,pid:process.pid,startedAt:new Date().toISOString(),host:'0.0.0.0',port}
