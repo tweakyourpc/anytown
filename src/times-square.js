@@ -17,11 +17,65 @@ const steps=[[44.3,-139.9],[56.9,-132.7],[48.8,-116.9],[39.7,-121.8]]
 const ribbon=Array.from({length:17},(_,i)=>{const t=i/16;return [-.9-18.4*t+23.4*t*(1-t),-76.6+59.6*t]})
 export const mast={x:-88,z:197,base:111,top:154}
 // Screen kinds, matching the shapes on the advertising sheet.
-export const wide=0,land=1,square=2,tall=3,ticker=4,year=5
+export const wide=0,land=1,square=2,tall=3,ticker=4,year=5,lottery=6
 const ratio=[4,2,1,.5]
 
 const area=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0)/2)
 const near=(p,line)=>{let d=1e9;for(let i=1;i<line.length;i++)d=Math.min(d,project(p,line[i-1],line[i]).d);return d}
+
+// The map stacks a tower out of overlapping parts, and walls drawn twice in
+// one place shimmer. Parts wholly inside a taller one go, and a tower that
+// shares a wall with its own base steps back from it a little.
+export function untangle(world,here){
+  const list=world.buildings.filter(b=>b.points?.length>2&&!b.oculus&&here(b.points[0])).map(b=>({b,q:bounds(b.points)})),gone=new Set()
+  const touch=(m,n)=>m.x0<n.x1+.3&&m.x1>n.x0-.3&&m.z0<n.z1+.3&&m.z1>n.z0-.3
+  const within=(p,pts)=>inside(p,pts)||near(p,[...pts,pts[0]])<.35
+  list.sort((m,n)=>m.b.height-n.b.height)
+  list.forEach((m,i)=>{
+    const hold=list.slice(i+1).find(n=>touch(m.q,n.q)&&m.b.points.every((p,j)=>{const c=m.b.points[(j+1)%m.b.points.length];return within(p,n.b.points)&&within(mix(p,c,.5),n.b.points)}))
+    if(hold){gone.add(m.b);hold.b.name||=m.b.name}
+  })
+  const kept=list.filter(m=>!gone.has(m.b)),steps=kept.map((n,i)=>kept.slice(0,i).filter(m=>touch(m.q,n.q)&&n.b.points.some((p,j)=>{
+    const c=n.b.points[(j+1)%n.b.points.length],l=distance(p,c)
+    if(l<2)return false
+    // The same stretch of wall, seen from the same side.
+    return [.2,.5,.8].some(t=>{const s=mix(p,c,t),nx=(c.z-p.z)/l*.6,nz=-(c.x-p.x)/l*.6;return near(s,[...m.b.points,m.b.points[0]])<.3&&[1,-1].some(k=>{const v={x:s.x+nx*k,z:s.z+nz*k};return inside(v,n.b.points)&&inside(v,m.b.points)})})
+  })).length)
+  kept.forEach(({b},i)=>{if(steps[i])b.points=shrink(b.points,Math.min(4,steps[i])*.4)})
+  world.buildings=world.buildings.filter(b=>!gone.has(b))
+  return {gone:gone.size,stepped:steps.filter(Boolean).length}
+}
+function shrink(points,by){
+  const n=points.length,side=points.reduce((s,a,i)=>{const b=points[(i+1)%n];return s+a.x*b.z-b.x*a.z},0)>0?1:-1
+  const normal=(a,b)=>{const l=distance(a,b)||1;return {x:-(b.z-a.z)/l*side,z:(b.x-a.x)/l*side}}
+  const out=points.map((p,i)=>{
+    const a=normal(points[(i+n-1)%n],p),b=normal(p,points[(i+1)%n]),d=by/Math.max(.35,1+a.x*b.x+a.z*b.z)
+    return {...p,x:p.x+(a.x+b.x)*d,z:p.z+(a.z+b.z)*d}
+  })
+  // A sliver too thin to shrink stays as it was.
+  return out.every(p=>inside(p,points))&&area(out)>area(points)*.6?out:points
+}
+
+// Two screens clash when they cover the same height and lie nearly in one
+// plane, one close in front of the other, or cut through each other.
+export function clash(a,b){
+  if(Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)<.02)return false
+  for(let i=1;i<a.path.length;i++){
+    const p=a.path[i-1],q=a.path[i],l=distance(p,q)||1,ux=(q.x-p.x)/l,uz=(q.z-p.z)/l
+    for(let j=1;j<b.path.length;j++){
+      const [s,t]=[b.path[j-1],b.path[j]].map(k=>({u:(k.x-p.x)*ux+(k.z-p.z)*uz,v:(k.z-p.z)*ux-(k.x-p.x)*uz}))
+      // The stretch of b that passes in front of or behind a.
+      const du=t.u-s.u,dv=t.v-s.v
+      let k0=0,k1=1
+      if(Math.abs(du)<1e-6){if(s.u<.1||s.u>l-.1)continue}
+      else{const m=(.1-s.u)/du,n=(l-.1-s.u)/du;k0=Math.max(0,Math.min(m,n));k1=Math.min(1,Math.max(m,n))}
+      if(k0>=k1)continue
+      const v0=s.v+dv*k0,v1=s.v+dv*k1
+      if(v0*v1<=0||Math.min(Math.abs(v0),Math.abs(v1))<(Math.abs(du)>Math.abs(dv)?2.6:.1))return true
+    }
+  }
+  return false
+}
 
 // Stack screens up one stretch of wall. Local u runs along it from 0 to `long`.
 function stack(out,a,b,y0,y1,r){
@@ -54,6 +108,7 @@ export function installTimesSquare(world){
   if(o.x<x0+pad||o.x>x1-pad||o.z<z0+pad||o.z>z1-pad)return
   const place=([x,z])=>({x:o.x+x,z:o.z+z}),lines=[seventh.map(place),broadway.map(place)]
   const street=p=>Math.min(near(p,lines[0]),near(p,lines[1]))
+  untangle(world,p=>street(p)<170)
   const list=world.buildings.map(b=>({b,q:bounds(b.points)})).filter(({q})=>street({x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2})<110)
   if(list.length<20)return
   const holds=({b,q},p)=>p.x>q.x0&&p.x<q.x1&&p.z>q.z0&&p.z<q.z1&&inside(p,b.points)
@@ -62,7 +117,7 @@ export function installTimesSquare(world){
   const gone=new Set(list.filter(({b,q})=>distance(middle(q),booth)<8&&area(b.points)<420).map(l=>l.b))
   const ones=new Set(list.filter(({q})=>distance(middle(q),one)<16).map(l=>l.b))
   world.buildings=world.buildings.filter(b=>!gone.has(b))
-  const walls=list.filter(l=>!gone.has(l.b)),screens=[]
+  const walls=list.filter(l=>!gone.has(l.b)),screens=[],stacks=[]
   for(const {b,q} of walls){
     if(distance(middle(q),drum)<7&&area(b.points)<500)b.height=39
     if(ones.has(b)){b.height=Math.min(b.height,mast.base);if(b.look)b.look.curtain=false}
@@ -99,12 +154,16 @@ export function installTimesSquare(world){
       let base=5.7
       for(const w of walls)if(w.b!==b&&w.b.height<b.height+.5&&holds(w,out(front)))base=Math.max(base,w.b.height+1.2)
       if(walls.some(w=>w.b!==b&&w.b.height>=b.height+.5&&holds(w,out(front)))||base>48)continue
+      // Shops line the sidewalk under the screens.
+      if(base<6&&b.look)(b.look.arcade??=[]).push(i)
       if(near(mid,ribs)<8)base=Math.max(base,37)
       const top=Math.min(b.height-1,base+(corner?r.range(14,26):base>10?r.range(20,38):r.range(32,54)))
       // Screens read left to right when seen from the street.
       if((c.x-a.x)*nz-(c.z-a.z)*nx<0)[a,c]=[c,a]
       const lift=p=>({x:p.x+nx*(front+.02),z:p.z+nz*(front+.02)})
-      stack(screens,lift(a),lift(c),base,top,r)
+      const one=[]
+      stack(one,lift(a),lift(c),base,top,r)
+      stacks.push({size:len*(top-base),one})
     }
   }
   const put=(path,y,h,kind,seed)=>screens.push({path,y,h,kind,seed})
@@ -130,8 +189,17 @@ export function installTimesSquare(world){
   for(const [kind,seed] of [[wide,.31],[square,.92],[land,.18],[square,.48]]){const h=distance(...south)/ratio[kind];put(south,y,h,kind,seed);y+=h+.9}
   put([place([52.9,-156.6]),place([62.8,-150.7])],6,11.5,square,.77)
 
+  // The map builds a tower from several parts that share walls, so the same
+  // wall can come up more than once. The largest stretch gets its screens and
+  // the rest only fill what is still bare.
+  for(const {one} of stacks.sort((a,b)=>b.size-a.size))for(const s of one)if(!screens.some(o=>clash(s,o)))screens.push(s)
+  // One sign over the avenue belongs to the lottery.
+  const seat=s=>{const [a,b]=[s.path[0],s.path.at(-1)],m=mix(a,b,.5);return Math.min(distance(a,b)*s.h,220)/(1+street(m)*.05)/(1+distance(m,o)*.02)*(s.y<30?1:.3)}
+  const pick=screens.filter(s=>s.kind===land&&s.path.length===2).sort((a,b)=>seat(b)-seat(a))[0]
+  if(pick)pick.kind=lottery
+
   // Neighbors in a stack never show the same picture at once.
-  const turn=[0,0,0,0,0,0]
+  const turn=[0,0,0,0,0,0,0]
   for(const s of screens)s.order=turn[s.kind]++*(s.kind===tall?5:s.kind===wide?2:3)
   pave(world,o,walls,street)
   const red=steps.map(place),top=mix(red[0],red[1],.5),foot=mix(red[3],red[2],.5),yaw=Math.atan2(foot.x-top.x,foot.z-top.z),deep=distance(top,foot)

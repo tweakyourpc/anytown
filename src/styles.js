@@ -569,7 +569,7 @@ export function block(f,b,book,lod){
     return
   }
   if(type==='church'){chapel(f,b,book,lod,look,spec,sides,r,h);return}
-  const shops=spec.shops&&h>3.7,first=shops?4.05:Math.min(h,spec.fh*(type==='federal'?1.05:1)+(h>12?.5:.15))
+  const shops=(spec.shops||look.arcade)&&h>3.7,first=shops?4.05:Math.min(h,spec.fh*(type==='federal'?1.05:1)+(h>12?.5:.15))
   const above=h-first,floors=Math.max(0,Math.round(above/spec.fh)),fh=floors?above/floors:0
   f.prism(b.points,h-.02,.02,surface(spec.color,K.stone),surface(region==='southwest'||region==='florida'?'#c9c5ba':'#6b655d',K.roof))
   const role=shopRole(b)
@@ -579,11 +579,11 @@ export function block(f,b,book,lod){
     const win={...spec.win,none:joined||w<1.8},detail=lod||w>95?Math.max(lod,1):0
     const seed=b.seed%1000+i*5
     // Base
-    const kind=spec.ground||spec.wall,tone=spec.ground?tint(limestone,.95):spec.color,count=isFront?Math.max(1,Math.round(w/(spec.strip?7.5:spec.box?14:8.5))):0
-    const shopped=shops&&w>4.2&&(isFront&&!(type==='office'&&w<7)||spec.main&&street&&w<20&&w>9&&r()<.4)
+    const kind=spec.ground||spec.wall,tone=spec.ground?tint(limestone,.95):spec.color,arcade=!!look.arcade?.includes(i),count=isFront||arcade?Math.max(1,Math.round(w/(spec.strip?7.5:spec.box?14:8.5))):0
+    const shopped=shops&&w>4.2&&(arcade||isFront&&!(type==='office'&&w<7)||spec.main&&street&&w<20&&w>9&&r()<.4)
     if(shopped){
       quad(q,-w/2,w/2,0,first,mat(spec.wall,spec.color))
-      const n=isFront?count:1,each=Math.min(w/n,18)
+      const n=isFront||arcade?count:1,each=Math.min(w/n,18)
       for(let k=0;k<Math.min(n,14);k++)shopfront(q,w*((k+.5)/n-.5),each-(spec.piers?.7:.35),book,k===Math.floor(n/2)&&!(spec.strip&&!lod)?b.name:'',k===Math.floor(n/2)?role:r.pick(['shop','diner','market','laundry','books','drugstore']),r,lod,!spec.main,!spec.strip)
     }else storey(q,book,w,0,first,spec.step,{...win,h:Math.min(win.h*1.08,first-1.4),sill:spec.docks?win.sill:1},kind,tone,r,detail,[],seed)
     // Middle: the lower floors in full, the rest as drawn storeys.

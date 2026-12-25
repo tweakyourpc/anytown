@@ -9,7 +9,7 @@ import {levelOf} from '../src/elevation.js'
 import {readSubway} from '../src/subway.js'
 import {Batch} from '../src/mesh.js'
 import {drawBuilding} from '../src/buildings.js'
-import {ticker,year} from '../src/times-square.js'
+import {clash,lottery,ticker,untangle,year} from '../src/times-square.js'
 import {ballHeight,screenMesh,toMidnight} from '../src/spectaculars.js'
 import {Crowd,Walkers} from '../src/crowd.js'
 
@@ -21,11 +21,12 @@ function town(lat,lon,buildings,roads){
 const box=(x,z,w,d,height,yaw=0)=>({points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>({x:x+a*w/2*Math.cos(yaw)+b*d/2*Math.sin(yaw),z:z-a*w/2*Math.sin(yaw)+b*d/2*Math.cos(yaw)})),height,kind:0,name:'',rise:0})
 const road=(name,...points)=>({name,width:9,kind:'secondary',points:points.map(([x,z])=>({x,z}))})
 // The avenue and rows of buildings on both sides, set out like the real ones.
-function square(){
+function square(extra=[]){
   const yaw=-.5,list=[],at=(u,v)=>({x:Math.cos(yaw)*u+Math.sin(yaw)*v,z:-Math.sin(yaw)*u+Math.cos(yaw)*v})
   for(let v=-220;v<=230;v+=42)for(const [u,w,h] of [[-52,50,60],[48,46,34],[-104,40,130],[98,40,150]]){
     const p=at(u,v);if(Math.hypot(p.x-47,p.z+128)>26&&Math.hypot(p.x+89,p.z-197)>30)list.push(box(p.x,p.z,w,34,h,yaw))
   }
+  for(const [u,v,w,h] of extra){const p=at(u,v);list.push(box(p.x,p.z,w,34,h,yaw))}
   list.push({points:[[-86,221.9],[-102.8,212.4],[-92.4,196.1],[-81,175.8],[-75.2,179.4]].map(([x,z])=>({x,z})),height:111,kind:0,name:'',rise:0})
   list.push({points:[[56.9,-132.7],[48.8,-116.9],[39.7,-121.8],[44.3,-139.9]].map(([x,z])=>({x,z})),height:4.8,kind:0,name:'',rise:0})
   return town(40.758,-73.9855,list,[road('7th Avenue',[118,-217],[-2.8,3.9],[-43,73],[-122.2,218.8]),road('West 45th Street',[-300,-150],[-2.8,3.9],[300,160])])
@@ -43,6 +44,23 @@ test('Times Square is lined with screens that hang clear of the walls',()=>{
   const g=screenMesh(ts.screens)
   assert.ok(g.index.count>0&&[...g.attributes.position.array].every(Number.isFinite))
   assert.ok(!world.props.some(p=>p.type==='tree'&&ts.street(p)<30))
+})
+test('No screen overlaps another, and one belongs to the lottery',()=>{
+  // The map often repeats a wall: a podium and the tower on top of it.
+  const w=square([-52,48].flatMap(u=>[-136,-52,32].map(v=>[u,v,u<0?50:46,72]))),{screens}=w.timesSquare
+  assert.ok(screens.length>80)
+  for(let i=0;i<screens.length;i++)for(let j=0;j<i;j++)assert.ok(!clash(screens[i],screens[j]),i+' and '+j)
+  assert.equal(screens.filter(s=>s.kind===lottery).length,1)
+  const s=(x0,x1,z,y=5,h=5)=>({path:[{x:x0,z},{x:x1,z}],y,h})
+  assert.ok(clash(s(0,10,0),s(5,15,0))&&clash(s(0,10,0),s(2,4,1))&&clash(s(0,10,0),{path:[{x:5,z:-3},{x:5,z:3}],y:6,h:2}))
+  assert.ok(!clash(s(0,10,0),s(10,20,0))&&!clash(s(0,10,0),s(0,10,0,10.4))&&!clash(s(0,10,0),s(0,10,8)))
+})
+test('Doubled walls are untangled',()=>{
+  const base=box(0,0,40,40,20),same=box(0,0,40,40,12),tower=box(-10,-10,20,20,90),next=box(35,0,30,40,50),w={buildings:[base,same,tower,next]}
+  assert.deepEqual(untangle(w,()=>true),{gone:1,stepped:1})
+  assert.ok(!w.buildings.includes(same)&&w.buildings.length===3)
+  assert.ok(Math.abs(Math.min(...tower.points.map(p=>p.x))+19.6)<1e-6,'the tower steps back')
+  assert.equal(Math.min(...next.points.map(p=>p.x)),20)
 })
 test('The news runs around One Times Square as one unbroken band',()=>{
   const near=ts.screens.filter(s=>s.kind===ticker&&s.y===5.2&&s.path.every(p=>Math.hypot(p.x-ts.mast.x,p.z-ts.mast.z)<32))

@@ -1,4 +1,5 @@
 import {CanvasTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
+import {jackpots} from './lotteries.js'
 import {back,disc,fade,glow,marquee,plain,poster,sans,serif,skyline,word} from './posters.js'
 
 // The advertising sheet for Times Square: posters for the shows really on
@@ -55,8 +56,11 @@ const gameTall=(c,w,h)=>{back(c,0,h,'#6b2cff','#1763ff','#00c2d6');skyline(c,w,h
 const cola=(c,w,h)=>{back(c,w,h,'#ff2a1f','#c40010','#8d0010');bubbles(c,w,h,90,'rgba(255,255,255,.17)');word(c,'Fizz Cola',w*.42,h*.42,h*.42,'#fff',{font:serif,style:'italic',weight:700,width:w*.7});word(c,'THE COLD ONE',w*.42,h*.8,h*.12,'#ffd9c9');bottle(c,w*.88,h*.52,h*.88,'#4a0a08','#ff3a2a','Fizz')}
 const slice=
 (c,w,h)=>{back(c,w,h,'#ffb01f','#ff5a1f');c.save();c.translate(w*.76,h*.52);c.rotate(.35);c.fillStyle='#e8a13a';c.beginPath();c.moveTo(0,h*.42);c.lineTo(-h*.36,-h*.34);c.quadraticCurveTo(0,-h*.52,h*.36,-h*.34);c.fill();c.fillStyle='#ffd95c';c.beginPath();c.moveTo(0,h*.38);c.lineTo(-h*.31,-h*.27);c.quadraticCurveTo(0,-h*.42,h*.31,-h*.27);c.fill();for(const [x,y] of [[-.12,-.16],[.13,-.18],[0,.02],[.03,.2],[-.02,-.3]])disc(c,x*h,y*h,h*.06,'#c5281c');c.restore();word(c,'BIG SLICE',w*.05,h*.35,140,'#fff',{align:'left',width:w*.52});word(c,'99¢ ALL NIGHT',w*.055,h*.68,84,'#5a1206',{align:'left',width:w*.5})}
-const run=
-(c,w,h)=>{back(c,w,h,'#d8ff2a','#7dff3a');c.fillStyle='#0c0f14';for(let i=0;i<6;i++){c.save();c.translate(w*(.72+i*.07),0);c.transform(1,0,-.5,1,0,0);c.fillRect(0,0,28,h*1.2);c.restore()}word(c,'RUN',w*.05,h*.32,230,'#0c0f14',{align:'left',skew:.2});word(c,'THE CITY',w*.05,h*.72,130,'#0c0f14',{align:'left',skew:.2});c.fillStyle='#ff2f6d';c.beginPath();c.moveTo(w*.6,h*.75);c.quadraticCurveTo(w*.64,h*.35,w*.72,h*.42);c.quadraticCurveTo(w*.8,h*.62,w*.96,h*.66);c.lineTo(w*.97,h*.76);c.closePath();c.fill();c.fillStyle='#fff';c.fillRect(w*.595,h*.75,w*.38,h*.07)}
+const money=v=>!v?'—':v>=1e9?'$'+(v/1e9).toFixed(2)+' BILLION':'$'+Math.round(v/1e6)+' MILLION'
+// The jackpots are the real ones, from the same source as the roadside boards.
+const lotto=(c,w,h)=>{back(c,0,h,'#1a49c8','#081a5c','#050d30');for(let i=0;i<26;i++){const x=(i*173.3)%w,y=(i*97.7)%h,r=h*(.035+.03*(i%3));c.globalAlpha=.22;disc(c,x,y,r,i%4?'#fff':'#ff3a3a')}c.globalAlpha=1
+  for(const [name,value,y,color] of [['POWERBALL',jackpots.powerball,0,'#ff5a4e'],['MEGA MILLIONS',jackpots.mega,.45,'#ffcf4a']]){word(c,name,w/2,h*(.1+y),h*.12,color,{width:w*.8});word(c,money(value),w/2,h*(.285+y),h*.24,'#fff',{width:w*.92})}
+  word(c,'ESTIMATED JACKPOTS',w/2,h*.94,h*.065,'#bcd0ff',{font:plain,weight:700})}
 const lips=
 (c,w,h)=>{back(c,w,h,'#ffd1e6','#ff5fa8','#c4127a');glow(c,w*.5,h*.42,230,'rgba(255,255,255,.75)');c.fillStyle='#e0134f';c.beginPath();c.moveTo(w*.18,h*.42);c.quadraticCurveTo(w*.38,h*.2,w*.5,h*.32);c.quadraticCurveTo(w*.62,h*.2,w*.82,h*.42);c.quadraticCurveTo(w*.5,h*.72,w*.18,h*.42);c.fill();c.fillStyle='#7d0532';c.beginPath();c.moveTo(w*.22,h*.42);c.quadraticCurveTo(w*.5,h*.38,w*.78,h*.42);c.quadraticCurveTo(w*.5,h*.47,w*.22,h*.42);c.fill();word(c,'GLOW',w/2,h*.82,120,'#fff',{font:serif,weight:400})}
 const hello=
@@ -76,7 +80,7 @@ export function plan(shows,now=Date.now()){
   // Spread the ads among the posters, then repeat until the rows are full.
   extra.forEach((a,i)=>talls.splice(Math.round((i+.5)*(talls.length+1)/extra.length),0,a))
   for(let i=0;talls.length<48;i++)talls.push(talls[i])
-  return [[gameAd,gitAd,thanksAd,marquee(big,today)],[threeAd,show(0),mapAd,show(1),cola,show(2),slice,run],[show(3),codeAd,show(4),hello,toolsAd,show(5),lips,cats],talls]
+  return [[gameAd,gitAd,thanksAd,marquee(big,today)],[threeAd,show(0),mapAd,show(1),cola,show(2),slice,lotto],[show(3),codeAd,show(4),hello,toolsAd,show(5),lips,cats],talls]
 }
 export function advertSheet(shows,scale=1,now=Date.now()){
   const el=document.createElement('canvas');el.width=el.height=4096*scale
@@ -91,6 +95,11 @@ export function advertSheet(shows,scale=1,now=Date.now()){
   return finish(new CanvasTexture(el),true)
 }
 function finish(t,mips){t.generateMipmaps=mips;t.minFilter=mips?LinearMipmapLinearFilter:LinearFilter;t.magFilter=LinearFilter;t.anisotropy=8;return t}
+export function heroSheet(image,scale=1){
+  const el=document.createElement('canvas');el.width=image.width*scale;el.height=image.height*scale
+  el.getContext('2d',{willReadFrequently:true}).drawImage(image,0,0,el.width,el.height)
+  return finish(new CanvasTexture(el),true)
+}
 // Seven rows of moving type, read as one long strip, and the year below.
 export const strip=4096,rows=7
 export class Ribbon{

@@ -1,7 +1,8 @@
 import {BufferAttribute,BufferGeometry,IcosahedronGeometry,Mesh,ShaderMaterial} from 'three'
-import {advertSheet,Ribbon} from './adverts.js'
+import {advertSheet,heroSheet,Ribbon} from './adverts.js'
 import {loadBroadway,nowPlaying,snapshot} from './broadway.js'
 import {Headlines} from './news.js'
+/* global __HEROES__ */
 import {clamp,distance,forward,hash,mod} from './math.js'
 
 // Draws the screens of Times Square: one mesh, its own shader, moving
@@ -36,7 +37,7 @@ export function screenMesh(screens){
 const vertex=`attribute vec2 st,dim;attribute vec3 ad;
 varying vec2 uvs;varying vec3 pos;flat varying vec2 size;flat varying vec3 show;
 void main(){uvs=st;pos=position;size=dim;show=ad;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
-const fragment=`uniform sampler2D art,ribbon;uniform float clock,daylight,fog,mist,reel,crawl;uniform vec3 horizon;
+const fragment=`uniform sampler2D art,ribbon,heroes;uniform float ready,clock,daylight,fog,mist,reel,crawl;uniform vec3 horizon;
 varying vec2 uvs;varying vec3 pos;flat varying vec2 size;flat varying vec3 show;
 float chance(float n){return fract(sin(n*12.9898+4.1)*43758.5453);}
 vec3 hue(float h){return .5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));}
@@ -46,26 +47,26 @@ vec2 cell(float kind,float n,vec2 p){
     kind<2.5?vec4(n*.125,.375,.125,.125):vec4(mod(n,16.)*.0625,.25-floor(n*.0625)*.125,.0625,.125);
   return r.xy+p*r.zw;
 }
-// Full-motion pictures without a word in them.
-vec3 film(vec2 m,float seed){
-  float t=clock*.55+seed;
-  vec3 a=hue(chance(seed)),b=hue(chance(seed)+.38);
-  float pick=chance(seed+7.);
-  if(pick<.34){
-    float w=sin(m.x*.42+t*1.7+sin(m.y*.5+t))+sin(m.y*.61-t*1.3+sin(m.x*.33-t*.7));
-    return mix(a,b,.5+.5*sin(w*1.6))*(.55+.6*pow(.5+.5*sin(w*3.1+t),3.));
+// Eleven 2:1 pictures and, in the last place, four tall ones. A wide screen
+// shows two side by side and a square one shows two stacked.
+vec3 hero(float n,vec2 p,float f){
+  vec4 r;float id=floor(show.y)+n*7.;
+  if(show.x>2.5){id=mod(floor(show.y)*3.+n,4.);r=vec4(.75+id*.0625,0.,.0625,1./3.);}
+  else{
+    if(show.x<.5){float i=floor(p.x*2.);id+=i*5.;p.x=p.x*2.-i;}
+    else if(show.x>1.5){float i=floor(p.y*2.);id+=i*5.;p.y=p.y*2.-i;}
+    id=mod(id,11.);r=vec4(mod(id,4.)*.25,1.-(floor(id*.25)+1.)/3.,.25,1./3.);
   }
-  if(pick<.67){
-    float s=fract((m.x+m.y)*.16-t*.42);
-    return mix(a,mix(b,vec3(1.),step(.86,s)),smoothstep(.48,.5,s));
-  }
-  float r=length(m-size*.5);
-  return mix(a*.35,b*1.2,smoothstep(.0,.9,.5+.5*cos(r*1.25-t*5.)))+vec3(1.)*exp(-r*.6)*.5;
+  p=clamp((p-.5)/(1.+.05*f)+.5,vec2(.006),vec2(.994));
+  vec3 c=texture2D(heroes,r.xy+p*r.zw).rgb;
+  // Bright pages stay readable and dark ones keep their glow.
+  float light=dot(c,vec3(.3,.6,.1));
+  return pow(c,vec3(1.12))*mix(1.25,.7,smoothstep(.15,.8,light));
 }
 vec3 frame(float n,vec2 p,float f){
   float key=show.y+n*3.7;
-  if(chance(key)<.14)return film(p*size,key);
-  float count=show.x<.5?4.:show.x<2.5?8.:48.,id=mod(floor(show.y)+n,count);
+  if(chance(key)<ready*(show.x<.5?.35:show.x<1.5?.42:show.x<2.5?.35:.12))return hero(n,p,f);
+  float count=show.x<.5?4.:show.x<1.5?7.:show.x<2.5?8.:48.,id=mod(floor(show.y)+n,count);
   // A slow push in keeps still pictures alive.
   vec2 q=(p-.5)/(1.+.07*f)+.5;
   vec3 c=texture2D(art,cell(show.x,id,q)).rgb;
@@ -81,7 +82,10 @@ void main(){
   if(show.x<0.)color=mix(vec3(.028,.031,.04),vec3(.13,.14,.155),daylight);
   else{
     vec2 p=uvs;
-    if(show.x>4.5)color=texture2D(ribbon,vec2(p.x*.03125,p.y*.125)).rgb*mix(hue(clock*.07+p.x*.3),vec3(1.),.35)*1.3;
+    if(show.x>5.5){
+      vec3 c=texture2D(art,cell(1.,7.,p)).rgb;
+      color=pow(c,vec3(1.5))*1.12+c*.1+exp(-pow((p.x+p.y*.3-fract(clock*.11)*2.6+.5)*7.,2.))*.2;
+    }else if(show.x>4.5)color=texture2D(ribbon,vec2(p.x*.03125,p.y*.125)).rgb*mix(hue(clock*.07+p.x*.3),vec3(1.),.35)*1.3;
     else if(show.x>3.5){
       float at=mod(px+crawl+floor(show.y)*1700.,reel),row=floor(at/4096.);
       color=textureGrad(ribbon,vec2(at/4096.-row,1.-(row+1.-p.y)*.125),across*.7,up*.7).rgb*1.25;
@@ -90,14 +94,15 @@ void main(){
       color=frame(n,p,f);
       if(cut<1.){
         vec3 old=frame(n-1.,p,1.);
-        float edge=how<.35?step(p.x,cut):how<.7?step(1.-p.y,cut):step(chance(dot(floor(p*size*1.4),vec2(1.,57.))),cut);
+        float edge=how<.35?step(p.x,cut):how<.7?step(1.-p.y,cut):cut;
         color=mix(old,color,edge);
       }
     }
-    // Up close a screen is rows of tiny lamps.
+    // Up close a screen is rows of tiny lamps. They fade out well before they
+    // get small enough to shimmer.
     vec2 g=uvs*size/.055,w=fwidth(g);
     float lamp=1.-smoothstep(.27,.5,length(fract(g)-.5));
-    color*=mix(.42+1.05*lamp,1.,smoothstep(.22,.6,max(w.x,w.y)));
+    color*=mix(.42+1.05*lamp,1.,smoothstep(.1,.24,max(w.x,w.y)));
     vec2 rim=min(uvs,1.-uvs)*size;
     color*=smoothstep(.0,.09,min(rim.x,rim.y));
     color=color*mix(1.3,.98,daylight)+.035*daylight;
@@ -127,7 +132,8 @@ export class Spectaculars{
   build(square){
     if(!this.own){
       this.ribbon=new Ribbon()
-      this.own={art:{value:advertSheet(this.shows,this.scale())},ribbon:{value:this.ribbon.texture},clock:{value:0},reel:{value:4096},crawl:{value:0}}
+      this.own={art:{value:advertSheet(this.shows,this.scale())},ribbon:{value:this.ribbon.texture},clock:{value:0},reel:{value:4096},crawl:{value:0},heroes:{value:null},ready:{value:0}}
+      this.hang()
       this.loadShows().then(list=>this.bill(nowPlaying(list)))
       const uniforms={...this.shared,...this.own}
       this.screens=new Mesh(new BufferGeometry(),new ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment}))
@@ -153,10 +159,20 @@ export class Spectaculars{
       for(let t=7;t<l;t+=15)for(const side of [-1,1]){const p=forward(a,yaw,t,side*10);if(!this.spots.some(o=>distance(o,p)<10))this.spots.push({...p,key:hash(p.x+','+p.z)%997})}
     }
   }
+  // The pictures of the other projects come packed in the page.
+  async hang(){
+    if(typeof __HEROES__==='undefined'||typeof Image==='undefined')return
+    try{
+      const image=new Image();image.src='data:image/webp;base64,'+__HEROES__;await image.decode()
+      const t=this.own.heroes.value=heroSheet(image,this.scale());t.needsUpdate=true
+      this.own.ready.value=1
+    }catch{/* The screens show everything else. */}
+  }
   // New posters go up only when the shows on Broadway have changed.
-  bill(shows){
-    if(shows.length<8||JSON.stringify(shows)===JSON.stringify(this.shows))return
+  bill(shows=this.shows,redraw=false){
+    if(!redraw&&(shows.length<8||JSON.stringify(shows)===JSON.stringify(this.shows)))return
     this.shows=shows
+    if(!this.own)return
     const old=this.own.art.value
     this.own.art.value=advertSheet(shows,this.scale());old.dispose()
   }
@@ -166,7 +182,7 @@ export class Spectaculars{
       this.square=square
       if(this.screens)this.scene.remove(this.screens,this.ball)
       if(square)this.build(square)
-      else this.own?.art.value.dispose()
+      else if(this.own)for(const k of ['art','heroes'])this.own[k].value?.dispose()
     }
     if(!square)return
     const clock=still?6:game.time%7200,d=distance(focus,square.centre)

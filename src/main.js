@@ -513,7 +513,7 @@ function loadWorld(data,stream=null,metroStart=null){
   const world=prepare(data)
   gasPrices.stateCode=stateCodeAt(world.lat,world.lon)
   loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
-  loadJackpots().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='prop'&&p.type==='lotteryboard')})
+  loadJackpots().then(ok=>{if(ok){view.district?.refresh((type,p)=>type==='prop'&&p.type==='lotteryboard');spectaculars?.bill(undefined,true)}})
   fetchFlock(world).then(pts=>{
     for(const pt of pts||[]){
       let yaw=pt.yaw
@@ -815,6 +815,8 @@ function loadWorld(data,stream=null,metroStart=null){
       const mx=(s.a.x+s.b.x)/2,mz=(s.a.z+s.b.z)/2
       const px=mx-Math.cos(s.yaw)*(s.width/2+8),pz=mz+Math.sin(s.yaw)*(s.width/2+8)
       if(blocked(world,{x:px,z:pz},2))continue
+      // Around Times Square the jackpots are on a digital sign instead.
+      if(world.timesSquare&&Math.hypot(px-world.timesSquare.centre.x,pz-world.timesSquare.centre.z)<450)continue
       world.props.push({type:'lotteryboard',x:px,z:pz,yaw:s.yaw+Math.PI,name:'Jackpot billboard'})
     }
   }
