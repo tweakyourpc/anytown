@@ -1,5 +1,7 @@
 import {fallsGeometry,poolLevel} from './falls.js'
 import riverFrag from './river.frag'
+import hazeFrag from './haze.frag'
+import {Air,beam,lowerSun,snapShadow,sunCharacter} from './air.js'
 import {chillOf,waterGeometry} from './waterworks.js'
 import {Looks,lookMotion} from './looks.js'
 import {Projection} from './projection.js'
@@ -16,7 +18,7 @@ import {
   WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
   LinearMipmapLinearFilter, Scene, ShaderMaterial, PerspectiveCamera, OrthographicCamera, Color, Vector2,
   Vector3, Vector4, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
-  Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
+  RedFormat, Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
 } from 'three'
 import {clamp, distance, DEG,forward} from './math.js'
 import {backup} from './instruments.js'
@@ -131,8 +133,9 @@ function glyphAtlas(){
   tex.generateMipmaps=false
   return {tex,count:chars.length}
 }
+export const lightings=['Sunlit','Classic']
 export class Renderer {
-  constructor(canvas,quality='auto'){
+  constructor(canvas,quality='auto',lighting='Sunlit'){
     const r=this.r=new WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',stencil:false})
     const gl=r.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info')
     this.device=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):''
@@ -153,15 +156,15 @@ export class Renderer {
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
-      reflection:0,shadowTex:null,shadowStep:0,looks:null,motion:lookMotion({})
+      reflection:0,shadowTex:null,shadowStep:0,shadeBias:.00025,shadeLift:.044,sunlit:0,sunGate:1,golden:0,looks:null,motion:lookMotion({})
     })
     this.looks=new Looks()
     this.uniforms.looks.value=this.looks.texture
     this.weatherFX=new WeatherFX(this.scene,this.uniforms)
-    this.mat=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:worldFrag,side:DoubleSide})
+    this.mat=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide})
     this.atmosphere=new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({uniforms:this.uniforms,side:BackSide,
       vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position*200.+cameraPosition,1.)).xyww;}',
-      fragmentShader:skyFrag,depthWrite:false}))
+      fragmentShader:hazeFrag+skyFrag,depthWrite:false}))
     this.atmosphere.frustumCulled=false;this.atmosphere.renderOrder=100
     this.fx=halos();this.stars=starfield()
     this.scene.add(this.atmosphere,this.stars,this.fx)
@@ -169,9 +172,13 @@ export class Renderer {
     this.projection=new Projection(this,atlas)
     this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
       rearImage:null,rearRect:new Float32Array(4),
-      night:0,quality:1,time:0,style:0,blockSize:0,glyphs:atlas.tex,glyphCount:atlas.count}))
+      localAir:null,airPixel:new Vector2(),airOn:0,haze:0,beamTint:new Vector3(),night:0,quality:1,time:0,style:0,blockSize:0,glyphs:atlas.tex,glyphCount:atlas.count}))
     this.threshold=quad(`uniform sampler2D image;varying vec2 uvp;
       void main(){vec3 c=texture2D(image,uvp).rgb;gl_FragColor=vec4(c*smoothstep(.61,.98,max(c.r,max(c.g,c.b))),1.);}`,uniforms({image:null}))
+    this.air=new Air(quad,this.uniforms)
+    this.shadeDir=new Vector3()
+    this.lightingMode=lighting
+    this.sunShadow=2048
     this.frames=0
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
     this.configure(quality)
@@ -182,6 +189,17 @@ export class Renderer {
     this.settings={...qualities[quality]||qualities[fallback]}
     if(this.software && quality==='auto')Object.assign(this.settings,{pixels:820000,range:161,mirror:.43})
     for(const rt of [this.frame,this.reflection,this.bloom,this.shadow])rt?.dispose()
+    // Low sun needs the shadow map and the post pass. Software renderers keep
+    // the lighter classic look unless a quality is chosen by hand.
+    const lit=this.sunlit=this.lightingMode!=='Classic'&&this.settings.shadow>0&&this.settings.post===1&&!(this.software&&quality==='auto')
+    if(lit&&this.settings.shadow===2048)this.settings.shadow=this.sunShadow
+    const half=lit?58:46
+    Object.assign(this.light,{left:-half,right:half,top:half,bottom:-half,far:lit?520:260})
+    this.light.updateProjectionMatrix()
+    this.uniforms.sunlit.value=lit?1:0
+    this.uniforms.shadeBias.value=lit?.000125:.00025
+    this.uniforms.shadeLift.value=lit?.03+58/this.settings.shadow*2:.044
+    this.air.configure(this.settings.samples>0)
     const size=this.settings.shadow||2
     this.frame=new WebGLRenderTarget(1,1,{samples:this.settings.samples,depthTexture:new DepthTexture(1,1)})
     this.reflection=new WebGLRenderTarget(1,1)
@@ -189,12 +207,18 @@ export class Renderer {
     const depthTexture=new DepthTexture(size,size,UnsignedShortType)
     depthTexture.compareFunction=LessEqualCompare
     depthTexture.minFilter=depthTexture.magFilter=LinearFilter
-    this.shadow=new WebGLRenderTarget(size,size,{depthTexture})
+    // Only the depth is read. One byte of colour per texel is the least WebGL allows.
+    this.shadow=new WebGLRenderTarget(size,size,{depthTexture,format:RedFormat})
     this.r.setRenderTarget(this.shadow);this.r.clear();this.r.setRenderTarget(null)
     this.uniforms.shadowTex.value=depthTexture
     this.uniforms.shadowStep.value=this.settings.shadow?1/size:0
     this.dirty=true
     this.resize()
+  }
+  setLighting(mode){
+    this.lightingMode=mode
+    this.configure(this.quality)
+    this.lighting=null
   }
   resize(){
     const w=window.innerWidth,h=window.innerHeight
@@ -208,6 +232,8 @@ export class Renderer {
     this.reflection.setSize(Math.max(2,Math.round(width*this.settings.mirror)),Math.max(2,Math.round(height*this.settings.mirror)))
     this.bloom.setSize(Math.max(1,width>>2),Math.max(1,height>>2))
     this.output.material.uniforms.px.value.set(1/width,1/height)
+    this.air.resize(width,height)
+    this.output.material.uniforms.airPixel.value.set(1/this.air.now.width,1/this.air.now.height)
   }
   setWorld(world){
     this.projection.reset()
@@ -233,7 +259,7 @@ export class Renderer {
     this.setWater(world)
     if(park){
       const {solid,water}=fallsGeometry()
-      this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:riverFrag,side:DoubleSide})
+      this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+riverFrag,side:DoubleSide})
       this.park=[solid.mesh(this.mat),water.mesh(this.riverMat)]
       this.scene.add(...this.park)
     }
@@ -250,7 +276,7 @@ export class Renderer {
     this.waterMeshes=null
     if(!world.water)return
     const {water,solid}=waterGeometry(world.water,world.seed||world.id)
-    this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:riverFrag,side:DoubleSide})
+    this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+riverFrag,side:DoubleSide})
     this.waterMeshes=[water.mesh(this.riverMat),solid.mesh(this.mat)]
     for(const obj of this.waterMeshes)obj.frustumCulled=false
     this.scene.add(...this.waterMeshes)
@@ -287,8 +313,13 @@ export class Renderer {
     this.stars.visible=day<.19&&cloud<.48
     const key=day>.05?sun:moon
     u.lightDir.value.fromArray(key.dir)
-    u.lightDir.value.y=Math.max(.46,u.lightDir.value.y)
-    u.lightDir.value.normalize()
+    const {sun:direct,gate,golden}=sunCharacter(sun.alt)
+    if(this.sunlit&&direct)lowerSun(u.lightDir.value)
+    else{
+      u.lightDir.value.y=Math.max(.46,u.lightDir.value.y)
+      u.lightDir.value.normalize()
+    }
+    u.sunGate.value=this.sunlit?gate:1
     u.evening.value=world.falls?clamp(1-Math.abs(sun.alt-2)/17)*(1-pale):0
     u.chill.value=world.water||world.falls?chillOf(world,ms,game.conditions,game.weather):0
     u.rainfall.value=game.rain||0
@@ -305,6 +336,9 @@ export class Renderer {
       u.flowClock.value=game.flowTime
       u.cellSize.value=game.fallsPitch
     }
+    u.golden.value=this.sunlit?golden*(1-u.evening.value):0
+    u.horizon.value.multiply(new Vector3(1.02,.965,.875).lerp(new Vector3(1,1,1),1-u.golden.value*(1-pale)))
+    this.haze=this.sunlit&&direct?beam(sun.alt,golden,day,gate,game,this.output.material.uniforms.beamTint.value):0
     return day
   }
   lightingPass(game,focus,day){
@@ -358,10 +392,14 @@ export class Renderer {
     c.restore()
   }
   shadowPass(center){
-    const {r,scene,uniforms:u,light}=this
-    light.position.set(center.x,0,center.z).addScaledVector(u.lightDir.value,130)
+    const {r,scene,uniforms:u,light,sunlit}=this
+    // The game clock turns the sun all the time. Follow it in steps of about
+    // a texel, or every edge on the street would crawl on every frame.
+    if(!sunlit||this.dirty||this.shadeDir.distanceTo(u.lightDir.value)>.00105)this.shadeDir.copy(u.lightDir.value)
+    light.position.set(center.x,0,center.z).addScaledVector(this.shadeDir,sunlit?260:130)
     light.lookAt(center.x,0,center.z)
     light.updateMatrixWorld()
+    if(sunlit)snapShadow(light,this.settings.shadow)
     u.shadeMatrix.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
     this.atmosphere.visible=this.fx.visible=this.land.visible=false
     const stars=this.stars.visible
@@ -509,6 +547,9 @@ export class Renderer {
       r.render(this.threshold,this.blank)
     }
     const q=this.output.material.uniforms
+    q.airOn.value=this.sunlit?1:0
+    q.haze.value=underground?0:this.haze
+    if(this.sunlit)q.localAir.value=this.air.render(r,eye,this.frame.depthTexture,q.haze.value,this.blank)
     this.rearPass(game,rearRect)
     q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
     q.nearPlane.value=eye.near;q.farPlane.value=eye.far

@@ -13,7 +13,23 @@ uniform float style;
 uniform float blockSize;
 uniform sampler2D glyphs;
 uniform float glyphCount;
+uniform sampler2D localAir;
+uniform vec2 airPixel;
+uniform float airOn;
+uniform float haze;
+uniform vec3 beamTint;
 varying vec2 uvp;
+// Depth-aware blur of the half-size air buffer, after Strada's applyAir.
+vec3 airTap(vec2 uv,float z){
+  vec3 m=texture2D(localAir,uv).rgb;
+  float d=abs(m.z-z)/(.011+.049*z);
+  return vec3(m.xy,1.)/(1.+d*d*3.1);
+}
+vec2 nearby(vec2 uv,float z){
+  vec2 t=airPixel*.698;
+  vec3 s=airTap(uv,z)*1.324+airTap(uv+t,z)+airTap(uv-t,z)+airTap(uv+vec2(-t.x,t.y),z)+airTap(uv+vec2(t.x,-t.y),z);
+  return s.xy/(.057+s.z);
+}
 float depth(vec2 p){
   return nearPlane*farPlane/(farPlane-texture2D(depthImage,p).x*(farPlane-nearPlane));
 }
@@ -43,7 +59,13 @@ void main(){
   }
   if(quality>.5){
     float z=depth(p);
-    if(z<92.){
+    if(airOn>.5){
+      float near=min(1.,sqrt(.222/z)*1.78);
+      vec2 air=nearby(p,near);
+      color*=1.-air.x*.57;
+      float beams=air.y*haze*(1.-smoothstep(.397,.764,near));
+      color=mix(color,beamTint*1.26,beams)+beamTint*beams*.221;
+    }else if(z<92.){
       vec2 s=px*clamp(167./z,2.,11.);
       float ao=occlusion(p,vec2(s.x,0.),z)+occlusion(p,vec2(0.,s.y),z)
         +occlusion(p,s*.51,z)+occlusion(p,vec2(-s.x,s.y)*.56,z);

@@ -27,6 +27,9 @@ uniform float mist;
 uniform float cloud;
 uniform float reflection;
 uniform float shadowStep;
+uniform float shadeBias;
+uniform float shadeLift;
+uniform mat4 shadeMatrix;
 uniform vec3 lightDir;
 uniform vec3 sunDir;
 uniform float waterLine;
@@ -50,9 +53,15 @@ float sat(float x){return clamp(x,0.,1.);}
 float shadow(){
   if(shadowStep<=0.)return 1.;
   vec3 uv=shaded.xyz*.5+.5;
+  if(sunlit>.5){
+    // Some walls carry inward normals. Lift toward the side being drawn, or
+    // the offset would push a wall into its own shadow.
+    vec3 n=normalize(norm);
+    uv=(shadeMatrix*vec4(pos+(gl_FrontFacing?n:-n)*shadeLift,1.)).xyz*.5+.5;
+  }
   float edge=max(abs(uv.x-.5),abs(uv.y-.5));
   if(edge>.498 || uv.z>1.)return 1.;
-  uv.z-=.00025;
+  uv.z-=shadeBias;
   vec2 e=vec2(.64,-.64)*shadowStep;
   float vis=(texture(shadowTex,uv+vec3(e.xx,0.))+texture(shadowTex,uv+vec3(e.xy,0.))
     +texture(shadowTex,uv+vec3(e.yx,0.))+texture(shadowTex,uv+vec3(e.yy,0.)))*.25;
@@ -253,7 +262,10 @@ void main(){
     }
   }else if(kind==31)discard;
   float shade=shadow();
-  float sun=sat(dot(N,lightDir));
+  float facing=dot(N,lightDir);
+  float sun=sat(facing);
+  // A low sun skims the ground. Wrap it so streets stay lit.
+  if(sunlit>.5)sun=smoothstep(-.02,.16,facing)*(.3+.7*sun);
   float hemi=sat(N.y*.5+.5);
   vec3 ambient=mix(vec3(.251,.293,.404),vec3(.61,.648,.712),daylight)*(.77+.34*hemi);
   ambient+=dusk*vec3(.067,.043,.053);
@@ -262,6 +274,13 @@ void main(){
   key*=1.-cloud*.66;
   key*=mix(vec3(1.),vec3(1.57,.863,.45),evening);
   ambient*=mix(vec3(1.),vec3(1.08,.86,.95),evening);
+  if(sunlit>.5){
+    key*=mix(vec3(1.),vec3(1.32,.96,.56),golden)*(1.+.16*daylight);
+    ambient*=mix(vec3(1.),mix(vec3(.84,.87,.93),vec3(.8,.82,.9),golden),daylight*(1.-cloud));
+    // Sunlight lost at the horizon returns as a broad glow from that side.
+    ambient+=key*(1.-sunGate)*(.22+.4*sat(dot(N,normalize(vec3(lightDir.x,.7,lightDir.z)))));
+    key*=sunGate;
+  }
   float rim=sat(dot(N,normalize(vec3(-.48,.66,-.48))));
   vec3 illum=ambient+key*sun*shade+vec3(.086,.096,.124)*rim;
   if(kind==13)illum+=.08;
@@ -283,7 +302,7 @@ void main(){
   env+=spill*.21;
   float edge=pow(1.-sat(dot(N,V)),3.);
   float lightDot=sat(dot(R,lightDir));
-  float glint=pow(lightDot,mix(12.,114.,shine))*shine*shade;
+  float glint=pow(lightDot,mix(12.,114.,shine))*shine*shade*(sunlit>.5?sunGate:1.);
   vec3 color=A*illum*ao+emission;
   color=mix(color,env,polish*(.51+.68*edge));
   color+=glint*(.31+daylight*.88)+shine*edge*vec3(.49,.567,.66)*.53;
@@ -325,6 +344,6 @@ void main(){
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
   if(kind==38)fogAmount*=.15;
-  color=mix(color,horizon,fogAmount);
+  color=mix(color,horizon+towardSun(-V,lightDir,cloud)*daylight,fogAmount);
   gl_FragColor=vec4(max(vec3(.0),color),1.);
 }

@@ -11,7 +11,7 @@ import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestS
 import {levelOf,groundY} from './elevation.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
-import {Renderer} from './render.js'
+import {Renderer,lightings} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
@@ -953,6 +953,7 @@ function display(){
   options(look,styles,v=>{game.styleIndex=styles.indexOf(v)},styles[game.styleIndex])
   const l=node('label','Graphics')
   options(l,['auto','low','medium','high'],v=>view.configure(v),view.quality)
+  options(node('label','Lighting'),lightings,v=>{profile.lighting=v;view.setLighting(v);save()},view.lightingMode)
   go('Back',menu,true)
 }
 function menu(){
@@ -2448,7 +2449,7 @@ function loop(now){
   window.requestAnimationFrame(loop)
 }
 async function boot(){
-  view=new Renderer(canvas,params.get('quality')||'auto')
+  view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)
   railroad=new Railroad(view.scene,view.mat,()=>audio.bell())

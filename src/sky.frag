@@ -1,6 +1,7 @@
 uniform vec3 zenith;
 uniform vec3 horizon;
 uniform vec3 sunDir;
+uniform vec3 lightDir;
 uniform vec3 moonDir;
 uniform float phase;
 uniform float daylight;
@@ -43,6 +44,8 @@ void main(){
     sky+=evening*vec3(1.,.65,.205)*(.29*pow(sa,64.)+.36*pow(sa,470.));
     sky+=vec3(1.,.91,.58)*smoothstep(.99973,.99982,sa)*evening;
   }
-  if(d.y<0.)sky=mix(sky,horizon,smoothstep(0.,.032,-d.y));
+  vec3 veil=towardSun(d,lightDir,cloud)*daylight;
+  sky+=veil*exp(-4.2*max(0.,d.y));
+  if(d.y<0.)sky=mix(sky,horizon+veil,smoothstep(0.,.032,-d.y));
   gl_FragColor=vec4(sky,1.);
 }

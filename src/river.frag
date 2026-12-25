@@ -2,6 +2,8 @@ uniform sampler2D grain;
 uniform sampler2D mirrorTex;
 uniform highp sampler2DShadow shadowTex;
 uniform float shadowStep;
+uniform float shadeBias;
+uniform vec3 lightDir;
 uniform float reflection;
 uniform float daylight;
 uniform float cloud;
@@ -33,7 +35,7 @@ float sat(float a){return clamp(a,0.,1.);}
 float sunlight(){
   vec3 uv=.5+.5*shaded.xyz;
   if(shadowStep==0. || any(lessThan(uv,vec3(0.))) || any(greaterThan(uv,vec3(1.))))return 1.;
-  return texture(shadowTex,uv-vec3(0.,0.,.00065));
+  return texture(shadowTex,uv-vec3(0.,0.,shadeBias*2.6));
 }
 
 // Each point owns a permanent index. A filtered 32-step palette advances
@@ -218,5 +220,5 @@ void main(){
     color+=solar*vec3(1.,.93,.68)*sparkle*1.58;
     color+=pearl*light*smoothstep(.88,1.,current)*.22;
   }
-  gl_FragColor=vec4(mix(color,horizon,smoothstep(62.,185.,distanceToEye)*.52),1.);
+  gl_FragColor=vec4(mix(color,horizon+towardSun(-eye,lightDir,cloud)*daylight,smoothstep(62.,185.,distanceToEye)*.52),1.);
 }

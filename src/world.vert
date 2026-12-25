@@ -8,6 +8,7 @@ uniform vec2 gust;
 uniform vec2 lawnWind;
 uniform float displayTime;
 uniform mat4 shadeMatrix;
+uniform float shadeLift;
 uniform mat4 puddleMatrix;
 varying vec3 pos;
 varying vec3 norm;
@@ -53,7 +54,7 @@ void main(){
   tint=pigment.rgb;
   coords=uv;
   param=parameter;
-  shaded=shadeMatrix*vec4(pos+norm*.044,1.);
+  shaded=shadeMatrix*vec4(pos+norm*shadeLift,1.);
   mirrored=puddleMatrix*wp;
   gl_Position=projectionMatrix*viewMatrix*wp;
 }
