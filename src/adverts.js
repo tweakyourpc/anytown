@@ -119,9 +119,10 @@ export class CountdownBoard{
   }
 }
 const spray=(c,w,h,n)=>{for(let i=0;i<n;i++){c.fillStyle=['#ff3b5c','#3d8bff','#ffd05a','#b44dff','#2fe0c8','#fff'][i%6];c.save();c.translate((i*131.7)%w,(i*89.3)%h);c.rotate(i);c.fillRect(-7,-4,14,8);c.restore()}}
-const clock=(c,w,h,{parts,year})=>{
+// The new year's number stays a surprise until the ball is down.
+const clock=(c,w,h,{parts})=>{
   back(c,0,h,'#12063a','#3a0d86','#0a0a3c');glow(c,w/2,h*.55,h*.8,'rgba(150,90,255,.35)')
-  word(c,'COUNTDOWN TO',w/2,h*(w>h?.115:.09),h*(w>h?.1:.07),'#fff',{width:w*.86});word(c,year,w/2,h*(w>h?.28:.2),h*(w>h?.22:.15),'#ffd83d',{width:w*.9})
+  word(c,'COUNTDOWN TO THE',w/2,h*(w>h?.115:.09),h*(w>h?.1:.07),'#fff',{width:w*.86});word(c,'NEW YEAR',w/2,h*(w>h?.28:.2),h*(w>h?.22:.15),'#ffd83d',{width:w*.9})
   const names=['DAYS','HOURS','MINUTES','SECONDS']
   parts.forEach((v,i)=>{
     const [x,y,s]=w>h?[w*(.14+i*.24),h*.62,h*.34]:w===h?[w*(.28+(i%2)*.44),h*(.42+(i>>1)*.31),h*.19]:[w/2,h*(.355+i*.165),h*.1]

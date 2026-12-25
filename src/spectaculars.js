@@ -124,6 +124,8 @@ export function toMidnight(game){
   const now=game.ms+(game.zoneOffset||0),date=new Date(now)
   return (Date.UTC(date.getUTCFullYear()+1,0,1)-now)/1000
 }
+// The number under the ball turns over as the ball lands, not before.
+export const signYear=game=>String(new Date(game.ms+(game.zoneOffset||0)).getUTCFullYear())
 // The ball comes down its mast in the last sixty seconds of the year, then
 // rests at the foot of it for the first hour.
 export function ballHeight(game,mast){
@@ -207,8 +209,7 @@ export class Spectaculars{
     this.own.clock.value=clock
     const now=new Date(game.ms+(game.zoneOffset||0)),left=toMidnight(game),h=now.getUTCHours()
     const time=(h%12||12)+':'+String(now.getUTCMinutes()).padStart(2,'0')+(h<12?' AM':' PM'),days=Math.ceil(left/86400)
-    const next=now.getUTCFullYear()+(now.getUTCMonth()>5?1:0)
-    const news=left<=60?'HAPPY NEW YEAR   '.repeat(3):left<3600?Math.ceil(left/60)+(left>60?' MINUTES':' MINUTE')+' TO THE BALL DROP':days<=31?days+(days===1?' DAY':' DAYS')+' TO THE BALL DROP':newYear(game).party?'HAPPY NEW YEAR '+now.getUTCFullYear():'WELCOME TO TIMES SQUARE'
+    const news=left<=60?'THE BALL IS DROPPING   '.repeat(3):left<3600?Math.ceil(left/60)+(left>60?' MINUTES':' MINUTE')+' TO THE BALL DROP':days<=31?days+(days===1?' DAY':' DAYS')+' TO THE BALL DROP':newYear(game).party?'HAPPY NEW YEAR '+now.getUTCFullYear():'WELCOME TO TIMES SQUARE'
     this.eve(game,d)
     const {list,source}=this.news,parts=[{text:'NEW YORK '+time,color:'#fff',width:500},{text:'★',color:'#ff4a4a'},{text:news}]
     if(d<700)this.news.refresh()
@@ -218,7 +219,7 @@ export class Spectaculars{
       parts.push({text:list[i]})
     }
     parts.push({text:'★',color:'#ff4a4a'},{text:'ANYTOWN, USA'},{text:'★',color:'#ff4a4a'})
-    this.ribbon.write(parts,String(next))
+    this.ribbon.write(parts,signYear(game))
     this.own.reel.value=this.ribbon.long
     // With reduced motion the news changes a line at a time.
     this.crawl=((this.crawl||0)+clamp(game.time-(this.time??game.time),0,.25)*95)%this.ribbon.long

@@ -6,7 +6,8 @@ import {distance} from '../src/math.js'
 import {Streets,clockStep,closures,countdown,encore,gathering,newYear,showtime} from '../src/new-year.js'
 import {Throng} from '../src/throng.js'
 import {Fireworks,aloft,program} from '../src/fireworks.js'
-import {ballHeight} from '../src/spectaculars.js'
+import {ballHeight,signYear} from '../src/spectaculars.js'
+import {CountdownBoard} from '../src/adverts.js'
 
 const at=(y,m,d,h=0,min=0,s=0)=>({ms:Date.UTC(y,m-1,d,h+5,min,s),zoneOffset:-5*3600000})
 const box=(x,z,w,d,height)=>({points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>({x:x+a*w/2,z:z+b*d/2})),height,kind:0,name:'',rise:0})
@@ -75,4 +76,16 @@ test('The ball lands at midnight and the fireworks start then',()=>{
   for(let i=0;i<60;i++){game.ms+=300;f.update(game)}
   assert.ok(f.mesh.visible&&f.confetti.visible&&heard.length>5)
   Object.assign(game,at(2027,1,1,0,20));f.update(game);assert.ok(!f.mesh.visible)
+})
+test('No sign shows the new year until the ball is down',()=>{
+  const said=[],c=new Proxy({},{get:(_,k)=>k==='fillText'||k==='strokeText'?t=>said.push(String(t)):k==='measureText'?()=>({width:40}):()=>new Proxy({},{get:()=>()=>{}}),set:()=>true})
+  const before=globalThis.document
+  globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>c})}
+  try{
+    const board=new CountdownBoard()
+    for(const t of [at(2026,12,25),at(2026,12,31,23),at(2026,12,31,23,59,30),at(2026,12,31,23,59,59)])board.draw(newYear(t))
+    assert.ok(said.includes('NEW YEAR')&&!said.some(t=>t.includes('2027')),said.join())
+    board.draw(newYear(at(2027,1,1,0,0,1)));assert.ok(said.includes('2027'))
+    assert.deepEqual([at(2026,12,31,23,59,59),at(2027,1,1,0,0,0)].map(signYear),['2026','2027'])
+  }finally{globalThis.document=before}
 })
