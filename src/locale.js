@@ -155,7 +155,7 @@ export function dress(world,locale=localeOf(world)){
   const {region}=locale,found=survey(world),stand=new Grid(30),adrift=new Set()
   for(const b of world.buildings){Object.assign(b,bounds(b.points));stand.add(b,b)}
   for(const b of world.buildings){
-    if(b.style||b.look||b.name&&brandOf(b.name)&&b.kind!==1)continue
+    if(b.style||b.look||b.name&&brandOf(b.name)&&b.kind!==1&&b.height<=11)continue
     if(world.gulf&&b.kind===1)continue
     const cell=locale.at(b),area=areaOf(b.points),use=found(b)
     // Bridge machinery, floats and mapping leftovers: nothing says these are homes.

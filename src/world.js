@@ -2,6 +2,8 @@ import {installWall} from './wall.js'
 import {dress,dry,localeOf,grow} from './locale.js'
 import {vents} from './steam.js'
 import {hasSubway,installSubway} from './subway.js'
+import {installOculus} from './oculus.js'
+import {installTimesSquare} from './times-square.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {deck} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
@@ -436,6 +438,8 @@ export function prepare(data){
     dress(world,locale)
   }
   installWall(world)
+  installOculus(world)
+  installTimesSquare(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
     Object.assign(b,box,{seed:b.site??hash(world.seed+':'+box.x+','+box.z)})
@@ -465,6 +469,11 @@ export function prepare(data){
   if(world.wall)world.places.unshift(world.wall.destination)
   installSubway(world)
   if(locale)grow(world)
+  // Street trees would hide the screens; the real square has hardly any.
+  const square=world.timesSquare
+  // Roadside chain signs on poles belong to highways, not to New York corners.
+  if(hasSubway(world))world.props=world.props.filter(p=>p.type!=='pylon')
+  if(square)world.props=world.props.filter(p=>p.type!=='tree'||square.street(p)>30)
   dry(world)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]

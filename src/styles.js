@@ -526,8 +526,39 @@ function portal(q,x,w,book,b,trim,r,lod,big){
   if(b.name)book.write(q,x,h+.24,.575,Math.min(w-.6,big?4.1:2.9),.34,b.name,'#4a463e','#efe6cf','bold','',.5,true)
 }
 
+// Glass towers. Bands at every floor, slim fins, and lit rooms after dark.
+const tints=['#6d8b9a','#577181','#86a1ad','#4a626f','#93adb6','#607f86']
+const isGlass=b=>{
+  const h=b.height,t=b.look.type
+  if(b.look.curtain!==undefined)return b.look.curtain
+  if(h<85||!/office|flats|civic|shop/.test(t))return false
+  // Mapped parts of one tower share a choice.
+  return random('glass'+Math.round(b.x/55)+','+Math.round(b.z/55))()<(h>190?.8:.5)
+}
+function curtain(f,b,book,lod){
+  const r=random(b.seed),tone=random('glass'+Math.round(b.x/55)+','+Math.round(b.z/55)).pick(tints),h=b.height,fh=4,floors=Math.round((h-6)/fh)
+  const glass=surface(tone,K.glass),band=surface(tint(tone,.58),K.metal),fin=surface('#c3ccd0',K.metal)
+  f.prism(b.points,h-.02,.02,band,surface('#6b6f70',K.roof))
+  for(const s of sidesOf(b.points)){
+    const q=f.at(s.x,0,s.z,s.yaw),w=s.w
+    if(w<.4)continue
+    // One pane every few floors keeps reflections from sliding as one sheet.
+    for(let y=0;y<h;y+=24)quad(q,-w/2,w/2,y,Math.min(h,y+24),glass)
+    const skip=lod>1?3:1
+    for(let j=0;j<=floors;j+=skip)quad(q,-w/2,w/2,6+j*fh-.42*skip**.5,Math.min(h,6+j*fh),band,.03)
+    for(let j=0;j<floors;j++)for(let k=r.int(0,Math.min(4,1+Math.floor(w/9)));k>0;k--){
+      // Offices still at work: a run of lit rooms behind the glass.
+      const n=Math.max(1,Math.round(w/3)),pane=w/n,at=r.int(0,n-1),m=surface(0xffffff,K.window,r.range(.6,1.15)),uv=book.window(4*r.int(0,2)+r.int(1,3))
+      for(let i=at;i<Math.min(n,at+r.int(1,lod>1?1:3));i++)q.panel((i+.5)*pane-w/2,6+j*fh+1.75,.02,pane-.12,3.3,m,uv)
+    }
+    if(lod<2)for(let k=0,n=Math.max(1,Math.round(w/3));k<=n;k++)q.box((k/n-.5)*w,(h+5)/2,.07,.09,h-5,.16,fin,true)
+    q.box(0,5.3,.12,w,.7,.4,fin)
+  }
+}
 export function block(f,b,book,lod){
-  const look=b.look,spec=look.spec||=scheme(b,look),sides=sidesOf(b.points),r=random(b.seed),{type,party,region}=look
+  const look=b.look
+  if(look.curtain??=isGlass(b)){curtain(f,b,book,lod);return}
+  const spec=look.spec||=scheme(b,look),sides=sidesOf(b.points),r=random(b.seed),{type,party,region}=look
   const h=b.height-(b.rise||0)
   if(type==='shed'){
     const m=surface(r.pick(['#c9c3b2','#a5a89d','#b7a58c','#8f8579']),K.wood)

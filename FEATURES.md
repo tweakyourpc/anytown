@@ -32,6 +32,13 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   sidewalks. They edge away as you walk up, burst into the air if you keep
   coming (or sound a horn), and land down the block. Stand still and they stay
   (`src/pigeons.js`; pictures: `scripts/pigeon-shots.mjs`).
+- Times Square: more than 300 moving screens with made-up ads, a news ticker with
+  the game's time, colored light on the street, red steps you can climb, café
+  chairs and a crowd of up to 190 people. The ball drops in the last minute of
+  December 31 (`src/times-square.js`, `src/spectaculars.js`, `src/adverts.js`,
+  `src/crowd.js`; pictures: `scripts/landmark-shots.mjs`).
+- The Oculus at the World Trade Center: white steel ribs, two wings and a
+  skylight, on a stone plaza among glass towers (`src/oculus.js`).
 - New York City Subway: 242 underground stations on 23 lines, with stairs at the
   real entrances (moved to the nearest clear sidewalk). Walk down, board, ride to
   the next stops and come up in streets that load on the way. Elevated stations

@@ -106,7 +106,7 @@ export class Steam{
         vec2 uv=(pos.xz-center)/128.+.5;
         float area=1.-smoothstep(.39,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
         vec3 lamps=texture2D(lights,uv).rgb*area*(.05+.85*(1.-daylight))*(1.-smoothstep(3.,9.,pos.y-floorY));
-        vec3 color=ambient+key*shade+lamps;
+        vec3 color=ambient+key*shade+min(lamps,vec3(.34));
         color*=.86+.2*n;
         float d=distance(pos,cameraPosition);
         color=mix(color,horizon,max(1.-exp(-fog*max(0.,d-12.)),smoothstep(mist*.62,mist,d)));

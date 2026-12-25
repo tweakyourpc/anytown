@@ -28,6 +28,8 @@ import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
 import {Pigeons} from './pigeons.js'
+import {Spectaculars} from './spectaculars.js'
+import {Crowd} from './crowd.js'
 import {Railroad} from './railroad.js'
 import {skuFor,issueUrl} from './skus.js'
 import {ANIMALS,REGIONS,animalById,regionOf} from './animals.js'
@@ -56,7 +58,7 @@ import {catalog} from './workshop.js'
 import {BAY,HOLODECK_STAGES} from './holodeck.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,pigeons,railroad,kiosk
+let trip,abort,loading,air,flags,wildlife,pigeons,spectaculars,crowd,railroad,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -2395,6 +2397,8 @@ function frame(dt,elapsed=dt){
     flags.update(game,view,dt||.016)
     wildlife.update(game,dt||.016)
     pigeons.update(game,reduced)
+    crowd.update(game,reduced)
+    spectaculars.update(game,reduced)
     railroad.update(game,dt||.016)
   }
   const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
@@ -2461,12 +2465,13 @@ async function boot(){
   railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
   wildlife=new Wildlife(view.scene,view.mat)
   pigeons=new Pigeons(view.scene,view.mat,audio)
+  crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms)
   controls();sound(false)
   if(!visit&&params.has('falls'))load(fallsPark())
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

@@ -10,6 +10,7 @@ import {pumpPrices} from './gasprices.js'
 import {lightTree} from './holidays.js'
 import {jackpots} from './lotteries.js'
 import {drawBird} from './wildlife.js'
+import {drawBronze,drawMast,drawPlaza,drawRedSteps} from './times-square.js'
 import {animalById} from './animals.js'
 import {drawSubwayEntry} from './subway-entry.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
@@ -638,6 +639,10 @@ export function drawProp(batch,o,book,lod){
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
   if(type==='distancesign'){drawDistanceSign(f,o,book,lod);return}
+  if(type==='plaza'){drawPlaza(batch,o,lod);return}
+  if(type==='redsteps'){drawRedSteps(f,o,book,lod);return}
+  if(type==='ballmast'){drawMast(f,lod);return}
+  if(type==='bronze'){drawBronze(f,o,lod);return}
   if(type==='rocktree'){drawRockTree(f);return}
   if(type==='flockcam'){drawFlockCam(f);return}
   if(type==='portal'){drawPortal(f,o);return}

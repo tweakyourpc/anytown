@@ -116,6 +116,14 @@ export function floorAt(world,p){
   if(!world.floors)return null
   let best=null
   for(const f of world.floors){
+    if(f.yaw!==undefined){
+      // A turned ramp: y0 at its back, y1 at its front.
+      const dx=p.x-f.x,dz=p.z-f.z,c=Math.cos(f.yaw),s=Math.sin(f.yaw),u=dx*c-dz*s,v=dx*s+dz*c
+      if(Math.abs(u)>f.w/2||Math.abs(v)>f.d/2)continue
+      const y=f.y0+(f.y1-f.y0)*(v/f.d+.5)
+      if(best==null||y>best)best=y
+      continue
+    }
     if(p.x<f.x0||p.x>f.x1||p.z<f.z0||p.z>f.z1)continue
     const y=f.y1!=null?f.y0+(f.y1-f.y0)*((p.x-f.x0)/((f.x1-f.x0)||1)):f.y
     if(best==null||y>best)best=y
