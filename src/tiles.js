@@ -50,7 +50,7 @@ export class District {
       batch.conform=type==='road'&&(p.graded||world.relief)
       if(type==='prop'){
         if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','train','crossinggate','crosspanel','bufferstop','hero','lincoln','obelisk','whitehouse','pool','distancesign','statue','portal','workshop','holodeck','footway','metroEntry'].includes(p.type))continue
-        if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench'].includes(p.type))continue
+        if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench','vent'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }
       if(type==='block')drawBuilding(batch,p,book,world,lod)

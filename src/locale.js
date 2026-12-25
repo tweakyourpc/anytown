@@ -1,5 +1,5 @@
 import {speciesAt} from './props.js'
-import {Grid,bounds,clamp,distance,hash,inside,project,random} from './math.js'
+import {Grid,bounds,clamp,distance,hash,inside,polygonDistance,project,random} from './math.js'
 import {mapPoint} from './geography.js'
 import {brandOf} from './brands.js'
 import {facing,layout} from './frontage.js'
@@ -195,6 +195,7 @@ export function dress(world,locale=localeOf(world)){
     }
     Object.assign(b.look,{seed:own()*1e6|0,street:street()*1e6|0})
     settle(b,own)
+    b.look.tanks=tanks(b)
     if(type==='house'&&b.look.garage===undefined)b.look.garage=0
     if(type==='house')layout(world,b)
     else if(!face.front){const near=closestRoad(world,b,95);if(near)b.front=near}
@@ -245,6 +246,29 @@ function settle(b,r){
   }
   if(look.type==='shop'&&b.height>15)look.type='office'
   b.rise=0
+}
+
+// Rooftop water tanks. City mains only push water up about six floors, so
+// taller buildings keep a tank on the roof. New York still uses wooden ones
+// nearly everywhere; a few older blocks in other cities do too.
+const tankCities={newyork:1,chicago:.3,midatlantic:.14,newengland:.1}
+export function tanks(b){
+  const look=b.look,share=tankCities[look.region],h=b.height
+  if(!share||/church|federal|shed/.test(look.type)||look.roof==='pitched'||h<11||h>150)return null
+  // Row houses drink straight from the main; small walk-ups need six floors.
+  if(look.type==='house'&&(look.style!=='brickwalkup'||h<17))return null
+  const r=random('tank'+look.seed),old=look.era<2,loft=old&&/industrial|office|shop/.test(look.type)
+  const odds=h>=17?old?.82:.6:h>=14?.4:loft?.3:0
+  if(r()>=odds*share||look.area<95)return null
+  const out=[],n=look.area>1500&&h>=17?2:1,box=bounds(b.points)
+  for(let tries=0;tries<60&&out.length<n;tries++){
+    const R=clamp(Math.sqrt(look.area)*.075,1.35,2.3)*r.range(.9,1.1)
+    const p={x:r.range(box.x0,box.x1),z:r.range(box.z0,box.z1)},hit=polygonDistance(p,b.points)
+    if(!hit.inside||hit.d<R+.7||tries<30&&hit.d>R+5||out.some(t=>distance(t,p)<t.r+R+1.2))continue
+    out.push({...p,r:R,stand:r.range(2.4,4.6),yaw:r.range(0,Math.PI/2),
+      wood:r.pick(['#7a5c40','#6a4f38','#856a4d','#5d4938','#8d7a63']),cap:r.pick(['#4d463f','#5b5148','#3f3c3a'])})
+  }
+  return out.length?out:null
 }
 
 const wetKinds=new Set(['tree','lamp','mailbox','pole','sign','bench','bin','mail','hydrant','exit','limit'])

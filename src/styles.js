@@ -121,20 +121,40 @@ function parapets(f,b,sides,h,kind,color,lod,tall=.55,cope=limestone){
   }
 }
 function clutter(f,b,look,h,r,lod){
+  for(const t of look.tanks||[])waterTank(f,t,h,lod)
   if(lod>1||look.area<90)return
   const n=clamp(Math.round(look.area/160),1,5),span=Math.min(look.w,look.d)*.24
   for(let i=0;i<n;i++){
     const x=b.x+r.range(-1,1)*span,z=b.z+r.range(-1,1)*span,q=f.at(x,h,z,sidesOf(b.points)[look.face].yaw)
+    if(look.tanks?.some(t=>Math.hypot(t.x-x,t.z-z)<t.r+1.7)){r();continue}
     if(r()<.68){
       q.box(0,.62,0,1.7,1.05,1.35,metal('#8d8f8b'),true);q.cyl(0,1.18,0,.44,.1,iron,8)
     }else if(r()<.6)q.box(0,1.15,0,2.5,2.3,2.7,surface('#8b8175',K.stone),true)
     else for(let k=0;k<3;k++)q.cyl(k*.5,.45,0,.07,.9,iron,6)
   }
-  if(look.region==='newyork'&&h>15&&look.seed%3===0){
-    const q=f.at(b.x+span*.6,h,b.z)
-    for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])q.box(x*.9,1.2,z*.9,.13,2.4,.13,iron)
-    q.cyl(0,3.7,0,1.45,2.7,surface('#6d5139',K.wood,1),12);q.cyl(0,5.5,0,1.6,.95,surface('#4d463f',K.roof),12,.05)
+}
+// A wooden tank on a steel stand. It is there to be seen against the sky, so
+// it keeps its outline at every distance.
+function waterTank(f,t,h,lod){
+  const q=f.at(t.x,h,t.z,t.yaw),{r:R,stand}=t,tall=R*1.95,leg=R*.72,top=stand+tall
+  const wood=surface(t.wood,K.wood,1),cap=surface(t.cap,K.roof)
+  for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])q.box(x*leg,stand/2,z*leg,.17,stand,.17,iron,true)
+  q.cyl(0,stand+tall/2,0,R,tall,wood,lod>1?8:lod?12:20,R*.95,false)
+  q.cyl(0,top+R*.3,0,R*1.09,R*.6,cap,lod>1?8:lod?12:20,.04)
+  if(lod>1)return
+  q.box(0,stand-.08,0,R*2.02,.16,R*2.02,surface('#4b4037',K.wood))
+  for(let k=0;k<4;k++){
+    const s=q.at(0,0,0,k*half)
+    s.box(0,stand*.5,leg,leg*2,.09,.09,iron)
+    s.tube([-leg,.1,leg],[leg,stand*.5,leg],.035,iron,4);s.tube([leg,.1,leg],[-leg,stand*.5,leg],.035,iron,4)
   }
+  q.cyl(0,stand/2,0,.16,stand,metal('#6d6a64'),6)
+  for(let k=0;k<6;k++){const u=((k+.4)/6)**1.25;q.cyl(0,stand+tall*u,0,R*(1-.05*u)+.025,.055,iron,lod?12:20)}
+  if(lod)return
+  const z=R+.16
+  for(const s of [-1,1])q.box(s*.2,top/2,z,.04,top,.04,iron)
+  for(let y=.3;y<top;y+=.34)q.box(0,y,z,.4,.03,.03,iron)
+  q.box(R*.35,top+R*.33,R*.42,.55,.07,.55,metal('#6d6a64'))
 }
 function chimney(q,h,color='#8d4a38',d=.5,x=0){
   q.box(x,h/2,d/2-.02,1.05,h,d,surface(color,K.brick),true)
@@ -402,7 +422,7 @@ export function dwelling(f,b,book,lod,world){
     const n=spec.dorm,m=spec.wall==='brick'?surface(white,K.wood):shell
     for(let i=0;i<n;i++)dormer(q.at(0,0,-back),n===1?0:front.w*(i/(n-1)-.5)*.52,h+slope*back,Math.min(run*.62,1.25/slope),n===1?2:1.35,1.12,book,m,top,r,lod)
   }
-  if(!pitched)clutter(f,b,look,h,r,Math.max(lod,look.area<120?2:0))
+  if(!pitched)clutter(f,b,look,h,r,look.area<120&&!look.tanks?2:lod)
   planting(f,world,b,spec,look,sides,lod)
 }
 function gaps(w,cuts){

@@ -1,5 +1,6 @@
 import {installWall} from './wall.js'
 import {dress,dry,localeOf,grow} from './locale.js'
+import {vents} from './steam.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {deck} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
@@ -453,6 +454,8 @@ export function prepare(data){
     world.props.push(...exitSigns(world,blocked),...speedSigns(world,blocked))
     world.props.push(...mileSigns(world,blocked))
     world.props.push(...mailboxes(world,blocked,closestRoad),...flagpoles(world,blocked))
+    world.vents=vents(world,blocked)
+    world.props.push(...world.vents)
   }
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)

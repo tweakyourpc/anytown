@@ -62,13 +62,13 @@ function decode(buffer,x,y,world){
   const tile={x0:Math.max(limit.x0,(x-ox)*scale),x1:Math.min(limit.x1,(x+1-ox)*scale),
     z0:Math.max(limit.z0,(y-oy)*scale),z1:Math.min(limit.z1,(y+1-oy)*scale)}
   const names=new Map(),refs=new Map()
-  function visit(id,fn,aisles=false){
+  const paved=t=>Object.hasOwn(widths,t.class)&&t.brunnel!=='tunnel'&&t.service!=='parking_aisle'
+  function visit(id,fn,wanted=id==='transportation'?paved:()=>true){
     const layer=layers[id]
     if(!layer)return
     for(let i=0;i<layer.length;i++){
       const feature=layer.feature(i),t=feature.properties
-      if(aisles){if(t.service!=='parking_aisle'||t.brunnel==='tunnel')continue}
-      else if(id==='transportation'&&(!Object.hasOwn(widths,t.class)||t.brunnel==='tunnel'||t.service==='parking_aisle'))continue
+      if(!wanted(t))continue
       for(const part of feature.loadGeometry()){
         const points=part.map(p=>({x:(x+p.x/feature.extent-ox)*scale,z:(y+p.y/feature.extent-oy)*scale}))
         fn(points,t)
@@ -87,7 +87,14 @@ function decode(buffer,x,y,world){
   visit('transportation',pts=>{
     const inner=pts.filter(p=>p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
     if(inner.length>1&&world.aisles.length<4000)world.aisles.push({points:inner})
-  },true)
+  },t=>t.service==='parking_aisle'&&t.brunnel!=='tunnel')
+  // Trains under the street, for the vents above them.
+  visit('transportation',pts=>{
+    for(let i=1;i<pts.length&&world.subways.length<20000;i++){
+      const edge=clip(pts[i-1],pts[i],tile)
+      if(edge)world.subways.push(edge)
+    }
+  },t=>t.class==='transit'&&t.brunnel==='tunnel'&&!t.service)
   visit('transportation',(pts,t)=>{
     let path
     const name=t.name||names.get(key(pts[pts.length>>1]))||names.get(key(pts[0]))||''
@@ -160,7 +167,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],addresses:[],exitRefs:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[]}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')

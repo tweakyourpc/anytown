@@ -88,6 +88,20 @@ export function tree(f,h,r,lod,species='oak'){
   }
 }
 
+// Over the subway: a steel grating in the sidewalk or a vented manhole cover.
+function drawVent(f,o){
+  const steel=metal('#5a5d5c'),dark='#141516'
+  if(o.grate){
+    f.flat(0,.132,0,1.06,3.1,dark)
+    for(const s of [-1,1]){f.box(s*.53,.137,0,.06,.016,3.16,steel,true);f.box(0,.137,s*1.55,1.1,.016,.06,steel,true)}
+    for(let i=1;i<14;i++)f.flat(-.53+i*1.06/14,.139,0,.026,3.1,steel)
+    for(const z of [-.78,0,.78])f.flat(0,.141,z,1.06,.05,steel)
+    return
+  }
+  f.cyl(0,.034,0,.44,.02,metal('#4a4642'),20)
+  f.cyl(0,.047,0,.38,.012,metal('#2b2927'),20)
+  for(let j=0;j<8;j++)f.at(0,0,0,j*Math.PI/4).flat(.22,.055,0,.1,.05,dark)
+}
 function streetlamp(f,near){
   const bronze=metal('#39403d')
   f.cyl(0,2.91,0,.073,5.56,bronze,9,.048)
@@ -608,6 +622,7 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='lamp'){streetlamp(f,!lod);return}
+  if(type==='vent'){drawVent(f,o);return}
   if(type==='tower'){tower(f,book,lod);return}
   if(type==='windmill'){windmill(f);return}
   if(type==='bike'){bicycle(f);return}

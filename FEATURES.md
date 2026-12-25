@@ -24,6 +24,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   chosen from Census housing age and type near each block, with use and height
   from FEMA where known (`src/locale.js`, `src/styles.js`). Street and yard
   trees follow the region and season. `scripts/town-shots.mjs` pictures any town.
+- Tall New York buildings carry wooden rooftop water tanks (a few in Chicago,
+  Philadelphia and Boston), visible across the skyline.
+- Steam rises from sidewalk gratings and manholes wherever OpenStreetMap shows
+  a subway tunnel under the street, thicker in cold weather (`src/steam.js`).
+  The lines are real; the exact vent spots are not mapped anywhere.
 - Embedded offline districts: Washington, DC (National Mall, Metro) and
   Tipton, Iowa.
 - Road trips between towns (planner), driving to another town mid-trip.

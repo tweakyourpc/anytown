@@ -23,6 +23,7 @@ import {
 import {clamp, distance, DEG,forward} from './math.js'
 import {backup} from './instruments.js'
 import {WeatherFX} from './precipitation.js'
+import {Steam} from './steam.js'
 import {District, ground} from './tiles.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
@@ -161,6 +162,7 @@ export class Renderer {
     this.looks=new Looks()
     this.uniforms.looks.value=this.looks.texture
     this.weatherFX=new WeatherFX(this.scene,this.uniforms)
+    this.steam=new Steam(this.scene,this.uniforms)
     this.mat=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide})
     this.atmosphere=new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({uniforms:this.uniforms,side:BackSide,
       vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position*200.+cameraPosition,1.)).xyww;}',
@@ -519,10 +521,13 @@ export class Renderer {
       if(s.mirror&&(game.world.falls||game.world.water||game.wet>.015)&&eye.position.y<49+Math.max(0,this.uniforms.waterLine.value))this.puddles()
       else this.uniforms.reflection.value=.35
       if(indoors||camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
-      else this.weatherFX.update(live)
+      else{
+        this.weatherFX.update(live)
+        this.steam.update(live,focus,s.post===1,this.reduced)
+      }
       r.setRenderTarget(this.frame)
       r.render(scene,eye)
-      this.weatherFX.points.visible=this.weatherFX.plume.visible=false
+      this.weatherFX.points.visible=this.weatherFX.plume.visible=this.steam.mesh.visible=false
     }else{
       // Stream the destination in the background as the train brakes. The
       // street should already be visible when looking up the stairway.
