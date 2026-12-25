@@ -18,7 +18,14 @@ flat varying int kind;
 flat varying float param;
 varying vec4 shaded;
 varying vec4 mirrored;
+#ifdef DESIGN
+varying vec3 corner;
+#endif
 void main(){
+  #ifdef DESIGN
+    corner=vec3(0.);
+    corner[gl_VertexID%3]=1.;
+  #endif
   vec4 local=vec4(position,1.);
   vec3 n=normal;
   #ifdef USE_SKINNING

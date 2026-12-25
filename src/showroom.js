@@ -16,6 +16,11 @@ export function showroom(g,view,cam,ui,online){
   const {$,node,show,button,close,options}=ui
   const panel=$('panel')
   let signs=features.available(STOP)
+  function startSigns(){
+    features.start(STOP,day(g))
+    updateSigns()
+    view.dirty=true
+  }
   function updateSigns(){
     const active=features.available(STOP)
     if(signs===active)return
@@ -139,7 +144,7 @@ export function showroom(g,view,cam,ui,online){
       node('p','Solid Sculta stop signs replace the painted signs at intersections.')
       if(features.permanent.has(STOP)||features.developer)node('p','Released in town.')
       else button('Try for five minutes',()=>{
-        features.start(STOP,day(g));updateSigns();close()
+        startSigns();close()
         g.message('Sculta signs are up. Explore the intersections for five minutes.',5)
       },true)
     }else{
@@ -208,5 +213,5 @@ export function showroom(g,view,cam,ui,online){
       if(badge.textContent!==text)badge.textContent=text
     }
   }
-  return {update,visit,counter,sync,detail:sku=>detail(product(sku)),renderSample,endTour}
+  return {update,visit,counter,sync,startSigns,detail:sku=>detail(product(sku)),renderSample,endTour}
 }

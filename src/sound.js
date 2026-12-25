@@ -19,8 +19,6 @@ export function voiceSettings(name,voices=[],pitch=1){
   const enhanced=pool.filter(v=>/natural|premium|enhanced|google|online/i.test(v.name))
   const cast=enhanced.length>=2?enhanced:pool
   const base=({Marv:.79,June:1.17,Guide:1.06,TrolleyDriver:.9,Computer:1.12})[name]||.82+(seed%37)*.01
-  // The holodeck computer is a warm female voice (closer to Majel Barrett
-  // than HAL): prefer a known women's voice from the system list.
   const voice=name==='Computer'
     ? (pool.find(v=>/female|samantha|zira|aria|jenny|serena|fiona|moira|tessa|veena|karen|catherine|alice|amelie/i.test(v.name))||cast[seed%cast.length])
     : cast[seed%cast.length]

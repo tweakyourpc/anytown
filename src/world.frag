@@ -1,5 +1,6 @@
 uniform vec4 cut;
 uniform vec4 warehouse;
+uniform float sampleNight;
 uniform float bayLift;
 uniform sampler2D screenArt;
 uniform vec4 axes;
@@ -107,7 +108,7 @@ void main(){
   vec2 h=abs(N.x)>abs(N.z)?pos.zy:pos.xy;
   if(abs(N.y)>.75)h=pos.xz;
   if(kind==42){
-    gl_FragColor=vec4(texture2D(screenArt,vec2(coords.x,1.-coords.y)).rgb,1.);
+    gl_FragColor=vec4(texture2D(screenArt,coords).rgb,1.);
     return;
   }
   if(kind==40||kind==41){
@@ -117,7 +118,7 @@ void main(){
     float floorLight=exp(-radius*.105);
     float wallLight=.28+.28*sin(pos.y*.31);
     float exposure=abs(N.y)>.75?(N.y>0.?.59+floorLight:.34):wallLight;
-    vec3 panel=vec3(.126,.162,.21)*exposure;
+    vec3 panel=vec3(.061,.087,.125)*exposure;
     if(N.y>.75)panel*=1.-warehouse.w*.5*exp(-dot(offset,offset)*.92);
     if(warehouse.z>0.){
       vec2 g=h*.5;
@@ -125,7 +126,8 @@ void main(){
       vec2 d=abs(fract(g+.5)-.5);
       vec2 line=1.-smoothstep(vec2(.003),.008+width*.7,d);
       float grid=max(line.x,line.y)*(1.-smoothstep(.15,.6,max(width.x,width.y)));
-      panel+=warehouse.z*vec3(.91,.62,.125)*grid;
+      vec2 glow=1.-smoothstep(vec2(.0),.038+width,d);
+      panel+=warehouse.z*vec3(1.,.608,.115)*(.85*grid+.17*max(glow.x,glow.y));
     }
     gl_FragColor=vec4(panel,1.);
     return;
@@ -390,7 +392,8 @@ void main(){
   }
   if(warehouse.x>0. && abs(pos.x-warehouse.x)<24. && abs(pos.z-warehouse.y)<16. && pos.y<9.94){
     float keyLight=max(0.,dot(N,normalize(vec3(-.6,1.,.47))));
-    color=A*(.62+.18*N.y+.4*keyLight)+vec3(.1,.16,.21)*edge+emission;
+    if(kind==34)emission=A*max(0.,param)*(.36+.52*sampleNight)*(.75+.25*abs(dot(N,V)));
+    color=A*(.62+.18*N.y+.4*keyLight)*(1.-.68*sampleNight)+vec3(.1,.16,.21)*edge+emission;
   }
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));

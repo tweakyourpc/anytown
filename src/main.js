@@ -58,11 +58,12 @@ import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weat
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
 import {community,features,workshopLink,STOP} from './community.js'
-import {catalog} from './workshop.js'
-import {BAY,HOLODECK_STAGES} from './holodeck.js'
+import {catalog,deckDesigns} from './workshop.js'
+import {BAY,inBay,monitor,welcome} from './foundry.js'
+import {deckComputer} from './deck-computer.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk
+let trip,abort,loading,air,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk,deck
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -82,8 +83,8 @@ if(previewPoint){
   $('hud').append(previewPoint)
 }
 const visit=workshopLink(params,catalog)
-const directWarehouse=params.has('holodeck')||location.pathname.endsWith('/Anytown-Holodeck.html')
-community.load(catalog)
+const directWarehouse=params.has('foundry')||location.pathname.endsWith('/Anytown-Foundry.html')
+community.load([...catalog,...deckDesigns])
 features.developer=qa&&params.has('unlock')
 const audio=new Sound(),keys=new Set(),touch={x:0,z:0}
 let profile=newProfile(),game,view,actors,cam,map,corn,last=0,radar=0,then=0,seq='',panelPage='',lastCam=null,lastFlyHud=0,downAt=null
@@ -170,7 +171,24 @@ function emit(key,value){
   if(key==='rubbing')rubbing(value)
   if(key==='memento')mementoPage(value)
   if(key==='scenery')scenery()
-  if(key==='holodeckView')watchHolodeck(value)
+  if(key==='driveScene'){
+    close()
+    game=value
+    then=0
+    scenery()
+    document.body.classList.toggle('testDriving',!!game.returnToDeck)
+    if(game.returnToDeck){
+      cam.switch(game,'first')
+      cam.lookUntil=0
+      cam.cut=true
+      frame(0)
+    }else{
+      standAtTerminal()
+      instruments()
+      hud()
+      useTerminal()
+    }
+  }
   if(key==='metroView'){
     cam.switch(game,'first')
     cam.heading=value
@@ -482,6 +500,8 @@ function souvenirPage(){
   if(game.world.wall)button('Return to the Wall',close)
 }
 function scenery(){
+  deck?.dispose()
+  deck=null
   actors?.dispose();corn?.dispose()
   view.setWorld(game.world)
   actors=new Actors(view,game)
@@ -872,7 +892,7 @@ function loadWorld(data,stream=null,metroStart=null){
   kiosk=world.products?showroom(game,view,cam,{$,node,button,options,show,close},!qa||params.has('community')):null
   setupFalls()
   if(world.falls)standAtFalls(0)
-  else if(firstLaunch&&directWarehouse&&world.holodeck)enterWarehouse()
+  else if(firstLaunch&&directWarehouse&&world.foundry)enterWarehouse()
   else if(firstLaunch&&visit)kiosk.visit(visit)
   else if(firstLaunch&&!visit&&!qa&&metroStart===null&&!profile.introSeen)introPlace()
   if(world.water&&world.falls)for(const f of world.water.falls.slice(0,2))
@@ -970,6 +990,10 @@ function menu(){
   show('Game paused','menu')
   node('p',game.world.name)
   go('Resume',()=>{},true)
+  if(game.returnToDeck){
+    go('Exit test drive',()=>game.leave())
+    return
+  }
   if(game.transit){
     button('Metro map & trains',metroPanel)
     button('Sound & radio',radio)
@@ -979,7 +1003,7 @@ function menu(){
     go('Return to starting point',()=>game.recover('Back at street level'))
     return
   }
-  if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
+  if(game.world.foundry)button('Procedural Asset Foundry',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
   if(game.world.falls){
     go(game.world.water?'Return to the first viewpoint':'Return to the footbridge',()=>standAtFalls(0))
@@ -1154,7 +1178,7 @@ function metroPanel(){
 }
 function place(o){
   if(o.role==='zoo')return zooPage(o.species)
-  if(o.role==='holodeck')return holodeckPage()
+  if(o.role==='foundry')return useTerminal()
   if(o.role==='community')return communityPage()
   if(o.role==='workshop'||o.role==='counter')return kiosk.counter()
   if(o.role==='product')return kiosk.detail(o.sku)
@@ -1417,91 +1441,33 @@ function setupFalls(){
     if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Enter'].includes(e.code))e.stopPropagation()
   }
 }
-function watchHolodeck(ex){
-  const {x,z,yaw,alt}=view.projection.vantage(ex,window.innerWidth/window.innerHeight)
-  Object.assign(game.player,{x,z,yaw,wantedYaw:yaw,speed:0,lift:0,crouch:false,deck:0})
-  cam.switch(game,'first')
-  Object.assign(cam,{heading:yaw,aim:null,alt,cut:true})
-  view.dirty=true
-}
 function enterWarehouse(){
   if(game.vehicle||game.transit||game.climbing){
     error('Step out on foot to visit the warehouse.')
     return
   }
   if(game.drone)cam.switch(game,'first')
-  watchHolodeck()
+  close()
+  standAtTerminal()
   frame(0)
-  holodeckPage()
 }
-function holodeckPage(){
-  show('Holodeck','holodeck')
-  const active=game.world.holodeck.exhibit
-  const designs=[
-    ...catalog.filter(i=>i.vehicle).sort((a,b)=>Number(b.sku==='AT-GA-007')-Number(a.sku==='AT-GA-007')),
-    ...ANIMALS.map(sp=>({label:sp.common,department:'Wildlife',sku:sp.sku,species:sp.id})),
-    ...catalog.filter(i=>i.model)
-  ]
-  let shown=designs,index=Math.max(0,designs.findIndex(d=>d.sku===game.warehouseSelection)),angle=.87
-  const search=node('input')
-  search.type='search'
-  search.placeholder='Find a design or SKU'
-  search.setAttribute('aria-label',search.placeholder)
-  const display=node('div','',box,'designScreen')
-  const preview=node('canvas','',display)
-  preview.width=768
-  preview.height=352
-  preview.setAttribute('role','img')
-  const label=node('strong','',display),code=node('span','',display)
-  label.setAttribute('aria-live','polite')
-  const row=node('div','',box,'deckControls')
-  const previous=button('‹ Previous',()=>browse(-1),false,row)
-  const rotate=button('Rotate',()=>{angle+=Math.PI/4;paint()},false,row)
-  const next=button('Next ›',()=>browse(1),false,row)
-  const detail=node('small')
-  const action=button(active?'Recall '+active.label+' to memory':'Materialize',()=>{
-    const item=shown[index]
-    const ok=active?game.clearHolodeck():item.species?game.summonHolodeck(item.species):game.summonDesign(item.sku)
-    if(ok)close()
-    else error('Finish the current sequence and use the computer on foot.')
-  },true)
-  const back=button(active?'Keep inspecting':'View empty room',close)
-  function paint(){
-    const item=shown[index]
-    if(!item)return
-    preview.setAttribute('aria-label','Preview of '+item.label)
-    view.projection.preview(preview,item,angle)
-  }
-  function browse(step){
-    if(shown.length)index=(index+step+shown.length)%shown.length
-    const item=shown[index]
-    if(item)game.warehouseSelection=item.sku
-    angle=.87
-    label.textContent=item?.label||'No matching designs'
-    code.textContent=item?item.department+'  /  '+item.sku+'  ·  '+(index+1)+' of '+shown.length:'Try a different name or SKU.'
-    previous.disabled=next.disabled=shown.length<2
-    rotate.disabled=preview.hidden=!item
-    action.disabled=!!game.holo||(!active&&!item)
-    detail.textContent=game.holo?'Return to the room to finish the sequence.':active?'On the floor · '+active.label+'   /   Recall it before loading another design.':item?.vehicle?(game.walking?'Display only in Walk & drone. Choose Explore to drive.':'Walk up and press F to drive out to Mill Road.'):'Use WASD to walk around the design. Press F at the computer to recall it.'
-    paint()
-  }
-  search.oninput=()=>{
-    const q=search.value.trim().toLowerCase()
-    shown=designs.filter(d=>(d.label+' '+d.sku+' '+d.department).toLowerCase().includes(q))
-    index=0
-    browse(0)
-  }
-  box.onkeydown=e=>{
-    if(panelPage!=='holodeck'||e.target===search)return
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-      e.preventDefault()
-      browse(e.key==='ArrowLeft'?-1:1)
-    }
-  }
-  abort.signal.addEventListener('abort',()=>{box.onkeydown=null},{once:true})
-  browse(0)
-  if(!action.disabled)action.focus({preventScroll:true})
-  else back.focus({preventScroll:true})
+function standAtTerminal(){
+  const narrow=window.innerWidth<window.innerHeight
+  const x=BAY.x+(narrow?1.28:.32),z=BAY.z+monitor.z+(narrow?3.95:3.12)
+  const yaw=Math.PI+.07
+  Object.assign(game.player,{x,z,yaw,wantedYaw:yaw,speed:0,lift:0,crouch:false,deck:0})
+  cam.switch(game,'first')
+  Object.assign(cam,{heading:yaw,aim:null,alt:.06,cut:true})
+  view.dirty=true
+}
+function terminal(){
+  deck??=deckComputer(game,view,{node,button,options,canvas,clear,reduced,startSigns:kiosk.startSigns})
+  return deck
+}
+function useTerminal(){
+  guide.hush()
+  terminal().begin()
+  frame(0)
 }
 function communityPage(){
   show('Community Center & Library','community')
@@ -1880,7 +1846,7 @@ function sky(){
   }
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
   go('Resume',()=>{},true)
-  if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
+  if(game.world.foundry)button('Procedural Asset Foundry',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 let station,stationList=[]
@@ -2062,10 +2028,11 @@ function help(){
   node('p','New York subway stations, entrances and routes: MTA open data. Not affiliated with or endorsed by the MTA.')
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
   go('Resume',()=>{},true)
-  if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
+  if(game.world.foundry)button('Procedural Asset Foundry',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
+  if(game.returnToDeck&&!['interact','menu','cycle','street','block','first','horn','sound','full'].includes(k))return
   if(glide&&(k==='interact'||k==='skipglide')){arrive();return}
   if(k==='seat'){
     const name=!game.transit&&game.rubbing()
@@ -2173,6 +2140,7 @@ function controls(){
     KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
+    if(game.atComputer)return deck.key(e)
     if(e.code==='Space'&&e.target.tagName==='BUTTON')return
     keys.add(e.code)
     if(hotkeys[e.code]||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
@@ -2195,16 +2163,16 @@ function controls(){
   document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden){guide.stop();audio.quiet()}})
   canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
     canvas.onpointerup=e=>{
-    if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6)identifyAt(e.clientX,e.clientY)
+    if(!game.atComputer&&downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6)identifyAt(e.clientX,e.clientY)
     downAt=null
   }
   canvas.onpointermove=e=>{
-    if(!canvas.hasPointerCapture(e.pointerId))return
+    if(game.atComputer||!canvas.hasPointerCapture(e.pointerId))return
     const x=['Invert X','Invert both'].includes(profile.look)?1:-1
     const y=['Invert Y','Invert both'].includes(profile.look)?-1:1
     cam.orbit(x*e.movementX,y*e.movementY,game)
   }
-  canvas.onwheel=e=>{e.preventDefault();cam.wheel(e.deltaY)}
+  canvas.onwheel=e=>{e.preventDefault();if(!game.atComputer)cam.wheel(e.deltaY)}
   $('touch').hidden=!matchMedia('(pointer:coarse)').matches
   const stick=$('stick')
   stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
@@ -2224,7 +2192,7 @@ function controls(){
 function instruments(){
   const g=game,v=g.vehicle,d=g.drone
   const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
-  const cockpit=mazda&&cam.mode==='first'
+  const cockpit=(mazda||!!g.returnToDeck)&&cam.mode==='first'
   document.body.classList.toggle('phone',phone)
   document.body.classList.toggle('backing',rear)
   document.body.classList.toggle('mazda',mazda)
@@ -2233,7 +2201,7 @@ function instruments(){
   $('dronebar').hidden=!d
   $('land').hidden=!g.walking
   $('nav').hidden=$('rear').hidden=!mazda
-  if(!mazda)return
+  if(!mazda&&!cockpit)return
   $('nav').textContent=rear?(v.speed<-.27?'R  ·  Reverse':'Rear view'):guidance(g)
   $('rear').textContent=v.rear?'Auto cam · B':'Rear cam · B'
   if(cockpit){
@@ -2312,7 +2280,7 @@ function hud(){
       flyEl.replaceChildren(...locatorLines(g,cam.heading).map(line=>{const div=document.createElement('div');div.textContent=line;return div}))
     }
   }else flyEl.hidden=true
-  const insideDeck=g.world.holodeck&&!d&&Math.abs(g.focus.x-BAY.x)<BAY.w/2&&Math.abs(g.focus.z-BAY.z)<BAY.d/2
+  const insideDeck=g.world.foundry&&!d&&inBay(g.focus)
   $('hud').classList.toggle('inWarehouse',!!insideDeck&&!v)
   const prompt=g.prompt()
   const rub=!glide&&prompt?.kind!=='rubbing'&&g.rubbing()
@@ -2332,7 +2300,7 @@ function hud(){
       time.title='Drag to change the sunlight · '+g.timeText
     }
   }
-  $('location').textContent=g.world.falls?g.world.name:insideDeck?'Holodeck  /  '+(g.holo?HOLODECK_STAGES[g.holo.prop.exhibit.stage]:g.world.holodeck.exhibit?.label||'Design warehouse'):g.transit?g.transit.stop.name+' · '+(g.world.metro.title||'DC Metro'):
+  $('location').textContent=g.world.falls?g.world.name:insideDeck?'Procedural Asset Foundry':g.transit?g.transit.stop.name+' · '+(g.world.metro.title||'DC Metro'):
     [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
   metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
@@ -2386,6 +2354,16 @@ function follow(){
   trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
 function frame(dt,elapsed=dt){
+  if(game.atComputer){
+    const camera=deck.update(dt)
+    if(camera){
+      actors.update(true)
+      railroad.update(game,0)
+      view.render(game,camera)
+      deck.mount()
+    }
+    return
+  }
   if(game.exhibit)return kiosk.renderSample(document.hidden?0:dt)
   if(dt>0){
     const input={x:touch.x+Number(held('KeyD'))-Number(held('KeyA')),z:touch.z+Number(held('KeyW'))-Number(held('KeyS')),
@@ -2395,13 +2373,22 @@ function frame(dt,elapsed=dt){
     then+=dt
     while(then>=1/60){game.tick(1/60,input);then-=1/60}
   }
+  if(game.world.foundry&&!game.vehicle&&!game.drone&&!game.transit){
+    const inside=inBay(game.player)
+    if(inside){
+      if(!game.wasInBay)game.say('Computer',welcome)
+      terminal().update(dt)
+    }
+    game.wasInBay=inside
+  }
   wallExtras()
-  if((!game.world.falls||game.fallsLiveWeather)&&profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
+  if(!game.returnToDeck&&(!game.world.falls||game.fallsLiveWeather)&&profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
     if(navigator.onLine)liveWeather.update(game)
     game.weatherCheck=game.time+4
   }
   follow()
-  kiosk?.update(elapsed,!!visit)
+  if(!game.returnToDeck)kiosk?.update(elapsed,!!visit)
+  else $('trial').hidden=true
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
   if(!game.transit||game.transit.stairs&&game.transit.d<=12){
     actors.update(camera.hide);corn.update(game.focus)
@@ -2415,7 +2402,7 @@ function frame(dt,elapsed=dt){
     spectaculars.update(game,reduced)
     railroad.update(game,dt||.016)
   }
-  const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
+  const mode=!game.returnToDeck&&(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
   if(game.time>=(guide.nextContext||0)){
     guide.nextContext=game.time+2
@@ -2457,6 +2444,7 @@ function frame(dt,elapsed=dt){
   if(previewPoint)previewPoint.textContent='x '+Math.round(game.body.x)+' · z '+Math.round(game.body.z)
   audio.update(game)
   view.render(game,camera,instruments())
+  deck?.mount()
   reception()
   hud()
 }

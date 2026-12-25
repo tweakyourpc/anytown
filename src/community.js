@@ -61,7 +61,9 @@ export function validSnapshot(s,skus){
     s.announcements.every(a=>record(a)&&validText(a.title,36)&&validText(a.text,108))&&
     record(s.feedback)&&Object.entries(s.feedback).every(([id,v])=>skus.has(id)&&record(v)&&
       Number.isSafeInteger(v.issue)&&v.issue>0&&
-      (v.votes===undefined||Number.isSafeInteger(v.votes)&&v.votes>=0))
+      (v.votes===undefined||Number.isSafeInteger(v.votes)&&v.votes>=0)&&
+      (v.pr===undefined||Number.isSafeInteger(v.pr)&&v.pr>0)&&
+      (v.contributor===undefined||typeof v.contributor==='string'&&/^[a-z0-9][a-z0-9-]{0,38}$/i.test(v.contributor)))
 }
 
 export function communityURL(href){

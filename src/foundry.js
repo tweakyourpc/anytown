@@ -1,4 +1,4 @@
-import {Box3,Vector3} from 'three'
+import {Box3,Group,Vector3} from 'three'
 import {Batch,lit,metal,surface} from './mesh.js'
 import {rect} from './math.js'
 import {animalById} from './animals.js'
@@ -6,28 +6,34 @@ import {drawBird} from './wildlife.js'
 import {stockMesh} from './people.js'
 import {vehicleMesh} from './vehicles.js'
 import {models} from './models.js'
+import {inflatable} from './inflatables.js'
+import {lightTree,candyCane} from './holidays.js'
+import {drawProp} from './props.js'
 
-export const HOLODECK_STAGES=['Cyber','ASCII','Pixel','Normal']
+export const FOUNDRY_STAGES=['Wireframe','Glyphs','Pixels','Materialized']
 export const BAY={x:278,z:118,w:48,d:32,h:10,door:14,clearance:7}
-const consoleX=6,consoleZ=2.5
+export const monitor={x:1.45,y:1.65,z:7.4,w:1.44,h:1.08}
+const {x:consoleX,z:consoleZ}=monitor
+export const inBay=p=>Math.abs(p.x-BAY.x)<BAY.w/2&&Math.abs(p.z-BAY.z)<BAY.d/2
+export const welcome='Welcome to the Procedural Asset Foundry. Press F at the design terminal to try current designs and prototypes.'
 
-export function placeHolodeck(world){
+export function placeFoundry(world){
   const {x,z,w,d,h,door}=BAY
   world.fields=world.fields.filter(p=>Math.abs(p.x-x)>(p.w+w)/2||Math.abs(p.z-z)>(p.d+d)/2)
   world.props=world.props.filter(p=>Math.abs(p.x-x)>w/2+1||p.z<z-d/2-1||p.z>156)
-  world.holodeck={type:'holodeck',x,z,yaw:0,reach:30}
-  world.props.push(world.holodeck)
+  world.foundry={type:'foundry',x,z,yaw:0,reach:30}
+  world.props.push(world.foundry)
   const wall=(dx,dz,width,depth,height=h)=>world.walls.push({points:rect(x+dx,z+dz,width,depth),height})
   wall(0,-d/2,w,.28)
   for(const side of [-1,1]){
     wall(side*w/2,0,.28,d)
     wall(side*(w+door)/4,d/2,(w-door)/2,.28)
   }
-  wall(consoleX,consoleZ,1.5,.65,1.8)
-  world.places.push({name:'Holodeck computer',role:'holodeck',x:x+consoleX-.5,z:z+consoleZ+.75})
+  wall(consoleX,consoleZ,1.54,.65,2.3)
+  world.places.push({name:'Design terminal',role:'foundry',x:x+consoleX,z:z+consoleZ+.75})
 }
 
-export function drawHolodeck(f,o,book,lod){
+export function drawFoundry(f,o,book,lod){
   const {w,d,h,door,clearance}=BAY
   const shell=metal('#475969'),frame=metal('#192635'),inside=surface('#1b2330',40)
   f.box(0,h+.17,0,w+.72,.34,d+.72,shell)
@@ -47,17 +53,22 @@ export function drawHolodeck(f,o,book,lod){
   f.flat(0,.029,0,w,d,inside)
   f.box(0,h-.025,0,w,.05,d,inside)
   f.flat(0,.027,26,door+2,20,'#858989')
-  book.write(f,0,8.5,d/2+.26,18,1.9,'ANYTOWN   /   HOLODECK','#192635','#f0f5f7','bold','DESIGN WAREHOUSE   ·   MILL ROAD',.96,true)
+  book.write(f,0,8.5,d/2+.26,18,1.9,'PROCEDURAL ASSET FOUNDRY','#192635','#f0f5f7','bold','ANYTOWN   ·   MILL ROAD',.96,true)
   if(lod===2)return
-  const t=f.at(consoleX,.03,consoleZ,-.57)
-  t.box(0,.05,0,1.25,.1,.64,frame)
-  t.box(0,.55,0,.69,1,.44,shell)
-  t.box(0,1,0,1.46,.13,.7,frame)
-  t.box(0,1.46,-.21,1.54,.84,.14,frame)
-  t.box(0,1.46,-.13,1.47,.77,.025,lit('#214254'))
-  t.panel(0,1.46,-.11,1.42,.74,surface('#ffffff',42))
-  book.write(t,0,.8,.23,.68,.22,'F  /  DESIGNS','#102535','#82efff','bold','',1.2,true)
-  for(let i=0;i<9;i++)t.box((i-4)*.128,1.074,.16,.102,.021,.14,lit(i===8?'#f6b353':'#4b95aa',.8))
+  const t=f.at(consoleX,0,consoleZ)
+  t.box(0,.08,0,1.32,.1,.64,frame)
+  t.box(0,.56,0,.85,1,.44,shell)
+  t.box(0,1,0,1.59,.09,.7,frame)
+  t.box(0,monitor.y,-.1,1.6,1.23,.16,shell)
+  t.box(0,monitor.y,-.014,1.53,1.16,.024,frame)
+  t.panel(0,monitor.y,0,monitor.w,monitor.h,surface('#ffffff',42))
+  for(const side of [-1,1])t.box(side*.772,monitor.y,-.008,.012,1.08,.018,lit('#70deed'))
+  t.box(0,2.326,-.085,1.58,.147,.12,frame)
+  book.write(t,0,2.326,-.019,1.46,.134,'F   /   DESIGNS','#102535','#82efff','bold','',1.16,true)
+  for(let row=0;row<3;row++)for(let i=0;i<12;i++){
+    const key=i===11?lit('#ffb452'):i<2?lit('#65c4cb'):'#536779'
+    t.box((i-5.5)*.119,1.056,.073+row*.097,.105,.023,.076,key)
+  }
 }
 
 // Both displays use this factory. A stage changes the shader, never the silhouette.
@@ -69,8 +80,14 @@ export function designMesh(ex,material,book){
   else{
     const b=new Batch()
     if(sp)drawBird(b.at(),{...sp,size:sp.size*2.6},true)
-    else b.at().model(models[ex.model])
+    else if(ex.prop)drawProp(b,{x:0,z:0,...ex.prop},book,0)
+    else if(ex.figure!=null)inflatable(b,{x:0,y:0,z:0,yaw:0,scale:1.14,sku:ex.sku},ex.figure,null,ex.sku)
+    else if(ex.lamp==='tree')lightTree(b.at(),1.18,0)
+    else if(ex.lamp==='canes'){
+      for(const side of [-1,1])for(let i=-1;i<2;i++)candyCane(b.at(side*.659,0,i*.77),0)
+    }else b.at().model(models[ex.model])
     obj=b.mesh(material)
+    if(b.fans)obj.userData.fans=b.fans
   }
   obj.userData.pose?.(0)
   obj.updateMatrixWorld(true)
@@ -78,6 +95,8 @@ export function designMesh(ex,material,book){
   const bounds=new Box3().setFromObject(obj,true)
   const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
   if(!ex.vehicle)obj.position.set(-center.x,-bounds.min.y,-center.z)
-  obj.userData.dimensions=size
-  return obj
+  const pivot=new Group()
+  pivot.add(obj)
+  pivot.userData.dimensions=size
+  return pivot
 }

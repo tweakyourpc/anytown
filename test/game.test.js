@@ -469,7 +469,7 @@ import {hash as buildingHash} from '../src/math.js'
 import {grades,deck,sameLevel} from '../src/elevation.js'
 import {applySurvey} from '../src/sarasota.js'
 
-test('Webber survey retains matched addresses, measured footprints and no synthetic duplicates',()=>{
+test('Survey keeps measured footprints without residential numbers on the protected street',()=>{
   const sample=JSON.parse(readFileSync('maps/sarasota.json'))
   const lat=27.3083,lon=-82.48,rad=lat*Math.PI/180
   const projection={scale:40075016.686*Math.cos(rad)/16384,ox:(lon+180)*16384/360,oy:(1-Math.asinh(Math.tan(rad))/Math.PI)*8192}
@@ -477,8 +477,8 @@ test('Webber survey retains matched addresses, measured footprints and no synthe
   applySurvey(world,sample)
   assert.equal(world.addresses.length,0)
   const homes=world.buildings.filter(b=>b.street==='WEBBER ST')
-  for(const n of ['4060','4328','4343','4444','4504','4550'])assert.equal(homes.filter(b=>b.address===n).length,1)
-  assert.ok(homes.every(b=>b.points.length>=3&&b.style&&/^\d+$/.test(b.address)))
+  assert.ok(homes.length>0)
+  assert.ok(homes.every(b=>b.points.length>=3&&b.style&&!b.address))
 })
 
 test('Seasonal participation, removal and local midnight are repeatable',()=>{

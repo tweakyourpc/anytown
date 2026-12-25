@@ -1,3 +1,4 @@
+import {drawCircuit} from './circuit.js'
 import {Batch,K,lit,metal,surface,tint,pane} from './mesh.js'
 import {whiteHouse} from './whitehouse.js'
 import {random, TAU} from './math.js'
@@ -5,7 +6,7 @@ import {liveOak,palm} from './gulf.js'
 import {brands,fuelBrands} from './brands.js'
 import {models} from './models.js'
 import {drawWorkshop} from './workshop.js'
-import {drawHolodeck} from './holodeck.js'
+import {drawFoundry} from './foundry.js'
 import {pumpPrices} from './gasprices.js'
 import {lightTree} from './holidays.js'
 import {jackpots} from './lotteries.js'
@@ -609,7 +610,8 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='workshop'){drawWorkshop(f,o,book,lod);return}
-  if(type==='holodeck'){drawHolodeck(f,o,book,lod);return}
+  if(type==='foundry'){drawFoundry(f,o,book,lod);return}
+  if(type==='kerb'||type==='startLine'){drawCircuit(f,book,type==='startLine');return}
   if(type==='attraction'){
     const {vertices,faces,scale,offset,color}=o.visual
     const points=vertices.map(([x,y,z])=>[x*scale,y*scale+offset,z*scale])

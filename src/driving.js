@@ -13,6 +13,7 @@ export function touchesVehicle(p,v,r=.28){
 }
 
 function canWalk(game,p){
+  if(game.foundryCar&&touchesVehicle(p,game.foundryCar,.205))return false
   if(blocked(game.world,p,.27))return false
   for(const c of game.cars){
     if(c.lift>1.45 || c.ai)continue
@@ -69,11 +70,11 @@ function canDrive(game,v,p,heading){
 
 function drive(game,input,dt){
   const v=game.vehicle,animal=v.animal
-  const tractor=v.type==='tractor',combine=v.type==='combine',fast=v.type==='roadster'
+  const tractor=v.type==='tractor',combine=v.type==='combine',fast=['roadster','larkspur'].includes(v.type)
   const assist=game.profile.driving!=='Classic'&&!animal
   const axial=input.z||0
   const dirt=!game.onRoad
-  const max=animal?(v.type==='horse'?12.74:6.7):tractor?11.6:combine?8.89:fast?48:32.1
+  const max=animal?(v.type==='horse'?12.74:6.7):tractor?11.6:combine?8.89:models[v.type].top||(fast?48:32.1)
   const effective=(assist&&!input.sprint?Math.min(max,19.5):max)*clamp(v.condition*1.9,.22,1)*
     (dirt && !animal && !tractor && !combine?.624:1)
   const throttle=v.condition<=0?0:axial
@@ -89,7 +90,9 @@ function drive(game,input,dt){
   }else if(back){
     v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-dt*13.4*grip)
   }else{
-    const accel=animal?6:combine?3.14:tractor?4.15:fast?11.38:7.784
+    const engine=animal?6:combine?3.14:tractor?4.15:fast?11.38:7.784
+    // Above the limit a stronger engine must not outpull the 4.23 m/s² slowdown below.
+    const accel=v.speed>=effective?Math.min(engine,7.784):engine
     v.speed+=throttle*dt*accel*Math.sqrt(grip)*(1-.61*clamp(Math.abs(v.speed)/effective))
   }
   if(v.speed>effective)v.speed=Math.max(effective,v.speed-dt*4.23)

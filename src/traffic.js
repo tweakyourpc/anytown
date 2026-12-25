@@ -43,7 +43,7 @@ export function population(world,profile,origin=world.spawn){
   const cars=walking?[]:[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
   const player=pedestrian('traveler',profile.appearance?.name||'Traveler',start,start.yaw,rng,{player:true,scale:1.047,build:1,appearance:profile.appearance})
-  if(world.falls)return {player,people,cars}
+  if(world.falls||world.id==='foundry-track')return {player,people,cars}
   if(!walking&&profile.unlocked?.includes('roadster')){
     const p=forward(world.startCar,world.startCar.yaw,6.39)
     if(!blocked(world,p,1.07))cars.push(ride('roadster',{...p,yaw:world.startCar.yaw},'movie-roadster','#d72719',true))

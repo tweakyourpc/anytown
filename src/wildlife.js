@@ -2,6 +2,7 @@ import {Group,Mesh} from 'three'
 import {Batch,lit,surface} from './mesh.js'
 import {groundY} from './elevation.js'
 import {clamp,distance,hash} from './math.js'
+import {standingBird} from './standing-bird.js'
 import {ANIMALS} from './animals.js'
 import {hasSubway} from './subway.js'
 
@@ -35,40 +36,29 @@ function wingGeometry(spec,side,mat){
   mesh.userData.side=side
   return mesh
 }
-// Draws a bird body (no separate wings) into a Batch frame. With folded=true
-// the bird is posed perched on a stand post with wings tucked — used for zoo
-// display models via the 'birdmodel' prop in src/props.js.
 export function drawBird(f,spec,folded=false){
+  if(folded&&!spec.lizard)return standingBird(f,spec)
   const s=spec.size||1
   const bodyM=surface(spec.body,34),dark=surface('#24221e',34)
-  const leg=spec.leg*s,neck=(spec.neck||0)*s,lift=folded?.5*s:0,hy=leg+.1*s+neck+lift
+  const leg=spec.leg*s,neck=(spec.neck||0)*s,hy=leg+.1*s+neck
   if(spec.lizard){
     f.ball(0,.045*s,0,.05*s,.032*s,.13*s,bodyM,7,4)
     f.ball(0,.05*s,.13*s,.042*s,.032*s,.05*s,bodyM,6,4)
     f.tube([0,.045*s,-.11*s],[0,.03*s,-.34*s],.02*s,surface(spec.wingCol,34),6,.004)
     return
   }
-  f.ball(0,leg+lift,0,.145*s,.125*s,.3*s,bodyM,9,6)
-  if(spec.breast)f.ball(0,leg-.01*s+lift,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
-  if(neck>.08*s)f.tube([0,leg+.04*s+lift,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
+  f.ball(0,leg,0,.145*s,.125*s,.3*s,bodyM,9,6)
+  if(spec.breast)f.ball(0,leg-.01*s,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
+  if(neck>.08*s)f.tube([0,leg+.04*s,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
   f.ball(0,hy,.28*s,.082*s,.08*s,.095*s,surface(spec.head||spec.body,34),8,5)
   if(spec.crest)f.box(0,hy+.09*s,.22*s,.02,.09*s,.08*s,bodyM)
   const hz=.36*s
   if(spec.spoon)f.box(0,hy-.015*s,hz+spec.beakLen*s*.4,.075*s,.012*s,spec.beakLen*s,surface(spec.beak,34))
   else if(spec.beakLen)f.tube([0,hy-.01*s,hz],[0,hy-.035*s,hz+spec.beakLen*s],.02*s,surface(spec.beak,34),6,.002)
-  f.box(0,leg+.045*s+lift,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
-  if(folded){
-    const wm=surface(spec.wingCol||spec.body,34)
-    for(const k of [-1,1]){
-      const wf=f.at(k*.1*s,leg+lift+.03*s,-.02*s,k>0?.5:Math.PI-.5)
-      wf.box(.16*s,0,0,.34*s,.014*s,.2*s,wm)
-    }
-    f.cyl(0,lift/2,0,.03*s,lift+leg,surface('#6e5136',6),7)
-    f.box(0,lift+leg*.4,0,.5*s,.04*s,.07*s,surface('#6e5136',6))
-  }
+  f.box(0,leg+.045*s,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
   for(const k of [-1,1]){
-    f.cyl(k*.05*s,(leg+lift)/2,.02*s,.008*s,leg+lift,dark,5)
-    f.box(k*.05*s,lift+.008*s,.05*s,.05*s,.012*s,.09*s,dark)
+    f.cyl(k*.05*s,leg/2,.02*s,.008*s,leg,dark,5)
+    f.box(k*.05*s,.008*s,.05*s,.05*s,.012*s,.09*s,dark)
     f.ball(k*.062*s,hy+.02*s,.325*s,.013*s,.013*s,.013*s,dark,5,3)
   }
 }

@@ -39,9 +39,8 @@ export function layout(world,b){
   const {front,walls,facade,door}=facing(world,b),look=b.look
   if(!door)return
   const design=b.design=look?'regional':houseDesign(b,door.w)
-  const webber=b.street==='WEBBER ST'
   const side=design==='carport'?1:design==='arch'||design==='ranch'||design==='patio'?-1:b.seed%2?1:-1
-  const parking=webber&&b.address==='4444'?0:webber&&b.address==='4504'?1:look?look.garage:Number(b.style[3])
+  const parking=look?look.garage:Number(b.style[3])
   const garage=parking&&facade.find(s=>s!==door&&s.w>3.6&&distance(s,front)<distance(door,front)+1.5)||door
   const room=garage.w-(garage===door?4.5:.55)
   const width=parking&&room>=2.8?Math.min(parking===2?5.15:3.08,room):0
@@ -66,12 +65,7 @@ export function doorway(look,w,seed){
   return (seed%2?1:-1)*(w/2-Math.min(1.25,w*.24))
 }
 
-// Six Webber Street elevations. A local photo takes precedence. Other lots use
-// the same design vocabulary, constrained by roof type, parking and frontage.
-const designs={4060:'court',4328:'carport',4343:'ranch',4444:'siding',4504:'arch',4550:'patio'}
 export function houseDesign(b,w){
-  const match=b.street==='WEBBER ST'&&designs[b.address]
-  if(match)return match
   const [roof,,wall,parking]=b.style
   if(wall==='w')return 'siding'
   if(parking==='0')return w>=14?'court':'patio'

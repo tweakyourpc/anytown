@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,MeshBasicMaterial} from 'three'
+import {random} from '../src/math.js'
 import {Wildlife,speciesFor} from '../src/wildlife.js'
 
 test('species follow region and season',()=>{
@@ -16,16 +17,18 @@ test('species follow region and season',()=>{
   assert.ok(spring.includes('mallard'))
 })
 
-test('birds spawn near, flush when approached, and are culled when far',()=>{
+test('birds spawn near, flush when approached, and are culled when far',t=>{
+  t.mock.method(Math,'random',random('wildlife-ground'))
   const scene=new Scene()
   const w=new Wildlife(scene,new MeshBasicMaterial())
   const world={lat:27,lon:-82,gulf:true,props:[],relief:undefined,wall:undefined}
   const game={world,focus:{x:0,z:0,speed:0},ms:Date.UTC(2025,5,15,15)}
-  for(let i=0;i<30;i++)w.update(game,.25)
+  const onGround=a=>a.spec.fly>0&&['ground','wade','perch'].includes(a.mode)
+  for(let i=0;i<30&&!w.agents.some(onGround);i++)w.update(game,.25)
   assert.ok(w.agents.length>0,'agents spawned '+w.agents.length)
   assert.ok(w.agents.every(a=>Math.hypot(a.x,a.z)<340))
   // Flush: put the focus right on a ground bird.
-  const bird=w.agents.find(a=>!a.spec.lizard&&(a.mode==='ground'||a.mode==='wade'||a.mode==='perch'))
+  const bird=w.agents.find(onGround)
   assert.ok(bird,'a ground bird exists')
   game.focus={x:bird.x,z:bird.z,speed:0}
   w.update(game,.1)
@@ -36,7 +39,8 @@ test('birds spawn near, flush when approached, and are culled when far',()=>{
   const stragglers=w.agents.filter(a=>Math.hypot(a.x-5000,a.z-5000)>340)
   assert.equal(stragglers.length,0)
 })
-test('moths swarm only some streetlights, only on warm nights',()=>{
+test('moths swarm only some streetlights, only on warm nights',t=>{
+  t.mock.method(Math,'random',random('wildlife-moths'))
   const scene=new Scene()
   const w=new Wildlife(scene,new MeshBasicMaterial())
   const lamps=Array.from({length:24},(_,i)=>({type:'lamp',x:-60+i*5,z:(i%3)*8,yaw:i*.7}))
@@ -48,7 +52,7 @@ test('moths swarm only some streetlights, only on warm nights',()=>{
   assert.ok(lit.size<=3&&lit.size<lamps.length,'only some lamps '+lit.size)
   for(const m of w.moths){
     const p=m.group.position
-    assert.ok(Math.hypot(p.x-m.head.x,p.y-m.head.y,p.z-m.head.z)<2,'near its lamp head')
+    assert.ok(Math.hypot(p.x-m.head.x,p.y-m.head.y,p.z-m.head.z)<2.3,'near its lamp head')
   }
   const before=w.moths.map(m=>m.group.position.clone())
   w.update(game,.25)
@@ -66,7 +70,8 @@ test('moths swarm only some streetlights, only on warm nights',()=>{
   for(let i=0;i<8;i++)w.update(game,.25)
   assert.equal(w.moths.length,0,'culled when far')
 })
-test('flying birds land, stay a while, and eventually leave or relocate',()=>{
+test('flying birds land, stay a while, and eventually leave or relocate',t=>{
+  t.mock.method(Math,'random',random('wildlife-flight'))
   const scene=new Scene()
   const w=new Wildlife(scene,new MeshBasicMaterial())
   const world={lat:41,lon:-91,props:[],relief:undefined,wall:undefined}

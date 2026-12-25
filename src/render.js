@@ -150,7 +150,7 @@ export class Renderer {
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
-      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
@@ -451,6 +451,8 @@ export class Renderer {
     const {eye,r,scene,settings:s}=this
     const {target,focus,pos,fov}=camera
     const indoors=this.projection.update(game,focus)
+    const demo=indoors&&game.world.foundry?.exhibit?.stage===3?game.world.foundry.exhibit.demo:null
+    this.uniforms.sampleNight.value=demo?.night?1:0
     const live=game
     // A showroom or free tour borrows the sky, never the simulation clock.
     if(game.exhibit||game.lightTour){
@@ -464,7 +466,10 @@ export class Renderer {
       }
       game=visual
     }
-    if(camera.sample){
+    if(camera.deck){
+      const w=window.innerWidth,h=window.innerHeight
+      eye.setViewOffset(w,h,camera.deck.x,camera.deck.y,w,h)
+    }else if(camera.sample){
       const w=window.innerWidth,h=window.innerHeight
       eye.setViewOffset(w,h,w<750?0:Math.min(198,w*.21),w<750?h*.236:0,w,h)
     }else if(eye.view?.enabled)eye.clearViewOffset()
@@ -499,7 +504,7 @@ export class Renderer {
       this.land.userData.follow?.(focus)
       const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
       this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
-      this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||0)
+      this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||demo?.elapsed||0)
       this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
       if(date!==this.season||distance(this.lastDisplay,focus)>24){
         if(this.decor){scene.remove(this.decor);this.decor.geometry.dispose()}
@@ -560,7 +565,7 @@ export class Renderer {
     q.image.value=this.frame.texture;q.depthImage.value=this.frame.depthTexture;q.blur.value=this.bloom.texture
     q.nearPlane.value=eye.near;q.farPlane.value=eye.far
     q.quality.value=s.post;q.time.value=game.time;q.night.value=underground?.45:1-day
-    q.style.value=game.style||0
+    q.style.value=indoors?0:game.style||0
     r.setRenderTarget(null)
     r.render(this.output,this.blank)
     this.frames++;this.dirty=false

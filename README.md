@@ -2,9 +2,15 @@
 
 ![Anytown, USA: real America, remixed](docs/hero.jpg)
 
-**Real America, remixed, in a single 3 MB HTML file.**
+**Real America, remixed, in one offline HTML file.**
 
 **[Play it in your browser](https://tweakyourpc.github.io/anytown/)** (Chrome recommended) · **[Watch the trailer](https://tweakyourpc.github.io/anytown/trailer.mp4)** (1:30)
+
+**[Enter the Procedural Asset Foundry](https://tweakyourpc.github.io/anytown/?foundry)** on Mill Road.
+Press F at the F / DESIGNS computer. Pick a category, compare the finished
+preview with the wireframe, then select **Materialize**. Take a car around
+the test circuit or see how an inflatable holds up in the wind. Use **Browse
+more** to clear the floor. GitHub feedback includes the selected design's SKU.
 
 Anytown is a small American town you can explore from orbit down to boot
 leather. Then you open the map, type the name of a real place, and drive there.
@@ -18,6 +24,9 @@ small favors and point you somewhere worth seeing. The point is to look around.
 The whole game, including its renderer, characters, cars, chain-store signs,
 music, the Washington, DC sample and the National Mall, is
 **2,902,130 bytes** (1,766,062 bytes with gzip). About the size of one phone photo.
+
+What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
+[ROADMAP.md](ROADMAP.md).
 
 ## What makes it different
 
@@ -148,6 +157,7 @@ End the tour from the HUD to return to the current sky and season.
 
 | Add to the game URL | Visit |
 | --- | --- |
+| `?foundry` | Procedural Asset Foundry |
 | `?workshop=1` | Customer Service |
 | `?sku=AT-SL-001` | Snowman display |
 | `?preview=holiday-inflatables` | Interactive showroom |
@@ -234,12 +244,12 @@ Anytown stands on the work of a lot of generous people.
   lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city)
   under its [MIT license](VERTEX-CITY.md).
 - **Maps:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
-- **New York subway:** station, entrance and route data from [MTA open data](https://www.mta.info/open-data). Not affiliated with or endorsed by the MTA.
   (ODbL), [OpenFreeMap](https://openfreemap.org/) and
   [OpenMapTiles](https://openmaptiles.org/). See the
   [Washington attribution](maps/OSM-ATTRIBUTION.md),
   [Tipton metadata](maps/tipton.json) and [Sarasota sources](maps/SARASOTA.md)
   (Sarasota County GIS and USGS 3DEP).
+- **New York subway:** station, entrance and route data from [MTA open data](https://www.mta.info/open-data). Not affiliated with or endorsed by the MTA.
 - **Homes and businesses:** housing age and type by census tract from the U.S.
   Census Bureau (American Community Survey 2022, packed in `maps/us-homes.bin`),
   and building use and height from FEMA's USA Structures. Both are public U.S.
@@ -249,12 +259,23 @@ Anytown stands on the work of a lot of generous people.
   [GeoNames](https://www.geonames.org/) (CC BY 4.0), the National Weather
   Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
   Wikipedia and Wikidata contributors (CC BY-SA 4.0).
+- **Jaguar E-Type prototype:** creative direction by tweakyourpc, with
+  code written by AI (Claude) at their direction. Styling was inspired by
+  [1963 Jaguar E-Type Lightweight](https://sketchfab.com/3d-models/none-dee1eae5e83641d3b3740048ef5f78ac)
+  by outpiston on Sketchfab. No mesh or textures from that model are used.
+  Anytown is not affiliated with or endorsed by Jaguar.
 - **Trailer and art:** cut and finished in ArtCraft's FilmCraft, with
   establishing shots in [Blender](https://www.blender.org/), the byte counter in
   [Manim](https://www.manim.community/), narration by Kokoro-82M, and FFmpeg
   throughout.
 
 Thank you to everyone who builds in the open.
+
+## License
+
+Anytown's own code and artwork are free to use under the [MIT license](LICENSE).
+Third-party libraries, map data and article text keep the licenses listed above.
+Brand names and logos belong to their owners.
 
 ## Privacy
 

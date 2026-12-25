@@ -3,6 +3,7 @@ uniform float objectHeight;
 uniform float glyphCount;
 uniform sampler2D glyphs;
 uniform sampler2D atlas;
+varying vec3 corner;
 varying vec3 pos;
 varying vec3 norm;
 varying vec3 tint;
@@ -20,13 +21,12 @@ void main(){
   float t=projection+.24*(.5-height);
   if(projection<0. || height>projection*1.8)discard;
   if(t<1.){
-    vec3 p=pos*7.;
-    vec3 g=abs(fract(p+.5)-.5)/max(fwidth(p),vec3(.001));
-    vec3 line=(1.-smoothstep(vec3(.22),vec3(1.1),g))*(1.-abs(n));
-    float trace=max(line.x,max(line.y,line.z));
+    // Screen-space distance to each triangle edge, independent of model size.
+    vec3 edges=smoothstep(vec3(.12),vec3(1.12),corner/max(fwidth(corner),vec3(.00001)));
+    float trace=1.-min(min(edges.x,edges.y),edges.z);
     float scan=1.-smoothstep(.0,.042,abs(height-projection*1.8));
-    float stripes=.5+.5*cos(gl_FragCoord.y*2.1);
-    gl_FragColor=vec4(vec3(.025,.13,.22)+vec3(.19,.85,1.)*(.11*stripes+.53*trace+.67*rim+.83*scan+.19*key),1.);
+    vec3 ink=vec3(.068,.029,.012)+vec3(.125,.052,.012)*(key+rim);
+    gl_FragColor=vec4(ink+vec3(1.,.73,.28)*(trace*(.58+.33*key)+.22*rim+.88*scan),1.);
   }else if(t<2.){
     vec2 cell=gl_FragCoord.xy/vec2(8.,12.);
     float seed=fract(sin(dot(floor(cell),vec2(5.37,71.24)))*3874.8);
