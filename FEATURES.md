@@ -106,7 +106,7 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   and to the GitHub project in the first world, where they get built for
   real. The holodeck is that loop in miniature: search, materialize,
   inspect, report by SKU.
-- **Moths at streetlights**: on warm-season nights (May, Oct, latitudes
+- **Moths at streetlights**: on warm-season nights (May to October, latitudes
   ≤42.5°) a deterministic minority of lamps near you (~35%, nearest
   three swarms) carry a small fluttering swarm orbiting the lamp head.
   Nowhere near every lamp, gone by day and in winter.
