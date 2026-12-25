@@ -9,7 +9,7 @@ import {levelOf} from '../src/elevation.js'
 import {readSubway} from '../src/subway.js'
 import {Batch} from '../src/mesh.js'
 import {drawBuilding} from '../src/buildings.js'
-import {year} from '../src/times-square.js'
+import {ticker,year} from '../src/times-square.js'
 import {ballHeight,screenMesh,toMidnight} from '../src/spectaculars.js'
 import {Crowd,Walkers} from '../src/crowd.js'
 
@@ -43,6 +43,17 @@ test('Times Square is lined with screens that hang clear of the walls',()=>{
   const g=screenMesh(ts.screens)
   assert.ok(g.index.count>0&&[...g.attributes.position.array].every(Number.isFinite))
   assert.ok(!world.props.some(p=>p.type==='tree'&&ts.street(p)<30))
+})
+test('The news runs around One Times Square as one unbroken band',()=>{
+  const near=ts.screens.filter(s=>s.kind===ticker&&s.y===5.2&&s.path.every(p=>Math.hypot(p.x-ts.mast.x,p.z-ts.mast.z)<32))
+  assert.equal(near.length,1)
+  const {path}=near[0],mid={x:ts.mast.x,z:ts.mast.z}
+  assert.equal(path.length,6)
+  assert.ok(distance(path[0],path[5])<1e-6)
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],m={x:(a.x+b.x)/2-mid.x,z:(a.z+b.z)/2-mid.z}
+    assert.ok(-(b.z-a.z)*m.x+(b.x-a.x)*m.z>0,'faces outward')
+  }
 })
 test('The red steps can be climbed from the front and only from there',()=>{
   const ramp=world.floors.find(f=>f.yaw!==undefined),foot=forward(ramp,ramp.yaw,ramp.d/2+1.2),dir=ramp.yaw+Math.PI

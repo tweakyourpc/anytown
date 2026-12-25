@@ -186,7 +186,9 @@ export class Spectaculars{
     this.ribbon.write(parts,String(next))
     this.own.reel.value=this.ribbon.long
     // With reduced motion the news changes a line at a time.
-    this.own.crawl.value=(still?Math.floor(game.time/6)*420:game.time*95)%this.ribbon.long
+    this.crawl=((this.crawl||0)+clamp(game.time-(this.time??game.time),0,.25)*95)%this.ribbon.long
+    this.time=game.time
+    this.own.crawl.value=still?Math.floor(game.time/6)*420%this.ribbon.long:this.crawl
     this.ball.position.set(square.mast.x,ballHeight(game,square.mast),square.mast.z)
     this.ball.rotation.y=still?0:clock*.25
     this.screens.visible=this.ball.visible=d<1500

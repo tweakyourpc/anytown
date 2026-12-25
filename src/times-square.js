@@ -113,13 +113,15 @@ export function installTimesSquare(world){
   for(let i=0;i<5;i++){
     const p=t[i],q=t[(i+1)%5],len=distance(p,q),n={x:(q.z-p.z)/len,z:-(q.x-p.x)/len},s=(p.x+n.x-mid.x)*n.x+(p.z+n.z-mid.z)*n.z>0?1:-1
     const lift=v=>({x:v.x+n.x*s*.5,z:v.z+n.z*s*.5}),flip=((q.x-p.x)*n.z-(q.z-p.z)*n.x)*s<0,[a,c]=flip?[lift(q),lift(p)]:[lift(p),lift(q)]
-    put([a,c],5.2,2.3,ticker,.1)
     if(i===3){
       let y=9
       for(const [kind,seed] of [[tall,.13],[square,.71],[tall,.37],[square,.05],[tall,.83],[tall,.59],[square,.27]]){const h=(len-.2)/ratio[kind];put([a,c],y,h,kind,seed);y+=h+.7}
       put([a,c],Math.min(y+.4,mast.base-4.4),len/2,year,.5)
     }else if(i!==0)stack(screens,a,c,9,i===4?66:58,random('one'+i))
   }
+  // The news runs around the tower as one unbroken band. Its ends meet at a
+  // back corner, away from the square.
+  put(band(t,.5),5.2,2.3,ticker,0)
   // The round corner at 43rd Street and the block-long screen at 45th.
   put(Array.from({length:19},(_,i)=>{const a=1.05+i/18*3.5;return {x:drum.x-Math.sin(a)*9.4,z:drum.z+Math.cos(a)*9.4}}).reverse(),8,29,land,.44)
   put(ribs.reverse(),12.5,22.5,wide,.62)
@@ -143,6 +145,16 @@ export function installTimesSquare(world){
   for(const [x,z,cross] of [[42.4,-112.6,true],[29.8,-84.8,false]])world.props.push({type:'bronze',...place([x,z]),yaw:-.45,cross})
   world.places.push({name:'Times Square · Red steps',...place([42,-108]),role:'mapped'})
   world.timesSquare={screens,lines,mast:{...place([mast.x,mast.z]),base:mast.base,top:mast.top},centre:o,street}
+}
+// A closed path a set distance outside a convex outline, starting at its first
+// corner and ordered so that type on it reads from left to right.
+export function band(points,out){
+  const turn=points.reduce((s,a,i)=>{const b=points[(i+1)%points.length];return s+a.x*b.z-b.x*a.z},0),ring=turn<0?points:[points[0],...points.slice(1).reverse()],n=ring.length
+  const normal=i=>{const a=ring[i%n],b=ring[(i+1)%n],l=distance(a,b);return {x:-(b.z-a.z)/l,z:(b.x-a.x)/l}}
+  return Array.from({length:n+1},(_,k)=>{
+    const p=ring[k%n],a=normal((k+n-1)%n),b=normal(k%n),d=out/(1+a.x*b.x+a.z*b.z)
+    return {x:p.x+(a.x+b.x)*d,z:p.z+(a.z+b.z)*d}
+  })
 }
 const mix=(a,b,t)=>({x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t)})
 
