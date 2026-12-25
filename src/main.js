@@ -30,6 +30,10 @@ import {Wildlife} from './wildlife.js'
 import {Pigeons} from './pigeons.js'
 import {Spectaculars} from './spectaculars.js'
 import {Crowd} from './crowd.js'
+import {Throng,cheer} from './throng.js'
+import {Fireworks} from './fireworks.js'
+import {PartySound} from './party-sound.js'
+import {gathering,newYear} from './new-year.js'
 import {Railroad} from './railroad.js'
 import {skuFor,issueUrl} from './skus.js'
 import {ANIMALS,REGIONS,animalById,regionOf} from './animals.js'
@@ -58,7 +62,7 @@ import {catalog} from './workshop.js'
 import {BAY,HOLODECK_STAGES} from './holodeck.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,pigeons,spectaculars,crowd,railroad,kiosk
+let trip,abort,loading,air,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -1815,6 +1819,10 @@ function sky(){
   for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Evening',20],['Night',23],['Live sky','live']]){
     go(label,()=>{game.setHour(t);profile.liveClock=t==='live';save()},false,row)
   }
+  if(game.world.timesSquare)button('New Year’s Eve, 11:58 PM',()=>{
+    game.setDate(new Date(game.ms+game.zoneOffset).getUTCFullYear()+'-12-31');game.setHour(23+58/60);profile.liveClock=false;save()
+    date.value=game.dateText;game.message('Two minutes to midnight. Watch the ball on One Times Square.',6)
+  })
   button('Live flyovers',flights)
   const current=game.conditions
   unitPicker()
@@ -2402,6 +2410,8 @@ function frame(dt,elapsed=dt){
     wildlife.update(game,dt||.016)
     pigeons.update(game,reduced)
     crowd.update(game,reduced)
+    throng.update(game,camera,reduced);fireworks.update(game,camera,reduced)
+    partySound.update(newYear(game),game.world.timesSquare?gathering(game)*cheer(game)*clamp((190-game.world.timesSquare.street(game.focus))/130):0)
     spectaculars.update(game,reduced)
     railroad.update(game,dt||.016)
   }
@@ -2469,13 +2479,14 @@ async function boot(){
   railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
   wildlife=new Wildlife(view.scene,view.mat)
   pigeons=new Pigeons(view.scene,view.mat,audio)
+  partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound)
   crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})
   controls();sound(false)
   if(!visit&&params.has('falls'))load(fallsPark())
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

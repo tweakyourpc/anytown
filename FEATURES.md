@@ -32,16 +32,26 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   sidewalks. They edge away as you walk up, burst into the air if you keep
   coming (or sound a horn), and land down the block. Stand still and they stay
   (`src/pigeons.js`; pictures: `scripts/pigeon-shots.mjs`).
-- Times Square: more than 300 moving screens. Posters for the shows really on
+- Times Square: more than 200 moving screens. Posters for the shows really on
   Broadway come from Wikipedia's theater table, checked twice a day, with a
   built-in list for offline play. Real headlines from The New York Times or
-  ABC News run on the ticker and refresh every ten minutes. The other ads are
-  for this game, its GitHub, the open-source tools it uses, and a few made-up
-  products (`src/broadway.js`, `src/news.js`, `src/posters.js`). There
-  is also colored light on the street, red steps you can climb, café chairs and
-  a crowd of up to 190 people. The ball drops in the last minute of December 31
-  (`src/times-square.js`, `src/spectaculars.js`, `src/adverts.js`,
-  `src/crowd.js`; pictures: `scripts/landmark-shots.mjs`).
+  ABC News run on the ticker and refresh every ten minutes. Other screens show
+  the maker's own projects (`maps/heroes.webp`, built by
+  `scripts/hero-sheet.sh`), this game, its GitHub, the open-source tools it
+  uses, the real lottery jackpots and a few made-up products
+  (`src/broadway.js`, `src/news.js`, `src/posters.js`). There is also colored
+  light on the street, shops under the screens, red steps you can climb, café
+  chairs and a crowd of up to 190 people (`src/times-square.js`,
+  `src/spectaculars.js`, `src/adverts.js`, `src/crowd.js`; pictures:
+  `scripts/landmark-shots.mjs times`).
+- New Year's Eve in Times Square, every year by the local clock. Several signs
+  count down from December 24. On the 31st the avenue closes to cars at
+  midday and about 15,000 people fill it by six. The ball drops in the last
+  minute while every sign counts, then come five minutes of fireworks,
+  confetti and Auld Lang Syne. A fast clock slows to real time for the moment.
+  Sky & weather has a button that jumps to 11:58 PM (`src/new-year.js`,
+  `src/throng.js`, `src/fireworks.js`, `src/party-sound.js`; pictures:
+  `scripts/landmark-shots.mjs eve`).
 - The Oculus at the World Trade Center: white steel ribs, two wings and a
   skylight, on a stone plaza among glass towers (`src/oculus.js`).
 - New York City Subway: 242 underground stations on 23 lines, with stairs at the

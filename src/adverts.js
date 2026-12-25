@@ -1,5 +1,6 @@
 import {CanvasTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import {jackpots} from './lotteries.js'
+import {countdown} from './new-year.js'
 import {back,disc,fade,glow,marquee,plain,poster,sans,serif,skyline,word} from './posters.js'
 
 // The advertising sheet for Times Square: posters for the shows really on
@@ -99,6 +100,45 @@ export function heroSheet(image,scale=1){
   const el=document.createElement('canvas');el.width=image.width*scale;el.height=image.height*scale
   el.getContext('2d',{willReadFrequently:true}).drawImage(image,0,0,el.width,el.height)
   return finish(new CanvasTexture(el),true)
+}
+// The countdown to the new year, in three shapes on one small sheet: 2:1
+// across the top, a square and a tall panel below. Redrawn once a second.
+export class CountdownBoard{
+  constructor(scale=1){
+    this.el=document.createElement('canvas');this.el.width=this.el.height=1024*scale
+    this.c=this.el.getContext('2d',{willReadFrequently:true});this.scale=scale;this.texture=finish(new CanvasTexture(this.el),true)
+  }
+  draw({left,party,final,year}){
+    const parts=countdown(left),n=Math.ceil(left),id=party?'party'+year:final?'final'+n:parts.join()
+    if(this.id===id)return
+    this.id=id
+    const {c}=this;c.setTransform(this.scale,0,0,this.scale,0,0)
+    const art=party?hooray:final?last:clock
+    for(const [x,y,w,h] of [[0,0,1024,512],[0,512,512,512],[512,512,256,512]]){c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();art(c,w,h,{parts,n,year:String(year)});c.restore()}
+    this.texture.needsUpdate=true
+  }
+}
+const spray=(c,w,h,n)=>{for(let i=0;i<n;i++){c.fillStyle=['#ff3b5c','#3d8bff','#ffd05a','#b44dff','#2fe0c8','#fff'][i%6];c.save();c.translate((i*131.7)%w,(i*89.3)%h);c.rotate(i);c.fillRect(-7,-4,14,8);c.restore()}}
+const clock=(c,w,h,{parts,year})=>{
+  back(c,0,h,'#12063a','#3a0d86','#0a0a3c');glow(c,w/2,h*.55,h*.8,'rgba(150,90,255,.35)')
+  word(c,'COUNTDOWN TO',w/2,h*(w>h?.115:.09),h*(w>h?.1:.07),'#fff',{width:w*.86});word(c,year,w/2,h*(w>h?.28:.2),h*(w>h?.22:.15),'#ffd83d',{width:w*.9})
+  const names=['DAYS','HOURS','MINUTES','SECONDS']
+  parts.forEach((v,i)=>{
+    const [x,y,s]=w>h?[w*(.14+i*.24),h*.62,h*.34]:w===h?[w*(.28+(i%2)*.44),h*(.42+(i>>1)*.31),h*.19]:[w/2,h*(.355+i*.165),h*.1]
+    const bw=w>h?w*.215:w===h?w*.39:w*.86,bh=w>h?h*.4:w===h?h*.255:h*.145
+    c.fillStyle='rgba(0,0,0,.45)';c.fillRect(x-bw/2,y-bh*.5,bw,bh)
+    word(c,v,w<h?x-bw*.2:x,w<h?y:y-bh*.09,s,'#fff',{width:bw*(w<h?.45:.9)});word(c,names[i],w<h?x+bw*.27:x,w<h?y:y+bh*.37,w<h?h*.036:bh*.16,'#ffd83d',{width:bw*(w<h?.4:.86)})
+  })
+}
+const last=(c,w,h,{n})=>{
+  const hot=n<=10;back(c,0,h,...hot?['#ff2a4a','#a8003a','#ff2a4a']:['#1b2cff','#0a0f6a','#1b2cff']);glow(c,w/2,h/2,Math.min(w,h)*.7,'rgba(255,255,255,.3)')
+  word(c,String(n),w/2,h*.5,Math.min(h*.86,w*(n>9?.8:1.15)),'#fff',{width:w*.9})
+}
+const hooray=(c,w,h,{year})=>{
+  back(c,0,h,'#1a0850','#7a1fd0','#ff3f8e');spray(c,w,h,w>h?90:60)
+  const y=w>h?[.2,.66,.24,.46]:[.13,.62,.13,.3]
+  if(w>h)word(c,'HAPPY NEW YEAR',w/2,h*y[0],h*y[2],'#fff',{width:w*.94});else ['HAPPY','NEW','YEAR'].forEach((t,i)=>word(c,t,w/2,h*(y[0]+i*.15),h*y[2],'#fff',{width:w*.88}))
+  word(c,year,w/2,h*(w>h?y[1]:.76),h*y[3],'#ffe45a',{width:w*.92})
 }
 // Seven rows of moving type, read as one long strip, and the year below.
 export const strip=4096,rows=7

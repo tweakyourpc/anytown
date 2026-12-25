@@ -13,6 +13,7 @@ import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
 import {enterStairs,metroAction,metroPrompt,tickMetro} from './metro.js'
 import {animalById} from './animals.js'
+import {Streets,clockStep} from './new-year.js'
 import {catalog} from './workshop.js'
 
 import {severe} from './season.js'
@@ -822,7 +823,8 @@ export class Simulation{
     this.time+=dt
     if((this.world.falls||this.world.water)&&!this.flowPaused)this.flowTime+=dt
     if(this.liveClock)this.ms=Date.now()
-    else this.ms+=this.rate*dt*1000
+    else this.ms+=clockStep(this,this.rate*dt)*1000
+    if(this.world.timesSquare||this.streets?.shut)(this.streets??=new Streets()).update(this)
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
     const values=this.conditions.values
     for(const [i,key] of ['cloud','rain','fog','wet'].entries())this[key]=lerp(this[key],values[i],dt*(i===3?.166:.879))

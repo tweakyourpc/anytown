@@ -1,7 +1,8 @@
 import {BufferAttribute,BufferGeometry,IcosahedronGeometry,Mesh,ShaderMaterial} from 'three'
-import {advertSheet,heroSheet,Ribbon} from './adverts.js'
+import {CountdownBoard,advertSheet,heroSheet,Ribbon} from './adverts.js'
 import {loadBroadway,nowPlaying,snapshot} from './broadway.js'
 import {Headlines} from './news.js'
+import {newYear} from './new-year.js'
 /* global __HEROES__ */
 import {clamp,distance,forward,hash,mod} from './math.js'
 
@@ -17,7 +18,7 @@ export function screenMesh(screens){
   for(const s of screens){
     const {path,y,h}=s,run=[0]
     for(let i=1;i<path.length;i++)run.push(run[i-1]+distance(path[i-1],path[i]))
-    const long=run.at(-1),d=[long,h],a=[s.kind,(s.order||0)+s.seed*.9,9],shell=[-1,0,1]
+    const long=run.at(-1),d=[long,h],a=[s.kind,(s.order||0)+s.seed*.9,s.clock?-9:9],shell=[-1,0,1]
     for(let i=1;i<path.length;i++){
       const p=path[i-1],q=path[i],l=distance(p,q)||1,n={x:-(q.z-p.z)/l,z:(q.x-p.x)/l},u=run[i-1]/long,v=run[i]/long,deep=.38
       const at=(o,yy,k)=>[o.x-n.x*k,yy,o.z-n.z*k]
@@ -37,7 +38,7 @@ export function screenMesh(screens){
 const vertex=`attribute vec2 st,dim;attribute vec3 ad;
 varying vec2 uvs;varying vec3 pos;flat varying vec2 size;flat varying vec3 show;
 void main(){uvs=st;pos=position;size=dim;show=ad;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
-const fragment=`uniform sampler2D art,ribbon,heroes;uniform float ready,clock,daylight,fog,mist,reel,crawl;uniform vec3 horizon;
+const fragment=`uniform sampler2D art,ribbon,heroes,board;uniform float ready,counting,takeover,clock,daylight,fog,mist,reel,crawl;uniform vec3 horizon;
 varying vec2 uvs;varying vec3 pos;flat varying vec2 size;flat varying vec3 show;
 float chance(float n){return fract(sin(n*12.9898+4.1)*43758.5453);}
 vec3 hue(float h){return .5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));}
@@ -63,6 +64,14 @@ vec3 hero(float n,vec2 p,float f){
   float light=dot(c,vec3(.3,.6,.1));
   return pow(c,vec3(1.12))*mix(1.25,.7,smoothstep(.15,.8,light));
 }
+// Counting down the year, and the party after it.
+vec3 eve(vec2 p){
+  vec2 gx=dFdx(p),gy=dFdy(p);
+  if(show.x<.5){p.x=p.x*2.-floor(p.x*2.);gx.x*=2.;gy.x*=2.;}
+  vec4 r=show.x>2.5&&show.x<3.5?vec4(.5,0.,.25,.5):show.x>1.5&&show.x<2.5?vec4(0.,0.,.5,.5):vec4(0.,.5,1.,.5);
+  vec3 c=textureGrad(board,r.xy+clamp(p,vec2(.004),vec2(.996))*r.zw,gx*r.zw,gy*r.zw).rgb;
+  return pow(c,vec3(1.35))*1.15+c*.08;
+}
 vec3 frame(float n,vec2 p,float f){
   float key=show.y+n*3.7;
   if(chance(key)<ready*(show.x<.5?.35:show.x<1.5?.42:show.x<2.5?.35:.12))return hero(n,p,f);
@@ -82,7 +91,9 @@ void main(){
   if(show.x<0.)color=mix(vec3(.028,.031,.04),vec3(.13,.14,.155),daylight);
   else{
     vec2 p=uvs;
-    if(show.x>5.5){
+    bool poster=show.x<3.5||show.x>5.5;
+    if(poster&&(show.z<0.&&counting>.5||chance(show.y+floor(clock/9.+chance(show.y))*5.3)<takeover))color=eve(p);
+    else if(show.x>5.5){
       vec3 c=texture2D(art,cell(1.,7.,p)).rgb;
       color=pow(c,vec3(1.5))*1.12+c*.1+exp(-pow((p.x+p.y*.3-fract(clock*.11)*2.6+.5)*7.,2.))*.2;
     }else if(show.x>4.5)color=texture2D(ribbon,vec2(p.x*.03125,p.y*.125)).rgb*mix(hue(clock*.07+p.x*.3),vec3(1.),.35)*1.3;
@@ -92,7 +103,7 @@ void main(){
     }else{
       // A screen cuts from one picture to the next. Fades and wipes between
       // busy pictures look like two of them burned into the same panel.
-      float t=clock/show.z+chance(show.y);
+      float t=clock/abs(show.z)+chance(show.y);
       color=frame(floor(t),uvs,fract(t));
     }
     // Up close a screen is rows of tiny lamps. They fade out well before they
@@ -129,7 +140,7 @@ export class Spectaculars{
   build(square){
     if(!this.own){
       this.ribbon=new Ribbon()
-      this.own={art:{value:advertSheet(this.shows,this.scale())},ribbon:{value:this.ribbon.texture},clock:{value:0},reel:{value:4096},crawl:{value:0},heroes:{value:null},ready:{value:0}}
+      this.own={art:{value:advertSheet(this.shows,this.scale())},ribbon:{value:this.ribbon.texture},clock:{value:0},reel:{value:4096},crawl:{value:0},heroes:{value:null},ready:{value:0},board:{value:null},counting:{value:0},takeover:{value:0}}
       this.hang()
       this.loadShows().then(list=>this.bill(nowPlaying(list)))
       const uniforms={...this.shared,...this.own}
@@ -173,6 +184,16 @@ export class Spectaculars{
     const old=this.own.art.value
     this.own.art.value=advertSheet(shows,this.scale());old.dispose()
   }
+  // A few signs count down the last week. In the final minute every sign does,
+  // and for an hour after midnight many of them wish you a happy new year.
+  eve(game,d){
+    const e=newYear(game),on=e.counting||e.party
+    this.own.counting.value=Number(on)
+    this.own.takeover.value=e.final||e.since<75?1:e.since<900?.5:e.party?.25:e.left<3600?.2:0
+    if(!on||d>1500)return
+    this.board??=new CountdownBoard(this.scale())
+    this.board.draw(e);this.own.board.value=this.board.texture
+  }
   update(game,still=false){
     const {world,focus}=game,square=world.timesSquare
     if(this.square!==square){
@@ -187,7 +208,8 @@ export class Spectaculars{
     const now=new Date(game.ms+(game.zoneOffset||0)),left=toMidnight(game),h=now.getUTCHours()
     const time=(h%12||12)+':'+String(now.getUTCMinutes()).padStart(2,'0')+(h<12?' AM':' PM'),days=Math.ceil(left/86400)
     const next=now.getUTCFullYear()+(now.getUTCMonth()>5?1:0)
-    const news=left<=60?'HAPPY NEW YEAR   '.repeat(3):days<=31?days+(days===1?' DAY':' DAYS')+' TO THE BALL DROP':'WELCOME TO TIMES SQUARE'
+    const news=left<=60?'HAPPY NEW YEAR   '.repeat(3):left<3600?Math.ceil(left/60)+(left>60?' MINUTES':' MINUTE')+' TO THE BALL DROP':days<=31?days+(days===1?' DAY':' DAYS')+' TO THE BALL DROP':newYear(game).party?'HAPPY NEW YEAR '+now.getUTCFullYear():'WELCOME TO TIMES SQUARE'
+    this.eve(game,d)
     const {list,source}=this.news,parts=[{text:'NEW YORK '+time,color:'#fff',width:500},{text:'★',color:'#ff4a4a'},{text:news}]
     if(d<700)this.news.refresh()
     if(list.length&&left>60)for(let i=0;i<list.length;i++){

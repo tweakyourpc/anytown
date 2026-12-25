@@ -159,9 +159,9 @@ export function lane(edge,progress){
   return forward(edge.from,edge.yaw,progress,-edge.seg.laneOffset)
 }
 function chooseEdge(car){
-  const exits=car.edge.to.exits, ways=exits.filter(q=>q.to!==car.edge.from)
+  const exits=car.edge.to.exits, free=exits.filter(q=>!q.seg.closed),ways=(free.length?free:exits).filter(q=>q.to!==car.edge.from)
   const onward=ways.some(q=>q.seg.width>=5)?ways.filter(q=>q.seg.width>=5):ways
-  if(!onward.length)return exits[0]
+  if(!onward.length)return free[0]||exits[0]
   const straight=onward.find(q=>Math.abs(turn(car.edge.yaw,q.yaw))<.42)
   return (straight && car.rng()<.72)?straight:car.rng.pick(onward)
 }

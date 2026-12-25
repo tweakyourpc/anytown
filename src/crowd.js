@@ -4,6 +4,7 @@ import {TAU,clamp,distance,forward,lerp,mod,turn} from './math.js'
 import {levelOf} from './elevation.js'
 import {walkHeight} from './roads.js'
 import {blocked,onRoad} from './world.js'
+import {gathering} from './new-year.js'
 
 // The people who fill Times Square: visitors looking up, taking pictures, and
 // everyone else trying to get past them. Drawn together, so a full plaza
@@ -24,7 +25,8 @@ export class Walkers{
   }
   update(game,dt){
     const {world,focus}=game,square=world.timesSquare
-    if(!square||square.street(focus)>reach+30){this.people=[];this.square=null;return}
+    // On New Year's Eve everyone is in the big crowd instead.
+    if(!square||square.street(focus)>reach+30||gathering(game)>.12){this.people=[];this.square=null;return}
     this.t+=dt
     const fresh=this.square!==square||distance(this.last,focus)>60
     if(fresh&&this.square!==square)this.people=this.people.filter(p=>!blocked(world,p,.3))
@@ -72,15 +74,15 @@ export class Walkers{
   }
 }
 // Coat, trousers, hair, hat, skin. Some hold up a phone, some carry bags.
-const looks=[
+export const looks=[
   {coat:'#23262e',legs:0,hair:'#27201b',skin:'#d39767'},{coat:'#b23a2f',legs:1,hair:'#725137',skin:'#f0bc92',photo:true},
   {coat:'#3a5a78',legs:0,hair:'#1b1511',skin:'#78432b',bag:'#e9e4d8'},{coat:'#c9b48a',legs:2,hair:'#bd8b56',skin:'#fac694',scarf:'#a8333a'},
   {coat:'#5a6a4a',legs:1,hat:'#2b2d33',hair:'#38231a',skin:'#ae6d49'},{coat:'#e4e2da',legs:0,hair:'#9f552e',skin:'#f0bc92',photo:true,hat:'#c2404a'},
   {coat:'#4a3558',legs:2,hair:'#1b1511',skin:'#924e31',bag:'#d8433b'},{coat:'#d98a2b',legs:0,hat:'#355c7d',hair:'#27201b',skin:'#d49b7a'},
   {coat:'#6b7078',legs:2,hair:'#aba08d',skin:'#d9a074',scarf:'#e0b13c'},{coat:'#1f4d48',legs:1,hair:'#38231a',skin:'#ae6d49',photo:true},
 ]
-const trousers=['#23272f','#34455f','#4d453d'],hip=.86
-function figure(o){
+export const trousers=['#23272f','#34455f','#4d453d'],hip=.86
+export function figure(o){
   const b=new Batch(),f=b.at(),coat=surface(o.coat,K.cloth),skin=surface(o.skin,0),hair=surface(o.hair,K.cloth)
   f.tube([0,.8,0],[0,1.12,0],.165,coat,9,.15);f.tube([0,1.1,0],[0,1.4,-.01],.155,coat,9,.18)
   f.ball(0,1.4,-.01,.205,.085,.12,coat,10,6);f.tube([0,1.42,0],[0,1.53,.01],.052,skin,7)
@@ -89,14 +91,16 @@ function figure(o){
   if(o.scarf)f.ball(0,1.47,.01,.1,.05,.1,surface(o.scarf,K.cloth),9,5)
   for(const s of [-1,1]){
     const shoulder=[s*.2,1.38,-.01]
-    if(o.photo){f.tube(shoulder,[s*.21,1.16,.2],.05,coat,7);f.tube([s*.21,1.16,.2],[s*.07,1.44,.4],.042,coat,7);f.ball(s*.06,1.47,.42,.034,.04,.03,skin,6,5)}
+    if(o.up){f.tube(shoulder,[s*.3,1.66,.03],.05,coat,7);f.tube([s*.3,1.66,.03],[s*.27,1.92,.06],.043,coat,7);f.ball(s*.27,1.97,.06,.036,.05,.034,skin,6,5)}
+    else if(o.photo){f.tube(shoulder,[s*.21,1.16,.2],.05,coat,7);f.tube([s*.21,1.16,.2],[s*.07,1.44,.4],.042,coat,7);f.ball(s*.06,1.47,.42,.034,.04,.03,skin,6,5)}
     else{f.tube(shoulder,[s*.25,1.1,-.02],.05,coat,7);f.tube([s*.25,1.1,-.02],[s*.245,.86,.05],.043,coat,7);f.ball(s*.245,.81,.06,.034,.045,.036,skin,6,5)}
   }
+  o.extra?.(f)
   if(o.photo){f.box(0,1.5,.44,.15,.085,.012,'#111317');f.panel(0,1.5,.433,.135,.07,surface('#bfe0ff',K.light,1))}
   if(o.bag){f.box(.27,.55,.06,.12,.34,.3,surface(o.bag,0));f.tube([.27,.72,.12],[.25,.8,.07],.008,'#333',4)}
   return b.geometry()
 }
-function leg(color){
+export function leg(color){
   const b=new Batch(),f=b.at(),m=surface(color,K.cloth)
   f.tube([0,.02,0],[0,-.42,.008],.082,m,8,.062);f.tube([0,-.4,.008],[0,-.79,0],.062,m,8,.05)
   f.ball(0,-.81,.045,.05,.045,.125,surface('#1d1a19',0),8,5)

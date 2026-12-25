@@ -166,7 +166,8 @@ export function installTimesSquare(world){
       stacks.push({size:len*(top-base),one})
     }
   }
-  const put=(path,y,h,kind,seed)=>screens.push({path,y,h,kind,seed})
+  // `clock` marks the screens that count down the last week of the year.
+  const put=(path,y,h,kind,seed,clock=false)=>screens.push({path,y,h,kind,seed,clock})
   // One Times Square: a ribbon of news around it, screens to the top in front.
   const t=tower.map(place),mid=t.reduce((s,p)=>({x:s.x+p.x/5,z:s.z+p.z/5}),{x:0,z:0})
   for(let i=0;i<5;i++){
@@ -174,7 +175,7 @@ export function installTimesSquare(world){
     const lift=v=>({x:v.x+n.x*s*.5,z:v.z+n.z*s*.5}),flip=((q.x-p.x)*n.z-(q.z-p.z)*n.x)*s<0,[a,c]=flip?[lift(q),lift(p)]:[lift(p),lift(q)]
     if(i===3){
       let y=9
-      for(const [kind,seed] of [[tall,.13],[square,.71],[tall,.37],[square,.05],[tall,.83],[tall,.59],[square,.27]]){const h=(len-.2)/ratio[kind];put([a,c],y,h,kind,seed);y+=h+.7}
+      for(const [kind,seed] of [[tall,.13],[square,.71],[tall,.37],[square,.05],[tall,.83],[tall,.59],[square,.27]]){const h=(len-.2)/ratio[kind];put([a,c],y,h,kind,seed,seed===.71);y+=h+.7}
       put([a,c],Math.min(y+.4,mast.base-4.4),len/2,year,.5)
     }else if(i!==0)stack(screens,a,c,9,i===4?66:58,random('one'+i))
   }
@@ -182,11 +183,11 @@ export function installTimesSquare(world){
   // back corner, away from the square.
   put(band(t,.5),5.2,2.3,ticker,0)
   // The round corner at 43rd Street and the block-long screen at 45th.
-  put(Array.from({length:19},(_,i)=>{const a=1.05+i/18*3.5;return {x:drum.x-Math.sin(a)*9.4,z:drum.z+Math.cos(a)*9.4}}).reverse(),8,29,land,.44)
+  put(Array.from({length:19},(_,i)=>{const a=1.05+i/18*3.5;return {x:drum.x-Math.sin(a)*9.4,z:drum.z+Math.cos(a)*9.4}}).reverse(),8,29,land,.44,true)
   put(ribs.reverse(),12.5,22.5,wide,.62)
   // Over 47th Street, facing down the square.
   const south=[place([55.1,-166.6]),place([72.3,-159.3])];let y=19.6
-  for(const [kind,seed] of [[wide,.31],[square,.92],[land,.18],[square,.48]]){const h=distance(...south)/ratio[kind];put(south,y,h,kind,seed);y+=h+.9}
+  for(const [kind,seed] of [[wide,.31],[square,.92],[land,.18],[square,.48]]){const h=distance(...south)/ratio[kind];put(south,y,h,kind,seed,seed===.92);y+=h+.9}
   put([place([52.9,-156.6]),place([62.8,-150.7])],6,11.5,square,.77)
 
   // The map builds a tower from several parts that share walls, so the same
@@ -195,7 +196,7 @@ export function installTimesSquare(world){
   for(const {one} of stacks.sort((a,b)=>b.size-a.size))for(const s of one)if(!screens.some(o=>clash(s,o)))screens.push(s)
   // One sign over the avenue belongs to the lottery.
   const seat=s=>{const [a,b]=[s.path[0],s.path.at(-1)],m=mix(a,b,.5);return Math.min(distance(a,b)*s.h,220)/(1+street(m)*.05)/(1+distance(m,o)*.02)*(s.y<30?1:.3)}
-  const pick=screens.filter(s=>s.kind===land&&s.path.length===2).sort((a,b)=>seat(b)-seat(a))[0]
+  const pick=screens.filter(s=>s.kind===land&&s.path.length===2&&!s.clock).sort((a,b)=>seat(b)-seat(a))[0]
   if(pick)pick.kind=lottery
 
   // Neighbors in a stack never show the same picture at once.
