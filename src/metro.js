@@ -3,7 +3,7 @@
 // the same dimensions drive the rendered steps, cars and walking boundaries.
 import {bounds,clamp,direction,distance,forward,lerp,rect,turn} from './math.js'
 import {mapPoint} from './geography.js'
-import {blocked} from './world.js'
+import {blocked,clearSpot} from './world.js'
 import {clearOfPavement} from './lanes.js'
 
 export const flights=[[0,12],[4.8,12],[16,14],[21.4,14]]
@@ -98,20 +98,26 @@ export function installMetro(world,data){
   return world.metro={stations,lines,segments,byName:new Map(stations.map(s=>[s.name,s]))}
 }
 
+// A station with several street stairs uses one at a time.
+export function activate(s,entry){
+  return Object.assign(s,{entry,yaw:entry.yaw,...forward(entry,entry.yaw,-2.55)})
+}
 export function closestStation(world,p,limit=Infinity){
-  let found
-  for(const s of world.metro.stations){
-    const d=distance(s.entry,p)
-    if(d<limit){found=s;limit=d}
+  let found,at
+  for(const s of world.metro.stations)for(const e of s.entries||[s.entry]){
+    const d=distance(e,p)
+    if(d<limit){found=s;at=e;limit=d}
   }
+  if(found&&found.entry!==at)activate(found,at)
   return found
 }
 
 export function service(station,line,dir){
-  const index=line.stations.indexOf(station.name)
-  const next=line.stations[index+dir]
-  if(index<0||!next)return null
-  return {line,dir,next,index,end:line.stations[dir===1?line.stations.length-1:0]}
+  const index=line.stations.indexOf(station.id||station.name)
+  const to=line.stations[index+dir]
+  if(index<0||!to)return null
+  const names=line.names||line.stations
+  return {line,dir,to,next:names[index+dir],index,end:line.ends?.[dir===1?1:0]||names[dir===1?names.length-1:0]}
 }
 export function departures(station){
   return station.lines.flatMap(line=>[-1,1].map(dir=>service(station,line,dir)).filter(Boolean))
@@ -128,7 +134,7 @@ function platformTrains(stop){
 }
 
 export function startAtMetro(game,key){
-  const station=game.world.metro.stations.find(s=>stationKey(s.name)===key)||game.world.metro.byName.get('Smithsonian')
+  const station=game.world.metro.stations.find(s=>stationKey(s.name)===key)||game.world.metro.byName.get('Smithsonian')||game.world.metro.stations[0]
   const p=along(station,0,-7.2)
   Object.assign(game.player,p,{yaw:station.yaw,wantedYaw:station.yaw,speed:0,deck:0})
   game.message('Walk down the stairs to the platform.',6)
@@ -139,7 +145,7 @@ export function enterStairs(game){
   const s=closestStation(game.world,game.player,2.1)
   if(!s)return
   const {x,d}=stationCoords(s,game.player)
-  if(d<0||d>.52||Math.abs(x)>stairHalf-.24)return
+  if(d<0||d>.52||Math.abs(x)>(s.half||stairHalf)-.24)return
   game.transit={stop:s,x,d,stairs:true,trains:platformTrains(s),train:null,guide:null,request:false}
   game.setTarget(null)
   game.player.crouch=false
@@ -202,13 +208,13 @@ export function metroPosition(t){
 }
 
 function depart(game,t,train){
-  const {line,index,dir,next}=train
+  const {line,index,dir,next,to:key}=train
   const segment=line.segments[dir===1?index:index-1]
-  const to=game.world.metro.byName.get(next)
+  const to=game.world.metro.byName.get(key)
   t.run={from:t.stop,to,segment,profile:runProfile(segment.length),metres:0,curve:0}
   phase(train,'riding')
   train.open=0
-  game.say('Metro','Next stop, '+next+'.')
+  game.say(game.world.metro.name||'Metro','Next stop, '+next+'.')
 }
 
 function arrive(game,t,train){
@@ -225,7 +231,7 @@ function arrive(game,t,train){
   if(reverse)Object.assign(other,makeTrain(-train.side,reverse,1.8))
   t.trains=train.side===1?[train,other]:[other,train]
   dwell(train,end?20:13)
-  game.say('Metro',to.name+'.'+(end?' End of this district. The train will turn back.':''))
+  game.say(game.world.metro.name||'Metro',to.name+'.'+(!end?'':t.stop.id?' The rest of this line runs above ground or ends here. The train will turn back.':' End of this district. The train will turn back.'))
 }
 
 function tickTrain(game,t,train,dt){
@@ -241,7 +247,7 @@ function tickTrain(game,t,train,dt){
     run.curve=Math.min(1,run.metres/60,(span-run.metres)/60)*clamp(turn(direction(a,p),direction(p,b)),-.35,.35)
     if(!run.announced&&span-run.metres<100){
       run.announced=true
-      game.say('Metro','Approaching '+train.next+'.')
+      game.say(game.world.metro.name||'Metro','Approaching '+train.next+'.')
     }
     if(train.t>=run.profile.duration)arrive(game,t,train)
     return
@@ -416,7 +422,8 @@ function walkStation(game,t,input,dt){
   const oldX=t.x,oldD=t.d
   const nx=t.x+dx/len*step,nd=t.d+dd/len*step
   if(t.stairs){
-    t.x=clamp(nx,-stairHalf+.22,stairHalf-.22)
+    const half=t.stop.half&&nd<8.4?t.stop.half:stairHalf
+    t.x=clamp(nx,-half+.22,half-.22)
     t.d=nd
     if(t.d>=foot)t.stairs=false
   }else if(t.train){
@@ -483,6 +490,7 @@ function syncPosition(game,t){
   if(t.stairs&&t.d<0){
     game.transit=null
     p.deck=0;p.speed=0
+    if(t.stop.entries&&!t.stop.entries.length)Object.assign(p,clearSpot(game.world,p,.4,40)||{})
     game.message(t.stop.name+' · Street level',3)
   }
 }

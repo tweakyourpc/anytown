@@ -160,13 +160,15 @@ export class RoadMap {
       }
       for(const stop of stations){
         const p=mini&&!t?stop.entry:stop.point
+        const letter=world.metro.style==='nyc'?'S':'M'
         if(mini){
-          mark(p,t?4:8.5,t?'#fff5e2':'#4f3b32',t?'':'M')
+          if(t)mark(p,4,'#fff5e2')
+          else for(const e of stop.entries||[p])mark(e,8.5,'#4f3b32',letter)
           continue
         }
         if(!t&&distance(p,stop)*k>12){
           routeLine(c,[p,stop],1.8*unit,'#ffebb4')
-          mark(stop,6,'#564032','M')
+          mark(stop,6,'#564032',letter)
         }
         mark(p,4.3,'#fff7df')
       }

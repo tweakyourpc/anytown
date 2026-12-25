@@ -1,6 +1,7 @@
 import {installWall} from './wall.js'
 import {dress,dry,localeOf,grow} from './locale.js'
 import {vents} from './steam.js'
+import {hasSubway,installSubway} from './subway.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {deck} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
@@ -412,7 +413,9 @@ export function prepare(data){
     solids:new Grid(), terrain:new Grid(55)}
   if(world.osm){
     world.gulf=world.lat>=25.1&&world.lat<28.8&&world.lon> -82.85&&world.lon< -81.7
-    world.terrainHeight=world.relief=relief(world)
+    // Rolling hills are invented where no heights are known. Leave them out over
+    // the subway, whose stairs meet the street at one level.
+    world.terrainHeight=world.relief=hasSubway(world)?undefined:relief(world)
     if(world.waters)addWater(world)
     grades(world)
   }
@@ -460,6 +463,7 @@ export function prepare(data){
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
   if(world.wall)world.places.unshift(world.wall.destination)
+  installSubway(world)
   if(locale)grow(world)
   dry(world)
   for(const item of world.props){

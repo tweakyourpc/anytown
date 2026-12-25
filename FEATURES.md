@@ -28,6 +28,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Philadelphia and Boston), visible across the skyline.
 - Steam rises from sidewalk gratings and manholes wherever OpenStreetMap shows
   a subway tunnel under the street, thicker in cold weather (`src/steam.js`).
+- New York City Subway: 242 underground stations on 23 lines, with stairs at the
+  real entrances (moved to the nearest clear sidewalk). Walk down, board, ride to
+  the next stops and come up in streets that load on the way. Elevated stations
+  are not built; trains pass them. Data: `maps/nyc-subway.json`, made from MTA
+  open data by `scripts/subway-data.mjs`; pictures: `scripts/subway-shots.mjs`.
   The lines are real; the exact vent spots are not mapped anywhere.
 - Embedded offline districts: Washington, DC (National Mall, Metro) and
   Tipton, Iowa.

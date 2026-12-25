@@ -1,5 +1,6 @@
 import {population,trafficCap} from './traffic.js'
 import {prepare} from './world.js'
+import {keepFacing} from './subway.js'
 import {distance} from './math.js'
 
 const url=URL.createObjectURL(new Blob([__WORKER__],{type:'text/javascript'}))
@@ -59,14 +60,16 @@ export class Districts{
       this.repopulate(game,game.world)
     }
     if(this.pending||this.next>performance.now())return
-    const {x,z}=game.body,c=game.world.center,h=this.half
+    // On a train, load the streets around the next stop instead of the tunnel.
+    const at=()=>game.transit?.run?.to.entry||(game.drone?game.focus:game.body)
+    const {x,z}=at(),c=game.world.center,h=this.half
     if(Math.max(Math.abs(x-c.x),Math.abs(z-c.z))<h*.53)return
     const center={x:Math.round(x/(h*.6))*h*.6,z:Math.round(z/(h*.6))*h*.6}
     report('Loading nearby streets…')
     this.request(center,n=>report('Nearby streets · '+n),data=>{
       report('')
-      if(game.drone||Math.max(Math.abs(game.focus.x-center.x),Math.abs(game.focus.z-center.z))>h*.88)return
-      const world=prepare(data)
+      if(game.drone||Math.max(Math.abs(at().x-center.x),Math.abs(at().z-center.z))>h*.88)return
+      const world=keepFacing(game,()=>prepare(data))
       world.name=game.world.name
       world.region=game.world.region
       world.country=game.world.country

@@ -234,6 +234,7 @@ Anytown stands on the work of a lot of generous people.
   lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city)
   under its [MIT license](VERTEX-CITY.md).
 - **Maps:** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+- **New York subway:** station, entrance and route data from [MTA open data](https://www.mta.info/open-data). Not affiliated with or endorsed by the MTA.
   (ODbL), [OpenFreeMap](https://openfreemap.org/) and
   [OpenMapTiles](https://openmaptiles.org/). See the
   [Washington attribution](maps/OSM-ATTRIBUTION.md),

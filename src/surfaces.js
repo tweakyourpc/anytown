@@ -225,13 +225,16 @@ function display(c,w,h,style,seed){
 }
 
 // One run-time atlas, including imported street names. Tiny gutters keep mip levels apart.
+// Every sign in the loaded streets shares this sheet, so a busy district needs
+// room: tiles go on the shelf that fits them best.
+const sheetWidth=4096,sheetHeight=3072
 export class FacadeBook {
   constructor(){
-    this.c=context(4096,2048,{willReadFrequently:true})
+    this.c=context(sheetWidth,sheetHeight,{willReadFrequently:true})
     this.texture=wrap(this.c)
     this.items=new Map()
     this.panels=new Map()
-    this.x=0;this.y=0;this.row=0;this.dirty=[]
+    this.shelves=[];this.used=0;this.dirty=[]
     this.tile('blank',128,64,()=>{})
     for(let i=0;i<12;i++)this.window(i)
     for(const type of ['diner','shop','books','market','cinema','drugstore','inn','laundry'])this.shop(type)
@@ -241,7 +244,7 @@ export class FacadeBook {
     if(!uv||this.panels.get(key)===stamp)return
     this.panels.set(key,stamp)
     const [[a,u],[b],,[,v]]=uv
-    const x=a*4096-2,y=(1-v)*2048-2,w=(b-a)*4096+4,h=(v-u)*2048+4
+    const x=Math.round(a*sheetWidth)-2,y=Math.round((1-v)*sheetHeight)-2,w=Math.round((b-a)*sheetWidth)+4,h=Math.round((v-u)*sheetHeight)+4
     const c=this.c
     c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip()
     draw(c,w,h)
@@ -250,15 +253,21 @@ export class FacadeBook {
   }
   tile(key,w,h,draw){
     if(this.items.has(key))return this.items.get(key)
-    if(this.x+w>4096){this.x=0;this.y+=this.row;this.row=0}
-    if(this.y+h>2048)return this.items.get('blank')
-    const {c,x,y}=this
+    h=Math.ceil(h)
+    let shelf
+    for(const s of this.shelves)if(s.h>=h&&s.x+w<=sheetWidth&&(!shelf||s.h<shelf.h))shelf=s
+    // A much taller shelf is only used once there is no room for a new one.
+    if((!shelf||shelf.h>h*1.3)&&this.used+h<=sheetHeight){
+      this.shelves.push(shelf={x:0,y:this.used,h});this.used+=h
+    }
+    if(!shelf)return this.items.get('blank')
+    const {c}=this,{x,y}=shelf
     c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip()
     draw(c,w,h)
     c.restore()
-    const a=(x+2)/4096,b=(x+w-2)/4096,u=1-(y+h-2)/2048,v=1-(y+2)/2048
+    const a=(x+2)/sheetWidth,b=(x+w-2)/sheetWidth,u=1-(y+h-2)/sheetHeight,v=1-(y+2)/sheetHeight
     const uv=[[a,u],[b,u],[b,v],[a,v]]
-    this.items.set(key,uv);this.x+=w;this.row=Math.max(this.row,h)
+    this.items.set(key,uv);shelf.x+=w
     this.dirty.push([x,y,w,h])
     return uv
   }
@@ -307,6 +316,16 @@ export class FacadeBook {
       f.panel(x+(i-(number.length-1)/2)*w,y,z,w,h,m,[[l,u],[r,u],[r,v],[l,v]])
     })
   }
+  // A subway route: a letter or number in a coloured disc on black.
+  route(f,x,y,z,d,line){
+    const uv=this.tile('route|'+line.name+line.colour,72,72,(c,w,h)=>{
+      c.fillStyle='#121315';c.fillRect(0,0,w,h)
+      c.fillStyle=line.colour;c.beginPath();c.arc(w/2,h/2,w/2-3,0,Math.PI*2);c.fill()
+      c.fillStyle=line.ink;c.textAlign='center';c.textBaseline='middle';c.font='bold 48px Arial, Helvetica, sans-serif'
+      c.fillText(line.name[0],w/2,h/2+3)
+    })
+    f.panel(x,y,z,d,d,surface(0xffffff,K.sign,.75),uv)
+  }
   stop(f,x,y,z,d){
     const [[a,u],[b],,[,v]]=this.tile('stop',256,256,(c,w,h)=>{
       const ring=(r,color)=>{
@@ -339,7 +358,7 @@ export class FacadeBook {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,t.unpackAlignment)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
     for(const [x,y,w,h] of this.dirty)
-      gl.texSubImage2D(gl.TEXTURE_2D,0,x,2048-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,this.c.getImageData(x,y,w,h))
+      gl.texSubImage2D(gl.TEXTURE_2D,0,x,sheetHeight-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,this.c.getImageData(x,y,w,h))
     if(t.generateMipmaps)gl.generateMipmap(gl.TEXTURE_2D)
     this.dirty=[]
   }

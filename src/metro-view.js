@@ -1,12 +1,13 @@
 import {
-  DoubleSide,Group,Mesh,PerspectiveCamera,Quaternion,Scene,ShaderMaterial,Vector2,Vector3
+  Color,DoubleSide,Group,Mesh,PerspectiveCamera,Quaternion,Scene,ShaderMaterial,Vector2,Vector3
 } from 'three'
 import {Batch} from './mesh.js'
 
 import {personMesh} from './people.js'
 import {MetroSigns} from './metro-signs.js'
 import {drawEntrance,drawStation,drawTunnel,tunnelLength} from './metro-station.js'
-import {drawCar,drawDoors} from './metro-train.js'
+import {drawCar,drawDoors,setLivery} from './metro-train.js'
+import {drawSubwayHall,drawSubwayWell} from './subway-station.js'
 import {cars,platformY,platformHalf,railCenter,stationCoords,tracks,waiting,nearEdge,farEdge} from './metro.js'
 import vertexShader from './metro.vert'
 import fragmentShader from './metro.frag'
@@ -57,13 +58,14 @@ function trainGroup(view,s){
 }
 
 export class MetroView{
-  constructor(grain){
+  constructor(grain,style){
+    this.style=style
     this.eye=new PerspectiveCamera()
     this.scene=new Scene()
-    this.atlas=new MetroSigns()
+    this.atlas=new MetroSigns(style)
     const uniforms=this.uniforms={
       signs:{value:this.atlas.texture},grain:{value:grain},
-      daylight:{value:1},clock:{value:0},blink:{value:0},
+      accent:{value:new Color('#1f5c4a')},daylight:{value:1},clock:{value:0},blink:{value:0},
       curve:{value:0},stationX:{value:0},motion:{value:0},
       trainX:{value:new Vector2(100,100)}
     }
@@ -71,7 +73,7 @@ export class MetroView{
     this.solid=new ShaderMaterial(opts)
     this.glass=new ShaderMaterial({...opts,transparent:true,depthWrite:false})
     this.hall=new Group()
-    this.entrance=assembly(this,drawEntrance)
+    this.entrance=assembly(this,style==='nyc'?drawSubwayWell:drawEntrance)
     this.scene.add(this.entrance,this.hall)
     this.people=[]
     this.seatHeight=0
@@ -79,7 +81,8 @@ export class MetroView{
     this.rotation=new Quaternion()
   }
   buildTrains(){
-    this.hall.add(assembly(this,drawStation))
+    setLivery(this.style)
+    this.hall.add(assembly(this,this.style==='nyc'?drawSubwayHall:drawStation))
     this.trains=tracks.map(s=>trainGroup(this,s))
     for(const [i,x] of waiting.entries()){
       passenger(this,this.hall,x,-(i%2?farEdge-2.25:nearEdge+2.14),i%2?Math.PI+.43:.27,i+1)
@@ -131,7 +134,10 @@ export class MetroView{
     u.motion.value=(t?.train?.speed||0)/26
     u.curve.value=run?.curve||0
     u.blink.value=!reduced&&t?.trains.some(a=>a.phase==='approach'||a.phase==='closing')?1:0
-    this.atlas.update(approach?run.to:station,t?.trains||[],t?.train,game.world.metro)
+    const shown=approach?run.to:station
+    // Paint colours are stored as they look, without conversion.
+    if(shown.accent)u.accent.value.set(shown.accent).convertLinearToSRGB()
+    this.atlas.update(shown,t?.trains||[],t?.train,game.world.metro)
     if(t&&t.d>3&&!this.trains)this.buildTrains()
     if(this.trains){
       for(const [i,{group,leaves,coaches}] of this.trains.entries()){

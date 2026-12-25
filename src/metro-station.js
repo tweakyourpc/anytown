@@ -6,7 +6,7 @@ const charcoal='#242329',bronze=metal('#786454'),trim=metal('#a9adb2')
 const stone=surface('#b0a695',37),tile=surface('#acbab4',47),paving=surface('#a95839',36)
 const walnut='#43342e',strip=lit('#fff2cb',1.29),cool=lit('#defaff',1.16)
 const pi=Math.PI,half=pi/2
-function sign(f,atlas,id,x,y,z,w,h){
+export function sign(f,atlas,id,x,y,z,w,h){
   f.box(x,y,z,w+.09,h+.09,.105,charcoal)
   atlas.panel(f,id,x,y,z+.054,w,h,.047)
 }
@@ -209,7 +209,7 @@ function vault(f){
   }
 }
 
-function rails(f,z,length,material){
+export function rails(f,z,length,material){
   f.box(0,-1.18,z,length,.14,3.76,material)
   for(const side of [-1,1]){
     f.box(0,-.923,z+side*.748,length,.166,.1,metal('#736f6b'))
@@ -285,7 +285,7 @@ export function drawEntrance(f,glass,atlas){
   stairs(f,atlas)
 }
 
-function stationGrit(f){
+export function stationGrit(f,pavers=true){
   // Litter, bottles, crushed cans, newspapers, puddles and grime across
   // both platform surfaces (f frame: x along the hall, z=-17..-30 is the
   // walking surface, y=0 the platform top).
@@ -308,7 +308,7 @@ function stationGrit(f){
     p.box(0,.009,0,.4,.006,.26,surface('#8f8a7c',36))
   }
   for(let i=0;i<6;i++)f.cyl(-32+rnd()*64,.008,-(19+rnd()*9),.7+rnd()*1.1,.014,metal('#394048'),18)
-  for(let i=0;i<10;i++)f.flat(-36+rnd()*72,.006,-(18+rnd()*11),1.2+rnd()*2.2,.8+rnd()*1.4,surface('#7d4c3a',36))
+  if(pavers)for(let i=0;i<10;i++)f.flat(-36+rnd()*72,.006,-(18+rnd()*11),1.2+rnd()*2.2,.8+rnd()*1.4,surface('#7d4c3a',36))
   // Overturned litter bin with its contents spilled around it.
   const bin=f.at(9.5,.02,-18.8,.7)
   bin.tube([-0.34,.3,0],[0.34,.3,0],.3,metal('#5a6068'),12,.26)

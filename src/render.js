@@ -152,7 +152,7 @@ export class Renderer {
     this.uniforms=uniforms({
       waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
-      stairwell:new Vector4(0,0,0,0),
+      stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
@@ -241,8 +241,8 @@ export class Renderer {
     this.projection.reset()
     this.wallView?.dispose();this.wallView=null
     this.uniforms.cut.value.set(0,0,0,0)
-    this.metro?.dispose()
-    this.metro=null
+    // The next streets of the same city keep the station the player is in.
+    if(!world.metro||world.metro!==this.world?.metro){this.metro?.dispose();this.metro=null}
     if(this.district){
       this.district.dispose();this.book.dispose()
       this.scene.remove(this.land);this.land.geometry.dispose()
@@ -477,7 +477,8 @@ export class Renderer {
     const underground=!!t&&(!t.stairs||t.d>12)
     const slot=this.uniforms.stairwell.value
     if(station){
-      this.metro??=new MetroView(this.uniforms.grain.value)
+      this.metro??=new MetroView(this.uniforms.grain.value,game.world.metro.style)
+      this.uniforms.wellHalf.value=(station.half||1.85)+.04
       slot.set(station.entry.x,station.entry.z,Math.sin(station.yaw),Math.cos(station.yaw))
     }else slot.set(0,0,0,0)
     let day=this.uniforms.daylight.value

@@ -1,12 +1,16 @@
 import {lit,metal,surface} from './mesh.js'
 import {carHalf,doors,cars} from './metro.js'
 
-const silver=surface('#bcc4ca',38),blue=surface('#29526c',38),dark=surface('#151e28',46)
+const silver=surface('#bcc4ca',38),dark=surface('#151e28',46)
 const rubber=surface('#192229',45),brushed=metal('#a9b3b8')
 const shell=surface('#e4e7e3',46),interior=surface('#e7dfc8',46)
-const steel=metal('#b9c8c7'),cushion=surface('#327f92',45),headrest=surface('#55b1bc',45)
+const steel=metal('#b9c8c7')
 const yellow=metal('#edb541'),lamp=lit('#fff9dc',1.24),glass=surface('#adcbcf',41)
 const pi=Math.PI
+// Stripe and seat colours: DC blue, or New York's plain steel and blue-grey.
+const liveries={dc:[surface('#29526c',38),surface('#327f92',45),surface('#55b1bc',45)],nyc:[surface('#8b9297',38),surface('#58789a',45),surface('#7f9fbe',45)]}
+let [blue,cushion,headrest]=liveries.dc
+export function setLivery(style){[blue,cushion,headrest]=liveries[style]||liveries.dc}
 const sidePanel=(f,k,z)=>f.at(0,0,z*k,k===1?0:pi)
 function rail(f,x){
   f.cyl(x,1.132,-.705,.023,2.218,steel,8)

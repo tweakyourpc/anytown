@@ -7,6 +7,7 @@ uniform float localHour;
 uniform float displayTime;
 uniform float localFloor;
 uniform vec4 stairwell;
+uniform float wellHalf;
 uniform sampler2D atlas;
 uniform sampler2D grain;
 uniform sampler2D bricks;
@@ -89,7 +90,7 @@ void main(){
   if(stairwell.z!=0.||stairwell.w!=0.){
     vec2 delta=pos.xz-stairwell.xy;
     float d=dot(delta,stairwell.zw);
-    if(d>0.&&d<6.6&&abs(dot(delta,vec2(stairwell.w,-stairwell.z)))<1.89&&pos.y<.36)discard;
+    if(d>0.&&d<6.6&&abs(dot(delta,vec2(stairwell.w,-stairwell.z)))<wellHalf&&pos.y<.36)discard;
   }
   if(reflection==0. && pos.y<(waterLine!=0.?waterLine:localFloor+.16))discard;
   vec3 eye=cameraPosition-pos;

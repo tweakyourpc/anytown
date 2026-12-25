@@ -1098,29 +1098,30 @@ function metroPanel(){
   const t=game.transit
   if(!t)return
   const train=facingTrain(t)
-  show('Metro · '+t.stop.name,'metro')
+  const {metro}=game.world,brand=metro.name||'Metro',nyc=metro.style==='nyc'
+  show(brand+' · '+t.stop.name,'metro')
   const left=node('div','',box,'stack')
   const diagram=node('canvas','',left,'railMap')
-  diagram.setAttribute('aria-label','DC Metro tracks and stations. Your position is marked in gold.')
+  diagram.setAttribute('aria-label',(metro.title||'DC Metro')+' tracks and stations. Your position is marked in gold.')
   const area=node('div','',box,'stack')
   const legend=node('div','',left,'row lines')
-  for(const line of game.world.metro.lines){
+  for(const line of nyc?t.stop.routes:metro.lines){
     const badge=node('small',line.name.replace(' Line',''),legend)
     badge.style.setProperty('--line',line.colour)
   }
-  node('small','Gold marks your position. Trains turn back at the edge of the playable district.',left)
+  node('small',nyc?'Gold marks your position. Only underground stations are open: trains pass the elevated ones and turn back where a line stays above ground.':'Gold marks your position. Trains turn back at the edge of the playable district.',left)
   if(t.train){
     node('p',train.line.name+' toward '+train.end,area)
     const list=node('ol','',area,'stationList')
     list.style.setProperty('--line',train.line.colour)
     const stops=[...train.line.stations]
     if(train.dir<0)stops.reverse()
-    for(const name of stops){
-      const row=node('li',name,list)
-      if(name===t.stop.name)row.className='here'
-      if(name===train.next)row.append('  ·  Next')
-      const transfer=game.world.metro.byName.get(name).lines.filter(l=>l.track!==train.line.track)
-      if(transfer.length)node('small','Change for '+transfer.map(l=>l.name.replace(' Line','')).join(', '),row)
+    for(const key of stops){
+      const stop=metro.byName.get(key),row=node('li',stop.name,list)
+      if(stop===t.stop)row.className='here'
+      if(key===train.to)row.append('  ·  Next')
+      const transfer=(stop.routes||stop.lines).filter(l=>nyc?l.name!==train.line.name:l.track!==train.line.track)
+      if(transfer.length)node('small','Change for '+transfer.map(l=>l.name.replace(/ Line| train/,'')).join(', '),row)
     }
     node('small','Walk through an open door to step off. Press F during the ride to leave at the next stop.',area)
     const views=node('div','',area,'row')
@@ -1532,8 +1533,8 @@ function mapPage(){
   const info=node('p','',area)
   if(game.world.metro){
     const s=closestStation(game.world,game.focus)
-    const entrance=list.find(p=>p.role==='station'&&p.x===s.x&&p.z===s.z)
-    button('Nearest Metro · '+s.name+' · '+lengthText(distance(s,game.focus)),()=>{
+    const brand=game.world.metro.name||'Metro',entrance=s&&{name:brand+' · '+s.name,x:s.x,z:s.z,role:'station'}
+    if(s)button('Nearest '+brand+' · '+s.name+' · '+lengthText(distance(s,game.focus)),()=>{
       game.setTarget(entrance)
       map.zoom=2
       map.pan=s
@@ -1611,7 +1612,7 @@ function mapPage(){
     if(points.delete(e.pointerId)&&!drag){
       const p=map.point(e.offsetX,e.offsetY)
       const s=game.world.metro?.stations.find(stop=>Math.min(distance(stop,p),distance(stop.point,p))*map.scale<10)
-      game.setTarget(s?{x:s.x,z:s.z,name:'Metro · '+s.name}:p)
+      game.setTarget(s?{x:s.x,z:s.z,name:(game.world.metro.name||'Metro')+' · '+s.name}:p)
       draw()
     }
   }
@@ -2043,6 +2044,7 @@ function help(){
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/']]){
     const a=node('a',name);a.href=href;a.target='_blank';a.rel='noopener'
   }
+  node('p','New York subway stations, entrances and routes: MTA open data. Not affiliated with or endorsed by the MTA.')
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
   go('Resume',()=>{},true)
   if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
@@ -2253,7 +2255,7 @@ function metroHud(t){
   const {phase,queued}=train
   $('rail').style.setProperty('--line',line.colour)
   $('routeBadge').textContent=line.name[0]
-  $('routeBadge').style.color=['Y','S'].includes(line.name[0])?'#10171e':'white'
+  $('routeBadge').style.color=line.ink||(['Y','S'].includes(line.name[0])?'#10171e':'white')
   const name=line.name+' · '+train.end
   const time=Math.ceil(train.t)+'s'
   let title=name,detail=''
@@ -2315,7 +2317,7 @@ function hud(){
       time.title='Drag to change the sunlight · '+g.timeText
     }
   }
-  $('location').textContent=g.world.falls?g.world.name:insideDeck?'Holodeck  /  '+(g.holo?HOLODECK_STAGES[g.holo.prop.exhibit.stage]:g.world.holodeck.exhibit?.label||'Design warehouse'):g.transit?g.transit.stop.name+' · DC Metro':
+  $('location').textContent=g.world.falls?g.world.name:insideDeck?'Holodeck  /  '+(g.holo?HOLODECK_STAGES[g.holo.prop.exhibit.stage]:g.world.holodeck.exhibit?.label||'Design warehouse'):g.transit?g.transit.stop.name+' · '+(g.world.metro.title||'DC Metro'):
     [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
   metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText

@@ -1,6 +1,7 @@
 uniform sampler2D signs;
 uniform sampler2D grain;
 uniform float daylight;
+uniform vec3 accent;
 uniform float clock;
 uniform float motion;
 uniform float curve;
@@ -72,6 +73,23 @@ void main(){
     color*=light*(.95+grit+.082*mortar);
     color*=.9+.1*mortar;
     if(kind==47)color+=env*streak*.11;
+  }else if(kind==50){
+    // White wall tile laid in courses, with dark grout and a glazed shine.
+    vec2 t=st*vec2(4.8,9.6);
+    t.x+=.5*mod(floor(t.y),2.);
+    float grout=seam(t.x,.02)*seam(t.y,.035),far=smoothstep(7.,20.,dist);
+    float each=texture2D(grain,floor(t)*.037).g-.5;
+    color*=light*(1.+each*.13+grit*.35);
+    color*=mix(.62,1.,mix(grout,.93,far));
+    color*=.8+.2*smoothstep(-.2,1.3,h);
+    color+=env*(streak*.12+fres*.1);
+  }else if(kind==51){
+    // Mosaic in the station's colour, or the same colour as column paint.
+    vec2 t=st*15.;
+    float grout=mix(seam(t.x,.05)*seam(t.y,.05),1.,max(param,smoothstep(5.,14.,dist)));
+    float each=(texture2D(grain,floor(t)*.043).g-.5)*(1.-param);
+    color=accent*light*(1.+each*.75+grit*.3)*mix(.6,1.,grout)*1.1;
+    color+=env*(.05+streak*.12+fres*.12);
   }else if(kind==38){
     // Brushed silver train skin under the station and tunnel lights.
     float stripe=sin(st.y*164.)*.038;

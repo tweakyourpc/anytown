@@ -281,7 +281,8 @@ export class Simulation{
     // the zoo itself (centroid of its signs). The signs stay in world.places
     // and clickable; they just never clutter the destination list.
     const list=[];let zoo=null
-    for(const {name,x,z,role} of this.world.places){
+    for(const {name,x,z,role,extra} of this.world.places){
+      if(extra)continue
       if(role==='zoo'){
         zoo??={name:'Anytown Zoo',x:0,z:0,role,n:0}
         zoo.n++;zoo.x+=x;zoo.z+=z

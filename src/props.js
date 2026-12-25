@@ -11,6 +11,7 @@ import {lightTree} from './holidays.js'
 import {jackpots} from './lotteries.js'
 import {drawBird} from './wildlife.js'
 import {animalById} from './animals.js'
+import {drawSubwayEntry} from './subway-entry.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -437,10 +438,12 @@ function drawFlockCam(f){
 }
 // Green distance sign: nearest towns with distances (from world.towns in
 // the district pack, road distance approximated at 1.2x straight-line).
-function drawDistanceSign(f,o,book){
+function drawDistanceSign(f,o,book,lod){
   const steel=metal('#3c3f42')
   for(const s of [-1,1])f.box(s*1.9,2.2,0,.16,4.4,.16,steel)
   f.box(0,4.9,0,5.6,2.2,.18,surface('#0b6b3d',K.paint))
+  // The words are unreadable from far off, and there are hundreds of these.
+  if(lod>1)return
   const uv=book.tile('distsign-'+o.rows.map(r=>r.join(':')).join('|'),640,256,(c,w,h)=>{
     c.fillStyle='#0b6b3d';c.fillRect(0,0,w,h)
     c.strokeStyle='#f4f7f2';c.lineWidth=5;c.strokeRect(10,10,w-20,h-20)
@@ -623,6 +626,7 @@ export function drawProp(batch,o,book,lod){
   }
   if(type==='lamp'){streetlamp(f,!lod);return}
   if(type==='vent'){drawVent(f,o);return}
+  if(type==='subwayEntry'){drawSubwayEntry(f,o,book,lod);return}
   if(type==='tower'){tower(f,book,lod);return}
   if(type==='windmill'){windmill(f);return}
   if(type==='bike'){bicycle(f);return}
@@ -633,7 +637,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='whitehouse'){drawWhiteHouse(f,o,book,lod);return}
   if(type==='pool'){drawPool(f,o);return}
   if(type==='lotteryboard'){drawLotteryBoard(f,o,book);return}
-  if(type==='distancesign'){drawDistanceSign(f,o,book);return}
+  if(type==='distancesign'){drawDistanceSign(f,o,book,lod);return}
   if(type==='rocktree'){drawRockTree(f);return}
   if(type==='flockcam'){drawFlockCam(f);return}
   if(type==='portal'){drawPortal(f,o);return}
