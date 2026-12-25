@@ -1,4 +1,6 @@
 import {fallsPark,lookouts} from './falls.js'
+import {bundledWater,districtWater,siteById,siteWorld,waterSites} from './water-sites.js'
+import {waterModel} from './waterworks.js'
 import {baseSpot,joint,ladderFor,length as wallLength,locationOf,nameHeight,nameSpot,title as wallTitle} from './wall.js'
 import {roster} from './inscriptions.js'
 import {Souvenirs,caption,fileName} from './rubbing.js'
@@ -479,7 +481,30 @@ function scenery(){
   map=new RoadMap(game.world)
   radar=0
 }
+async function openSite(site){
+  status.hidden=false
+  try{load(await siteWorld(site,step=>{status.textContent=site.name+' · '+step+'…'}))}
+  catch(e){status.textContent='Could not gather '+site.name+'. '+e.message}
+}
+// Bundled water for a district goes in before the ground is shaped.
 function load(data,stream=null,metroStart=null){
+  const site=!data.waters&&!data.falls&&!data.waterChecked&&waterSites.find(s=>s.district&&s.district===data.id)
+  if(site){
+    data.waterChecked=true
+    return bundledWater(site.id).then(w=>{if(w)data.waters=w;load(data,stream,metroStart)})
+  }
+  return loadWorld(data,stream,metroStart)
+}
+// Anywhere else, water is asked for once the town is up and drawn on arrival.
+function waterOnArrival(world){
+  if(world.waters||world.falls||!world.osm||!navigator.onLine)return
+  districtWater(world).then(snap=>{
+    if(!snap||game?.world!==world||!snap.lines.length&&!snap.areas.length&&!snap.points.length)return
+    world.waters=snap;world.water=waterModel(world,snap)
+    view.setWater(world)
+  }).catch(()=>{})
+}
+function loadWorld(data,stream=null,metroStart=null){
   const world=prepare(data)
   gasPrices.stateCode=stateCodeAt(world.lat,world.lon)
   loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
@@ -840,6 +865,9 @@ function load(data,stream=null,metroStart=null){
   else if(firstLaunch&&directWarehouse&&world.holodeck)enterWarehouse()
   else if(firstLaunch&&visit)kiosk.visit(visit)
   else if(firstLaunch&&!visit&&!qa&&metroStart===null&&!profile.introSeen)introPlace()
+  if(world.water&&world.falls)for(const f of world.water.falls.slice(0,2))
+    game.message(`${f.name||'Falls'} · ${Math.round(f.H)} m drop · ${Math.round(f.Q)} m³/s (${f.source})`,7)
+  waterOnArrival(world)
   frame(0)
   status.hidden=true
   document.body.dataset.ready='true'
@@ -943,7 +971,7 @@ function menu(){
   if(game.world.holodeck)button('Holodeck · Preview designs',enterWarehouse)
   if(kiosk)button('Anytown Workshop',kiosk.counter)
   if(game.world.falls){
-    go('Return to the footbridge',()=>standAtFalls(0))
+    go(game.world.water?'Return to the first viewpoint':'Return to the footbridge',()=>standAtFalls(0))
     go('Restore sunset',()=>{game.restoreSunset();view.dirty=true})
   }else{
     const mode=node('label','Play mode')
@@ -1332,11 +1360,12 @@ function zooPage(id){
   go('Zoo index',()=>zooPage(),false)
   go('Back to the street',()=>{},false)
 }
+const spots=()=>game.world.lookouts?.length?game.world.lookouts:lookouts
 function standAtFalls(index){
-  const {x,z,yaw,alt,zoom}=lookouts[index]
+  const {x,z,yaw,alt,zoom}=spots()[index]
   cam.switch(game,'first')
   Object.assign(game.player,{x,z,yaw,wantedYaw:yaw,speed:0,deck:0,crouch:false})
-  const portrait=index===0&&window.innerWidth<window.innerHeight
+  const portrait=index===0&&!game.world.water&&window.innerWidth<window.innerHeight
   if(portrait)game.player.yaw=game.player.wantedYaw=-1.12
   Object.assign(cam,{heading:game.player.yaw,aim:null,lookUntil:0,zoom:portrait?1.14:zoom,alt,cut:true})
   view.dirty=true
@@ -1346,20 +1375,21 @@ function standAtFalls(index){
 function setupFalls(){
   const enabled=!!game.world.falls
   $('hud').classList.toggle('atFalls',enabled)
-  document.querySelector('#district strong').textContent=enabled?'Big Sioux River':'Anytown, USA'
+  document.querySelector('#district strong').textContent=enabled?game.world.river||'Big Sioux River':'Anytown, USA'
   $('riverTools')?.remove()
   if(!enabled)return
   game.flowPaused=reduced
   const row=node('div','',$('hud'))
   row.id='riverTools'
-  const point=options(row,lookouts.map(p=>p.name),()=>standAtFalls(point.selectedIndex),lookouts[0].name)
+  const point=options(row,spots().map(p=>p.name),()=>standAtFalls(point.selectedIndex),spots()[0].name)
   point.id='riverView'
   point.setAttribute('aria-label','Move to viewpoint')
   const timeLabel=node('label','Sun',row)
   const time=node('input','',timeLabel)
   time.id='riverTime'
   time.type='range'
-  time.min=15*60;time.max=20*60;time.step=1
+  const [from,to]=game.world.sunRange||[15,20]
+  time.min=from*60;time.max=to*60;time.step=1
   time.setAttribute('aria-label','Afternoon and sunset, local time')
   time.oninput=()=>{
     game.setHour(Number(time.value)/60)
@@ -1655,6 +1685,7 @@ function towns(){
   const dests=[
     ['Anytown · Countryside',()=>load(countryside('Anytown'))],
     ['Sioux Falls, SD · Falls Park',()=>load(fallsPark())],
+    ...waterSites.filter(s=>!s.district).map(s=>[s.name,()=>openSite(s)]),
     ['Washington, DC · National Mall',async()=>load(await embeddedMap('washington'))],
     ['Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian')],
     [wallTitle,visitWall],
@@ -2424,6 +2455,7 @@ async function boot(){
   wildlife=new Wildlife(view.scene,view.mat)
   controls();sound(false)
   if(!visit&&params.has('falls'))load(fallsPark())
+  else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
   if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}

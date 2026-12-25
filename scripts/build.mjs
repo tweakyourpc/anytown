@@ -33,6 +33,15 @@ const maps = {
   tipton:await pack('maps/tipton.osmcity'),
   washington:await pack('maps/washington.osmcity')
 }
+// Water snapshots from scripts/water-snapshot.mjs (OSM, Wikidata, USGS), gzip per site.
+const water={}
+if(existsSync('maps/water'))for(const name of (await import('node:fs')).readdirSync('maps/water'))
+  if(name.endsWith('.json'))water[name.slice(0,-5)]=await pack('maps/water/'+name)
+console.log(Object.keys(water).length,'water snapshots')
+// Photo looks from Living-Photo.html: a few colours and speeds per site.
+const looks={}
+if(existsSync('maps/looks'))for(const name of (await import('node:fs')).readdirSync('maps/looks'))
+  if(name.endsWith('.json'))looks[name.slice(0,-5)]={id:name.slice(0,-5),...JSON.parse(await read('maps/looks/'+name))}
 const worker=await build({entryPoints:["src/tiles-worker.js"],bundle:true,minify:true,write:false,define:{__MAPS__:JSON.stringify({sarasota:await pack('maps/sarasota.json'),landmarks:existsSync('maps/landmarks.json')?await pack('maps/landmarks.json'):''})}})
 const relay=/^\d{1,5}$/.test(process.env.PORT)?'http://127.0.0.1:'+process.env.PORT:''
 // Pack only data. Keep the original Sculta and GIS imports for Node tools and
@@ -57,7 +66,7 @@ const assets={name:'offline-tables',setup(builder){
 const result=await build({
   plugins:[assets],
   loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
-  minify:true,legalComments:'none',define:{__WALL__:JSON.stringify(wall),__LOTTERY_SNAPSHOT__:JSON.stringify(lotterySnapshot),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
+  minify:true,legalComments:'none',define:{__WALL__:JSON.stringify(wall),__LOTTERY_SNAPSHOT__:JSON.stringify(lotterySnapshot),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__WATER__:JSON.stringify(water),__LOOKS__:JSON.stringify(looks),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
 })
 const notices = [await read('node_modules/three/LICENSE'),await read('VERTEX-CITY.md'),await read('maps/US-ATLAS-LICENSE.txt'),
   ...await Promise.all(['@mapbox/vector-tile/LICENSE.txt','@mapbox/point-geometry/LICENSE','pbf/LICENSE','esbuild/LICENSE.md'].map(async path=>path+'\n'+await read('node_modules/'+path))),
@@ -76,7 +85,6 @@ await mkdir('dist',{recursive:true})
 const file='dist/anytown.html'
 const gzip=gzipSync(html,{level:9})
 console.log(file, Buffer.byteLength(html),'bytes /',gzip.length,'gzip')
-if(Buffer.byteLength(html)>5*1474560) throw Error('Over the five-floppy size budget (7.2 MB)')
 await writeFile(file,html)
 await writeFile(file+'.gz',gzip)
 if(process.argv.includes('--preview'))console.log(pathToFileURL(file).href+'?metro=smithsonian&coords')

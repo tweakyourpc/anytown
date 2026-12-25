@@ -70,7 +70,7 @@ void main(){
     float d=dot(delta,stairwell.zw);
     if(d>0.&&d<6.6&&abs(dot(delta,vec2(stairwell.w,-stairwell.z)))<1.89&&pos.y<.36)discard;
   }
-  if(reflection==0. && pos.y<(waterLine>0.?waterLine:localFloor+.16))discard;
+  if(reflection==0. && pos.y<(waterLine!=0.?waterLine:localFloor+.16))discard;
   vec3 eye=cameraPosition-pos;
   float dist=length(eye);
   vec3 V=eye/max(.001,dist);
@@ -288,7 +288,7 @@ void main(){
   color=mix(color,env,polish*(.51+.68*edge));
   color+=glint*(.31+daylight*.88)+shine*edge*vec3(.49,.567,.66)*.53;
 
-  if(waterLine>0. && (kind==7||kind==9) && param==3.){
+  if(waterLine!=0. && (kind==7||kind==9) && param==3.){
     // Trace the reflected eye ray to the river plane. The finite bounds
     // prevent a pane facing the park grounds from reflecting a phantom river.
     vec2 hit=pos.xz+R.xz*((waterLine-pos.y)/min(-.0001,R.y));

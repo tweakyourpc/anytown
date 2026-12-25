@@ -149,7 +149,7 @@ export function ground(world,mat){
   }
   const obj=b.mesh(mat)
   if(world.relief){
-    const plane=new PlaneGeometry(960,960,80,80)
+    const [span,segs]=world.waters?.ground||(world.water?.dem?[720,360]:[960,80]),plane=new PlaneGeometry(span,span,segs,segs)
     plane.rotateX(-Math.PI/2)
     const p=plane.attributes.position,color=obj.geometry.attributes.pigment
     obj.userData.follow=focus=>{
@@ -182,6 +182,12 @@ export function ground(world,mat){
       }
       p.needsUpdate=true
       plane.computeVertexNormals()
+      const tint=world.water?.tint
+      if(tint){
+        const n=plane.attributes.normal,c=plane.attributes.pigment
+        for(let i=0;i<p.count;i++)c.array.set(tint(x+p.getX(i),z+p.getZ(i),p.getY(i),n.getY(i)),i*4)
+        c.needsUpdate=true
+      }
     }
     const colors=new Uint8Array(p.count*4)
     for(let i=0;i<p.count;i++)colors.set(color.array.subarray(0,4),i*4)

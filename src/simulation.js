@@ -42,8 +42,9 @@ export class Simulation{
     this.profile=profile
     this.emit=emit
     this.time=0;this.ms=twilight(now,world);this.rate=12
+    this.flowTime=0;this.flowPaused=false;this.fallsPitch=.012
     if(world.falls){
-      this.ms=goldenHour
+      this.ms=world.opening||goldenHour
       this.rate=0
       this.flowTime=0
       this.flowPaused=false
@@ -51,7 +52,7 @@ export class Simulation{
     }
     this.zoneOffset=utcOffset(this.ms,world)
     this.liveClock=false
-    this.weather=world.falls?'Clear':'After rain'
+    this.weather=world.falls?world.weather||'Clear':'After rain'
     this.conditions=manual(this.weather)
     this.report=null
     ;[this.cloud,this.rain,this.fog,this.wet]=weather[this.weather]
@@ -818,7 +819,7 @@ export class Simulation{
   }
   tick(dt,input={}){
     this.time+=dt
-    if(this.world.falls&&!this.flowPaused)this.flowTime+=dt
+    if((this.world.falls||this.world.water)&&!this.flowPaused)this.flowTime+=dt
     if(this.liveClock)this.ms=Date.now()
     else this.ms+=this.rate*dt*1000
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)

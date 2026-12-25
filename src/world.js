@@ -1,4 +1,5 @@
 import {installWall} from './wall.js'
+import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {deck} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
 import {frontage,layout} from './frontage.js'
@@ -364,12 +365,21 @@ export function setParking(world,level){
   }
 }
 
+// Water from an OSM snapshot reshapes the ground: surveyed heights where they
+// exist, a riverbed under every surface, banks eased down to the water.
+export function addWater(world){
+  world.water=waterModel(world,world.waters)
+  world.terrainHeight=world.relief=world.water.relief
+  if(world.falls)world.lookouts=waterLookouts(world,world.water)
+  return world.water
+}
 export function prepare(data){
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
   if(world.osm){
     world.gulf=world.lat>=25.1&&world.lat<28.8&&world.lon> -82.85&&world.lon< -81.7
     world.terrainHeight=world.relief=relief(world)
+    if(world.waters)addWater(world)
     grades(world)
   }
   // Climbable silo ladders (prototype: silo props). Stand point sits just

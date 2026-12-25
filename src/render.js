@@ -1,5 +1,7 @@
 import {fallsGeometry,poolLevel} from './falls.js'
 import riverFrag from './river.frag'
+import {chillOf,waterGeometry} from './waterworks.js'
+import {Looks,lookMotion} from './looks.js'
 import {Projection} from './projection.js'
 import {WallView} from './wall-view.js'
 import {bank,length as wallLength} from './wall.js'
@@ -144,15 +146,17 @@ export class Renderer {
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
-      waterLine:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),
       lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
-      reflection:0,shadowTex:null,shadowStep:0
+      reflection:0,shadowTex:null,shadowStep:0,looks:null,motion:lookMotion({})
     })
+    this.looks=new Looks()
+    this.uniforms.looks.value=this.looks.texture
     this.weatherFX=new WeatherFX(this.scene,this.uniforms)
     this.mat=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:worldFrag,side:DoubleSide})
     this.atmosphere=new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({uniforms:this.uniforms,side:BackSide,
@@ -224,8 +228,10 @@ export class Renderer {
     const resize=!!this.world?.falls!==!!world.falls
     this.world=world
     if(resize)this.resize()
-    this.uniforms.waterLine.value=world.falls?poolLevel:0
-    if(world.falls){
+    const park=world.falls&&!world.water
+    this.uniforms.waterLine.value=park?poolLevel:0
+    this.setWater(world)
+    if(park){
       const {solid,water}=fallsGeometry()
       this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:riverFrag,side:DoubleSide})
       this.park=[solid.mesh(this.mat),water.mesh(this.riverMat)]
@@ -237,6 +243,18 @@ export class Renderer {
     this.land=ground(world,this.mat)
     this.scene.add(this.land)
     this.dirty=true;this.lighting=null
+  }
+  // Generated water can arrive after the district (fetched on the fly).
+  setWater(world){
+    for(const obj of this.waterMeshes||[]){this.scene.remove(obj);obj.geometry.dispose()}
+    this.waterMeshes=null
+    if(!world.water)return
+    const {water,solid}=waterGeometry(world.water,world.seed||world.id)
+    this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:riverFrag,side:DoubleSide})
+    this.waterMeshes=[water.mesh(this.riverMat),solid.mesh(this.mat)]
+    for(const obj of this.waterMeshes)obj.frustumCulled=false
+    this.scene.add(...this.waterMeshes)
+    this.dirty=true
   }
   sky(game){
     const u=this.uniforms
@@ -272,6 +290,13 @@ export class Renderer {
     u.lightDir.value.y=Math.max(.46,u.lightDir.value.y)
     u.lightDir.value.normalize()
     u.evening.value=world.falls?clamp(1-Math.abs(sun.alt-2)/17)*(1-pale):0
+    u.chill.value=world.water||world.falls?chillOf(world,ms,game.conditions,game.weather):0
+    u.rainfall.value=game.rain||0
+    if(world.water){u.flowClock.value=game.flowTime;u.cellSize.value=game.fallsPitch}
+    if(world.water||world.falls){
+      if(this.lookWorld!==world){this.lookWorld=world;u.motion.value=lookMotion(world)}
+      this.looks.update({day,evening:u.evening.value,dusk,cloud:pale,chill:u.chill.value},world.look)
+    }
     if(world.falls){
       const gold=u.evening.value
       if(sun.alt>0)u.lightDir.value.copy(u.sunDir.value)
@@ -451,8 +476,9 @@ export class Renderer {
       if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
       this.book.flush(r)
       this.lightingPass(game,focus,day)
-      if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(game.world.falls?{x:-6,z:0}:focus)
-      if(s.mirror&&(game.world.falls||game.wet>.015)&&eye.position.y<49)this.puddles()
+      if(game.world.water)this.uniforms.waterLine.value=game.world.water.levelNear(focus)||0
+      if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(game.world.falls&&!game.world.water?{x:-6,z:0}:focus)
+      if(s.mirror&&(game.world.falls||game.world.water||game.wet>.015)&&eye.position.y<49+Math.max(0,this.uniforms.waterLine.value))this.puddles()
       else this.uniforms.reflection.value=.35
       if(indoors||camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
       else this.weatherFX.update(live)

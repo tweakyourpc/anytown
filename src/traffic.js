@@ -38,7 +38,7 @@ export function population(world,profile,origin=world.spawn){
   const rng=random(world.seed+'-life'),busy=urbanity(world,origin)
   const walking=world.falls||profile.mode===walkingMode,level=trafficLevel(profile),light=level==='Light'
   setParking(world,level)
-  world.relief=profile.terrain==='Level'||(!profile.terrain&&walking)?undefined:world.terrainHeight
+  world.relief=world.water?.dem?world.terrainHeight:profile.terrain==='Level'||(!profile.terrain&&walking)?undefined:world.terrainHeight
   const start=walking&&world.walkSpawn||world.spawn
   const cars=walking?[]:[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
