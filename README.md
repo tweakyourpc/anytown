@@ -21,9 +21,14 @@ and the planes overhead are real flights.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game, including its renderer, characters, cars, chain-store signs,
-music, the Washington, DC sample and the National Mall, is
-**2,902,130 bytes** (1,766,062 bytes with gzip). About the size of one phone photo.
+The whole game is one file of **9,534,747 bytes** (6,533,224 bytes with
+gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
+DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
+and the housing data that gives every US city its own kind of homes.
+
+The first release, on December 13, 2026, did it all in **2,902,130 bytes**
+(1,766,062 with gzip), before New York and most of the landmarks. That's about
+the size of one phone photo.
 
 What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 [ROADMAP.md](ROADMAP.md).
