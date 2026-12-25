@@ -50,15 +50,15 @@ vec2 cell(float kind,float n,vec2 p){
 // Eleven 2:1 pictures and, in the last place, four tall ones. A wide screen
 // shows two side by side and a square one shows two stacked.
 vec3 hero(float n,vec2 p,float f){
-  vec4 r;float id=floor(show.y)+n*7.;
+  vec4 r;float id=floor(show.y)+n*7.;vec2 gx=dFdx(p),gy=dFdy(p);
   if(show.x>2.5){id=mod(floor(show.y)*3.+n,4.);r=vec4(.75+id*.0625,0.,.0625,1./3.);}
   else{
-    if(show.x<.5){float i=floor(p.x*2.);id+=i*5.;p.x=p.x*2.-i;}
-    else if(show.x>1.5){float i=floor(p.y*2.);id+=i*5.;p.y=p.y*2.-i;}
+    if(show.x<.5){float i=floor(p.x*2.);id+=i*5.;p.x=p.x*2.-i;gx.x*=2.;gy.x*=2.;}
+    else if(show.x>1.5){float i=floor(p.y*2.);id+=i*5.;p.y=p.y*2.-i;gx.y*=2.;gy.y*=2.;}
     id=mod(id,11.);r=vec4(mod(id,4.)*.25,1.-(floor(id*.25)+1.)/3.,.25,1./3.);
   }
   p=clamp((p-.5)/(1.+.05*f)+.5,vec2(.006),vec2(.994));
-  vec3 c=texture2D(heroes,r.xy+p*r.zw).rgb;
+  vec3 c=textureGrad(heroes,r.xy+p*r.zw,gx*r.zw,gy*r.zw).rgb;
   // Bright pages stay readable and dark ones keep their glow.
   float light=dot(c,vec3(.3,.6,.1));
   return pow(c,vec3(1.12))*mix(1.25,.7,smoothstep(.15,.8,light));
@@ -90,13 +90,10 @@ void main(){
       float at=mod(px+crawl+floor(show.y)*1700.,reel),row=floor(at/4096.);
       color=textureGrad(ribbon,vec2(at/4096.-row,1.-(row+1.-p.y)*.125),across*.7,up*.7).rgb*1.25;
     }else{
-      float t=clock/show.z+chance(show.y),n=floor(t),f=fract(t),cut=smoothstep(0.,.075,f),how=chance(show.y+n);
-      color=frame(n,p,f);
-      if(cut<1.){
-        vec3 old=frame(n-1.,p,1.);
-        float edge=how<.35?step(p.x,cut):how<.7?step(1.-p.y,cut):cut;
-        color=mix(old,color,edge);
-      }
+      // A screen cuts from one picture to the next. Fades and wipes between
+      // busy pictures look like two of them burned into the same panel.
+      float t=clock/show.z+chance(show.y);
+      color=frame(floor(t),uvs,fract(t));
     }
     // Up close a screen is rows of tiny lamps. They fade out well before they
     // get small enough to shimmer.
