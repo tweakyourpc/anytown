@@ -28,6 +28,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Philadelphia and Boston), visible across the skyline.
 - Steam rises from sidewalk gratings and manholes wherever OpenStreetMap shows
   a subway tunnel under the street, thicker in cold weather (`src/steam.js`).
+- New York pigeons, all year: flocks strut with a head bob, peck and coo on the
+  sidewalks. They edge away as you walk up, burst into the air if you keep
+  coming (or sound a horn), and land down the block. Stand still and they stay
+  (`src/pigeons.js`; pictures: `scripts/pigeon-shots.mjs`).
 - New York City Subway: 242 underground stations on 23 lines, with stairs at the
   real entrances (moved to the nearest clear sidewalk). Walk down, board, ride to
   the next stops and come up in streets that load on the way. Elevated stations

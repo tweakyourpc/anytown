@@ -27,6 +27,7 @@ import {loadJackpots,lotteryState} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
+import {Pigeons} from './pigeons.js'
 import {Railroad} from './railroad.js'
 import {skuFor,issueUrl} from './skus.js'
 import {ANIMALS,REGIONS,animalById,regionOf} from './animals.js'
@@ -55,7 +56,7 @@ import {catalog} from './workshop.js'
 import {BAY,HOLODECK_STAGES} from './holodeck.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,railroad,kiosk
+let trip,abort,loading,air,flags,wildlife,pigeons,railroad,kiosk
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -2087,7 +2088,7 @@ function act(k){
   const actions={contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
-    cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking)audio.play('horn')},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
+    cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
   actions[k]?.()
 }
 
@@ -2393,6 +2394,7 @@ function frame(dt,elapsed=dt){
     air.draw(game,camera)
     flags.update(game,view,dt||.016)
     wildlife.update(game,dt||.016)
+    pigeons.update(game,reduced)
     railroad.update(game,dt||.016)
   }
   const mode=(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
@@ -2458,12 +2460,13 @@ async function boot(){
   flags=new Flags(view.scene,view.mat)
   railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
   wildlife=new Wildlife(view.scene,view.mat)
+  pigeons=new Pigeons(view.scene,view.mat,audio)
   controls();sound(false)
   if(!visit&&params.has('falls'))load(fallsPark())
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

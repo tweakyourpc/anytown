@@ -3,6 +3,7 @@ import {Batch,lit,surface} from './mesh.js'
 import {groundY} from './elevation.js'
 import {clamp,distance,hash} from './math.js'
 import {ANIMALS} from './animals.js'
+import {hasSubway} from './subway.js'
 
 // Ambient wildlife, kept deliberately slight: a small pool of birds lives
 // near the player (ground, shore and perch spots plus a few crossing
@@ -15,7 +16,9 @@ const TAU=Math.PI*2
 export const SPECIES=ANIMALS.filter(a=>a.status==='live'&&a.wm)
 export function speciesFor(world,month){
   const lat=world.lat??40,gulf=!!world.gulf
-  return SPECIES.filter(s=>s.wm(lat,gulf)&&s.months.includes(month))
+  // New York's pigeons come in flocks of their own (src/pigeons.js).
+  const flocks=hasSubway(world)
+  return SPECIES.filter(s=>s.wm(lat,gulf)&&s.months.includes(month)&&!(flocks&&s.id==='pigeon'))
 }
 
 function wingGeometry(spec,side,mat){

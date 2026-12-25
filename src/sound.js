@@ -123,6 +123,36 @@ export class Sound {
     else if(key==='horn'){this.tone(330,329,.6,.3);this.tone(412,409,.57,.27)}
     else this.tone(key==='step'?113:215,35,.17,key==='step'?.067:.25)
   }
+  // Pigeons taking off: a clatter of quick wing claps that thins out.
+  wings(amount,vol){
+    if(!this.enabled||!this.ctx||vol<.03)return
+    const a=this.ctx,t=a.currentTime
+    if(!this.clap){
+      const n=Math.floor(a.sampleRate*.045),buf=this.clap=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0)
+      for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2.2
+    }
+    const claps=Math.round(9+amount*24)
+    for(let i=0;i<claps;i++){
+      const s=a.createBufferSource(),band=a.createBiquadFilter(),g=a.createGain(),at=t+(i/claps)**1.35*1.5+Math.random()*.05
+      s.buffer=this.clap;s.playbackRate.value=.75+Math.random()*.6
+      band.type='bandpass';band.frequency.value=700+Math.random()*1300;band.Q.value=.8
+      g.gain.value=vol*.42*(1-.75*i/claps)
+      s.connect(band);band.connect(g);g.connect(this.ambGain||this.master);s.start(at)
+    }
+  }
+  // A low, rolling coo in three swells.
+  coo(vol){
+    if(!this.enabled||!this.ctx||vol<.05)return
+    const a=this.ctx
+    for(const [delay,len,high] of [[0,.3,395],[.36,.62,452],[1.04,.36,380]]){
+      const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain(),purr=a.createOscillator(),depth=a.createGain()
+      o.type='triangle';o.frequency.setValueAtTime(high*.86,t);o.frequency.linearRampToValueAtTime(high,t+len*.4);o.frequency.linearRampToValueAtTime(high*.82,t+len)
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05*vol,t+len*.35);g.gain.linearRampToValueAtTime(0,t+len)
+      purr.frequency.value=24;depth.gain.value=.016*vol
+      purr.connect(depth);depth.connect(g.gain);o.connect(g);g.connect(this.ambGain||this.master)
+      for(const n of [o,purr]){n.start(t);n.stop(t+len)}
+    }
+  }
   // Crossing bell strike: inharmonic partials of a struck steel bell.
   bell(vol=1){
     if(!this.enabled||!this.ctx||vol<.02)return
