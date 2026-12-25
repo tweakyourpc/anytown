@@ -36,17 +36,17 @@ function clipPlane(poly,side){
 
 // Cut footprint triangles against the ridge and hips. Even a concave L-shaped
 // house keeps its notches without triangles spilling across the yard.
-function roof(f,b,walls,h,wall,color,lod){
-  const top=surface(color,b.style[1]==='m'?K.roof:K.shingle)
+export function roof(f,b,walls,h,wall,color,lod,opt={}){
+  const top=opt.top||surface(color,b.style?.[1]==='m'?K.roof:K.shingle),rise=opt.rise??b.rise,over=opt.over??.39,edging=opt.trim||white
   const pts=b.points
-  f.prism(pts,0,h,wall,b.rise?null:top)
-  if(!b.rise)return
-  const axis=walls.reduce((a,s)=>a.w>s.w?a:s).yaw
+  if(!opt.open)f.prism(pts,0,h,wall,rise?null:top)
+  if(!rise)return
+  const axis=opt.axis??walls.reduce((a,s)=>a.w>s.w?a:s).yaw
   const local=pts.map(p=>forward({x:0,z:0},-axis,p.z,p.x))
   const {x0,x1,z0,z1}=bounds(local)
   const spanX=(x1-x0)/2,spanZ=(z1-z0)/2
-  const hip=b.style[0]==='h',along=spanX>=spanZ
-  const slope=b.rise/Math.max(.5,Math.min(spanX,spanZ))
+  const hip=opt.hip??b.style?.[0]==='h',along=opt.along??spanX>=spanZ
+  const slope=rise/Math.max(.5,hip||opt.along===undefined?Math.min(spanX,spanZ):along?spanZ:spanX)
   const planes=[]
   if(hip||!along)planes.push(p=>p.x-x0,p=>x1-p.x)
   if(hip||along)planes.push(p=>p.z-z0,p=>z1-p.z)
@@ -77,10 +77,10 @@ function roof(f,b,walls,h,wall,color,lod){
       const l=point(cuts[j-1]),r=point(cuts[j]),u=level(l),v=level(r)
       if(Math.max(u,v)>h+.001)q.face([[l.x,h,l.z],[r.x,h,r.z],[r.x,v,r.z],[l.x,u,l.z]],wall)
       if(lod>1)continue
-      const edge=walls[i].yaw-axis,ox=.39*Math.sin(edge),oz=.39*Math.cos(edge)
+      const edge=walls[i].yaw-axis,ox=over*Math.sin(edge),oz=over*Math.cos(edge)
       const A=[l.x+ox,u-.054,l.z+oz],B=[r.x+ox,v-.054,r.z+oz]
       q.face([[l.x,u,l.z],[r.x,v,r.z],B,A],top)
-      q.face([A,B,[B[0],B[1]-.16,B[2]],[A[0],A[1]-.16,A[2]]],white)
+      q.face([A,B,[B[0],B[1]-.16,B[2]],[A[0],A[1]-.16,A[2]]],edging)
       q.face([[l.x,u-.16,l.z],[r.x,v-.16,r.z],[B[0],B[1]-.16,B[2]],[A[0],A[1]-.16,A[2]]],'#b5aa96')
     }
   }

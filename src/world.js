@@ -1,4 +1,5 @@
 import {installWall} from './wall.js'
+import {dress,dry,localeOf,grow} from './locale.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {deck} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
@@ -193,7 +194,7 @@ export function clearSpot(world,p,r=.4,max=16,avoid=null){
   return null
 }
 
-function onRoad(world,p,margin,except){
+export function onRoad(world,p,margin,except){
   for(const s of world.streets.near(p,20)){
     if(s===except||except&&s.name&&s.name===except.name&&s.width===except.width)continue
     if(project(p,s.a,s.b).d<s.width/2+margin)return true
@@ -289,7 +290,7 @@ function osmDetails(world){
   }
 }
 
-function infill(world){
+function infill(world,locale){
   const rng=random(world.id+'-infill'),L=world.limit
   const taken=new Grid(30)
   for(const shape of [...world.buildings.map(b=>b.points),...(world.lots||[]).map(l=>l.points)]){
@@ -329,6 +330,21 @@ function infill(world){
     if(s.graded||s.kind==='ramp'||s.width<5||s.width>8.5||s.len<26)continue
     for(const side of [-1,1]){
       let t=rng.range(5,13)
+      const mix=locale?.known&&locale.at(s).type
+      if(mix&&mix[1]>=3&&!world.gulf){
+        // Attached streets: runs of narrow homes close to the sidewalk.
+        while(t<s.len-20&&added<9000){
+          const n=Math.min(rng.int(5,9),Math.floor((s.len-7-t)/5.1)),w=rng.range(4.7,5.5),d=rng.range(10.5,13.5)
+          if(n<2)break
+          const at=k=>forward(s.a,s.yaw,t+w*k,side*(s.width/2+3.4+d/2)),middle=at(n/2)
+          if(clear(rect(middle.x,middle.z,d,w*n,s.yaw))){
+            for(let k=0;k<n;k++){const c=at(k+.5);world.buildings.push({points:rect(c.x,c.z,d,w,s.yaw),height:7,kind:1,rise:0,name:'',estimated:true});added++}
+            const box=bounds(rect(middle.x,middle.z,d,w*n,s.yaw));taken.add(box,box)
+          }
+          t+=w*n+rng.range(3,6)
+        }
+        continue
+      }
       while(t<s.len-7&&added<9000){
         const w=world.gulf?rng.range(13,20):rng.range(10,15),d=world.gulf?rng.range(11,17):rng.range(9,13.5)
         const set=world.gulf?rng.range(10.7,18):rng.range(5.5,9)
@@ -373,6 +389,23 @@ export function addWater(world){
   if(world.falls)world.lookouts=waterLookouts(world,world.water)
   return world.water
 }
+function nameShops(world){
+  if(!world.pois?.length)return
+  const blocks=new Grid(32)
+  for(const b of world.buildings)blocks.add(b,bounds(b.points))
+  // A shop's name sits on a map point inside its building: give the building that name. Chains first.
+  const ranked=[...world.pois].sort((a,b)=>Number(!!brandOf(b.name))-Number(!!brandOf(a.name)))
+  for(const p of ranked){
+    let best=null,score=20
+    for(const b of blocks.near(p,20)){
+      if(!b.points||b.kind===1||b.kind===2||b.estimated||b.parked||b.name)continue
+      const hit=polygonDistance(p,b.points),d=hit.inside?0:hit.d
+      if(d<score){score=d;best=b}
+    }
+    if(best){best.name=p.name;best.trade=p.trade;p.building=best}
+  }
+  world.pois=world.pois.filter(p=>!p.building)
+}
 export function prepare(data){
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
@@ -392,7 +425,12 @@ export function prepare(data){
     ;(world.floors??=[]).push({x0:pr.x+sx*3.25-.95,x1:pr.x+sx*3.25+.95,z0:pr.z+cz*3.25-.8,z1:pr.z+cz*3.25+.8,y:top})
   }
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
-  if(world.osm&&!world.estimatedHomes)infill(world)
+  const locale=world.osm?localeOf(world):null
+  if(world.osm&&!world.estimatedHomes)infill(world,locale)
+  if(locale){
+    nameShops(world)
+    dress(world,locale)
+  }
   installWall(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
@@ -403,24 +441,11 @@ export function prepare(data){
       b.floors=b.height>=6.65?2:1
       b.height=b.floors*2.84+b.rise
     }
-    if(b.kind===1&&b.style)layout(world,b)
+    if(b.kind===1&&b.style&&!b.look)layout(world,b)
     world.solids.add(b,box)
     world.terrain.add(b,box)
   }
-  if(world.pois?.length){
-    // A shop's name sits on a map point inside its building: give the building that name. Chains first.
-    const ranked=[...world.pois].sort((a,b)=>Number(!!brandOf(b.name))-Number(!!brandOf(a.name)))
-    for(const p of ranked){
-      let best=null,score=20
-      for(const b of world.solids.near(p,20)){
-        if(!b.points||b.kind===1||b.kind===2||b.estimated||b.parked||b.name)continue
-        const hit=polygonDistance(p,b.points),d=hit.inside?0:hit.d
-        if(d<score){score=d;best=b}
-      }
-      if(best){best.name=p.name;p.building=best}
-    }
-    world.pois=world.pois.filter(p=>!p.building)
-  }
+  if(!locale)nameShops(world)
   if(world.osm){
     osmDetails(world)
     world.parkingSpots=parkedCars(world,blocked)
@@ -432,6 +457,8 @@ export function prepare(data){
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
   if(world.wall)world.places.unshift(world.wall.destination)
+  if(locale)grow(world)
+  dry(world)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]
     if(radius&&radius>.32)world.solids.add({...item,radius},item,radius)

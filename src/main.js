@@ -1,6 +1,7 @@
 import {fallsPark,lookouts} from './falls.js'
 import {bundledWater,districtWater,siteById,siteWorld,waterSites} from './water-sites.js'
 import {waterModel} from './waterworks.js'
+import {dry,loadHomes,shoreline} from './locale.js'
 import {baseSpot,joint,ladderFor,length as wallLength,locationOf,nameHeight,nameSpot,title as wallTitle} from './wall.js'
 import {roster} from './inscriptions.js'
 import {Souvenirs,caption,fileName} from './rubbing.js'
@@ -15,7 +16,7 @@ import {Renderer,lightings} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare,stopSign,closestRoad,route,clearSpot,blocked} from './world.js'
+import {prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
@@ -40,7 +41,7 @@ import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildin
 import {identifySky} from './sky.js'
 import {seasonDay} from './season.js'
 import {setClockSign} from './clocksign.js'
-import {setTreeSeason} from './props.js'
+import {autumn,leaves,setTreeSeason} from './props.js'
 import {defaultAppearance} from './people.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
@@ -501,7 +502,8 @@ function waterOnArrival(world){
   districtWater(world).then(snap=>{
     if(!snap||game?.world!==world||!snap.lines.length&&!snap.areas.length&&!snap.points.length)return
     world.waters=snap;world.water=waterModel(world,snap)
-    view.setWater(world)
+    if(dry(world))view.setWorld(world)
+    else view.setWater(world)
   }).catch(()=>{})
 }
 function loadWorld(data,stream=null,metroStart=null){
@@ -661,14 +663,13 @@ function loadWorld(data,stream=null,metroStart=null){
         }
         world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:58})
       }
-      // Tidal Basin cherries: a ring on the basin shore, pink in season
+      // Tidal Basin cherries: along the mapped bank, pink in season
       // (species/bloom windows in src/props.js).
-      for(let i=0;i<44;i++){
-        const a=i/44*Math.PI*2+((i*37)%10)*.01
-        const px=-1126+Math.cos(a)*455,pz=500+Math.sin(a)*245
-        if(blocked(world,{x:px,z:pz},1.5))continue
-        world.props.push({type:'tree',species:'cherry',x:px,z:pz,size:7+(i%3),yaw:a})
-      }
+      shoreline(world,'Tidal Basin',34,5.5).forEach((p,i)=>{
+        if(blocked(world,p,1.5)||onRoad(world,p,1.2))return
+        world.props.push({type:'tree',species:'cherry',...p,size:7+(i%3),yaw:i})
+      })
+      dry(world)
       // Mall Trolley: chauffeured loop on a distance-timed itinerary.
       // Waypoints are road-snapped pack points in travel order; the route
       // between them follows real roads (route()), densified and shifted
@@ -2036,7 +2037,7 @@ function help(){
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
     'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
-    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · OpenMapTiles · Wikipedia contributors · Wikidata']){
+    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/']]){
@@ -2401,7 +2402,7 @@ function frame(dt,elapsed=dt){
     const day=seasonDay(game.ms,game.zoneOffset)
     setTreeSeason(day)
     setClockSign(game.timeText,Number.isFinite(game.conditions?.temp)?fmt.temp(game.conditions.temp):'')
-    const bloomKey=`${day>=104&&day<=140}:${day>=115&&day<=150}:${day>=95&&day<=135}`
+    const leaf=leaves(day),bloomKey=`${leaf>=104&&leaf<=140}:${leaf>=115&&leaf<=150}:${leaf>=95&&leaf<=135}:${autumn(day)}`
     if(guide.bloomKey!==bloomKey){guide.bloomKey=bloomKey;view.district?.refresh((type,p)=>type==='prop'&&p.type==='tree')}
     const wk=game.conditions?.kind||'',fy=game.body.yaw||0
     const dirs=['north','northeast','east','southeast','south','southwest','west','northwest']
@@ -2449,6 +2450,7 @@ function loop(now){
   window.requestAnimationFrame(loop)
 }
 async function boot(){
+  await loadHomes().catch(()=>{})
   view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)

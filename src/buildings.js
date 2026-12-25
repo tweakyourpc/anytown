@@ -1,4 +1,5 @@
 import {home} from './homes.js'
+import {drawLook} from './styles.js'
 import {K,lit,metal,pane,surface,tint} from './mesh.js'
 import {distance,direction,random} from './math.js'
 import {closestRoad} from './world.js'
@@ -406,6 +407,7 @@ function mapped(f,world,b,book,r,lod){
 export function drawBuilding(batch,b,book,world,lod){
   const r=random(b.seed)
   if(b.style){home(batch.at(),b,book,lod,world);return}
+  if(b.look){drawLook(batch.at(),b,book,lod,world);return}
   if(world.osm){ mapped(batch.at(),world,b,book,r,lod);return }
   const f=batch.at(b.x,0,b.z,b.yaw)
   if(lod===2){

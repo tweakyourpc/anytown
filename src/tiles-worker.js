@@ -5,6 +5,7 @@ import Pbf from 'pbf'
 import {DEG,bounds,clamp} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
+import {mapPoint,position} from './geography.js'
 
 const memory=new Map(), ttl=14*86400000
 let db
@@ -129,8 +130,29 @@ function decode(buffer,x,y,world){
   visit('poi',(pts,t)=>{
     const p=pts[0]
     if(t.name&&t.class!=='parking'&&p&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
-      world.pois.push({...p,name:t.name,role:'mapped',wikipedia:t.wikipedia,wikidata:t.wikidata})
+      world.pois.push({...p,name:t.name,role:'mapped',trade:t.subclass||t.class,wikipedia:t.wikipedia,wikidata:t.wikidata})
   })
+}
+// Building use and height from FEMA's USA Structures. Optional: a slow or
+// missing answer leaves the map as OpenStreetMap has it.
+const fema='https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0/query?'
+async function structures(world){
+  const {lat,lon,limit}=world
+  if(lat<17||lat>72||lon>-64||lon<-180)return
+  const a=position(world,{x:limit.x0,z:limit.z1}),b=position(world,{x:limit.x1,z:limit.z0})
+  const box=[a.lon,a.lat,b.lon,b.lat].map(v=>v.toFixed(4)).join(',')
+  const page=n=>resource('fema/'+box+'/'+n,fema+new URLSearchParams({geometry:box,geometryType:'esriGeometryEnvelope',inSR:4326,
+    outFields:'OCC_CLS,PRIM_OCC,HEIGHT,LATITUDE,LONGITUDE',returnGeometry:false,orderByFields:'OBJECTID',resultOffset:n*2000,resultRecordCount:2000,f:'json'}),true)
+  const found=[]
+  try{
+    for(let n=0;n<10;n+=3){
+      const pages=await Promise.all([n,n+1,n+2].map(page))
+      for(const {features=[]} of pages)for(const {attributes:t} of features)if(t.LATITUDE)
+        found.push({...mapPoint(world,{lat:t.LATITUDE,lon:t.LONGITUDE}),use:(t.OCC_CLS||'')+' '+(t.PRIM_OCC||''),height:t.HEIGHT||0})
+      if(pages.some(p=>!p.exceededTransferLimit))break
+    }
+  }catch{ /* keep what arrived */ }
+  world.structures=found
 }
 async function stream(meta,center,half){
   const {lat,lon}=meta
@@ -155,8 +177,14 @@ async function stream(meta,center,half){
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
   }
-  await enrich(world)
-  if(world.buildings.length>32000||world.roads.length>30000)throw Error('Dense district. Choose the compact area.')
+  await Promise.all([enrich(world),structures(world)])
+  // The densest cities keep the nearest buildings instead of refusing to load.
+  const most=16000
+  if(world.buildings.length>most){
+    const far=b=>Math.max(Math.abs(b.points[0].x-center.x),Math.abs(b.points[0].z-center.z))
+    world.buildings.sort((a,b)=>far(a)-far(b));world.buildings.length=most
+  }
+  if(world.roads.length>30000)throw Error('Dense district. Choose the compact area.')
   connect(world.roads)
   if(!world.roads.length)throw Error('No streets found. Try another location.')
   return world

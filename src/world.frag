@@ -68,6 +68,18 @@ float shadow(){
   return mix(vis,1.,smoothstep(.43,.5,edge));
 }
 
+// Cut stone: long blocks in staggered courses with narrow joints.
+float blocks(vec2 h){
+  vec2 p=h/vec2(1.24,.46);
+  p.x+=.5*mod(floor(p.y),2.);
+  vec2 f=fract(p),w=max(fwidth(p),vec2(.001));
+  vec2 e=min(f,1.-f)/vec2(1.,1.);
+  float joint=1.-min(smoothstep(.006,.014+w.x,e.x),smoothstep(.016,.036+w.y,e.y));
+  float tone=fract(sin(dot(floor(p),vec2(41.3,17.9)))*2745.3);
+  float far=smoothstep(.2,.7,max(w.x,w.y));
+  return mix(.94+.12*tone-.34*joint,.97,far);
+}
+
 void main(){
   if(param==-99.&&cut.z>0.){
     vec2 p=pos.xz-cut.xy;
@@ -131,6 +143,44 @@ void main(){
     A*=b*1.3+soft*.32+speck*.075;
     A+=vec3(.094)*sat((b.g-b.r+.024)*15.);
     A*=mix(.56,1.,smoothstep(.02,1.25,pos.y-localFloor));
+  }else if(kind==53){
+    // A storey of wall with its windows drawn in: coords count bays and
+    // storeys, param packs wall material, sill, width and height.
+    float code=param,skin=floor(code/1e6);code-=skin*1e6;
+    float sill=floor(code/1e4)*.01;code=mod(code,1e4);
+    vec2 size=vec2(floor(code/100.),mod(code,100.))*.01;
+    if(skin<.5)A*=texture2D(bricks,h/vec2(2.37,2.07)).rgb*1.3+soft*.32;
+    else if(skin<1.5)A*=.97+soft*.34+speck*.156;
+    else if(skin<2.5){float lap=fract(h.y*5.);A*=.95+soft*.3+.14*lap-.22*(1.-smoothstep(.02,.12,lap));}
+    else A*=blocks(h)*(.97+soft*.3+speck*.12);
+    vec2 cell=fract(coords),fw=max(fwidth(coords),vec2(.0005));
+    vec2 lo=vec2(.5-size.x*.5,sill),hi=vec2(.5+size.x*.5,sill+size.y);
+    vec2 a=smoothstep(lo-fw*.6,lo+fw*.6,cell)*(1.-smoothstep(hi-fw*.6,hi+fw*.6,cell));
+    vec2 rim=vec2(.045,.028);
+    vec2 g=smoothstep(lo+rim-fw*.6,lo+rim+fw*.6,cell)*(1.-smoothstep(hi-rim-fw*.6,hi-rim+fw*.6,cell));
+    float rail=1.-smoothstep(.006,.012+fw.y,abs(cell.y-(lo.y+hi.y)*.5));
+    float hole=a.x*a.y,pane=g.x*g.y*(1.-rail*.9);
+    float ledge=smoothstep(lo.x-.06-fw.x,lo.x-.06+fw.x,cell.x)*(1.-smoothstep(hi.x+.06-fw.x,hi.x+.06+fw.x,cell.x))
+      *smoothstep(lo.y-.045-fw.y,lo.y-.045+fw.y,cell.y)*(1.-smoothstep(lo.y-fw.y,lo.y+fw.y,cell.y));
+    float blur=smoothstep(.3,.8,max(fw.x,fw.y));
+    hole=mix(hole,size.x*size.y,blur);pane=mix(pane,size.x*size.y*.85,blur);
+    vec2 id=floor(coords);
+    float pick=fract(sin(dot(id,vec2(12.99,78.23)))*43758.5);
+    float under=mix(.5,1.,smoothstep(.0,.16,(hi.y-cell.y)/size.y));
+    A=mix(A,A*.5+vec3(.36,.35,.32),ledge*.7*(1.-blur));
+    A=mix(A,vec3(.72,.7,.64)*under,hole);
+    A=mix(A,vec3(.1,.125,.15)*under*(.8+.5*pick),pane);
+    emission=vec3(1.,.7,.4)*pane*step(.68,pick)*(.05+.62*night+.12*dusk);
+    polish=.3*pane;shine=.4*pane;
+  }else if(kind==54){
+    A*=blocks(h)*(.97+soft*.3+speck*.13);
+  }else if(kind==55){
+    // Barrel tile: rounded columns running down the slope, lapped in courses.
+    vec2 run=abs(N.x)>abs(N.z)?vec2(pos.z,pos.y):vec2(pos.x,pos.y);
+    float fade=1.-smoothstep(.12,.5,fwidth(run.x)*4.);
+    float barrel=abs(sin(run.x*13.));
+    float lapped=fract(run.y*6.5);
+    A*=(.93+soft*.5+speck*.12)*mix(.86,(.6+.5*barrel)*(.84+.24*lapped),fade);
   }else if(kind==2 || kind==24){
     A*=.93+soft*.52+speck*.26+(grit.a-.5)*.12;
     if(kind==24)A*=.88+speck*.22;
@@ -245,7 +295,7 @@ void main(){
   if(snow>0.){
     bool bank=kind==31;
     bool terrain=kind==4||kind==14||kind==23||kind==13||kind==29;
-    bool roof=kind==5||kind==28;
+    bool roof=kind==5||kind==28||kind==55;
     float cover=smoothstep(.0,.06,snow+soft*.029)*smoothstep(.25,.87,N.y);
     if(terrain||roof||bank||road||(kind==3&&pos.y<1.2)){
       vec3 powder=vec3(.86,.912,.972)+speck*.075+soft*.17;

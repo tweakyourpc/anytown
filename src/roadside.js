@@ -205,6 +205,8 @@ export function mailboxes(world,blocked,closestRoad){
     if(!number&&world.projection)continue
     const foot=b.front||closestRoad(world,b,42)
     if(!foot||foot.d<6||foot.d>55||/^(motorway|ramp|trunk|service)$/.test(foot.road.kind||''))continue
+    // Row houses have a slot in the door, not a post at the curb.
+    if(b.look&&(b.look.party.length||b.look.w<6))continue
     const rng=random(b.seed+'-mail'),road=foot.road,drive=b.plan?.drive
     const toHouse=direction(foot,b)
     const base=drive?project(drive.curb,road.a,road.b):foot

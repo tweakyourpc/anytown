@@ -239,6 +239,11 @@ Anytown stands on the work of a lot of generous people.
   [Washington attribution](maps/OSM-ATTRIBUTION.md),
   [Tipton metadata](maps/tipton.json) and [Sarasota sources](maps/SARASOTA.md)
   (Sarasota County GIS and USGS 3DEP).
+- **Homes and businesses:** housing age and type by census tract from the U.S.
+  Census Bureau (American Community Survey 2022, packed in `maps/us-homes.bin`),
+  and building use and height from FEMA's USA Structures. Both are public U.S.
+  government data. This product uses Census Bureau data but isn't endorsed or
+  certified by the Census Bureau.
 - **The live world:** [Open-Meteo](https://open-meteo.com/) and
   [GeoNames](https://www.geonames.org/) (CC BY 4.0), the National Weather
   Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
@@ -253,7 +258,8 @@ Thank you to everyone who builds in the open.
 ## Privacy
 
 Progress and preferences stay in browser storage. Network features send search
-terms or rounded game coordinates to the providers above. The game never requests
+terms or rounded game coordinates to the providers above, including the map area
+you visit to FEMA's building service on ArcGIS. The game never requests
 device GPS. Optional speech recognition may send audio to the browser's speech
 service.
 

@@ -52,6 +52,10 @@ function plan(world,b,front=facade(world,b)){
   const porch=b.role==='house',entry=b.plan?.entry||0,half=Math.min(8,front.w/2)
   const obstacles=[...data.occupied.near(front,12)]
   const drive=b.plan?.drive
+  if(b.look?.apron){
+    const {full,depth}=b.look.apron
+    obstacles.push({...forward(front,front.yaw,depth/2,full?0:entry),yaw:front.yaw,width:full?front.w:2.2,length:depth})
+  }
   if(drive){
     plantings(b,random('yard'+b.seed),(x,z)=>obstacles.push({...forward(drive,drive.yaw,z,x),r:.54}))
     const walk=entryPath(front,entry,drive)
@@ -74,8 +78,11 @@ function plan(world,b,front=facade(world,b)){
     return !slots.some(s=>distance(s,p)<s.r+r+.13)
   }
   const side=b.plan?.offset>0?-1:1
-  for(const r of [1.08,.82,.65]){
-    const z=porch?2.06+.73*r:1.87+r
+  // Start in front of a full-width porch. Regional homes with deep yards get
+  // a second row; the pavement and obstacle checks keep shallow ones to one.
+  const apron=b.look?.apron,start=apron?.full?Math.max(1.87,apron.depth+.15):1.87
+  for(const row of apron?[0,2.6]:[0])for(const r of [1.08,.82,.65]){
+    const z=(porch?2.06+.73*r:start+r)+row
     for(const x of [half-r-.18,1.24+r,half*.55])for(const dir of [side,-side]){
       const u=dir*x
       if(Math.abs(u-entry)<1.09+r||Math.abs(u)+r>half)continue

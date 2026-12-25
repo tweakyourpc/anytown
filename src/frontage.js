@@ -26,27 +26,30 @@ export function sidesOf(points){
   })
 }
 
-export function layout(world,b){
-  const front=b.front=frontage(world,b)
-  if(!front)return
-  const walls=sidesOf(b.points)
+// The street a building faces and the walls that could hold its front door.
+export function facing(world,b){
+  const front=b.front=frontage(world,b),walls=sidesOf(b.points)
+  if(!front)return {walls}
   const facing=direction(b,front)
   const score=s=>Math.min(s.w,15)+11*Math.cos(s.yaw-facing)-distance(s,front)*.65
   const facade=walls.filter(s=>s.w>2.8&&Math.cos(s.yaw-facing)>.54).sort((a,b)=>score(b)-score(a))
-  const door=facade[0]
+  return {front,walls,facade,door:facade[0]}
+}
+export function layout(world,b){
+  const {front,walls,facade,door}=facing(world,b),look=b.look
   if(!door)return
-  const design=b.design=houseDesign(b,door.w)
+  const design=b.design=look?'regional':houseDesign(b,door.w)
   const webber=b.street==='WEBBER ST'
   const side=design==='carport'?1:design==='arch'||design==='ranch'||design==='patio'?-1:b.seed%2?1:-1
-  const parking=webber&&b.address==='4444'?0:webber&&b.address==='4504'?1:Number(b.style[3])
+  const parking=webber&&b.address==='4444'?0:webber&&b.address==='4504'?1:look?look.garage:Number(b.style[3])
   const garage=parking&&facade.find(s=>s!==door&&s.w>3.6&&distance(s,front)<distance(door,front)+1.5)||door
   const room=garage.w-(garage===door?4.5:.55)
   const width=parking&&room>=2.8?Math.min(parking===2?5.15:3.08,room):0
   const offset=width&&garage===door?side*(garage.w/2-width/2-.45):design==='patio'?-door.w*.265:0
-  const entry=width&&garage===door&&design==='carport'?offset-width/2-1.35:
+  const entry=look&&!(width&&garage===door)?doorway(look,door.w,b.seed):width&&garage===door&&design==='carport'?offset-width/2-1.35:
     width&&garage===door?-side*Math.min(1.75,width*.35):design==='siding'?door.w*.32:0
-  const start=forward(garage,garage.yaw,0,offset),end=project(start,front.road.a,front.road.b)
-  const driveWidth=width?width+.42:Math.min(3.15,door.w*.66)
+  const start=forward(garage,garage.yaw,0,width||!look?offset:entry),end=project(start,front.road.a,front.road.b)
+  const driveWidth=width?width+.42:look?1.25:Math.min(3.15,door.w*.66)
   const yaw=direction(start,end),length=end.d-front.road.width/2
   b.plan={door:walls.indexOf(door),garage:walls.indexOf(garage),entry,offset,width,
     open:!!width&&design==='carport'}
@@ -54,6 +57,13 @@ export function layout(world,b){
     const curb=forward(start,yaw,length)
     b.plan.drive={...forward(start,yaw,length/2),length,yaw,width:driveWidth,curb}
   }
+}
+
+// Row houses and shotguns put the door to one side, in mirrored pairs.
+const sideDoor=/philly|dcrow|brownstone|greystone|painted|townhome|shotgun|victorian|brickbungalow|cottage|marina/
+export function doorway(look,w,seed){
+  if(!sideDoor.test(look.style)||w<4)return 0
+  return (seed%2?1:-1)*(w/2-Math.min(1.25,w*.24))
 }
 
 // Six Webber Street elevations. A local photo takes precedence. Other lots use
@@ -73,6 +83,12 @@ export function houseDesign(b,w){
 export function plantings(b,r,tree){
   const plan=b.plan,garden=b.design,len=plan.drive.length,half=plan.drive.width/2
   const side=plan.offset>0?-1:1
+  if(garden==='regional'){
+    // One yard tree beside the walk. Row houses meet the sidewalk without one.
+    const away=plan.entry>0||plan.offset>0?-1:1
+    if(!b.look.row&&len>5.5&&r()<b.look.shade)tree(away*(half+r.range(2.6,4.4)),len*r.range(-.05,.18),0)
+    return
+  }
   if(garden==='court'){
     for(const s of [-1,1])tree(s*(half+1.93),len*.14,3.46)
     tree(-5.2,-len*.26,6)

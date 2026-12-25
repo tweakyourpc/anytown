@@ -20,6 +20,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   search results are labelled "Portal to …" accordingly.
 - Downloaded real towns/cities from OSM tiles around any searched place
   (named search, coordinates, place codes), streamed in tiles as you travel.
+- Homes and businesses fit the region: 29 house styles in 17 U.S. regions,
+  chosen from Census housing age and type near each block, with use and height
+  from FEMA where known (`src/locale.js`, `src/styles.js`). Street and yard
+  trees follow the region and season. `scripts/town-shots.mjs` pictures any town.
 - Embedded offline districts: Washington, DC (National Mall, Metro) and
   Tipton, Iowa.
 - Road trips between towns (planner), driving to another town mid-trip.
@@ -98,11 +102,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Anytown is the
   parallel-dimension twin of Mount Pleasant: it pulls real-world data in
   through its portals, rehearses ideas here where imagination becomes
-  geometry, and sends the results back out — to real mapped towns in-game
+  geometry, and sends the results back out, to real mapped towns in-game
   and to the GitHub project in the first world, where they get built for
   real. The holodeck is that loop in miniature: search, materialize,
   inspect, report by SKU.
-- **Moths at streetlights**: on warm-season nights (May–Oct, latitudes
+- **Moths at streetlights**: on warm-season nights (May, Oct, latitudes
   ≤42.5°) a deterministic minority of lamps near you (~35%, nearest
   three swarms) carry a small fluttering swarm orbiting the lamp head.
   Nowhere near every lamp, gone by day and in winter.

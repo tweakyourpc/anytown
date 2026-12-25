@@ -18,9 +18,15 @@ const half=Math.PI/2
 // Species by place (Tidal Basin cherries, Mall elms, scattered dogwood/redbud
 // elsewhere) with bloom windows in seasonDay units (days since Dec 1).
 let treeSeasonDay=-999
-export function setTreeSeason(day){treeSeasonDay=day}
+// Trees count forward from the last December 1; the holiday clock counts spring
+// and summer back from the next one.
+let leafDay=-999
+export const leaves=day=>day<0?day+365:day
+export function setTreeSeason(day){treeSeasonDay=day;leafDay=leaves(day)}
+export const autumn=day=>leaves(day)>=310&&leaves(day)<=358
+
 const BLOOM={cherry:[104,140],dogwood:[115,150],redbud:[95,135]}
-function speciesAt(x,z){
+export function speciesAt(x,z){
   const ex=(x+1126)/470,ez=(z-500)/270
   if(ex*ex+ez*ez<1.15)return 'cherry'
   if(z>15&&z<135&&x>-2050&&x<-600)return 'elm'
@@ -28,12 +34,23 @@ function speciesAt(x,z){
   return h===0?'dogwood':h===1?'redbud':'oak'
 }
 
-function tree(f,h,r,lod,species='oak'){
+export function pine(f,h,r,lod){
+  f.cyl(0,h*.12,0,h*.02,h*.24,surface('#5a4636',K.bark),6);f.shade(0,0,h*.4,h*.4,.7)
+  const n=lod?4:7
+  for(let i=0;i<n;i++){
+    const t=i/n,c=tint('#3d5a3a',r.range(.85,1.2))
+    f.at(0,0,0,i).cyl(0,h*(.2+.76*t+.1),0,h*.2*(1-t)+.12,h*.26,c,lod?6:9,.02,false)
+  }
+}
+
+export function tree(f,h,r,lod,species='oak'){
   const bark=surface('#5e4533',K.bark)
   const bloom=BLOOM[species]
-  const inBloom=bloom&&treeSeasonDay>=bloom[0]&&treeSeasonDay<=bloom[1]
+  const inBloom=bloom&&leafDay>=bloom[0]&&leafDay<=bloom[1]
   const color=inBloom?r.pick(species==='cherry'?['#f2b8c6','#f7cdd8','#efaabd']:species==='redbud'?['#c86a9e','#d47fb0']:['#f5f0e6','#efe6d4'])
     :species==='cherry'?r.pick(['#7fa653','#86ac58','#759a4c'])
+    :species==='paloverde'?r.pick(['#9aa35a','#a8ab62','#8c9a55'])
+    :species==='shade'?r.pick(autumn(leafDay)?['#c47731','#b49b45','#a8552f','#c98f3a','#7c883e','#d0a445']:['#66803f','#718244','#5c804c','#758a48','#6a8a4a','#587743'])
     :species==='elm'?r.pick(['#6f8f3e','#7d9b45','#66853a'])
     :r.pick(['#718244','#7c883e','#83793c','#758a48','#5c804c','#c47731','#b49b45','#73844f'])
   const size=h*r.range(.254,.358)*(species==='cherry'?1.18:species==='elm'?.84:1),base=h-size
@@ -584,6 +601,9 @@ export function drawProp(batch,o,book,lod){
   if(type==='model'){if(models[o.model])f.at(0,o.dy||0,0).model(models[o.model]);return}
   if(type==='tree'){
     if(o.gulf)(r()<.38?palm:liveOak)(f,size,r,lod)
+    else if(o.species==='palm')palm(f,size,r,lod)
+    else if(o.species==='liveoak')liveOak(f,size,r,lod)
+    else if(o.species==='pine')pine(f,size*1.25,r,lod)
     else tree(f,size,r,lod,o.species||speciesAt(x,z))
     return
   }
