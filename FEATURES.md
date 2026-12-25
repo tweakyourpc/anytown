@@ -32,10 +32,15 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   sidewalks. They edge away as you walk up, burst into the air if you keep
   coming (or sound a horn), and land down the block. Stand still and they stay
   (`src/pigeons.js`; pictures: `scripts/pigeon-shots.mjs`).
-- Times Square: more than 300 moving screens with made-up ads, a news ticker with
-  the game's time, colored light on the street, red steps you can climb, café
-  chairs and a crowd of up to 190 people. The ball drops in the last minute of
-  December 31 (`src/times-square.js`, `src/spectaculars.js`, `src/adverts.js`,
+- Times Square: more than 300 moving screens. Posters for the shows really on
+  Broadway come from Wikipedia's theater table, checked twice a day, with a
+  built-in list for offline play. Real headlines from The New York Times or
+  ABC News run on the ticker and refresh every ten minutes. The other ads are
+  for this game, its GitHub, the open-source tools it uses, and a few made-up
+  products (`src/broadway.js`, `src/news.js`, `src/posters.js`). There
+  is also colored light on the street, red steps you can climb, café chairs and
+  a crowd of up to 190 people. The ball drops in the last minute of December 31
+  (`src/times-square.js`, `src/spectaculars.js`, `src/adverts.js`,
   `src/crowd.js`; pictures: `scripts/landmark-shots.mjs`).
 - The Oculus at the World Trade Center: white steel ribs, two wings and a
   skylight, on a stone plaza among glass towers (`src/oculus.js`).

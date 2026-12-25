@@ -409,9 +409,9 @@ export function drawBuilding(batch,b,book,world,lod){
   const r=random(b.seed)
   if(b.pavilion){
     // Entrances, vents and kiosks that stand on the city's plazas.
-    const f=batch.at(),h=Math.min(b.height,9)
-    f.prism(b.points,0,h-.5,surface('#8fa3ab',K.glass),null);f.prism(b.points,h-.5,.5,surface('#d3d7d8',K.paint))
-    for(let i=0;i<b.points.length;i++){const p=b.points[i],q=b.points[(i+1)%b.points.length],n=Math.max(1,Math.round(Math.hypot(q.x-p.x,q.z-p.z)/2.2));for(let k=0;k<n;k++)f.box(p.x+(q.x-p.x)*k/n,h/2,p.z+(q.z-p.z)*k/n,.16,h,.16,surface('#c4cacc',K.metal))}
+    const f=batch.at(),h=Math.min(b.height,3.8)
+    f.prism(b.points,0,h-.5,surface('#27343b',K.glass),null);f.prism(b.points,h-.5,.5,surface('#5c6468',K.paint));f.prism(b.points,h-.72,.2,lit('#ffe2b0',.9),null)
+    for(let i=0;i<b.points.length;i++){const p=b.points[i],q=b.points[(i+1)%b.points.length],n=Math.max(1,Math.round(Math.hypot(q.x-p.x,q.z-p.z)/2.2));for(let k=0;k<n;k++)f.box(p.x+(q.x-p.x)*k/n,h/2,p.z+(q.z-p.z)*k/n,.12,h,.12,surface('#7d878b',K.metal))}
     return
   }
   if(b.oculus){drawOculus(batch,b,book,lod);return}

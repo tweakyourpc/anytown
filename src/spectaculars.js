@@ -1,5 +1,7 @@
 import {BufferAttribute,BufferGeometry,IcosahedronGeometry,Mesh,ShaderMaterial} from 'three'
 import {advertSheet,Ribbon} from './adverts.js'
+import {loadBroadway,nowPlaying,snapshot} from './broadway.js'
+import {Headlines} from './news.js'
 import {clamp,distance,forward,hash,mod} from './math.js'
 
 // Draws the screens of Times Square: one mesh, its own shader, moving
@@ -34,14 +36,14 @@ export function screenMesh(screens){
 const vertex=`attribute vec2 st,dim;attribute vec3 ad;
 varying vec2 uvs;varying vec3 pos;flat varying vec2 size;flat varying vec3 show;
 void main(){uvs=st;pos=position;size=dim;show=ad;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
-const fragment=`uniform sampler2D art,ribbon;uniform float clock,daylight,fog,mist;uniform vec3 horizon;
+const fragment=`uniform sampler2D art,ribbon;uniform float clock,daylight,fog,mist,reel,crawl;uniform vec3 horizon;
 varying vec2 uvs;varying vec3 pos;flat varying vec2 size;flat varying vec3 show;
 float chance(float n){return fract(sin(n*12.9898+4.1)*43758.5453);}
 vec3 hue(float h){return .5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));}
 vec2 cell(float kind,float n,vec2 p){
   p=clamp(p,vec2(.006),vec2(.994));
-  vec4 r=kind<.5?vec4(mod(n,2.)*.5,.75-floor(n*.5)*.25,.5,.25):kind<1.5?vec4(n*.25,.25,.25,.25):
-    kind<2.5?vec4(n*.125,0.,.125,.25):vec4(.5+n*.0625,0.,.0625,.25);
+  vec4 r=kind<.5?vec4(mod(n,2.)*.5,.875-floor(n*.5)*.125,.5,.125):kind<1.5?vec4(mod(n,4.)*.25,.625-floor(n*.25)*.125,.25,.125):
+    kind<2.5?vec4(n*.125,.375,.125,.125):vec4(mod(n,16.)*.0625,.25-floor(n*.0625)*.125,.0625,.125);
   return r.xy+p*r.zw;
 }
 // Full-motion pictures without a word in them.
@@ -62,8 +64,8 @@ vec3 film(vec2 m,float seed){
 }
 vec3 frame(float n,vec2 p,float f){
   float key=show.y+n*3.7;
-  if(chance(key)<.2)return film(p*size,key);
-  float count=show.x>2.5?8.:4.,id=mod(floor(show.y)+n,count);
+  if(chance(key)<.14)return film(p*size,key);
+  float count=show.x<.5?4.:show.x<2.5?8.:48.,id=mod(floor(show.y)+n,count);
   // A slow push in keeps still pictures alive.
   vec2 q=(p-.5)/(1.+.07*f)+.5;
   vec3 c=texture2D(art,cell(show.x,id,q)).rgb;
@@ -73,13 +75,16 @@ vec3 frame(float n,vec2 p,float f){
 void main(){
   float d=distance(pos,cameraPosition);
   vec3 color;
+  // Moving type lies on seven rows of the ribbon, read end to end.
+  float px=uvs.x*size.x/size.y*76.,dx=dFdx(px)/4096.,dy=dFdy(px)/4096.;
+  vec2 across=vec2(dx,dFdx(uvs.y)*.125),up=vec2(dy,dFdy(uvs.y)*.125);
   if(show.x<0.)color=mix(vec3(.028,.031,.04),vec3(.13,.14,.155),daylight);
   else{
     vec2 p=uvs;
-    if(show.x>4.5)color=texture2D(ribbon,vec2(p.x*.0625,p.y*.5)).rgb*mix(hue(clock*.07+p.x*.3),vec3(1.),.35)*1.3;
+    if(show.x>4.5)color=texture2D(ribbon,vec2(p.x*.03125,p.y*.125)).rgb*mix(hue(clock*.07+p.x*.3),vec3(1.),.35)*1.3;
     else if(show.x>3.5){
-      float u=p.x*size.x/(size.y*32.)*1.6+clock*.02;
-      color=texture2D(ribbon,vec2(fract(u),.5+p.y*.5),-1.).rgb*1.25;
+      float at=mod(px+crawl+floor(show.y)*1700.,reel),row=floor(at/4096.);
+      color=textureGrad(ribbon,vec2(at/4096.-row,1.-(row+1.-p.y)*.125),across*.7,up*.7).rgb*1.25;
     }else{
       float t=clock/show.z+chance(show.y),n=floor(t),f=fract(t),cut=smoothstep(0.,.075,f),how=chance(show.y+n);
       color=frame(n,p,f);
@@ -116,13 +121,14 @@ export function ballHeight(game,mast){
 }
 const palette=['#ff3b5c','#3d8bff','#ffd05a','#b44dff','#2fe0c8','#ff7a2e','#f4f7ff','#ff4fc0']
 export class Spectaculars{
-  constructor(scene,shared){
-    this.scene=scene;this.shared=shared
+  constructor(scene,shared,{news=new Headlines(),shows=loadBroadway,scale=()=>1}={}){
+    Object.assign(this,{scene,shared,news,loadShows:shows,scale,shows:nowPlaying(snapshot)})
   }
   build(square){
     if(!this.own){
       this.ribbon=new Ribbon()
-      this.own={art:{value:advertSheet()},ribbon:{value:this.ribbon.texture},clock:{value:0}}
+      this.own={art:{value:advertSheet(this.shows,this.scale())},ribbon:{value:this.ribbon.texture},clock:{value:0},reel:{value:4096},crawl:{value:0}}
+      this.loadShows().then(list=>this.bill(nowPlaying(list)))
       const uniforms={...this.shared,...this.own}
       this.screens=new Mesh(new BufferGeometry(),new ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment}))
       this.ball=new Mesh(new IcosahedronGeometry(2.7,3),new ShaderMaterial({uniforms,flatShading:true,
@@ -147,12 +153,20 @@ export class Spectaculars{
       for(let t=7;t<l;t+=15)for(const side of [-1,1]){const p=forward(a,yaw,t,side*10);if(!this.spots.some(o=>distance(o,p)<10))this.spots.push({...p,key:hash(p.x+','+p.z)%997})}
     }
   }
+  // New posters go up only when the shows on Broadway have changed.
+  bill(shows){
+    if(shows.length<8||JSON.stringify(shows)===JSON.stringify(this.shows))return
+    this.shows=shows
+    const old=this.own.art.value
+    this.own.art.value=advertSheet(shows,this.scale());old.dispose()
+  }
   update(game,still=false){
     const {world,focus}=game,square=world.timesSquare
     if(this.square!==square){
       this.square=square
       if(this.screens)this.scene.remove(this.screens,this.ball)
       if(square)this.build(square)
+      else this.own?.art.value.dispose()
     }
     if(!square)return
     const clock=still?6:game.time%7200,d=distance(focus,square.centre)
@@ -160,8 +174,19 @@ export class Spectaculars{
     const now=new Date(game.ms+(game.zoneOffset||0)),left=toMidnight(game),h=now.getUTCHours()
     const time=(h%12||12)+':'+String(now.getUTCMinutes()).padStart(2,'0')+(h<12?' AM':' PM'),days=Math.ceil(left/86400)
     const next=now.getUTCFullYear()+(now.getUTCMonth()>5?1:0)
-    const news=left<=60?'HAPPY NEW YEAR   '.repeat(3):days<=31?days+(days===1?' DAY':' DAYS')+' TO NEW YEAR’S EVE MIDNIGHT':'WELCOME TO TIMES SQUARE'
-    this.ribbon.write('NEW YORK '+time+'   ★   '+news+'   ★   THE CITY NEVER SLEEPS',String(next))
+    const news=left<=60?'HAPPY NEW YEAR   '.repeat(3):days<=31?days+(days===1?' DAY':' DAYS')+' TO THE BALL DROP':'WELCOME TO TIMES SQUARE'
+    const {list,source}=this.news,parts=[{text:'NEW YORK '+time,color:'#fff',width:500},{text:'★',color:'#ff4a4a'},{text:news}]
+    if(d<700)this.news.refresh()
+    if(list.length&&left>60)for(let i=0;i<list.length;i++){
+      if(i%5===0)parts.push({text:'★',color:'#ff4a4a'},{text:source.name.toUpperCase()+':',color:'#fff'})
+      else parts.push({text:'•',color:'#ff4a4a'})
+      parts.push({text:list[i]})
+    }
+    parts.push({text:'★',color:'#ff4a4a'},{text:'ANYTOWN, USA'},{text:'★',color:'#ff4a4a'})
+    this.ribbon.write(parts,String(next))
+    this.own.reel.value=this.ribbon.long
+    // With reduced motion the news changes a line at a time.
+    this.own.crawl.value=(still?Math.floor(game.time/6)*420:game.time*95)%this.ribbon.long
     this.ball.position.set(square.mast.x,ballHeight(game,square.mast),square.mast.z)
     this.ball.rotation.y=still?0:clock*.25
     this.screens.visible=this.ball.visible=d<1500

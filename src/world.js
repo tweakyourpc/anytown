@@ -473,7 +473,7 @@ export function prepare(data){
   const square=world.timesSquare
   // Roadside chain signs on poles belong to highways, not to New York corners.
   if(hasSubway(world))world.props=world.props.filter(p=>p.type!=='pylon')
-  if(square)world.props=world.props.filter(p=>p.type!=='tree'||square.street(p)>30)
+  if(square)world.props=world.props.filter(p=>!/^(tree|mailbox)$/.test(p.type)||square.street(p)>30)
   dry(world)
   for(const item of world.props){
     const radius=({tree:.15,silo:3.3,tower:2.2,lamp:.13,windmill:1.25,pole:.13,hydrant:.2,mail:.32,mailbox:.17,flag:.12,pylon:.7})[item.type]

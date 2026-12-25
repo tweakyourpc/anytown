@@ -2044,9 +2044,11 @@ function help(){
     'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
-  for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/']]){
+  for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/'],
+    ['Times Square headlines · The New York Times','https://www.nytimes.com/'],['Times Square headlines · ABC News','https://abcnews.go.com/'],['Broadway listings · Wikipedia · CC BY-SA 4.0','https://en.wikipedia.org/wiki/Broadway_theatre']]){
     const a=node('a',name);a.href=href;a.target='_blank';a.rel='noopener'
   }
+  node('p','Shows, news outlets and tools named on the Times Square screens belong to their owners, who have not endorsed this game. The posters are the game’s own designs.')
   node('p','New York subway stations, entrances and routes: MTA open data. Not affiliated with or endorsed by the MTA.')
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
   go('Resume',()=>{},true)
@@ -2465,7 +2467,7 @@ async function boot(){
   railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
   wildlife=new Wildlife(view.scene,view.mat)
   pigeons=new Pigeons(view.scene,view.mat,audio)
-  crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms)
+  crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})
   controls();sound(false)
   if(!visit&&params.has('falls'))load(fallsPark())
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))

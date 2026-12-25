@@ -130,7 +130,7 @@ export function installTimesSquare(world){
 
   // Neighbors in a stack never show the same picture at once.
   const turn=[0,0,0,0,0,0]
-  for(const s of screens)s.order=turn[s.kind]++*(s.kind===tall?3:2)
+  for(const s of screens)s.order=turn[s.kind]++*(s.kind===tall?5:s.kind===wide?2:3)
   pave(world,o,walls,street)
   const red=steps.map(place),top=mix(red[0],red[1],.5),foot=mix(red[3],red[2],.5),yaw=Math.atan2(foot.x-top.x,foot.z-top.z),deep=distance(top,foot)
   world.props.push({type:'redsteps',x:booth.x,z:booth.z,yaw:0,points:red,name:'Red steps'})
