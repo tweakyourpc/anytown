@@ -12,6 +12,8 @@ export const CROSSINGS=[
   {x:16,w:8.6},{x:-60,w:6.6},{x:-172,w:6.6},
 ]
 const TRACK_Z=112
+// Loud beside the gates, faint on Main Street, gone 200 m away.
+export const bellVolume=d=>clamp(1-(d-10)/190)**2
 
 function gateMeshes(mat,span){
   const steelM=metal('#5a6068'),darkM=metal('#2b2e33'),white=surface('#f2efe6',8)
@@ -80,7 +82,7 @@ export class Railroad{
     }
     if(anyActive){
       this.bellT-=dt
-      if(this.bellT<=0){this.bellT=.95;this.onBell?.(clamp(1-(nearest-45)/210,0,1))}
+      if(this.bellT<=0){this.bellT=.95;this.onBell?.(bellVolume(nearest))}
     }else this.bellT=0
   }
 }

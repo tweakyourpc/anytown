@@ -2456,7 +2456,7 @@ async function boot(){
   view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
   air=new Airspace(view.scene)
   flags=new Flags(view.scene,view.mat)
-  railroad=new Railroad(view.scene,view.mat,()=>audio.bell())
+  railroad=new Railroad(view.scene,view.mat,volume=>audio.bell(volume))
   wildlife=new Wildlife(view.scene,view.mat)
   pigeons=new Pigeons(view.scene,view.mat,audio)
   partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound)

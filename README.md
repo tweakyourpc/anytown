@@ -21,7 +21,7 @@ and the planes overhead are real flights.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,535,259 bytes** (6,531,306 bytes with
+The whole game is one file of **9,535,270 bytes** (6,531,319 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
