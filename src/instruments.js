@@ -1,24 +1,32 @@
 import {units} from './climate.js'
 import {position,formatLatLon} from './geography.js'
+import {groundY} from './elevation.js'
 import {closestRoad} from './world.js'
 import {distance,direction,turn,project,inside} from './math.js'
+import {streetBetween,placeLine} from './gps.js'
 
-export function guidance(g){
-  if(!g.target)return 'NAV  ·  Set destination'
-  const fmt=units(g.profile.units)
+// Where the route goes next: a turn with its side, distance and street, or straight on.
+export function nextTurn(g){
+  if(!g.target)return null
   const path=g.path
   let best=Infinity,index=0,remaining=0
   for(let i=1;i<path.length;i++){
     const foot=project(g.body,path[i-1],path[i])
     if(foot.d<best){best=foot.d;index=i;remaining=distance(foot,path[i])}
   }
-  if(best>26)return '↗  Recalculate route'
+  if(best>26)return {lost:true}
   for(let i=index;i<path.length-1;i++){
     const angle=turn(direction(path[i-1],path[i]),direction(path[i],path[i+1]))
-    if(Math.abs(angle)>.56&&remaining>3)return (angle>0?'↰ Left':'↱ Right')+' in '+fmt.length(remaining)
+    if(Math.abs(angle)>.56&&remaining>3)return {side:angle>0?'left':'right',away:remaining,x:path[i].x,z:path[i].z,name:g.world.streets?streetBetween(g.world,path[i],path[i+1]):''}
     remaining+=distance(path[i],path[i+1])
   }
-  return '↑ Continue · '+fmt.length(remaining)
+  return {away:remaining}
+}
+export function guidance(g,next=nextTurn(g)){
+  if(!next)return 'NAV  ·  Set destination'
+  if(next.lost)return '↗  Recalculate route'
+  const away=units(g.profile.units).length(next.away)
+  return next.side?(next.side==='left'?'↰ Left':'↱ Right')+(next.name?' on '+next.name:'')+' in '+away:'↑ Continue · '+away
 }
 export function rearView(g){
   return !!(!g.drone&&g.vehicle?.id==='mazda'&&(g.vehicle.rear||g.vehicle.speed<-.27))
@@ -78,6 +86,7 @@ export function capture(g){
 export function locatorLines(game,heading=game.body.yaw){
   const fmt=units(game.profile.units),focus=game.focus,world=game.world
   const lines=[formatLatLon(position(world,focus))]
+  if(game.place)lines.push(placeLine(game.place))
   const road=closestRoad(world,focus,60)
   if(road?.road?.name)lines.push('Over '+road.road.name)
   const near=(list,max,text)=>{
@@ -116,31 +125,32 @@ export function buildingAtPoint(world,x,z){
 }
 
 // Ray vs. building boxes: first building the view ray actually passes through.
+// The first building a line of sight meets: walls and roof, standing on their own ground.
 export function buildingAlongRay(world,pos,ray,maxDist=600){
-  let best=null,bt=Infinity
-  const consider=(b,x0,x1,z0,z1,h)=>{
-    let t0=0,t1=maxDist
-    for(const [p0,d,lo,hi] of [[pos.x,ray[0],x0,x1],[pos.z,ray[2],z0,z1]]){
-      if(Math.abs(d)<1e-9){if(p0<lo||p0>hi)return}
-      else{
-        let ta=(lo-p0)/d,tb=(hi-p0)/d
-        if(ta>tb)[ta,tb]=[tb,ta]
-        t0=Math.max(t0,ta);t1=Math.min(t1,tb)
-      }
+  let best=null,bt=maxDist
+  // Ground in front of a building hides it.
+  if(world.relief)for(let t=6;t<bt;t+=4){
+    if(pos.y+ray[1]*t<groundY(world,{x:pos.x+ray[0]*t,z:pos.z+ray[2]*t})-1.5){bt=t;break}
+  }else if(ray[1]<0)bt=Math.min(bt,(pos.y+1.5)/-ray[1])
+  const consider=(b,points,h)=>{
+    const c={x:b.x??(b.x0+b.x1)/2,z:b.z??(b.z0+b.z1)/2},base=groundY(world,c),top=base+h
+    const hit=t=>{if(t>=0&&t<bt){bt=t;best=b}}
+    if(pos.y>top&&ray[1]<0){
+      const t=(top-pos.y)/ray[1]
+      if(inside({x:pos.x+ray[0]*t,z:pos.z+ray[2]*t},points))hit(t)
     }
-    if(t1<t0||t0>maxDist)return
-    if(pos.y+ray[1]*t0>h+1)return
-    if(t0<bt){bt=t0;best=b}
+    for(let i=0;i<points.length;i++){
+      const a=points[i],e=points[(i+1)%points.length],ex=e.x-a.x,ez=e.z-a.z,det=ray[0]*ez-ray[2]*ex
+      if(Math.abs(det)<1e-9)continue
+      const t=((a.x-pos.x)*ez-(a.z-pos.z)*ex)/det,u=((a.x-pos.x)*ray[2]-(a.z-pos.z)*ray[0])/det,y=pos.y+ray[1]*t
+      if(u>=0&&u<=1&&y<=top+.5&&y>=base-15)hit(t)
+    }
   }
-  for(const b of world.buildings){
-    const x0=b.x0??Math.min(...b.points.map(p=>p.x)),x1=b.x1??Math.max(...b.points.map(p=>p.x))
-    const z0=b.z0??Math.min(...b.points.map(p=>p.z)),z1=b.z1??Math.max(...b.points.map(p=>p.z))
-    consider(b,x0,x1,z0,z1,b.height||10)
-  }
+  for(const b of world.buildings)if(b.points)consider(b,b.points,b.height||10)
   for(const p of world.props||[]){
     if(p.type!=='hero'&&p.type!=='whitehouse')continue
-    const ext=Math.max(...p.footprint.map(([x,z])=>Math.max(Math.abs(x),Math.abs(z))))
-    consider({...p,height:p.segments?.at(-1)?.to||p.height||10},p.x-ext,p.x+ext,p.z-ext,p.z+ext,p.segments?.at(-1)?.to||p.height||10)
+    const e=Math.max(...p.footprint.map(([x,z])=>Math.max(Math.abs(x),Math.abs(z)))),h=p.segments?.at(-1)?.to||p.height||10
+    consider({...p,height:h},[[-e,-e],[e,-e],[e,e],[-e,e]].map(([x,z])=>({x:p.x+x,z:p.z+z})),h)
   }
   return best
 }

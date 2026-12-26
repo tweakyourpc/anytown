@@ -21,7 +21,7 @@ and the planes overhead are real flights.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,553,377 bytes** (6,512,562 bytes with
+The whole game is one file of **9,562,456 bytes** (6,516,317 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -265,6 +265,9 @@ Anytown stands on the work of a lot of generous people.
   and building use and height from FEMA's USA Structures. Both are public U.S.
   government data. This product uses Census Bureau data but isn't endorsed or
   certified by the Census Bureau.
+- **Addresses and city limits:** OpenStreetMap contributors through
+  [Nominatim](https://nominatim.org/) and [Photon](https://photon.komoot.io/)
+  (ODbL 1.0), and the Census Bureau's TIGERweb.
 - **The live world:** [Open-Meteo](https://open-meteo.com/) and
   [GeoNames](https://www.geonames.org/) (CC BY 4.0), the National Weather
   Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
@@ -291,7 +294,9 @@ Brand names and logos belong to their owners.
 
 Progress and preferences stay in browser storage. Network features send search
 terms or rounded game coordinates to the providers above, including the map area
-you visit to FEMA's building service on ArcGIS. The game never requests
+you visit to FEMA's building service on ArcGIS and to the Census Bureau for city
+limits. Clicking a building sends its position to an OpenStreetMap address search
+(Nominatim, or Photon when that is busy). The game never requests
 device GPS. Optional speech recognition may send audio to the browser's speech
 service.
 

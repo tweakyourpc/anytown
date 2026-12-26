@@ -2,7 +2,7 @@ import {enrich} from './sarasota.js'
 import {politeFetch} from './polite.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import Pbf from 'pbf'
-import {DEG,bounds,clamp} from './math.js'
+import {DEG,Grid,bounds,clamp,project} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
 import {mapPoint,position} from './geography.js'
@@ -63,7 +63,7 @@ function decode(buffer,x,y,world){
   const {limit}=world
   const tile={x0:Math.max(limit.x0,(x-ox)*scale),x1:Math.min(limit.x1,(x+1-ox)*scale),
     z0:Math.max(limit.z0,(y-oy)*scale),z1:Math.min(limit.z1,(y+1-oy)*scale)}
-  const names=new Map(),refs=new Map()
+  const names=new Grid(40),refs=new Map()
   const paved=t=>Object.hasOwn(widths,t.class)&&t.brunnel!=='tunnel'&&t.service!=='parking_aisle'
   function visit(id,fn,wanted=id==='transportation'?paved:()=>true){
     const layer=layers[id]
@@ -83,9 +83,20 @@ function decode(buffer,x,y,world){
       if(t.class==='motorway'&&t.ref&&pts.length===1)world.exitRefs.push({...pts[0],ref:t.ref})
       return
     }
-    if(t.name)for(const p of pts)names.set(key(p),t.name)
+    if(t.name&&Object.hasOwn(widths,t.class))for(let i=1;i<pts.length;i++)names.add({a:pts[i-1],b:pts[i],name:t.name,kind:t.class},bounds([pts[i-1],pts[i]]))
     if(t.ref&&t.network)for(const p of pts)refs.set(key(p),{ref:t.ref,network:t.network})
   })
+  // Names come as lines of their own, cut and simplified in other places than the
+  // streets. A piece of street takes the name that runs along it.
+  const nameOf=(a,b,kind)=>{
+    const mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2},yaw=Math.atan2(b.x-a.x,b.z-a.z)
+    let best='',score=5
+    for(const n of names.near(mid,5)){
+      const d=project(mid,n.a,n.b).d+(n.kind===kind?0:1.5)
+      if(d<score&&Math.abs(Math.sin(Math.atan2(n.b.x-n.a.x,n.b.z-n.a.z)-yaw))<.3){score=d;best=n.name}
+    }
+    return best
+  }
   visit('transportation',pts=>{
     const inner=pts.filter(p=>p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
     if(inner.length>1&&world.aisles.length<4000)world.aisles.push({points:inner})
@@ -105,8 +116,7 @@ function decode(buffer,x,y,world){
     }
   },t=>(t.class==='rail'||t.class==='transit')&&t.brunnel!=='tunnel')
   visit('transportation',(pts,t)=>{
-    let path
-    const name=t.name||names.get(key(pts[pts.length>>1]))||names.get(key(pts[0]))||''
+    let path,name
     const big=t.class==='motorway'||t.class==='trunk'
     const kind=big&&Number(t.ramp)===1?'ramp':t.class
     const mark=big?refs.get(key(pts[pts.length>>1]))||refs.get(key(pts[0])):null
@@ -119,7 +129,9 @@ function decode(buffer,x,y,world){
         if(Math.abs(p.z-tile.z0)<.01||Math.abs(p.z-tile.z1)<.01)p.x=Math.round(p.x/scale*4096)/4096*scale
       }
       if(key(a)===key(b))continue
-      if(!path||key(path.at(-1))!==key(a)){
+      const now=t.name||nameOf(pts[i-1],pts[i],t.class)
+      if(!path||now!==name||key(path.at(-1))!==key(a)){
+        name=now
         path=[a];world.roads.push({points:path,bridge:t.brunnel==='bridge',layer:Number(t.layer)||(t.brunnel==='bridge'?1:0),width:kind==='ramp'?6:widths[t.class],gravel:gravel(t),oneway:Math.sign(Number(t.oneway)||0),name,kind,ref:mark?.ref,network:mark?.network})
       }
       path.push(b)

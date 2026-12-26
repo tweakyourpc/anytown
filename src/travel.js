@@ -39,7 +39,7 @@ export class Districts{
     if(this.nextCheck==null||game.time>=this.nextCheck){
       this.nextCheck=game.time+1
       const town=game.world.towns.find(p=>distance(p,game.body)<680)
-      if(town&&game.world.name.split(',')[0]!==town.name){
+      if(!game.place&&town&&game.world.name.split(',')[0]!==town.name){
         game.world.name=town.name
         game.message('Entering '+town.name)
       }

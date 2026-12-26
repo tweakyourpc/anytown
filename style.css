@@ -183,6 +183,12 @@ input,select{min-width:0;width:100%}
 .backing #reverse{display:block;position:absolute;inset:0;width:100%;height:100%}
 #radar{display:block}
 #nav,#rear{background:#101920ee;border:1px solid #86959a;border-radius:9px;color:#b4e5e4}
+#nav{width:230px;text-align:left;line-height:1.35;overflow-wrap:break-word}
+#nav:not([hidden]){display:block}
+#nav b,#nav span,#nav small{display:block}
+#nav span{color:#fff}
+#nav small{font-weight:normal;color:#c3cdd1}
+#nav :empty{display:none}
 .mazda #mini{border-radius:12px;width:155px}
 .mazda .maplabel{display:none}
 @media(max-width:760px),(max-height:620px){
@@ -201,6 +207,7 @@ input,select{min-width:0;width:100%}
  #telemetry{left:10%;font-size:10px}
  .mazda #mini{width:79px}
  #nav,#rear{padding:6px;font-size:11px}
+ #nav{width:150px}
  .mazda #vitals{top:226px}
  .phone #mapwrap{top:80px}
  .phone #dialogue{display:none}

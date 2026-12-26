@@ -45,7 +45,9 @@ import {icon} from './icons.js'
 import {RoadMap} from './map-view.js'
 import {distance,clamp,inside,direction,turn,forward} from './math.js'
 
-import {startSurvey,capture,rearView,guidance,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
+import {addressOf,recordedAddress} from './address.js'
+import {Limits,Voice,nextStreet,placeLine,placeName} from './gps.js'
+import {startSurvey,capture,rearView,guidance,nextTurn,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky} from './sky.js'
 import {seasonDay} from './season.js'
 import {setClockSign} from './clocksign.js'
@@ -1073,18 +1075,52 @@ function builder(){
   },true)
   go('Back',menu,false)
 }
+// The real town where the city limits are known, else the name the district was opened with.
+const limits=new Limits(),spoken=new Voice(),gps={next:null,turning:null,time:-1}
+function townOf(p){
+  const w=game.world,place=w.osm?limits.at(position(w,p)):null
+  return place?placeName(place):/^-?\d+\.\d+, *-?\d/.test(w.name)?'':w.name
+}
+function navigate(g){
+  if(g.time>=gps.time&&g.time<gps.time+.25)return
+  gps.time=g.time
+  const w=g.world,spot=w.osm&&!g.transit?position(w,g.focus):null
+  if(spot)limits.load(spot)
+  const was=g.place;g.place=spot?limits.at(spot):null
+  if(was?.town&&g.place?.town&&was.town!==g.place.town){w.name=g.place.town;g.message('Entering '+placeName(g.place),4)}
+  const driving=g.vehicle&&!g.drone
+  gps.next=driving?nextStreet(w,g.body):null
+  gps.turning=driving?nextTurn(g):null
+  if(!driving||g.riding||profile.gpsVoice===false||!gps.turning?.side)return
+  const line=spoken.cue(gps.turning,Math.abs(g.vehicle.speed),profile.units==='Metric')
+  if(line)audio.speak({name:'GPS',line})
+}
 function buildingPanel(b){
   const place=game.world.places.find(p=>p.building===b)||(b.name?game.world.places.find(p=>p.name===b.name):null)
-  const name=b.name||place?.name||'Building'
+  let address=addressOf(game.world,b)
+  const named=b.name||place?.name,name=named||address.text||'Building'
   show(name,'building')
+  const where=node('p'),source=node('small')
+  const label=()=>{
+    where.textContent=[named?address.text:b.kind===1?'House':'',[townOf(b),address.zip].filter(Boolean).join(' ')].filter(Boolean).join(named?' · ':' in ')
+    where.hidden=!where.textContent
+    if(!named&&address.text)$('panelTitle').textContent=address.text
+  }
+  const estimate=()=>address.sure?'Address recorded in OpenStreetMap.':address.number?'Probable street, worked out from the house numbers nearby.':address.street?'The map has no house number here.':''
+  label()
+  source.textContent=address.sure||!game.world.osm?estimate():'Looking up the recorded address…'
+  if(!address.sure&&game.world.osm)recordedAddress(game.world,b).then(mail=>{
+    if(!source.isConnected)return
+    if(mail){address=mail;label()}
+    source.textContent=estimate()
+  })
   const facts=[]
-  if(b.address)facts.push('Address '+b.address)
   if(b.height)facts.push(Math.round(b.height)+' m tall')
   if(b.floors)facts.push(b.floors+' floors')
   if(facts.length)node('p',facts.join(' · '))
   const sku=skuFor(b)
   node('p',`SKU ${sku} · ${b.role||b.type||'building'}`)
-  go('Report this (GitHub issue)',()=>window.open(issueUrl(sku,name,b.address||'',`district "${game.world.name}" near ${Math.round(b.x)}, ${Math.round(b.z)}`),'_blank','noopener'))
+  go('Report this (GitHub issue)',()=>window.open(issueUrl(sku,named||address.text||'Building',address.text,`district "${game.world.name}" near ${Math.round(b.x)}, ${Math.round(b.z)}`),'_blank','noopener'))
   const lm=[...(game.world.landmarks||[])].sort((a,c)=>distance(b,a)-distance(b,c)).find(p=>distance(b,p)<80)
   const wiki=(place&&wikiKey(place))?place:(b.wikipedia||b.wikidata)?{...b,wikipedia:b.wikipedia,wikidata:b.wikidata,x:b.x,z:b.z}:null
   if(wiki)go('Read on Wikipedia',()=>article(place||wiki),true)
@@ -1092,8 +1128,8 @@ function buildingPanel(b){
     node('p',lm.extract||'')
     go('Read the full article',()=>article({...lm}),true)
   }else node('p','No Wikipedia article is linked to this building yet.')
-  go('Directions',()=>{game.setTarget({x:b.x,z:b.z,name});close()},false)
-  go('Nearby landmarks',()=>landmarks({x:b.x,z:b.z,name}),false)
+  go('Directions',()=>{game.setTarget({x:b.x,z:b.z,name:named||address.text||'Building'});close()},false)
+  go('Nearby landmarks',()=>landmarks({x:b.x,z:b.z,name:named||address.text||'Building'}),false)
 }
 function metroPanel(){
   const t=game.transit
@@ -1935,6 +1971,10 @@ function voices(){
     else synth.cancel()
     save();voices()
   })
+  button(profile.gpsVoice===false?'Speak GPS directions':'Turn off spoken GPS directions',()=>{
+    profile.gpsVoice=profile.gpsVoice===false
+    save();voices()
+  })
   const character=options(node('label','Speaker'),[...new Set(['Guide','June','Marv',...game.people.map(p=>p.name)])],refresh,'Guide')
   const slot=node('div','',box,'stack')
   function refresh(){
@@ -2167,6 +2207,7 @@ function controls(){
 }
 function instruments(){
   const g=game,v=g.vehicle,d=g.drone
+  navigate(g)
   const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
   const cockpit=(mazda||!!g.returnToDeck)&&cam.mode==='first'
   document.body.classList.toggle('phone',phone)
@@ -2176,9 +2217,15 @@ function instruments(){
   $('controller').hidden=!phone
   $('dronebar').hidden=!d
   $('land').hidden=!g.walking
-  $('nav').hidden=$('rear').hidden=!mazda
+  $('rear').hidden=!mazda
+  $('nav').hidden=!v||!!d
+  if(v&&!d){
+    const next=gps.next&&gps.next.name!==gps.turning?.name?'Next: '+gps.next.name+' · '+fmt.length(gps.next.away):''
+    const rows=rear?[v.speed<-.27?'R  ·  Reverse':'Rear view']:g.target?[guidance(g,gps.turning),next]:[next||guidance(g,null)]
+    rows[2]=rear?'':[g.street,placeLine(g.place)||townOf(g.focus)].filter(Boolean).join(' · ')
+    $('nav').childNodes.forEach((el,i)=>{const text=rows[i]||'';if(el.textContent!==text)el.textContent=text})
+  }
   if(!mazda&&!cockpit)return
-  $('nav').textContent=rear?(v.speed<-.27?'R  ·  Reverse':'Rear view'):guidance(g)
   $('rear').textContent=v.rear?'Auto cam · B':'Rear cam · B'
   if(cockpit){
     const speed=Math.abs(v.speed),[digits,unit]=fmt.speed(speed).split(' ')
@@ -2242,7 +2289,7 @@ function metroHud(t){
 }
 function hud(){
   const g=game,v=g.vehicle,d=g.drone
-  const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
+  const rear=rearView(g),phone=!!(d&&cam.phone)
   if(d){
     $('feed').textContent=phone?'V · Full feed':'V · Phone'
     $('survey').textContent=g.job?.kind==='survey'?'G · Record site':'G · Start survey'
@@ -2277,7 +2324,7 @@ function hud(){
     }
   }
   $('location').textContent=g.world.falls?g.world.name:insideDeck?'Procedural Asset Foundry':g.transit?g.transit.stop.name+' · '+(g.world.metro.title||'DC Metro'):
-    [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),g.world.name].join(' · ')
+    [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),townOf(g.focus)].filter(Boolean).join(' · ')
   metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
   $('firstLabel').textContent=v?'Driver':'First person'
@@ -2307,9 +2354,9 @@ function hud(){
   const pos=new Vector3(g.body.x,v?2.53:2.15,g.body.z).project(view.eye)
   $('mark').hidden=cam.mode!=='block'||pos.z>1
   $('mark').style.left=(50+pos.x*50)+'%';$('mark').style.top=(50-pos.y*50)+'%'
-  if(mazda&&!g.autopilot&&g.target&&g.time>(g.routeCheck||0)){
+  if(v&&!d&&!g.riding&&!g.autopilot&&g.target&&g.time>(g.routeCheck||0)){
     g.routeCheck=g.time+2
-    if(guidance(g).includes('Recalculate'))g.setTarget(g.target)
+    if(nextTurn(g)?.lost)g.setTarget(g.target)
   }
   if(!rear&&(g.time>=radar||!last)){map.render($('radar'),g,cam,true);radar=g.time+.085}
 }

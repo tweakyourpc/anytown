@@ -276,6 +276,12 @@ work is prototyped and verified against references before it spreads.
   street furniture, `AT-V` vehicles, `AT-W` water features, `AT-P` props,
   `AT-M` monuments), deterministic from type/name/position (`src/skus.js`),
   so the same object keeps its SKU in every session.
+- **Click a house, get its address:** the panel shows number, street, town and
+  ZIP code. It looks up the recorded address in OpenStreetMap and says so.
+  Offline it names the probable street from the house numbers nearby.
+- **GPS:** any car shows the next cross street and its distance, the turn with
+  its street name, and the street, town and state you are in, from real city
+  limits. Turns are spoken when sound is on. Turn that off under Dialogue voices.
 - **Walk-up reporting:** click any building or hero monument in-game; its
   panel shows the SKU and a "Report this (GitHub issue)" button that opens
   a prefilled GitHub issue (SKU, object, district/coordinates, checklist).
