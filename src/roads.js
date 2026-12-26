@@ -4,6 +4,7 @@ import {stopSign} from './world.js'
 import {unlocked} from './community.js'
 import {models} from './models.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
+import {railSpans} from './clearance.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
 const yellow=surface('#e8ad44',K.line), iron=metal('#343c3c')
@@ -240,12 +241,16 @@ function freeway(f,r,lod,world){
   for(const side of [-1,1]){
     const inside=r.oneway&&side===sign,x=side*(half-.22)
     f.flat(shift+side*paved/2,.045,mid,.155,r.len,inside?yellow:cream)
-    if(r.bridge){
-      f.box(x,.46,mid,.41,.91,r.len+.08,concrete)
-      f.box(x,.96,mid,.29,.16,r.len+.08,'#cec7b6')
-    }else if(inside&&lanes>1&&!lod){
-      f.box(x,.73,mid,.15,.27,r.len,metal('#959999'))
-      for(let t=1;t<r.len;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
+    if(!r.bridge&&!(inside&&lanes>1&&!lod))continue
+    for(const [from,to] of railSpans(world,r,side)){
+      const at=(from+to)/2,len=to-from
+      if(r.bridge){
+        f.box(x,.46,at,.41,.91,len+.08,concrete)
+        f.box(x,.96,at,.29,.16,len+.08,'#cec7b6')
+      }else{
+        f.box(x,.73,at,.15,.27,len,metal('#959999'))
+        for(let t=from+1;t<to;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
+      }
     }
   }
   for(let i=1;i<lanes;i++)for(let t=0;t<r.len;t+=12.2){

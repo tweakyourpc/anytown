@@ -591,7 +591,8 @@ function drawStatue(f,o){
 }
 export function drawProp(batch,o,book,lod){
   const {x,z,type,yaw=0,size=1}=o
-  const f=batch.at(x,0,z,yaw),r=random(x+':'+z)
+  // Highway signs stand on their own road, which may be a bridge.
+  const f=batch.at(x,/^(exit|gore|limit|mile)$/.test(type)&&o.deck||0,z,yaw),r=random(x+':'+z)
   if(type==='footway'){
     f.flat(0,.012,0,2.52,o.length+.62,surface('#cfc1a7',K.stone))
     return
@@ -651,7 +652,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}
-  if(type==='mile'){mileSign(f.at(0,o.deck,0),o.mile,book);return}
+  if(type==='mile'){mileSign(f,o.mile,book);return}
 function drawBufferStop(f){
   const timber=surface('#6e5136',K.wood),red=surface('#b33324',K.paint),cream=surface('#e8e4da',K.paint)
   for(const s of [-1,1]){
@@ -906,7 +907,7 @@ function mileSign(f,mile,book){
 
 function exitSign(f,o,book,lod){
   const steel=metal('#aaaead'),dir=o.left?-1:1,w=8.2,h=3.38,y=7.74
-  const x=-dir*(3.4+o.span*.24),end=x-dir*w*.49
+  const x=-dir*((o.reach??3.4)+o.span*.24),end=x-dir*w*.49
   f.cyl(0,4.34,0,.235,8.68,steel,8)
   f.cyl(0,.4,0,.47,.8,'#999892',8)
   for(const height of [7,8.41])f.box(end/2,height,0,Math.abs(end),.15,.15,steel)

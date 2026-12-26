@@ -27,7 +27,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Tall New York buildings carry wooden rooftop water tanks (a few in Chicago,
   Philadelphia and Boston), visible across the skyline.
 - Steam rises from sidewalk gratings and manholes wherever OpenStreetMap shows
-  a subway tunnel under the street, thicker in cold weather (`src/steam.js`).
+  a subway tunnel under the street (`src/steam.js`). Only some vents steam at a
+  time, thinly, with more of them in cold weather.
 - New York pigeons, all year: flocks strut with a head bob, peck and coo on the
   sidewalks. They edge away as you walk up, burst into the air if you keep
   coming (or sound a horn), and land down the block. Stand still and they stay
@@ -75,7 +76,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   so creek bridges stay low. Streets meeting a raised corner climb to it on
   solid ground. Heights are solved over the whole road network, so stacked ramps
   each clear the one below and slopes stay drivable. A building lower than the
-  deck does not stop a car on it. `node scripts/bridge-check.mjs` measures this
+  deck does not stop a car on it, and leaving a bridge over one puts you back on
+  the road. Exit and speed signs stand on their own road's level; billboards and
+  distance signs only where nothing passes overhead (`src/clearance.js`,
+  `scripts/sign-check.mjs`). Guardrails open where ramps join. `node scripts/bridge-check.mjs` measures this
   in real towns, `scripts/bridge-drive.mjs` drives known hard interchanges, and
   `scripts/bridge-shots.mjs` takes pictures.
 - Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by

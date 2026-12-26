@@ -11,6 +11,7 @@ import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
+import {underBridge} from './clearance.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
@@ -466,6 +467,7 @@ export function prepare(data){
     world.vents=vents(world,blocked)
     world.props.push(...world.vents)
   }
+  if(world.bridges)world.props=world.props.filter(p=>/^(exit|gore|limit)$/.test(p.type)||!underBridge(world,p))
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
   if(world.wall)world.places.unshift(world.wall.destination)

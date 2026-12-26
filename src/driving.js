@@ -1,5 +1,5 @@
-import {roadAtHeight,sameLevel,groundY} from './elevation.js'
-import {clamp,direction,distance,forward,lerp,turn} from './math.js'
+import {deck,roadAtHeight,sameLevel,groundY} from './elevation.js'
+import {clamp,direction,distance,forward,lerp,project,turn} from './math.js'
 import {models} from './vehicles.js'
 import {blocked,closestRoad} from './world.js'
 import {settle,sweep} from './collisions.js'
@@ -285,15 +285,42 @@ function fly(game,input,dt){
   drone.y=clamp(drone.y+((input.brake?1:0)-(input.crouch?1:0))*step,2,315)
 }
 
+const inWall=(game,p)=>p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.world,p,.27,p.deck||0)
+// Back onto the nearest road, at its own height, facing the way traffic goes.
+function backToRoad(game,p,level){
+  const spots=[...game.world.streets.near(p,160)].map(road=>{
+    const foot=project(p,road.a,road.b),y=deck(road,foot.t)
+    return {road,foot,y,cost:foot.d+Math.abs(y-level)*2}
+  }).sort((a,b)=>a.cost-b.cost)
+  for(const {road,foot,y} of spots){
+    const along=road.oneway?road.oneway>0:Math.cos(road.yaw-p.yaw)>=0,yaw=road.yaw+(along?0:Math.PI)
+    const at={...p,...forward(foot,yaw,0,-road.laneOffset),yaw,deck:y}
+    const free=p===game.vehicle?canDrive(game,at,at,yaw):!blocked(game.world,at,.27,y)
+    if(!free||game.cars.some(c=>c!==p&&distance(c,at)<5))continue
+    Object.assign(p,{x:at.x,z:at.z,yaw,deck:y,speed:0})
+    if(p===game.vehicle)Object.assign(p,{heading:yaw,yawRate:0,slide:null,spin:0,knock:null})
+    else p.wantedYaw=yaw
+    game.message('Back on the road.')
+    return true
+  }
+}
+
 export function updateMovement(game,input,dt){
   if(input.x||input.z||input.brake||input.crouch)game.endTrip(false)
   if(game.autopilot)autoMove(game,dt)
   else if(game.drone)fly(game,input,dt)
   else if(game.vehicle)drive(game,input,dt)
   else walk(game,input,dt)
+  let layer=game.drone?null:roadAtHeight(game.world,game.focus)
+  if(!game.drone&&!game.climbing&&!game.riding&&!game.transit){
+    const p=game.focus,level=p.deck||0
+    if(game.world.bridges)p.deck=layer?.y||0
+    // Off a bridge onto a building, or wedged in a wall and trying to move.
+    const wedged=inWall(game,p),fell=wedged&&level>p.deck+1
+    game.wedged=wedged&&(input.x||input.z)?(game.wedged||0)+dt:0
+    if((fell||game.wedged>.8)&&backToRoad(game,p,level)){game.wedged=0;layer=roadAtHeight(game.world,p)}
+  }else if(game.world.bridges&&!game.drone&&!game.climbing)game.focus.deck=layer?.y||0
   if(game.vehicle)Object.assign(game.player,{x:game.vehicle.x,z:game.vehicle.z,yaw:game.vehicle.yaw})
-  const layer=game.drone?null:roadAtHeight(game.world,game.focus)
-  if(game.world.bridges&&!game.drone&&!game.climbing)game.focus.deck=layer?.y||0
   const road=layer||closestRoad(game.world,game.focus,24)
   game.onRoad=road && road.d<road.road.width/2+.458
   game.gravel=!!(game.onRoad&&road.road.gravel)

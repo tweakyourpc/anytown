@@ -37,7 +37,7 @@ test('Steam vents follow the tunnel under the street and stay clear of corners a
     for(const o of world.vents)assert.ok(o===v||distance(o,v)>5)
   }
 })
-test('Steam is always visible and thickest in the cold',()=>{
-  assert.ok(steamAmount({temp:-5})>steamAmount({temp:25})&&steamAmount({temp:35})>=.5)
+test('Steam is light, never quite gone, and thickest in the cold',()=>{
+  assert.ok(steamAmount({temp:-5})>steamAmount({temp:25})&&steamAmount({temp:35})>=.25)
   assert.ok(steamAmount({},45)>steamAmount({},228))
 })

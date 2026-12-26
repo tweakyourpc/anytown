@@ -36,15 +36,17 @@ export function vents(world,blocked){
   return out
 }
 
-// How thick the steam looks. It is breath on a cold day: always there, but
-// far heavier near freezing.
+// How thick the steam looks. A faint wisp in warm weather, plain to see near
+// freezing, and never enough to hide the street.
 export function steamAmount(conditions,day=null){
   const {temp,depth=0,flakes=0}=conditions
   const cold=Number.isFinite(temp)?clamp((20-temp)/20):depth>0||flakes>0?1:day===null?.5:.5+.4*Math.cos((day-45)/365*2*Math.PI)
-  return .82+.5*cold
+  return .3+.4*cold
 }
 
-const most=34,puffs=22,range=150
+// Most vents are quiet at any time: about one in eight steams in summer, one in three in a freeze.
+export const steaming=(v,amount)=>hash(v.x+','+v.z)%997/997<amount*.5-.03
+const most=14,puffs=16,range=150
 export class Steam{
   constructor(scene,shared){
     const quad=new PlaneGeometry(1,1),geo=this.geo=new InstancedBufferGeometry()
@@ -68,11 +70,11 @@ export class Steam{
         // A grating breathes along its length, a manhole from its middle.
         c.xz+=vec2(sin(vent.w),cos(vent.w))*puff.w*(seed-.5);
         float power=puff.z;
-        c.y+=power*(.15+5.6*pow(age,.8));
+        c.y+=power*(.15+3.7*pow(age,.8));
         vec2 blow=gust*min(1.,4.5/max(.01,length(gust)));
         c.xz+=blow*.27*life*age*age;
         c.xz+=vec2(sin(clock*.71+seed*40.+age*4.),cos(clock*.57+seed*27.+age*5.))*.34*age;
-        float size=mix(.6,3.3+seed*1.5,pow(age,.7))*(.6+.4*power);
+        float size=mix(.45,2.1+seed,pow(age,.7))*(.6+.4*power);
         float a=seed*6.283+age*(seed-.5)*2.4;
         vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy*size;
         vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
@@ -120,9 +122,10 @@ export class Steam{
     const {world}=game,list=world.vents
     this.mesh.visible=!!list?.length
     if(!list?.length)return
+    const amount=this.own.amount.value=steamAmount(game.conditions,seasonDay(game.ms,game.zoneOffset))
     if(this.world!==world||this.full!==full||distance(this.last,focus)>7){
       this.world=world;this.full=full;this.last={x:focus.x,z:focus.z}
-      const near=list.map(v=>[distance(v,focus),v]).filter(x=>x[0]<range+8).sort((a,b)=>a[0]-b[0])
+      const near=list.filter(v=>steaming(v,amount)).map(v=>[distance(v,focus),v]).filter(x=>x[0]<range+8).sort((a,b)=>a[0]-b[0])
       // With more vents than the limit, the last ones fade out instead of popping.
       this.own.reach.value=Math.min(range,near[most]?.[0]-7||range)
       const each=full?puffs:puffs/2
@@ -139,6 +142,5 @@ export class Steam{
     }
     this.mesh.visible=this.geo.instanceCount>0
     this.own.clock.value=still?0:game.time%3600
-    this.own.amount.value=steamAmount(game.conditions,seasonDay(game.ms,game.zoneOffset))
   }
 }
