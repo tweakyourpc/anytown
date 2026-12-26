@@ -21,7 +21,7 @@ and the planes overhead are real flights.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,535,270 bytes** (6,531,319 bytes with
+The whole game is one file of **9,535,557 bytes** (6,502,839 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -106,7 +106,7 @@ moment.
 - You start in Anytown. Talk to Marv outside the hardware store.
 - **WASD** moves or drives. **F** talks, enters or exits. **Space** brakes. Drag
   to look, **V** changes camera.
-- **O** rises to Orbit (WASD pans, Space/Ctrl change height).
+- **O** rises to Orbit (WASD pans, Space/C change height).
 - **F2** opens **Choose a town**. Search a town and pick a result to download it.
   **M** opens directions; **Road trip** queues several towns.
 - **F5** launches the drone. **G** starts a survey and records a site within

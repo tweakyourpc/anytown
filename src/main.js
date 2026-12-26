@@ -2000,7 +2000,7 @@ function help(){
     'Choose Walk & drone in the pause menu for car-free streets. F5 launches the drone. T starts walking below it.',
     'WASD moves or drives. Shift runs. Space brakes. F enters a car, talks or uses the nearest shop. H sounds the horn.',
     'F talks to people. Neighbors may ask a small favor and drone surveys record sites along the way — nobody pays anybody in Anytown, and nothing is required.',
-    'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and Ctrl descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/Ctrl change height.',
+    'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and C descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/C change height.',
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
     'Ride the DC Metro from F2. Walk down the stairs, then through open doors. M shows lines and stops. E takes a window seat or stands up. V looks down the car or toward the doors. Press F while moving to get off at the next stop.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
@@ -2128,6 +2128,7 @@ function controls(){
   panel.oncancel=e=>{e.preventDefault();close()}
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
+  let ctrlTold=false
   const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
     KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
@@ -2137,6 +2138,7 @@ function controls(){
     keys.add(e.code)
     if(hotkeys[e.code]||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
     if(e.repeat)return
+    if(e.key==='Control'&&game.drone&&!ctrlTold){ctrlTold=true;game.message('C flies down. Ctrl is not used, because Ctrl+W closes the browser tab.',5)}
     seq=(seq+({ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[e.code]||e.key.toLowerCase())).slice(-10)
     if(seq==='uuddlrlrba'){
       seq=''
@@ -2149,6 +2151,12 @@ function controls(){
     if(hotkeys[e.code])act(hotkeys[e.code])
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
+  // Browsers keep Ctrl+W for themselves. In the middle of a move it is a slip, so
+  // have the browser ask before the tab goes.
+  window.addEventListener('beforeunload',e=>{
+    if(!['ControlLeft','ControlRight','KeyW','KeyA','KeyS','KeyD','KeyC','Space'].some(k=>keys.has(k)))return
+    e.preventDefault();e.returnValue=true;clear()
+  })
   window.addEventListener('blur',clear)
   window.addEventListener('pagehide',save)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map'||panelPage==='metro')mapPage()})
@@ -2359,7 +2367,7 @@ function frame(dt,elapsed=dt){
   if(game.exhibit)return kiosk.renderSample(document.hidden?0:dt)
   if(dt>0){
     const input={x:touch.x+Number(held('KeyD'))-Number(held('KeyA')),z:touch.z+Number(held('KeyW'))-Number(held('KeyS')),
-      sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('ControlLeft')||held('crouch'),heading:cam.heading,keysSteer:held('KeyA')||held('KeyD')||held('ArrowLeft')||held('ArrowRight')}
+      sprint:held('ShiftLeft')||held('sprint'),brake:held('Space')||held('brake'),crouch:held('KeyC')||held('crouch'),heading:cam.heading,keysSteer:held('KeyA')||held('KeyD')||held('ArrowLeft')||held('ArrowRight')}
     if(held('ArrowRight')||held('ArrowLeft'))cam.orbit((held('ArrowRight')?-1:1)*dt*292,0,game)
     if(glide)glideStep(dt)
     then+=dt
