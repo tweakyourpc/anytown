@@ -177,9 +177,11 @@ export function route(world,start,dest){
   return best?finish(best):[]
 }
 
-export function blocked(world,p,r=.32){
+// On a raised road, whatever stays below the deck is out of the way.
+export function blocked(world,p,r=.32,deck=p.deck||0){
   if(p.x<world.limit.x0+r || p.x>world.limit.x1-r || p.z<world.limit.z0+r || p.z>world.limit.z1-r) return true
   for(const b of world.solids.near(p,r)){
+    if(deck>1&&deck>(b.height??3)-.3)continue
     if(b.radius){if(distance(p,b)<b.radius+r) return true}
     else if(p.x>b.x0-r && p.x<b.x1+r && p.z>b.z0-r && p.z<b.z1+r){
       const hit=polygonDistance(p,b.points)

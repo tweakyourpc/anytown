@@ -73,8 +73,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   real bridge is, never from `layer` alone, never by default. A bridge over a
   street or railroad clears it by 6.9 m; over water its height follows its span,
   so creek bridges stay low. Streets meeting a raised corner climb to it on
-  solid ground. `node scripts/bridge-check.mjs` finds phantom overpasses in real
-  towns and `scripts/bridge-shots.mjs` pictures them.
+  solid ground. Heights are solved over the whole road network, so stacked ramps
+  each clear the one below and slopes stay drivable. A building lower than the
+  deck does not stop a car on it. `node scripts/bridge-check.mjs` measures this
+  in real towns, `scripts/bridge-drive.mjs` drives known hard interchanges, and
+  `scripts/bridge-shots.mjs` takes pictures.
 - Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by
   paint, parking and traffic.
 

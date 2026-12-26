@@ -1,5 +1,5 @@
 import {K,metal,surface} from './mesh.js'
-import {forward,random} from './math.js'
+import {forward,project,random} from './math.js'
 import {stopSign} from './world.js'
 import {unlocked} from './community.js'
 import {models} from './models.js'
@@ -21,13 +21,14 @@ export function roadStrip(batch,r,world,lod){
   const pad=r.len<1?.09:.35
   f.flat(0,.026,r.len/2,w,r.len+pad,r.gravel?surface("#b99b76",32):asphalt)
   if(r.kind==='motorway'||r.kind==='ramp'||r.bridge){
-    freeway(f,r,lod)
+    freeway(f,r,lod,world)
     return
   }
   // A raised street stands on a bank of earth, never on air.
   if(r.graded){
     const wide=w+(r.sidewalk?sidewalkWidth(world,r)*2:1.2)
-    f.box(0,-3.72,r.len/2,wide,7.4,r.len,'#8d8a78')
+    const deep=Math.max(...r.rise)+.6
+    f.box(0,-deep/2-.16,r.len/2,wide,deep,r.len,'#8d8a78')
   }
   const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
   if(length<.15)return
@@ -232,7 +233,7 @@ export function sidewalkPath(seg,side,osm=false){
 
 // One carriageway per mapped one-way line. Preserve lane paint across tile
 // seams, and keep the outside shoulder open at ramp junctions.
-function freeway(f,r,lod){
+function freeway(f,r,lod,world){
   const half=r.width/2,mid=r.len/2,sign=r.oneway<0?-1:1
   const {lanes,paved,lane,shift:inset}=crossSection(r)
   const shift=inset*sign
@@ -256,10 +257,14 @@ function freeway(f,r,lod){
     for(let x=-half+1;x<half;x+=2.34)f.box(x,-.99,mid,.51,.62,r.len+.1,'#7e807c')
     for(const [node,t] of [[r.a,1],[r.b,r.len-1]]){
       if(node.links.some(e=>e.seg!==r&&e.seg.bridge))continue
+      // Legs reach the ground from any height, and never stand in a street below.
+      const tall=node.rise||0
+      if(tall<2.6||[...world.streets.near(node,half+3)].some(s=>s.a!==node&&s.b!==node&&!s.bridge&&project(node,s.a,s.b).d<s.width/2+half*.6+1))continue
       f.box(0,-1.57,t,r.width-.34,.7,1.43,'#b2aca0')
-      for(const x of [-half*.58,half*.58])f.cyl(x,-4.73,t,.81,6.3,concrete,8)
+      for(const x of [-half*.58,half*.58])f.cyl(x,-(tall+1.6)/2-.8,t,.81,tall,concrete,8)
     }
   }else if(r.graded){
-    f.box(0,-3.68,mid,r.width,7.4,r.len,'#9e9989')
+    const deep=Math.max(...r.rise)+.6
+    f.box(0,-deep/2-.16,mid,r.width,deep,r.len,'#9e9989')
   }
 }

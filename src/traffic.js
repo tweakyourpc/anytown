@@ -220,7 +220,7 @@ function place(v,game=null){
   }
   if(game&&v.bypassSide){
     const q=forward(p,v.edge.yaw,0,v.bypassSide*2.15)
-    if(!blocked(game.world,q,1.05))return q
+    if(!blocked(game.world,q,1.05,v.deck||0))return q
   }
   return p
 }
@@ -248,7 +248,7 @@ function cruise(game,v,dt){
     if(!v.bypassSide){
       const clear=side=>{
         const q=forward(lane(v.edge,Math.min(v.edge.len,v.progress+4.5)),v.edge.yaw,0,side*2.15)
-        return !blocked(game.world,q,1.05)&&game.cars.every(o=>o===v||o===blocker||distance(o,q)>2.2)
+        return !blocked(game.world,q,1.05,v.deck||0)&&game.cars.every(o=>o===v||o===blocker||distance(o,q)>2.2)
       }
       const l=clear(-1),r=clear(1)
       v.bypassSide=l&&r?(v.rng()<.5?-1:1):l?-1:r?1:0

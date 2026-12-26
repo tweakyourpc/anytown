@@ -14,7 +14,7 @@ export function touchesVehicle(p,v,r=.28){
 
 function canWalk(game,p){
   if(game.foundryCar&&touchesVehicle(p,game.foundryCar,.205))return false
-  if(blocked(game.world,p,.27))return false
+  if(blocked(game.world,p,.27,p.deck??game.player.deck??0))return false
   for(const c of game.cars){
     if(c.lift>1.45 || c.ai)continue
     if(touchesVehicle(p,c,.205))return false
@@ -63,8 +63,8 @@ export function walk(game,input,dt){
 function canDrive(game,v,p,heading){
   const [,l]=models[v.type].size
   const radius=models[v.type].size[0]*.46
-  if(blocked(game.world,p,radius))return false
-  for(const q of [forward(p,heading,l/2-radius),forward(p,heading,-l/2+radius)])if(blocked(game.world,q,radius))return false
+  if(blocked(game.world,p,radius,v.deck||0))return false
+  for(const q of [forward(p,heading,l/2-radius),forward(p,heading,-l/2+radius)])if(blocked(game.world,q,radius,v.deck||0))return false
   return true
 }
 
@@ -269,7 +269,7 @@ function autoMove(game,dt){
   const step=v.speed*dt,moved=forward(v,v.yaw,step)
   const dest=sweep(game,v,moved)
   if(distance(dest,moved)>.01)v.speed=0
-  if(blocked(game.world,dest,.45)&&!blocked(game.world,v,.45)){
+  if(blocked(game.world,dest,.45,v.deck||0)&&!blocked(game.world,v,.45)){
     game.endTrip(false)
     game.message('Road blocked. Take the wheel.')
     return

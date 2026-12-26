@@ -46,7 +46,7 @@ for(const id of process.argv.slice(2).length?process.argv.slice(2):Object.keys(p
   globalThis.onmessage({data:{meta:{id,name:id,lat,lon},center:{x:0,z:0},half}})
   const answer=await wait
   if(answer.error){console.log(id,answer.error);process.exitCode=1;continue}
-  const world=prepare(structuredClone(answer.world)),{scale,ox,oy}=world.projection,edges=[]
+  const began=performance.now(),world=prepare(structuredClone(answer.world)),took=Math.round(performance.now()-began),{scale,ox,oy}=world.projection,edges=[]
   for(const [x,y,body] of new Map(tiles.map(t=>[t[0]+','+t[1],t])).values()){
     const layer=new VectorTile(new Pbf(new Uint8Array(body))).layers.transportation
     for(let i=0;i<(layer?.length||0);i++){
@@ -73,15 +73,17 @@ for(const id of process.argv.slice(2).length?process.argv.slice(2):Object.keys(p
       const l=s.len*s.len,t=((p.x-s.a.x)*(s.b.x-s.a.x)+(p.z-s.a.z)*(s.b.z-s.a.z))/l
       if(t<0||t>1||Math.abs(Math.sin(s.yaw-yaw))>.12)continue
       const d=Math.hypot(s.a.x+t*(s.b.x-s.a.x)-p.x,s.a.z+t*(s.b.z-s.a.z)-p.z)
-      if(d<1.2&&(!best||d<best.d))best={d,y:deck(s,t)}
+      if(d<1.2&&(!best||d<best.d))best={d,s,y:deck(s,t)}
     }
-    return best?.y
+    return best
   }
-  let clear=0,low=0
+  let clear=0,low=0,joined=0
   const tight=[],good=[]
   for(const {p,b,o} of crossings){
-    const top=heightAt(p,b),under=o.rail?0:heightAt(p,o)
-    if(top==null||under==null)continue
+    const upper=heightAt(p,b),lower=o.rail?{y:0}:heightAt(p,o)
+    // Lines that meet just beside the crossing share a road here, so nothing passes under.
+    if(!upper||!lower||upper.s===lower.s||lower.s&&[upper.s.a,upper.s.b].some(n=>n===lower.s.a||n===lower.s.b)){joined++;continue}
+    const top=upper.y,under=lower.y
     if(top-under>=4.2){clear++;good.push([Math.round(p.x),Math.round(p.z),o.rail?'rail':'road'])}else{low++;tight.push([Math.round(p.x),Math.round(p.z),+(top-under).toFixed(1),o.rail?'rail':'road',+top.toFixed(1),+under.toFixed(1),b.level,o.level,!!o.bridge])}
   }
   // Raised road with nothing crossing under it within 180 m of its bridge is a phantom.
@@ -97,7 +99,7 @@ for(const id of process.argv.slice(2).length?process.argv.slice(2):Object.keys(p
     const h=n.links.map(e=>deck(e.seg,e.seg.a===n?0:1)),gap=Math.max(...h)-Math.min(...h)
     if(gap>.5){steps++;gaps.push([Math.round(n.x),Math.round(n.z),+gap.toFixed(1),[...new Set(n.links.map(e=>e.seg.name||e.seg.kind))].join(' / ')])}
   }
-  console.log(JSON.stringify({id,bridges:world.segments.filter(s=>s.bridge).length,brokenJunctions:steps,raisedKm:+(raised/1000).toFixed(2),raisedWithNothingUnderKm:+(phantom/1000).toFixed(2),realCrossingsClear:clear,realCrossingsLow:low,steepest:Math.round(slope*100)+'%'}))
+  console.log(JSON.stringify({id,bridges:world.segments.filter(s=>s.bridge).length,brokenJunctions:steps,raisedKm:+(raised/1000).toFixed(2),raisedWithNothingUnderKm:+(phantom/1000).toFixed(2),realCrossingsClear:clear,realCrossingsLow:low,roadsThatJoin:joined,ms:took,highest:+Math.max(...world.segments.map(s=>Math.max(deck(s,0),deck(s,.5),deck(s,1)))).toFixed(1),steepest:Math.round(slope*100)+'%'}))
   const ramps=world.segments.map(s=>[+(Math.max(...[...Array(8).keys()].map(i=>Math.abs(deck(s,(i+1)/8)-deck(s,i/8))))/s.len*800).toFixed(0),(lat-(s.a.z+s.b.z)/2/111320).toFixed(5)+', '+(lon+(s.a.x+s.b.x)/2/111320/Math.cos(lat*Math.PI/180)).toFixed(5),s.name||s.kind,Math.round(s.len)]).filter(r=>r[3]>12).sort((a,b)=>b[0]-a[0]).slice(0,5)
   if(process.env.LIST)console.log(JSON.stringify({ramps,gaps:gaps.sort((a,b)=>b[2]-a[2]).slice(0,+process.env.LIST),humps:humps.slice(0,+process.env.LIST),tight:tight.slice(0,+process.env.LIST),clear:good.slice(0,+process.env.LIST)}))
 }

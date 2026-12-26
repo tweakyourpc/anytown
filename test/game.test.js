@@ -626,7 +626,7 @@ import {downtownCrossing} from '../src/roads.js'
 function overpass(roads,rails=[]){
   roads=roads.map(([name,points,extra])=>({name,kind:'residential',width:8,layer:0,points:points.map(([x,z])=>({x,z})),...extra}))
   connect(roads)
-  const world=prepare({id:'bridge-test',roads,rails,buildings:[],signals:[],lots:[]})
+  const world=prepare({id:'bridge-test',limit:{x0:-999,z0:-999,x1:999,z1:999},roads,rails,buildings:[],signals:[],lots:[]})
   bridgeGrades(world)
   world.height=(name,x,z)=>{
     const s=world.segments.filter(s=>s.name===name).map(s=>[project({x,z},s.a,s.b),s]).sort((a,b)=>a[0].d-b[0].d)[0]
@@ -659,6 +659,29 @@ test('Creek bridges stay low, river and railroad bridges stay high',()=>{
 test('A street stays down under a bridge even beside a ramp it joins',()=>{
   const w=overpass([...span,['Under',[[0,-200],[0,30],[0,200]]],['Ramp',[[20,0],[20,30],[0,30]]]])
   assert.ok(w.height('Bridge',0,0)-w.height('Under',0,0)>4.2)
+})
+const rises=w=>Math.max(...w.segments.filter(s=>s.len>1).map(s=>Math.max(...[...Array(8).keys()].map(i=>Math.abs(deck(s,(i+1)/8)-deck(s,i/8))/s.len*8))))
+test('Stacked bridges each clear the one below',()=>{
+  const w=overpass([['Ground',[[0,-300],[0,300]]],...span,['Top',[[-40,-40],[40,40]],{bridge:true,layer:2}],['Top',[[-400,-400],[-40,-40]]],['Top',[[40,40],[400,400]]]])
+  assert.ok(w.height('Bridge',0,0)-w.height('Ground',0,0)>5)
+  assert.ok(w.height('Top',0,0)-w.height('Bridge',0,0)>5)
+  assert.ok(rises(w)<.16,'and stays drivable')
+})
+test('A ramp that climbs under another ramp keeps its headroom, as at Wagner Place',()=>{
+  const ramp={kind:'ramp',width:6},up={...ramp,bridge:true,layer:1}
+  const w=overpass([['Climb',[[-60,-160],[-27,-72],[0,-3],[4,23]],ramp],['Next',[[4,23],[3,37],[-2,50],[-13,67],[-40,120]],up],['Next',[[-40,120],[-90,260]],ramp],
+    ['South',[[-60,55],[60,50]]],['Over',[[47,10],[-25,-9]],up],['Over',[[160,40],[47,10]],ramp],['Over',[[-25,-9],[-140,-40]],ramp]])
+  // They cross just past the bend at 0,-3.
+  const at={x:.17,z:-1.88},over={x:.17,z:-2.36}
+  assert.ok(w.height('Over',over.x,over.z)-w.height('Climb',at.x,at.z)>4.9)
+  assert.ok(rises(w)<.16)
+})
+test('A building below a bridge does not stop a car on it',()=>{
+  const w=overpass(span),b={points:[{x:-5,z:-5},{x:5,z:-5},{x:5,z:5},{x:-5,z:5}],x0:-5,z0:-5,x1:5,z1:5,height:5}
+  w.solids.add(b,b)
+  assert.ok(blocked(w,{x:0,z:0},.8))
+  assert.ok(!blocked(w,{x:0,z:0},.8,7))
+  assert.ok(blocked(w,{x:0,z:0},.8,3))
 })
 test('Fallback relief is gentle, bounded and deterministic, and downtown crosswalks are gated',()=>{
   const world={projection:{scale:100,ox:8192,oy:8192},lat:38.89,lon:-77.03,limit:{x0:-1000,z0:-1000,x1:1000,z1:1000}}
