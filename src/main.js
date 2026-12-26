@@ -2322,7 +2322,7 @@ function hud(){
   }else msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
   $('hazard').hidden=!v?.hazards
   $('filterBtn').title='View filter: '+styles[g.styleIndex]+' (F6)'
-  msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed))+(v.animal?'':'   ·   '+Math.round(v.condition*100)+'%'):'')
+  msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed)):'')
   $('dialogue').hidden=!g.subtitle
   if(g.subtitle){
     document.querySelector('#dialogue b').textContent=g.subtitle.name

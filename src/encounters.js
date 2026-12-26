@@ -94,11 +94,6 @@ export function conversation(game,npc,greeting){
   return {name:npc.name,line,choices}
 }
 
-export function damageCar(car,amount){
-  car.condition=clamp(car.condition-amount)
-  car.speed*=.52
-  if(!car.condition){car.speed=0;car.ai=false}
-}
 function hurt(game,p,amount){
   p.health=clamp((p.health??1)-amount)
   p.stun=p.health?1.4:16
@@ -123,7 +118,7 @@ export function impacts(game,dt){
       hurt(game,p,clamp(speed*.055,.2,1))
       const n=forward(p,v.yaw,Math.sign(v.speed)*Math.min(1.6,speed*.14))
       if(!blocked(game.world,n,.35))Object.assign(p,n)
-      damageCar(v,speed*.007)
+      v.speed*=.52
       break
     }
   }else if(!v&&game.time>(game.hitUntil||0)){

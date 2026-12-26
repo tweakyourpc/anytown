@@ -66,7 +66,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 
 ## Roads, traffic and terrain
 - Right-hand-lane autopilot traffic with signals, stop signs, turns,
-  parking; drive, walk and drone modes; vehicles you can borrow/own/repair.
+  parking; drive, walk and drone modes; vehicles you can borrow or own.
+  Cars take no damage, and traffic joins and leaves out of sight.
 - Terrain from surveyed elevation where present, gentle seeded relief
   elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so
   roads sit in the landscape. Bridge decks (6.9 m) only where OSM says a
@@ -90,7 +91,7 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 ## Vehicles
 - Cars, pickups, wagons, vans, taxis, roadsters, tractors, combines,
   horses/cows (livestock), the Mall Trolley; your own car persists and
-  travels with you; damage/repair at Dale's.
+  travels with you.
 
 ## People and character
 - NPC townsfolk with routines, conversations and encounters.

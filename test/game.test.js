@@ -125,7 +125,7 @@ test('Fork sim has no parole systems: no heat, crimes, pulses or arrests',()=>{
   assert.equal(g.profile.arrests,undefined)
 })
 
-test('Injuries and vehicle impacts cause a response, aid restores health',()=>{
+test('Hitting someone slows the car for a moment, aid restores health',()=>{
   const g=new Simulation(prepare(countryside())),p=g.people[2]
   Object.assign(p,{x:g.player.x,z:g.player.z,health:.4,stun:0})
   conversation(g,p,'').choices[0].run()
@@ -135,7 +135,7 @@ test('Injuries and vehicle impacts cause a response, aid restores health',()=>{
   Object.assign(p,{x:g.body.x,z:g.body.z})
   g.body.speed=11
   impacts(g,1/60)
-  assert.ok(p.health<1&&g.body.speed<11&&g.body.condition<1)
+  assert.ok(p.health<1&&g.body.speed<11)
 })
 
 import {connect} from '../src/junctions.js'
@@ -221,7 +221,7 @@ import {ride} from '../src/traffic.js'
 import {contact} from '../src/collisions.js'
 import {forecast} from '../src/climate.js'
 import {forward,turn} from '../src/math.js'
-test('Cars collide instead of passing through, and crashes damage cars without fines',()=>{
+test('Cars collide instead of passing through, and a crash costs nothing',()=>{
   const g=new Simulation(prepare(countryside()))
   g.interact()
   const v=g.vehicle,start={x:v.x,z:v.z},yaw=v.yaw
@@ -240,14 +240,13 @@ test('Cars collide instead of passing through, and crashes damage cars without f
   assert.equal(g.profile.tickets,undefined)
 })
 
-test('Hitting a pedestrian hurts them and damages the car, with no pursuit or jail',()=>{
+test('Hitting a pedestrian hurts them, with no pursuit or jail',()=>{
   const g=new Simulation(prepare(countryside())),p=g.people[3]
   g.interact()
   Object.assign(p,{x:g.body.x,z:g.body.z,stun:0})
   g.body.speed=12
   g.tick(1/60)
   assert.ok(p.health<1)
-  assert.ok(g.body.condition<1)
   assert.equal(g.heat,undefined)
   assert.equal(g.felony,undefined)
   assert.ok(!g.cars.some(v=>v.police),'no police cars are ever summoned')
