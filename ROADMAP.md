@@ -53,6 +53,7 @@ stays under its size limit.
 ## Known problems
 
 - Niagara Falls: the far cliffs break up into thin spikes.
+- Washington: the lawns on the National Mall are bare tan ground, not grass.
 
 ## To settle
 

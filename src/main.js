@@ -9,7 +9,7 @@ import {renderSheet,rubFor,rubbingStage,sheetCanvas} from './rubbing-view.js'
 import {Mementos,kinds,visitors} from './mementos.js'
 import {NameIndex,placeOf} from './name-search.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
-import {levelOf,groundY} from './elevation.js'
+import {levelOf,groundY,poolRibbon} from './elevation.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer,lightings} from './render.js'
@@ -671,24 +671,16 @@ function loadWorld(data,stream=null,metroStart=null){
       }
       // Reflecting Pool: water ribbon on the Mall axis, Lincoln steps to WWII.
       {
-        const west=mapPoint(world,{lat:38.88932,lon:-77.0493}),east=mapPoint(world,{lat:38.88932,lon:-77.0424})
-        const mid={x:(west.x+east.x)/2,z:(west.z+east.z)/2},rawG=[],legs=[]
-        for(let i=0;i<=40;i++){
-          const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
-          // Highest ground across the pool's width at this point: the water
-          // must clear the rendered terrain mesh everywhere or it buries.
-          rawG.push(Math.max(groundY(world,{x:p.x,z:p.z-29}),groundY(world,p),groundY(world,{x:p.x,z:p.z+29})))
+        // Where the pool is mapped, its water is already there and only needs
+        // the stone edge around its real outline.
+        const mapped=world.water?.areas.find(a=>a.name==='Reflecting Pool')
+        const end=side=>{
+          const near=mapped.ring.filter(p=>Math.abs(p.x-mapped.box[side])<12).map(p=>p.z)
+          return {x:mapped.box[side],z:(Math.min(...near)+Math.max(...near))/2,half:(Math.max(...near)-Math.min(...near))/2}
         }
-        // Smoothed grade along the axis. The water sits just above this
-        // (clearing the terrain mesh); coping and paths are raised above
-        // the water in drawPool, so it still reads a few inches below grade.
-        const smooth=rawG.map((_,i)=>{let a=0,n=0;for(let k=-2;k<=2;k++){const j=i+k;if(rawG[j]!=null){a+=rawG[j];n++}}return a/n})
-        const base=smooth[20]
-        for(let i=0;i<=40;i++){
-          const t=i/40,p={x:west.x+(east.x-west.x)*t,z:west.z+(east.z-west.z)*t}
-          legs.push([p.x-mid.x,p.z-mid.z,smooth[i]+.05-base,smooth[i]-base])
-        }
-        world.props.push({type:'pool',x:mid.x,z:mid.z,yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',legs,width:58})
+        const west=mapped?end('x0'):mapPoint(world,{lat:38.88932,lon:-77.0493}),east=mapped?end('x1'):mapPoint(world,{lat:38.88932,lon:-77.0424})
+        const half=mapped?Math.max(west.half,east.half):29
+        world.props.push({type:'pool',...poolRibbon(world,west,east,half),yaw:0,name:'Reflecting Pool',wikipedia:'en:National Mall',width:half*2,filled:!!mapped})
       }
       // Tidal Basin cherries: along the mapped bank, pink in season
       // (species/bloom windows in src/props.js).

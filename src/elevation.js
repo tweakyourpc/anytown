@@ -109,6 +109,19 @@ export function fitMesh(batch,world,from,glows,type,p){
     a[1]+=(world.relief?.(a[0],a[2])||0)+fixed
   }
 }
+// The stone edge of a long pool from west to east. Legs are [dx,dz,waterY,groundY]
+// from the prop's own ground height, which is the pool bed where one is dug.
+export function poolRibbon(world,west,east,half){
+  const x=(west.x+east.x)/2,z=(west.z+east.z)/2,at=i=>({x:west.x+(east.x-west.x)*i/40,z:west.z+(east.z-west.z)*i/40})
+  // The highest ground across the width, so no part of the edge is buried.
+  const high=Array.from({length:41},(_,i)=>{const p=at(i);return Math.max(...[-half-2,0,half+2].map(d=>groundY(world,{x:p.x,z:p.z+d})))})
+  const base=groundY(world,{x,z})
+  const legs=high.map((_,i)=>{
+    const near=high.slice(Math.max(0,i-2),i+3),level=near.reduce((a,b)=>a+b)/near.length-base,p=at(i)
+    return [p.x-x,p.z-z,level+.05,level]
+  })
+  return {x,z,legs}
+}
 // Built floors (memorial terrace/interior): axis-aligned rects at absolute Y,
 // optionally ramping along x from y0 to y1. Actors walk on the highest floor
 // whose rect contains them, so stairs and terraces can be climbed on foot.

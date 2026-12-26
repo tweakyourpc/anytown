@@ -498,7 +498,7 @@ function drawPool(f,o){
     const mx=(x0+x1)/2,mz=(z0+z1)/2,len=Math.hypot(x1-x0,z1-z0)+1.2
     const yaw=-Math.atan2(z1-z0,x1-x0),p=f.at(mx,0,mz,yaw)
     const wy=(w0+w1)/2,gy=(g0+g1)/2
-    p.box(0,wy-.06,0,len,.12,W*2,water)
+    if(!o.filled)p.box(0,wy-.06,0,len,.12,W*2,water)
     const base=gy+.17
     for(const s of [-1,1]){
       p.box(0,(base+wy)/2-.02,s*(W+.35),len,(base-wy)+.1,.7,wet)

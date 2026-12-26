@@ -5,7 +5,7 @@ import {MeshBasicMaterial,Scene} from 'three'
 import {blocked,onRoad,prepare} from '../src/world.js'
 import {mapPoint} from '../src/geography.js'
 import {distance,forward,inside,random} from '../src/math.js'
-import {levelOf} from '../src/elevation.js'
+import {levelOf,groundY,poolRibbon} from '../src/elevation.js'
 import {readSubway} from '../src/subway.js'
 import {Batch} from '../src/mesh.js'
 import {drawBuilding} from '../src/buildings.js'
@@ -125,4 +125,12 @@ test('Other towns have neither',()=>{
   const w=town(41.88,-87.63,[box(0,0,40,40,60)],[road('State',[-200,30],[200,30])])
   assert.ok(!w.timesSquare&&!w.buildings.some(b=>b.oculus))
   assert.ok(mapPoint(w,{lat:41.88,lon:-87.63}).x<1)
+})
+
+test('The Reflecting Pool edge stays on the banks when its bed is dug',()=>{
+  for(const bed of [0,-.7]){
+    const world={relief:(x,z)=>Math.abs(z)<28?bed:0},p=poolRibbon(world,{x:-300,z:0},{x:300,z:0},29)
+    assert.equal(p.legs.length,41)
+    for(const leg of p.legs)assert.ok(Math.abs(groundY(world,p)+leg[3])<1e-9,'level with the bank')
+  }
 })
