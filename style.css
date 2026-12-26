@@ -155,7 +155,7 @@ input,select{min-width:0;width:100%}
 #contents .waypoint{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #panel.article p{line-height:1.5}
 #contents .lead{color:#ffc175}
-#dronebar{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px;bottom:175px;white-space:nowrap}
+#dronebar{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px;bottom:187px;white-space:nowrap}
 #dronebar button,#nav,#rear{padding:9px 15px;font-weight:bold}
 .phone{background:radial-gradient(ellipse at center,#42515e,#192531 64%,#10171c)}
 .phone #game{transform:translateY(-8%) scale(.62);border-radius:38px;outline:17px solid #080d10;box-shadow:0 0 0 21px #77808a,0 38px 78px 26px #0009}

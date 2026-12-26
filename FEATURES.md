@@ -73,6 +73,12 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   streets, level from kerb to kerb, with the surrounding country on the horizon.
   Bridges hang between their two ends. Without a connection, or with Terrain set
   to Level, the town plays as before
+- The drone flies on past the loaded streets, up to 12 km high. `src/aerial.js`
+  draws the country around it in three rings, 26, 100 and 400 km wide, from
+  coarse map tiles and real heights, plus every building of the loaded town as a
+  plain block. Streets load again wherever it comes down slowly.
+  `scripts/drone-check.mjs` flies it.
+- Simulated flights between real airports cross every sky (`src/flights.js`).
 - Terrain from surveyed elevation where present, gentle seeded relief
   elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so
   roads sit in the landscape. Bridge decks only where OSM says a

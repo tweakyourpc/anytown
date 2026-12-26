@@ -207,6 +207,8 @@ function emit(key,value){
   if(key==='metroMap')metroPanel()
   if(key==='portal'){
     guide.stop()
+    // Look back at the ring, with the traveller in front of it.
+    if(value.arrived){cam.heading=game.body.yaw+2.55;cam.lookUntil=game.time+3.5;cam.cut=true}
     const portal=$('portal');portal.classList.remove('on');void portal.offsetWidth;portal.classList.add('on')
     if(value.kind==='district'){
       loading?.stop()
@@ -406,7 +408,7 @@ function mementoPage(spot){
   button('Not now',close)
 }
 // Name search: the index is built the first time the panel opens.
-let nameIndex,searchTimer,glide=null,pendingGlow=null
+let droneTold=false,nameIndex,searchTimer,glide=null,pendingGlow=null
 const atWall=()=>game?.world?.wall&&distance(game.body,game.world.wall.origin)<350
 function searchPage(){
   if(!atWall()){game.message('Search names is at the Vietnam Veterans Memorial Wall');return}
@@ -585,12 +587,16 @@ function loadWorld(data,stream=null,metroStart=null){
   if(!world.falls&&profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
   if(air.active){air.stop();air.refresh(next)}
+  else if(air.mode==='simulated')air.simulated=null
   trip=stream
   loading=null
   const firstLaunch=!game
   features.demos.clear()
   $('trial').hidden=true
   game=next
+  // Where the map streams in, the drone can fly on for ever.
+  game.roams=!!trip&&!!world.osm&&!!world.projection
+  game.country=p=>view.aerial.height(p)
   if(world.id==='washington'){
     try{
       const heroes=JSON.parse(__DCMONUMENTS__||'{}').heroes||[]
@@ -1724,7 +1730,7 @@ function towns(){
 function flights(){
   show('Flights','flights')
   const liveBlocked=location.hostname.endsWith('github.io')
-  node('p','Two skies: live traffic (local server relay) and projected typical-day traffic (works anywhere, including this page).')
+  node('p','Planes cross the sky everywhere. They are made up: real airports and routes, but no real flights. Real traffic needs the local game server.')
   const state=node('p','',box)
   state.setAttribute('role','status')
   const list=node('div','',box,'stack')
@@ -1734,27 +1740,31 @@ function flights(){
     cam.heading=Math.atan2(x,z)
     cam.alt=-Math.atan2(y,Math.hypot(x,z))
     cam.zoom=.55;cam.lookUntil=game.time+15
-    game.message(a.name+' · '+lengthText(Math.hypot(x,z))+' · '+fmt.altitude(a.alt)+' · '+(air.mode==='projected'?'Projected':'Estimated position'),9)
+    game.message(a.name+' · '+lengthText(Math.hypot(x,z))+' · '+fmt.altitude(a.alt)+' · '+({projected:'Projected',simulated:'Simulated'}[air.mode]||'Estimated position'),9)
   }
   function rowsNow(){
-    return air.mode==='projected'?air.projectedRows(game):air.rows
+    return air.current(game)
   }
   function drawRows(){
     list.replaceChildren()
     let shown=0
     for(const a of rowsNow()){
-      if(air.mode!=='projected'&&Date.now()-a.time>95000)continue
+      if(air.mode==='live'&&Date.now()-a.time>95000)continue
       const o=offset(game,a);go(a.name+' · '+lengthText(Math.hypot(o.x,o.z))+' · '+fmt.altitude(a.alt)+' altitude',()=>lookup(a),false,list)
       shown++
     }
     return shown
   }
+  if(air.mode==='simulated'){
+    if(!drawRows())node('small','No plane within 45 km right now. Look again in a minute.',list)
+    go('Turn off simulated flights',()=>{air.stop();profile.flyovers='off';save();flights()},false,list)
+  }else if(air.mode==='off')go('Turn on simulated flights',()=>{air.simulate();profile.flyovers='simulated';save();flights()},true)
   if(air.mode==='projected'){
     node('p',air.pack?.notice||'Projected traffic — recorded flight paths replayed by time of day. Not live data.',list)
     if(!drawRows())node('small','No projected flights near this time of day in the recording window.',list)
     go('Turn off projected traffic',()=>{air.setProjected(false);flights()},true)
   }else{
-    go('Projected traffic (typical day)',async()=>{
+    go('Recorded traffic near Sarasota',async()=>{
       state.textContent='Loading projected pack…'
       try{await air.loadPack();air.setProjected(true);state.textContent=air.pack.notice||'';flights()}
       catch{state.textContent='No projected pack here yet. Record one with scripts/record-flights.mjs (see README).'}
@@ -1776,7 +1786,7 @@ function flights(){
       flights()
     },false,list)
   }
-  node('small','Aircraft appear enlarged for visibility. Live positions are estimated between reports; projected positions replay a recorded typical day. For play only.',list)
+  node('small','Aircraft appear enlarged for visibility. Live positions are estimated between reports; recorded positions replay a typical day; simulated flights are invented. For play only.',list)
   const link=node('a','Flight data © adsb.lol · ODbL 1.0',list)
   link.href='https://www.adsb.lol/';link.target='_blank';link.rel='noopener'
 }
@@ -2031,6 +2041,7 @@ function help(){
     'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
     'Click a star, the Moon, a plane — or any building — to identify it. P opens flyovers; R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
+    'On a downloaded map the drone has no limits: the higher it climbs, the faster it flies. O looks down from higher and higher. T opens a portal on the nearest road below and brings you and your car through.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
     'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
     'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · Overture Maps Foundation · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
@@ -2065,9 +2076,11 @@ function act(k){
     if(!game.drone)cam.switch(game,'first')
     return
   }
+  if(k==='land'&&game.drone){game.summon();return}
   if(k==='orbit'){cam.godsEye(game);return}
   if(['block','first','street','drone'].includes(k)){
     cam.switch(game,k==='drone'&&game.drone?null:k)
+    if(k==='drone'&&game.drone&&game.roams&&!game.walking&&!droneTold){droneTold=true;game.message('No limits up here: climb with Space, and the higher you are, the faster you fly. T opens a portal down to the nearest road for you and your car.',9)}
     return
   }
   if(k==='flyhud'){profile.flyHud=!profile.flyHud;save();game.message('Locator '+(profile.flyHud?'on':'off'),2);return}
@@ -2108,13 +2121,13 @@ function identifyAt(cx,cy){
   let best=null
   const skyId=view.lighting?identifySky(view.lighting,ray):null
   if(skyId)best={angle:skyId.angle,text:`${skyId.name} — ${skyId.detail}`}
-  const rows=air.mode==='projected'?air.projectedRows(game):air.rows
+  const rows=air.current(game)
   for(const a of rows){
-    if(air.mode!=='projected'&&Date.now()-a.time>95000)continue
+    if(air.mode==='live'&&Date.now()-a.time>95000)continue
     const o=offset(game,a),focus=game.focus
     const v=norm([focus.x+o.x-pos.x,(focus.y||0)+o.y-pos.y,focus.z+o.z-pos.z])
     const angle=Math.acos(Math.max(-1,Math.min(1,v[0]*ray[0]+v[1]*ray[1]+v[2]*ray[2])))
-    if(angle<.05&&(!best||angle<best.angle))best={angle,text:`${a.name}${a.type?' · '+a.type:''} — ${fmt.altitude(a.alt)} · ${lengthText(Math.hypot(o.x,o.z))} away · ${air.mode==='projected'?'projected path':'live estimate'}`}
+    if(angle<.05&&(!best||angle<best.angle))best={angle,text:`${a.name}${a.type?' · '+a.type:''} — ${fmt.altitude(a.alt)} · ${lengthText(Math.hypot(o.x,o.z))} away · ${{projected:'projected path',simulated:'simulated flight'}[air.mode]||'live estimate'}`}
   }
   if(best){game.say('Telescope',best.text);game.message(best.text,5);return}
   // Hero monuments are props, not buildings, so buildingAlongRay misses
@@ -2224,7 +2237,7 @@ function instruments(){
   document.body.classList.toggle('cockpit',cockpit)
   $('controller').hidden=!phone
   $('dronebar').hidden=!d
-  $('land').hidden=!g.walking
+  $('land').hidden=!d
   $('rear').hidden=!mazda
   $('nav').hidden=!v||!!d
   if(v&&!d){
@@ -2300,6 +2313,7 @@ function hud(){
   const rear=rearView(g),phone=!!(d&&cam.phone)
   if(d){
     $('feed').textContent=phone?'V · Full feed':'V · Phone'
+    $('land').textContent=g.walking?'T · Walk here':g.crossing?'Opening…':'T · Portal here'
     $('survey').textContent=g.job?.kind==='survey'?'G · Record site':'G · Start survey'
     $('telemetry').textContent='● LIVE   /   '+fmt.altitude(d.y)+' ALT   /   '+lengthText(distance(d,g.body))+' HOME'
   }
@@ -2423,7 +2437,7 @@ function frame(dt,elapsed=dt){
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
   if(!game.transit||game.transit.stairs&&game.transit.d<=12){
     actors.update(camera.hide);corn.update(game.focus)
-    air.draw(game,camera)
+    air.draw(game,camera,view.uniforms.daylight.value)
     flags.update(game,view,dt||.016)
     wildlife.update(game,dt||.016)
     pigeons.update(game,reduced)
@@ -2494,6 +2508,7 @@ async function boot(){
   await loadHomes().catch(()=>{})
   view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
   air=new Airspace(view.scene)
+  if(profile.flyovers==='off')air.stop()
   flags=new Flags(view.scene,view.mat)
   railroad=new Railroad(view.scene,view.mat,volume=>audio.bell(volume))
   wildlife=new Wildlife(view.scene,view.mat)

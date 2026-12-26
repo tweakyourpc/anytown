@@ -228,13 +228,13 @@ function gas(f,book){
 
 // Hero monuments: stacked prism tiers scaled about the footprint centroid
 // (obelisk taper, dome steps, memorial podium) plus optional perimeter columns.
-function drawPortal(f){
+function drawPortal(f,s=1){
   const glow=surface('#37e0ff',K.light,1.9),mist=surface('#1b6f8f',K.light,.38)
   for(let i=0;i<20;i++){
     const a1=i/20*Math.PI*2,a2=(i+1)/20*Math.PI*2
-    f.tube([Math.cos(a1)*1.9,2+Math.sin(a1)*1.9,0],[Math.cos(a2)*1.9,2+Math.sin(a2)*1.9,0],.1,glow,6)
+    f.tube([Math.cos(a1)*1.9*s,2*s+Math.sin(a1)*1.9*s,0],[Math.cos(a2)*1.9*s,2*s+Math.sin(a2)*1.9*s,0],.1*s,glow,6)
   }
-  f.ball(0,2,0,1.72,1.72,.07,mist,20,10)
+  f.ball(0,2*s,0,1.72*s,1.72*s,.07,mist,20,10)
   f.box(0,.18,0,1.5,.36,.5,surface('#3a3f45',K.metal))
 }
 function drawHero(f,o){
@@ -648,7 +648,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='bronze'){drawBronze(f,o,lod);return}
   if(type==='rocktree'){drawRockTree(f);return}
   if(type==='flockcam'){drawFlockCam(f);return}
-  if(type==='portal'){drawPortal(f,o);return}
+  if(type==='portal'){drawPortal(f,o.size||1);return}
   if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}

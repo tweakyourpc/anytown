@@ -6,7 +6,8 @@ import {DEG,Grid,bounds,clamp,project} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
 import {mapPoint,position} from './geography.js'
-import {survey} from './heights.js'
+import {patch,survey} from './heights.js'
+import {picture} from './aerial-paint.js'
 import {natural} from './land.js'
 import {fill,flowing,readArea} from './tile-water.js'
 import {Overture,footprints,merge} from './overture.js'
@@ -289,7 +290,26 @@ async function stream(meta,center,half){
   if(!world.roads.length)throw Error('No streets found. Try another location.')
   return world
 }
+// The country from the air: heights and a painted map of one square, from coarse tiles.
+async function country({projection,center,half,zoom,heights,n,level,template:known}){
+  const {scale,ox,oy}=projection,k=2**(14-zoom),count=2**zoom,box={x0:center.x-half,z0:center.z-half,side:half*2},jobs=[]
+  const template=known||(await resource('source','https://tiles.openfreemap.org/planet',true)).tiles[0]
+  if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
+  for(let i=Math.floor((ox+box.x0/scale)/k);i<=Math.floor((ox+(box.x0+box.side)/scale)/k);i++)
+    for(let j=Math.max(0,Math.floor((oy+box.z0/scale)/k));j<=Math.min(count-1,Math.floor((oy+(box.z0+box.side)/scale)/k));j++){
+      const url=template.replace('{z}',zoom).replace('{x}',(i%count+count)%count).replace('{y}',j)
+      jobs.push(resource(url,url).then(b=>b.byteLength?{layers:new VectorTile(new Pbf(new Uint8Array(b))).layers,x:(i*k-ox)*scale,z:(j*k-oy)*scale,side:k*scale}:null).catch(()=>null))
+    }
+  const [tiles,ground]=await Promise.all([Promise.all(jobs),patch(projection,box,n,heights,url=>resource(url,url)).catch(()=>null)])
+  if(!tiles.some(Boolean))throw Error('No map of the country here.')
+  return {level,center,half,n,ground,...picture(tiles.filter(Boolean),box,zoom)}
+}
 globalThis.onmessage=async({data})=>{
+  if(data.aerial){
+    try{const aerial=await country(data.aerial);globalThis.postMessage({aerial},[aerial.paint,aerial.lights])}
+    catch(e){globalThis.postMessage({failed:data.aerial.level,error:e.message})}
+    return
+  }
   try{globalThis.postMessage({world:await stream(data.meta,data.center,data.half)})}
   catch(e){globalThis.postMessage({error:e.message})}
 }

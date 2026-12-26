@@ -16,12 +16,12 @@ Anytown is a small American town you can explore from orbit down to boot
 leather. Then you open the map, type the name of a real place, and drive there.
 The streets come from OpenStreetMap, the sky over your head is tonight's real sky,
 the weather is the weather outside right now, the radio plays real local stations
-and the planes overhead are real flights.
+and planes cross the sky between real airports.
 
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,579,113 bytes** (6,522,626 bytes with
+The whole game is one file of **9,602,872 bytes** (6,533,317 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -73,7 +73,10 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
   or a combine, ride a horse or, yes, a cow.
 - Harvest actual rows of corn.
 - Launch a drone, fly survey missions and record sites worth visiting.
-- Rise into **Orbit**, a God's-eye view over the whole district.
+- Fly the drone out over the bay and across counties, up to 39,000 feet, over
+  real hills, coasts and city lights. Open a portal wherever you like and step
+  out on the nearest road, car and all.
+- Rise into **Orbit**, a God's-eye view. Press it again to go higher.
 - Walk down to a **DC Metro** platform, board through the sliding doors and
   take a window seat. Watch the station fall away and the tunnel lights pass.
 - Step through a **portal**: physical rings you walk, drive or fly through to
@@ -110,7 +113,9 @@ moment.
 - **F2** opens **Choose a town**. Search a town and pick a result to download it.
   **M** opens directions; **Road trip** queues several towns.
 - **F5** launches the drone. **G** starts a survey and records a site within
-  32 m, at 20 to 170 m altitude.
+  32 m, at 20 to 170 m altitude. On a downloaded map the drone has no limits:
+  **Space** climbs, height adds speed, and **T** opens a portal to the nearest
+  road below for you and your car.
 - **P** opens Flights. **L** lists nearby Wikipedia landmarks. **B** pins the
   Mazda's rear camera.
 - **Esc** opens settings: **Explore** is the default; **Walk & drone** removes
@@ -208,8 +213,10 @@ Live aircraft need the small local server: on a host with portbroker, run
 `PORT=$(portbroker get --name anytown-web) npm start` and press P. It listens on
 all interfaces and is meant for local use. Projected traffic needs no server.
 
-### Flights: live and projected
+### Flights: simulated, live and projected
 
+- **Simulated flights** are on by default and work anywhere. They follow real
+  routes between real airports, but none of them is a real flight.
 - **Live flyovers** come through the local server, which checks adsb.lol every
   45 seconds for a rounded map position and shares one snapshot among nearby
   players.

@@ -1,3 +1,4 @@
+import {fly} from './drone.js'
 import {deck,roadAtHeight,sameLevel,groundY} from './elevation.js'
 import {clamp,direction,distance,forward,lerp,project,turn} from './math.js'
 import {models} from './vehicles.js'
@@ -292,18 +293,11 @@ function autoMove(game,dt){
   v.odo+=step;game.profile.metres+=step;v.heading=v.yaw
 }
 
-function fly(game,input,dt){
-  const drone=game.drone,step=dt*(input.sprint?53:19.87),bounds=game.world.limit
-  const p=forward(drone,input.heading,(input.z||0)*step,-(input.x||0)*step)
-  drone.x=clamp(p.x,bounds.x0,bounds.x1);drone.z=clamp(p.z,bounds.z0,bounds.z1)
-  drone.y=clamp(drone.y+((input.brake?1:0)-(input.crouch?1:0))*step,2,315)
-}
-
 const inWall=(game,p)=>afloat(game.world,p,standing(game.world,p))||(p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.world,p,.27,p.deck||0))
 // Back onto the nearest road, at its own height, facing the way traffic goes.
-function backToRoad(game,p,level){
+export function backToRoad(game,p,level,reach=0){
   // Out on the water the nearest road can be far.
-  const spots=[...game.world.streets.near(p,afloat(game.world,p,standing(game.world,p))?1500:160)].map(road=>{
+  const spots=[...game.world.streets.near(p,reach||(afloat(game.world,p,standing(game.world,p))?1500:160))].map(road=>{
     const foot=project(p,road.a,road.b),y=deck(road,foot.t,p)
     return {road,foot,y,cost:foot.d+Math.abs(y-level)*2}
   }).sort((a,b)=>a.cost-b.cost)

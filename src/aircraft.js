@@ -3,6 +3,7 @@ import {politeFetch} from './polite.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,BoxGeometry} from 'three'
 import {km,mapPoint,position} from './geography.js'
 import {DEG,clamp} from './math.js'
+import {simulated} from './flights.js'
 
 export function observations(data,here,now=Date.now()){
   const rows=[]
@@ -37,7 +38,7 @@ function model(){
   return new Mesh(body,new MeshBasicMaterial({color:0xeef2f8,side:DoubleSide}))
 }
 export class Airspace{
-  // mode: 'off' | 'live' (relay, 45 s refresh) | 'projected' (typical-day pack replay)
+  // mode: 'simulated' (made-up flights, anywhere, the default) | 'off' | 'live' (relay, 45 s refresh) | 'projected' (typical-day pack replay)
   async loadPack(){
     if(this.pack)return this.pack
     const embedded=typeof __FLIGHTPACK__==='string'&&__FLIGHTPACK__?__FLIGHTPACK__:''
@@ -79,12 +80,18 @@ export class Airspace{
     this.base=model()
     this.light=new Mesh(new BoxGeometry(.09,.09,.09),new MeshBasicMaterial({color:0xfff7cb}))
     this.light.position.z=-.39
+    // High flights draw a trail across the sky.
+    const trail=new BufferGeometry(),w=.05
+    trail.setAttribute('position',new Float32BufferAttribute([-w,0,.7,w,0,.7,-w*1.6,0,6.5,w,0,.7,w*1.6,0,6.5,-w*1.6,0,6.5],3))
+    trail.setAttribute('color',new Float32BufferAttribute([1,1,1,.6,1,1,1,.6,1,1,1,0,1,1,1,.6,1,1,1,0,1,1,1,0],4))
+    this.trail=new Mesh(trail,new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:DoubleSide}))
     scene.add(this.root)
     this.stop()
+    this.mode='simulated'
   }
   stop(){
     this.controller?.abort()
-    this.active=false;this.mode='off';this.rows=[];this.root.visible=false
+    this.active=false;this.simulated=null;this.mode='off';this.rows=[];this.root.visible=false
     this.message='Live flyovers are off.'
   }
   async refresh(game){
@@ -109,16 +116,24 @@ export class Airspace{
       this.message='Flight feed unavailable. Check that the game server is running.'
     }
   }
-  draw(game,camera){
-    const projected=this.mode==='projected'
-    if(!projected&&!this.active)return
+  simulate(){this.stop();this.mode='simulated'}
+  simulatedRows(game,now=Date.now()){
+    if(!(now-this.simulated?.now<1000))this.simulated={now,rows:simulated(position(game.world,game.focus),now)}
+    return this.simulated.rows
+  }
+  // The flights to show now, wherever they come from.
+  current(game){return this.mode==='simulated'?this.simulatedRows(game):this.mode==='projected'?this.projectedRows(game):this.rows}
+  draw(game,camera,day=1){
+    const projected=this.mode!=='live'
+    if(this.mode==='off'||!projected&&!this.active){this.root.visible=false;return}
     const now=Date.now()
     if(!projected&&now>=this.next)this.refresh(game)
-    const rows=projected?this.projectedRows(game):this.rows
+    const rows=this.current(game)
+    this.trail.material.opacity=day
     this.root.visible=rows.length>0
     while(this.root.children.length<rows.length){
       const mesh=this.base.clone()
-      mesh.add(this.light.clone());this.root.add(mesh)
+      mesh.add(this.light.clone(),this.trail.clone());this.root.add(mesh)
     }
     this.root.children.forEach((mesh,i)=>{
       const a=rows[i]
@@ -130,6 +145,7 @@ export class Airspace{
       mesh.rotation.y=-(a.track||0)
       mesh.scale.setScalar(clamp(58*scale,13,44))
       mesh.children[0].visible=(now+i*127)%1430<235
+      mesh.children[1].visible=a.alt>8000
     })
   }
 }

@@ -66,7 +66,8 @@ export class CameraRig{
   }
   godsEye(game){
     if(!game.drone)this.switch(game,'drone')
-    if(game.drone)game.drone.y=315
+    // Again and again, it goes higher: over the town, over the county, over the state.
+    if(game.drone)game.drone.y=game.roams?[315,1500,6000].find(y=>y>game.drone.y+60)||315:315
     this.mode='drone';this.alt=1.42;this.cut=true
   }
   cycle(game){
@@ -103,7 +104,7 @@ export class CameraRig{
   }
   frame(game,dt,reduced=false){
     const p=game.focus,car=game.vehicle,fly=!!game.drone
-    const ground=levelOf(game.world,p)
+    const ground=game.drone?.base??levelOf(game.world,p)
     const block=this.mode==='block',first=this.mode==='first',riding=!!car?.animal
     const aspect=window.innerWidth/window.innerHeight
     if(game.transit?.train&&this.aim!=null){

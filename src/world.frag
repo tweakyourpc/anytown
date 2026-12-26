@@ -27,6 +27,8 @@ uniform float dusk;
 uniform float fog;
 uniform float mist;
 uniform float hills;
+uniform float aloft;
+uniform float sight;
 uniform float cloud;
 uniform float reflection;
 uniform float shadowStep;
@@ -408,7 +410,11 @@ void main(){
   if(dist<285.)discard;
   fogAmount=max(1.-exp(-(.00006+fog*.16)*dist),1.-.62*smoothstep(300.,mix(1100.,600.,below),dist));
   #else
-  if(hills>.5&&fogAmount>.992)discard;
+  // From the air the streets give way, grain by grain, to the painted country below them.
+  if(aloft>.5){
+    if(smoothstep(mist*.76,mist*.98,dist)>fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))))discard;
+    fogAmount=1.-exp(-dist*(1./sight+max(0.,fog-.0024)*.6));
+  }else if(hills>.5&&fogAmount>.992)discard;
   #endif
   color=mix(color,haze,fogAmount);
   gl_FragColor=vec4(max(vec3(.0),color),1.);

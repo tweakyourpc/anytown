@@ -5,7 +5,8 @@ import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
 import {prepare,blocked,clearSpot,closestRoad,route} from './world.js'
 import {groundY} from './elevation.js'
 import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
-import {touchesVehicle,updateMovement} from './driving.js'
+import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
+import {settle,within} from './drone.js'
 import {reach} from './rails.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
@@ -102,6 +103,44 @@ export class Simulation{
       if(this.walking&&!this.drone)this.emit('camera','first')
     }
     this.emit('save')
+  }
+  // The drone opens a ring on the nearest road below, and the player steps out of
+  // it with the car. Streets it has flown past are loaded first (travel.js).
+  summon(){
+    if(!this.drone||this.transit||this.crossing)return
+    if(this.riding){this.message('Get off first. Then open a portal.');return}
+    this.crossing={x:this.drone.x,z:this.drone.z}
+    this.message('Opening a portal below…',30)
+    this.arrive()
+  }
+  arrive(){
+    const c=this.crossing
+    if(!c||!within(this.world,c,this.roams?300:0))return
+    this.crossing=null
+    const {body,player,vehicle}=this,from={...body}
+    const car=!vehicle&&!this.walking&&this.cars.find(v=>v.owned&&distance(v,player)<60)
+    Object.assign(body,{x:c.x,z:c.z,deck:0,speed:0})
+    if(!backToRoad(this,body,0,1500)){
+      Object.assign(body,from)
+      this.message('No road near enough down there. Fly closer to land and try again.',6)
+      return
+    }
+    if(vehicle)Object.assign(player,{x:body.x,z:body.z,deck:body.deck||0})
+    if(car)Object.assign(car,{...forward(body,body.yaw,6.5),yaw:body.yaw,deck:body.deck||0,speed:0,edge:null,previous:null})
+    this.emit('camera','return')
+    this.closeRing()
+    const prop={type:'portal',...forward(body,body.yaw,-6),yaw:body.yaw,size:vehicle||car?1.5:1}
+    this.world.props.push(prop)
+    this.ring={prop,world:this.world,until:this.time+7}
+    this.setTarget(null)
+    this.message('You stepped out of the portal'+(vehicle&&!vehicle.animal||car?', car and all.':'.'),6)
+    this.emit('portal',{kind:'local',name:'',arrived:true})
+    this.emit('scenery')
+  }
+  closeRing(){
+    const at=this.ring&&this.ring.world===this.world?this.world.props.indexOf(this.ring.prop):-1
+    if(at>=0){this.world.props.splice(at,1);this.emit('scenery')}
+    this.ring=null
   }
   // A physical ring you walk, drive or fly through. kind:'local' teleports to
   // another point in this world; kind:'district' loads a new district on exit.
@@ -365,6 +404,7 @@ export class Simulation{
   fly(enabled){
     if(this.transit)return
     this.endTrip(false)
+    this.crossing=null
     this.drone=enabled?{x:this.body.x,z:this.body.z,y:29,deck:0,yaw:this.body.yaw,speed:0}:null
     if(this.vehicle)this.vehicle.speed=0
     if(this.target)this.setTarget(this.target)
@@ -853,7 +893,11 @@ export class Simulation{
     else{
       this.updateTrolley(dt)
       this.updateTrain(dt)
-      if(!this.riding)updateMovement(this,input,dt)
+      // Back from a long flight, wait here until the streets are.
+      const lost=this.roams&&!this.drone&&!within(this.world,this.body,-60)
+      if(!this.riding&&!lost)updateMovement(this,input,dt)
+      if(this.drone)settle(this,dt)
+      if(this.ring?.until<this.time)this.closeRing()
       this.checkPortal()
       this.advanceFoundry(dt)
       impacts(this,dt)

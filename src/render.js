@@ -1,3 +1,4 @@
+import {Aerial} from './aerial.js'
 import {fallsGeometry,poolLevel} from './falls.js'
 import riverFrag from './river.frag'
 import hazeFrag from './haze.frag'
@@ -150,8 +151,9 @@ export class Renderer {
     this.depth=new MeshDepthMaterial({side:DoubleSide})
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
+    this.aerial=new Aerial(this)
     this.uniforms=uniforms({
-      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,hills:0,fog:0,phase:0,
+      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,sight:20000,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
@@ -278,7 +280,6 @@ export class Renderer {
       this.scene.add(this.hills)
     }
     this.uniforms.hills.value=this.hills?1:0
-    this.eye.far=this.hills?16000:1600
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
     this.dirty=true;this.lighting=null
   }
@@ -418,13 +419,15 @@ export class Renderer {
     const stars=this.stars.visible
     this.stars.visible=false
     if(this.hills)this.hills.visible=false
+    this.aerial.root.visible=false
     scene.overrideMaterial=this.depth
     r.setRenderTarget(this.shadow)
     r.render(scene,light)
     scene.overrideMaterial=null
     this.atmosphere.visible=this.fx.visible=this.land.visible=true
     this.stars.visible=stars
-    if(this.hills)this.hills.visible=true
+    if(this.hills)this.hills.visible=!this.aerial.wide
+    this.aerial.root.visible=true
   }
   puddles(){
     const {r,scene,uniforms:u,eye,reflected:c}=this
@@ -487,11 +490,15 @@ export class Renderer {
       eye.setViewOffset(w,h,w<750?0:Math.min(198,w*.21),w<750?h*.236:0,w,h)
     }else if(eye.view?.enabled)eye.clearViewOffset()
     eye.position.set(pos.x,pos.y,pos.z)
-    const up=game.world.field&&!game.transit?pos.y-groundY(game.world,pos):pos.y
+    const far=this.aerial.update(game)
+    this.uniforms.aloft.value=far?1:0
+    if(this.hills)this.hills.visible=!this.aerial.wide
+    eye.far=Math.max(far,this.hills?16000:1600)
+    const up=game.drone?game.drone.y:game.world.field&&!game.transit?pos.y-groundY(game.world,pos):pos.y
     eye.fov=fov; eye.near=up>7?.38:up>3?.17:.055
     // Seen from well above the roofs nothing is close, and a farther near
     // plane keeps road paint from shimmering against the road.
-    if(camera.high??game.drone)eye.near=Math.max(eye.near,Math.min(12,(up-this.roofs-12)*.3))
+    if(camera.high??game.drone)eye.near=Math.max(eye.near,Math.min(Math.max(12,up*.03),(up-this.roofs-12)*.3))
     eye.lookAt(target.x,target.y,target.z)
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
     const t=game.transit
@@ -532,7 +539,8 @@ export class Renderer {
       }
       if(this.decor?.userData.fans)animateFans(this.decor,lawnClock(game),game.exhibit,this.reduced)
       day=this.sky(game)
-      if(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty){
+      // From high up every street is out of range.
+      if(!(game.drone?.y>s.range*1.2)&&(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty)){
         this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty||!!station&&distance(this.prev||focus,focus)>s.range)
         this.prev={...focus}
       }

@@ -14,6 +14,8 @@ uniform float chill;
 uniform float rainfall;
 uniform float snow;
 uniform float time;
+uniform float aloft;
+uniform float mist;
 uniform float waterLine;
 uniform vec3 sunDir;
 uniform vec3 horizon;
@@ -88,6 +90,7 @@ void main(){
   if(reflection==0. && kind==50 && abs(pos.y-waterLine)<.5)discard;
   vec3 eye=normalize(cameraPosition-pos);
   float distanceToEye=distance(cameraPosition,pos);
+  if(aloft>.5&&smoothstep(mist*.76,mist*.98,distanceToEye)>fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))))discard;
   float solar=(1.-cloud*.93)*smoothstep(-.015,.065,sunDir.y)*sunlight();
   float light=.16+.64*daylight+.23*solar+.16*evening;
   vec3 pearl=mix(vec3(.78,.94,.99),vec3(1.,.85,.64),evening*.49);
@@ -220,5 +223,5 @@ void main(){
     color+=solar*vec3(1.,.93,.68)*sparkle*1.58;
     color+=pearl*light*smoothstep(.88,1.,current)*.22;
   }
-  gl_FragColor=vec4(mix(color,horizon+towardSun(-eye,lightDir,cloud)*daylight,smoothstep(62.,185.,distanceToEye)*.52),1.);
+  gl_FragColor=vec4(mix(color,horizon+towardSun(-eye,lightDir,cloud)*daylight,smoothstep(62.,185.,distanceToEye)*(.52-.44*aloft)),1.);
 }

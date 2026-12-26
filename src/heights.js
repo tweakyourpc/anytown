@@ -23,7 +23,7 @@ export function sound(v,w){
   return wild<v.length*.0005
 }
 // A district's own heights at about 7 m, and the hills around it at 120 m.
-export async function survey({scale,ox,oy},limit,center,get,decode=pixels){
+function reader({scale,ox,oy},get,decode){
   const kept=new Map()
   // Where the finest tiles are missing, enlarge the next coarser one.
   function tile(z,x,y){
@@ -57,6 +57,19 @@ export async function survey({scale,ox,oy},limit,center,get,decode=pixels){
     if(!sound(v,w))throw Error('Heights could not be read')
     return {v,w,h,k:k/scale,u:at(0,ox)-x0,q:at(0,oy)-y0}
   }
+  return cut
+}
+// An even grid of n by n heights over a square of country, for the view from the air.
+export async function patch(projection,{x0,z0,side},n,zoom,get,decode=pixels){
+  const {v,w,h,k,u,q}=await reader(projection,get,decode)(zoom,{x0,z0,x1:x0+side,z1:z0+side}),out=new Float32Array(n*n)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const a=Math.min(w-1.001,Math.max(0,(x0+side*i/(n-1))*k+u)),b=Math.min(h-1.001,Math.max(0,(z0+side*j/(n-1))*k+q)),c=a|0,d=b|0,s=a-c,t=b-d,m=d*w+c
+    out[j*n+i]=(v[m]*(1-s)+v[m+1]*s)*(1-t)+(v[m+w]*(1-s)+v[m+w+1]*s)*t
+  }
+  return out
+}
+export async function survey(projection,limit,center,get,decode=pixels){
+  const cut=reader(projection,get,decode)
   const around=(x0,z0,x1,z1,m)=>({x0:x0-m,z0:z0-m,x1:x1+m,z1:z1+m})
   const [near,wide]=await Promise.all([cut(fine,around(limit.x0,limit.z0,limit.x1,limit.z1,pad)),
     cut(coarse,around(center.x,center.z,center.x,center.z,reach+spread))])

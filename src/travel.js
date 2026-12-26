@@ -2,8 +2,9 @@ import {renew} from './traffic.js'
 import {prepare} from './world.js'
 import {keepFacing} from './subway.js'
 import {distance} from './math.js'
+import {streetsBelow} from './drone.js'
 
-const url=URL.createObjectURL(new Blob([__WORKER__],{type:'text/javascript'}))
+export const url=URL.createObjectURL(new Blob([__WORKER__],{type:'text/javascript'}))
 export class Districts{
   constructor(place,half){
     this.half=half
@@ -31,32 +32,39 @@ export class Districts{
     this.worker.postMessage({meta:this.meta,half:this.half,center})
   }
   repopulate(game,world){
-    this.lastCrowd={x:game.body.x,z:game.body.z}
+    const at=this.at(game)
+    this.lastCrowd={x:at.x,z:at.z}
     renew(game,world)
   }
+  // Whose surroundings are wanted: a traveller stepping through a portal, the train's
+  // next stop, a drone low enough to see streets, or the player.
+  at(game){
+    const {drone}=game
+    return game.crossing||game.transit?.run?.to.entry||(drone?{x:drone.x+(drone.vx||0)*3,z:drone.z+(drone.vz||0)*3}:game.focus)
+  }
   follow(game,refresh,report){
-    if(game.drone)return
     if(this.nextCheck==null||game.time>=this.nextCheck){
       this.nextCheck=game.time+1
-      const town=game.world.towns.find(p=>distance(p,game.body)<680)
+      const town=game.world.towns.find(p=>distance(p,game.focus)<680)
       if(!game.place&&town&&game.world.name.split(',')[0]!==town.name){
         game.world.name=town.name
-        game.message('Entering '+town.name)
+        if(!game.drone)game.message('Entering '+town.name)
       }
     }
-    if(distance(game.body,this.lastCrowd||game.world.spawn)>100){
+    if(distance(this.at(game),this.lastCrowd||game.world.spawn)>100&&(!game.drone||streetsBelow(game))){
       this.repopulate(game,game.world)
     }
     if(this.pending||this.next>performance.now())return
-    // On a train, load the streets around the next stop instead of the tunnel.
-    const at=()=>game.transit?.run?.to.entry||(game.drone?game.focus:game.body)
+    if(game.drone&&!game.crossing&&!streetsBelow(game))return
+    const at=()=>this.at(game)
     const {x,z}=at(),c=game.world.center,h=this.half
     if(Math.max(Math.abs(x-c.x),Math.abs(z-c.z))<h*.53)return
     const center={x:Math.round(x/(h*.6))*h*.6,z:Math.round(z/(h*.6))*h*.6}
+    if(this.barren===center.x+','+center.z&&!game.crossing)return
     report('Loading nearby streets…')
     this.request(center,n=>report('Nearby streets · '+n),data=>{
       report('')
-      if(game.drone||Math.max(Math.abs(at().x-center.x),Math.abs(at().z-center.z))>h*.88)return
+      if(Math.max(Math.abs(at().x-center.x),Math.abs(at().z-center.z))>h*(game.drone?1.4:.88))return
       const world=keepFacing(game,()=>prepare(data))
       world.name=game.world.name
       world.region=game.world.region
@@ -71,6 +79,16 @@ export class Districts{
         if(problem){game.endTrip(false);game.message(problem)}
       }else if(game.target&&!game.autopilot)game.setTarget(game.target)
       refresh()
-    },problem=>{report('');game.message(problem+' Trying again in '+Math.round(this.wait/1000)+' seconds.',6)})
+      game.arrive()
+    },problem=>{
+      report('')
+      // Out at sea or over a wilderness there are simply no streets.
+      if(game.drone&&/^No (streets|connected|safe)/.test(problem)){
+        this.barren=center.x+','+center.z;this.next=0;this.failures=0
+        if(game.crossing){game.crossing=null;game.message('No road near enough down there. Fly closer to land and try again.',6)}
+        return
+      }
+      if(game.crossing){game.crossing=null;game.message('The streets down there would not load. Try the portal again in a moment.',6);return}
+      game.message(problem+' Trying again in '+Math.round(this.wait/1000)+' seconds.',6)})
   }
 }
