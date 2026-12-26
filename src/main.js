@@ -23,7 +23,7 @@ import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
 import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
-import {loadJackpots,lotteryState} from './lotteries.js'
+import {loadJackpots,lotteryAt} from './lotteries.js'
 import {fetchFlock} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
@@ -821,7 +821,7 @@ function loadWorld(data,stream=null,metroStart=null){
     }catch{ /* Statues are garnish too */ }
   }
   // Lottery jackpot billboards along the bigger roads (participating states).
-  if(world.osm&&lotteryState(gasPrices.stateCode)){
+  if(world.osm){
     let acc=0
     for(const s of world.segments){
       if(!(s.len>50&&s.width>=9&&['motorway','trunk','primary','secondary'].includes(s.kind)))continue
@@ -830,7 +830,7 @@ function loadWorld(data,stream=null,metroStart=null){
       acc=0
       const mx=(s.a.x+s.b.x)/2,mz=(s.a.z+s.b.z)/2
       const px=mx-Math.cos(s.yaw)*(s.width/2+8),pz=mz+Math.sin(s.yaw)*(s.width/2+8)
-      if(blocked(world,{x:px,z:pz},2))continue
+      if(blocked(world,{x:px,z:pz},2)||!lotteryAt(world,{x:px,z:pz}))continue
       // Around Times Square the jackpots are on a digital sign instead.
       if(world.timesSquare&&Math.hypot(px-world.timesSquare.centre.x,pz-world.timesSquare.centre.z)<450)continue
       world.props.push({type:'lotteryboard',x:px,z:pz,yaw:s.yaw+Math.PI,name:'Jackpot billboard'})
@@ -1671,7 +1671,7 @@ function towns(){
   button('Copy my place code',()=>{navigator.clipboard?.writeText(myCode).then(()=>status.textContent='Place code copied: '+myCode,()=>status.textContent='Your code: '+myCode)},false,box)
   button('Save this place',()=>{
     const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
-    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+hereNow.lat.toFixed(5),lon:+hereNow.lon.toFixed(5)}
+    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+hereNow.lat.toFixed(5),lon:+hereNow.lon.toFixed(5),country:game.world.country}
     profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
     save();status.textContent='Saved '+saved.name
     choose(saved)

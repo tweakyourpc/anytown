@@ -1,8 +1,23 @@
 /* global __LOTTERY_SNAPSHOT__ */
+import {stateCodeAt} from './gasprices.js'
+import {position} from './geography.js'
+
 const SNAPSHOT=typeof __LOTTERY_SNAPSHOT__!=='undefined'?__LOTTERY_SNAPSHOT__:{powerball:60000000,mega:70000000,date:'2026-12-18'}
 export const jackpots={powerball:SNAPSHOT.powerball||null,mega:SNAPSHOT.mega||null,date:SNAPSHOT.date||null}
 // Both national games are sold in every state except AL, AK, HI, NV and UT.
-export const lotteryState=code=>!code||!['AL','AK','HI','NV','UT'].includes(code)
+// A place we cannot put in a state, such as anywhere abroad, sells neither.
+const without=['AL','AK','HI','NV','UT'],withoutFips=[1,2,15,32,49]
+export const lotteryState=code=>!!code&&!without.includes(code)
+export function lotteryAt(world,p){
+  const home=world.country&&/United States/.test(world.country)
+  if(world.country&&!home)return false
+  const {lat,lon}=position(world,p),code=stateCodeAt(lat,lon)
+  if(code)return lotteryState(code)
+  // The state outlines are coarse and miss some islands, such as Key West.
+  // There the nearest Census tract decides, if the place is known to be American.
+  const tract=home&&world.locale?.known?world.locale.at(p).state:0
+  return !!tract&&!withoutFips.includes(tract)
+}
 async function fetchJson(url,opts){
   const r=await fetch(url,opts)
   if(!r.ok)throw new Error('jackpots '+r.status)
