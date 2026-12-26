@@ -103,6 +103,7 @@ export function horizon(world,material){
   g.setIndex(index);g.computeVertexNormals()
   const up=g.attributes.normal
   for(let k=0;k<n*n;k++){
+    if(world.land.far.wet?.[k]){paint.set([38,84,98,K.plain],k*4);continue}
     const rock=clamp((.93-up.getY(k))*7)
     paint.set([86+46*rock,103+17*rock,66+42*rock,K.plain],k*4)
   }

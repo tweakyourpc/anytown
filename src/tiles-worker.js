@@ -8,6 +8,7 @@ import {clip,gravel} from './maps.js'
 import {mapPoint,position} from './geography.js'
 import {survey} from './heights.js'
 import {natural} from './land.js'
+import {fill,flowing,readArea} from './tile-water.js'
 import {Overture,footprints,merge} from './overture.js'
 
 const memory=new Map(), ttl=14*86400000
@@ -77,6 +78,13 @@ function decode(buffer,x,y,world){
         const points=part.map(p=>({x:(x+p.x/feature.extent-ox)*scale,z:(y+p.y/feature.extent-oy)*scale}))
         fn(points,t)
       }
+    }
+  }
+  function visitFeatures(id,fn){
+    const layer=layers[id]
+    for(let i=0;i<(layer?.length||0);i++){
+      const feature=layer.feature(i)
+      fn(feature.loadGeometry().map(part=>part.map(p=>({x:(x+p.x/feature.extent-ox)*scale,z:(y+p.y/feature.extent-oy)*scale}))),feature.properties)
     }
   }
   const key=p=>Math.round(p.x)+','+Math.round(p.z)
@@ -150,6 +158,16 @@ function decode(buffer,x,y,world){
     const house=height<=7&&width*depth<290
     world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:'',plain:!(t.render_height>6)})
   })
+  visitFeatures('water',(rings,t)=>world.wet.areas.push(...readArea(rings,t,tile)))
+  visit('waterway',(pts,t)=>{
+    let part=null
+    for(let i=1;i<pts.length;i++){
+      const edge=clip(pts[i-1],pts[i],tile)
+      if(!edge){part=null;continue}
+      if(!part||key(part.at(-1))!==key(edge[0]))world.wet.lines.push({kind:t.class,name:t.name||'',points:part=[edge[0]]})
+      if(key(edge[0])!==key(edge[1]))part.push(edge[1])
+    }
+  },flowing)
   visit('housenumber',(pts,t)=>{
     const p=pts[0],number=String(t.housenumber||'').match(/^[1-9]\d{0,4}$/)?.[0]
     if(number&&p&&world.addresses.length<40000&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)world.addresses.push({...p,number})
@@ -197,6 +215,27 @@ async function structures(world){
   }catch{ /* keep what arrived */ }
   world.structures=found
 }
+// Which of the far country around a district is water, from one coarse map tile.
+async function distant(world){
+  const {far}=world.land,{scale,ox,oy}=world.projection,zoom=8,k=2**(14-zoom),wet=new Uint8Array(far.n*far.n),side=(far.n-1)*far.step
+  try{
+    const jobs=[]
+    for(let i=Math.floor((ox+far.x0/scale)/k);i<=Math.floor((ox+(far.x0+side)/scale)/k);i++)
+      for(let j=Math.floor((oy+far.z0/scale)/k);j<=Math.floor((oy+(far.z0+side)/scale)/k);j++){
+        const url=world.template.replace('{z}',zoom).replace('{x}',i).replace('{y}',j)
+        jobs.push(resource(url,url).then(buffer=>{
+          const layer=buffer.byteLength?new VectorTile(new Pbf(new Uint8Array(buffer))).layers.water:null
+          const tile={x0:(i*k-ox)*scale,x1:((i+1)*k-ox)*scale,z0:(j*k-oy)*scale,z1:((j+1)*k-oy)*scale}
+          for(let n=0;n<(layer?.length||0);n++){
+            const f=layer.feature(n),rings=f.loadGeometry().map(r=>r.map(p=>({x:((i+p.x/f.extent)*k-ox)*scale,z:((j+p.y/f.extent)*k-oy)*scale})))
+            for(const a of readArea(rings,f.properties,tile))fill({x0:far.x0,z0:far.z0,cell:far.step,w:far.n,h:far.n},a,c=>{wet[c]=1})
+          }
+        }))
+      }
+    await Promise.all(jobs)
+    far.wet=wet
+  }catch{ /* The far country stays green. */ }
+}
 // One zero level per trip, so the ground meets itself when more streets load.
 const datums=new Map()
 async function land(world){
@@ -208,6 +247,7 @@ async function land(world){
       datums.set(world.id,natural({...home,datum:0})(0,0))
     }
     world.land={...found,datum:datums.get(world.id)}
+    await distant(world)
   }catch{ /* The town keeps its gentle made-up hills. */ }
 }
 async function stream(meta,center,half){
@@ -216,10 +256,11 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]}}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
+  world.template=template
   const list=[]
   for(let i=Math.floor(ox+limit.x0/scale);i<=Math.floor(ox+limit.x1/scale);i++)
     for(let j=Math.floor(oy+limit.z0/scale);j<=Math.floor(oy+limit.z1/scale);j++)list.push([i,j])

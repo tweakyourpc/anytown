@@ -539,9 +539,10 @@ export class Renderer {
       if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
       this.book.flush(r)
       this.lightingPass(game,focus,day)
-      if(game.world.water)this.uniforms.waterLine.value=game.world.water.levelNear(focus)||0
+      const {water}=game.world,shore=water?water.levelNear(focus):null
+      if(water)this.uniforms.waterLine.value=shore||0
       if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(game.world.falls&&!game.world.water?{x:-6,z:0}:focus)
-      if(s.mirror&&(game.world.falls||game.world.water||game.wet>.015)&&eye.position.y<49+Math.max(0,this.uniforms.waterLine.value))this.puddles()
+      if(s.mirror&&(game.world.falls||water&&(!water.tiles||shore!==null)||game.wet>.015)&&eye.position.y<49+Math.max(0,this.uniforms.waterLine.value))this.puddles()
       else this.uniforms.reflection.value=.35
       if(indoors||camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false
       else{

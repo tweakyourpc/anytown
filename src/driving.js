@@ -278,7 +278,8 @@ function fly(game,input,dt){
 const inWall=(game,p)=>p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.world,p,.27,p.deck||0)
 // Back onto the nearest road, at its own height, facing the way traffic goes.
 function backToRoad(game,p,level){
-  const spots=[...game.world.streets.near(p,160)].map(road=>{
+  // Out on the water the nearest road can be far.
+  const spots=[...game.world.streets.near(p,game.world.water?.stops?.(p)?1500:160)].map(road=>{
     const foot=project(p,road.a,road.b),y=deck(road,foot.t,p)
     return {road,foot,y,cost:foot.d+Math.abs(y-level)*2}
   }).sort((a,b)=>a.cost-b.cost)
@@ -306,7 +307,7 @@ export function updateMovement(game,input,dt){
     const p=game.focus,level=p.deck||0
     if(game.world.bridges)p.deck=layer?.y||0
     // Off a bridge onto a building, or wedged in a wall and trying to move.
-    const wedged=inWall(game,p),fell=wedged&&level>p.deck+1
+    const wedged=inWall(game,p),fell=wedged&&(level>p.deck+1||!!game.world.water?.stops?.(p))
     game.wedged=wedged&&(input.x||input.z)?(game.wedged||0)+dt:0
     if((fell||game.wedged>.8)&&backToRoad(game,p,level)){game.wedged=0;layer=roadAtHeight(game.world,p)}
   }else if(game.world.bridges&&!game.drone&&!game.climbing)game.focus.deck=layer?.y||0

@@ -10,6 +10,10 @@ Open `dist/anytown.html?water=<id>`. You can also choose a site from **Famous de
 
 Checks: run the build and look at one or two sites in a WebGL 2 browser. Skip the full test suite and repeated browser sweeps unless a change touches shared game logic. Heavy rendering is not part of this pipeline. The water renders live in the browser.
 
+## Everywhere else
+
+Any town without a bundled snapshot takes its water from the `water` and `waterway` layers of the map tiles that also bring its streets (`src/tile-water.js`). It arrives with the first load and with every new area on a drive. The Overpass lookup then only adds falls and fountains. `node scripts/water-check.mjs palmetto chicago` checks it in real towns.
+
 ## Data sources
 
 | Source | What it gives | Where |

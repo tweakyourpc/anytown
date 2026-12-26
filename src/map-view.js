@@ -68,6 +68,15 @@ export class RoadMap {
     if(!world.osm){
       c.fillStyle='#30393a';c.fillRect(-143,-114,303,271)
     }
+    if(world.water){
+      c.fillStyle='#235266'
+      for(const a of world.water.areas){
+        c.beginPath()
+        for(const ring of [a.ring,...a.holes]){ring.forEach((p,i)=>i?c.lineTo(p.x,p.z):c.moveTo(p.x,p.z));c.closePath()}
+        c.fill('evenodd')
+      }
+      for(const l of world.water.lines)routeLine(c,l.st,l.width,'#235266')
+    }
     c.fillStyle='#212a2d'
     for(const b of world.buildings){
       c.beginPath();for(const p of b.points)c.lineTo(p.x,p.z);c.closePath();c.fill()

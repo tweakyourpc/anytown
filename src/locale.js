@@ -273,6 +273,7 @@ export function tanks(b){
 
 const wetKinds=new Set(['tree','lamp','mailbox','pole','sign','bench','bin','mail','hydrant','exit','limit'])
 export function wet(world,p){
+  if(world.water?.wetAt)return world.water.wetAt(p.x,p.z)
   for(const a of world.water?.areas||[])
     if(p.x>=a.box.x0&&p.x<=a.box.x1&&p.z>=a.box.z0&&p.z<=a.box.z1&&inside(p,a.ring)&&!a.holes.some(h=>inside(p,h)))return true
   return false

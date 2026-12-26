@@ -184,6 +184,12 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   tree and rink in season, jack-o'-lanterns/Halloween, seasonal greetings.
 
 ## Water
+- Rivers, lakes, canals, creeks, pools and the sea in every town, from the same
+  map tiles as the streets (`src/tile-water.js`), with a bed below the surface and
+  the far country's water on the horizon. Nobody drives or walks on it; streets,
+  causeways and bridges cross it, and a car that ends up in it returns to the
+  nearest road. The map shows it too. `node scripts/water-check.mjs` drives at the
+  water and checks every bridge over it in real towns.
 - Reflecting Pool: below-grade waterline, granite coping, wet inner walls,
   gravel paths and chain fences on both banks.
 - Flooded/storm water effects during rain; ponds and showcase park water.

@@ -529,8 +529,16 @@ function load(data,stream=null,metroStart=null){
 // Anywhere else, water is asked for once the town is up and drawn on arrival.
 function waterOnArrival(world){
   if(world.waters||world.falls||!world.osm||!navigator.onLine)return
+  const mapped=world.water?.tiles
   districtWater(world).then(snap=>{
     if(!snap||game?.world!==world||!snap.lines.length&&!snap.areas.length&&!snap.points.length)return
+    // The tiles already brought the water itself; only falls and fountains are new.
+    if(mapped){
+      if(!snap.points.length)return
+      const {falls,fountains}=waterModel(world,{...snap,areas:[],coast:[],quick:true})
+      Object.assign(world.water,{falls,fountains});view.setWater(world)
+      return
+    }
     world.waters=snap
     if(world.field){
       const level=!world.relief

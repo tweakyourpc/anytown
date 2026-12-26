@@ -40,7 +40,7 @@ export function chillOf(world,ms,conditions={},weather=''){
   return clamp(-t/14)
 }
 
-function clipRing(ring,b){
+export function clipRing(ring,b){
   let out=ring
   for(const [axis,v,keep] of [['x',b.x0,1],['x',b.x1,-1],['z',b.z0,1],['z',b.z1,-1]]){
     const input=out;out=[]
@@ -57,9 +57,9 @@ function clipRing(ring,b){
   }
   return out
 }
-const area=r=>Math.abs(r.reduce((s,p,i)=>{const q=r[(i+1)%r.length];return s+p.x*q.z-q.x*p.z},0)/2)
+export const area=r=>Math.abs(r.reduce((s,p,i)=>{const q=r[(i+1)%r.length];return s+p.x*q.z-q.x*p.z},0)/2)
 const len=pts=>pts.reduce((s,p,i)=>i?s+distance(pts[i-1],p):0,0)
-function resample(pts,step){
+export function resample(pts,step){
   const out=[{...pts[0],s:0}]
   let s=0
   for(let i=1;i<pts.length;i++){
@@ -344,7 +344,7 @@ export function waterModel(world,snap){
   // through flat ground at its level, even where OSM has no outline.
   const flood=new Uint8Array(W*Hh)
   let low=null
-  if(dem&&lines.some(l=>l.kind==='river'||l.kind==='canal')){
+  if(dem&&!snap.quick&&lines.some(l=>l.kind==='river'||l.kind==='canal')){
     low=new Float32Array(W*Hh)
     for(let j=0;j<Hh;j++)for(let i=0;i<W;i++)low[j*W+i]=demMin(x0+i*cell,z0+j*cell)
   }
@@ -571,19 +571,20 @@ function split(a,b,c,e,out){
 const UP=[[0,1,0],[0,1,0],[0,1,0]]
 
 export function waterGeometry(model,seed='water'){
+  model=model.now?.()||model
   const water=new Batch(),solid=new Batch(),f=water.at(),g=solid.at(),r=random(seed)
   const {levelAt,velocityAt}=model
   const vertex=p=>{const v=velocityAt(p.x,p.z);return {y:levelAt(p.x,p.z)+.03,uv:[v[0],v[1]],white:v[2]}}
   const total=model.areas.reduce((s,a)=>s+a.size,0)
-  const edge=clamp(Math.sqrt(total)/140,1.6,7)
+  const edge=model.edge||clamp(Math.sqrt(total)/140,1.6,7)
   for(const a of model.areas){
     const tris=[],contour=a.ring.map(p=>new Vector2(p.x,p.z)),holes=a.holes.map(h=>h.map(p=>new Vector2(p.x,p.z)))
     const all=[...a.ring,...a.holes.flat()]
     for(const [i,j,k] of ShapeUtils.triangulateShape(contour,holes))split(all[i],all[j],all[k],edge,tris)
     const mat=c=>surface(colors[a.kind]||colors.lake,50,c)
     for(const t of tris){
-      const v=t.map(vertex)
-      if(model.dem&&Math.max(...v.map(q=>q.y))-Math.min(...v.map(q=>q.y))>1.1)continue
+      const v=t.map(a.at?p=>{const q=a.kind==='river'?velocityAt(p.x,p.z):a.kind==='ocean'?[.25,.18,.04]:[.02,.01,0];return {y:a.at(p.x,p.z)+.03,uv:[q[0],q[1]],white:q[2]}}:vertex)
+      if(!a.at&&model.dem&&Math.max(...v.map(q=>q.y))-Math.min(...v.map(q=>q.y))>1.1)continue
       f.face(t.map((p,i)=>[p.x,v[i].y,p.z]),mat(Math.max(...v.map(q=>q.white))),v.map(q=>q.uv),UP)
     }
   }

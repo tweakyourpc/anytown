@@ -5,6 +5,7 @@ import {hasSubway,installSubway} from './subway.js'
 import {installOculus} from './oculus.js'
 import {installTimesSquare} from './times-square.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
+import {crossed,tileWater} from './tile-water.js'
 import {deck} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
 import {frontage,layout} from './frontage.js'
@@ -194,6 +195,7 @@ function passages(world){
 // On a raised road, whatever stays below the deck is out of the way.
 export function blocked(world,p,r=.32,deck=p.deck||0){
   if(p.x<world.limit.x0+r || p.x>world.limit.x1-r || p.z<world.limit.z0+r || p.z>world.limit.z1-r) return true
+  if(world.water?.stops?.(p))return true
   for(const b of world.solids.near(p,r)){
     if(deck>1&&deck>(b.height??3)-.3)continue
     if(b.radius){if(distance(p,b)<b.radius+r) return true}
@@ -318,7 +320,7 @@ function infill(world,locale){
   }
   const clear=pts=>{
     const box=bounds(pts)
-    if(surveyed(world,box))return false
+    if(surveyed(world,box)||world.water?.wetAt&&[...pts,box].some(p=>world.water.wetAt(p.x,p.z)))return false
     for(const s of world.streets.near(box,31))
       if((s.kind==='motorway'||s.kind==='ramp')&&project(box,s.a,s.b).d<s.width/2+23)return false
     if(box.x0<L.x0+2||box.x1>L.x1-2||box.z0<L.z0+2||box.z1>L.z1-2)return false
@@ -404,8 +406,16 @@ export function setParking(world,level){
 // Water from an OSM snapshot reshapes the ground: surveyed heights where they
 // exist, a riverbed under every surface, banks eased down to the water.
 export function addWater(world){
-  world.water=waterModel(world,world.waters)
-  const {field}=world,wet=world.water.relief
+  const {field}=world
+  if(!world.waters){
+    const level=!world.relief&&!field
+    world.water=tileWater(world)
+    if(level)return world.water
+  }else{
+    const water=world.water=waterModel(world,world.waters)
+    if(!world.falls)water.stops=p=>!Number.isNaN(water.maskAt(p.x,p.z))&&!crossed(world,p)
+  }
+  const wet=world.water.relief
   // A street over a stream keeps its own level; the bed is cut on either side.
   world.terrainHeight=world.relief=field?(x,z)=>field.street(x,z)>.6?field(x,z):wet(x,z):wet
   if(world.falls)world.lookouts=waterLookouts(world,world.water)
@@ -437,7 +447,7 @@ export function prepare(data){
     // the subway, whose stairs meet the street at one level.
     world.terrainHeight=world.relief=hasSubway(world)?undefined:relief(world)
     if(world.land&&world.relief)world.field=world.relief
-    if(world.waters)addWater(world)
+    if(world.waters||world.wet?.areas.length||world.wet?.lines.length)addWater(world)
     grades(world)
   }
   // Climbable silo ladders (prototype: silo props). Stand point sits just

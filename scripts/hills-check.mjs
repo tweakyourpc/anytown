@@ -75,12 +75,12 @@ const checks={
   async water(){
     const {page,errors}=await open(40.44090,-80.00900)
     const began=Date.now()
-    await page.waitForFunction(()=>window.CountyQA.game.world.waters,null,{timeout:50000}).catch(()=>{})
+    await page.waitForFunction(()=>window.CountyQA.game.world.water,null,{timeout:50000}).catch(()=>{})
     const {shot,...facts}=await page.evaluate(()=>{
-      const q=window.CountyQA,g=q.game,w=g.world,y=(x,z)=>w.relief?.(x,z)||0
+      const q=window.CountyQA,g=q.game,w=g.world
       g.setDate('2026-06-12');g.setHour(15.5);g.changeWeather('Clear');[g.cloud,g.rain,g.fog,g.wet]=[.12,0,0,0]
       for(let i=0;i<40;i++)q.frame(1/30)
-      return {shot:q.view.r.domElement.toDataURL('image/jpeg',.9),real:!!w.field,waters:!!w.waters,level:+(w.water?.levelAt?.(200,200)??NaN).toFixed(1),ground:+y(200,200).toFixed(1)}
+      return {shot:q.view.r.domElement.toDataURL('image/jpeg',.9),real:!!w.field,water:w.water?.areas.map(a=>a.kind).join(' ').slice(0,80)}
     })
     save('water',shot)
     return {...facts,waited:Date.now()-began,errors}
