@@ -2,6 +2,7 @@ import {sameLevel} from './elevation.js'
 import {clamp,lerp} from './math.js'
 import {models} from './vehicles.js'
 import {blocked} from './world.js'
+import {hold,standing} from './rails.js'
 
 const weights={compact:1.15,sedan:1.45,taxi:1.45,wagon:1.5,pickup:1.95,van:2.05,roadster:1.2,larkspur:1.1,tractor:3.6,combine:8}
 export const mass=v=>weights[v.type]||1.5
@@ -83,7 +84,9 @@ export function sweep(game,v,dest){
 export function drift(game,v,dt){
   const k=v.knock,grip=clamp(1-.3*game.wet-.6*(game.conditions.ice||0),.25,1)
   const next={x:v.x+k.x*dt,z:v.z+k.z*dt}
-  if(blocked(game.world,next,.9,v.deck||0)){k.x*=-.25;k.z*=-.25;v.spin=(v.spin||0)*.5}
+  const held=hold(game.world,v,next,.9,standing(game.world,v))
+  if(held)Object.assign(next,{x:held.x,z:held.z})
+  if(held||blocked(game.world,next,.9,v.deck||0)){k.x*=-.25;k.z*=-.25;v.spin=(v.spin||0)*.5}
   else Object.assign(v,next)
   v.yaw+=(v.spin||0)*dt
   const speed=Math.hypot(k.x,k.z),slow=Math.max(0,speed-dt*7.5*grip)

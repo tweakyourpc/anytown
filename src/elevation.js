@@ -232,7 +232,7 @@ export function roadAtHeight(world,p){
   let best,score=Infinity
   for(const road of world.streets.near(p,12)){
     const hit=project(p,road.a,road.b)
-    if(hit.d>road.width/2+1.5)continue
+    if(hit.d>road.width/2+(world.osm&&road.sidewalk?2.2:1.5))continue
     const y=deck(road,hit.t,p)
     const diff=p.deck==null?0:Math.abs(p.deck-y)
     const cost=hit.d+diff*3+(Number.isFinite(p.yaw)?Math.abs(Math.sin(p.yaw-road.yaw))*4:0)

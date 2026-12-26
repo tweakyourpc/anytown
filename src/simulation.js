@@ -6,6 +6,7 @@ import {prepare,blocked,clearSpot,closestRoad,route} from './world.js'
 import {groundY} from './elevation.js'
 import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {touchesVehicle,updateMovement} from './driving.js'
+import {reach} from './rails.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset} from './sky.js'
@@ -724,10 +725,10 @@ export class Simulation{
     let loc
     for(const [a,b] of exits){
       const p=forward(v,v.yaw,a,b)
-      if(!blocked(this.world,p,.28) && !this.cars.some(q=>touchesVehicle(p,q,.244))){loc=p;break}
+      if(!blocked(this.world,p,.28) && reach(this.world,v,p,.2) && !this.cars.some(q=>touchesVehicle(p,q,.244))){loc=p;break}
     }
     if(!loc){this.message('Move to a spot with room to get out.');return}
-    Object.assign(this.player,loc,{speed:0,yaw:v.yaw})
+    Object.assign(this.player,loc,{speed:0,yaw:v.yaw,deck:v.deck||0})
     v.speed=0;v.roll=0;v.pitch=0;v.steer=0
     this.vehicle=null
     this.emit('sound',v.animal?'step':'door')

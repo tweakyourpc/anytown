@@ -4,6 +4,7 @@ import {models} from './vehicles.js'
 import {blocked,closestRoad} from './world.js'
 import {settle,sweep} from './collisions.js'
 import {lights,obey} from './traffic.js'
+import {afloat,hold,perch,standing} from './rails.js'
 
 export function touchesVehicle(p,v,r=.28){
   const [w,l]=models[v.type].size,dx=p.x-v.x,dz=p.z-v.z
@@ -50,7 +51,8 @@ export function walk(game,input,dt){
   const angle=p.wantedYaw??p.yaw
   p.yaw+=turn(p.yaw,angle)*ease
   const before={x:p.x,z:p.z}
-  const dest=forward(p,angle,p.speed*dt)
+  const step=forward(p,angle,p.speed*dt),y=standing(game.world,p),dest=hold(game.world,p,step,.27,y)||step
+  if(afloat(game.world,dest,y)&&!afloat(game.world,p,y)){p.speed=0;return}
   if(canWalk(game,{...p,x:dest.x}))p.x=dest.x
   if(canWalk(game,{...p,z:dest.z}))p.z=dest.z
   const stride=p.stride
@@ -60,7 +62,27 @@ export function walk(game,input,dt){
   if(Math.floor(stride/Math.PI)!==Math.floor(p.stride/Math.PI))game.emit('step')
 }
 
+// A car meeting a guardrail is kept on the road and turned along it, losing the
+// speed it had toward the rail.
+function guard(game,v,dest,heading,dt){
+  const {world}=game,[w,l]=models[v.type].size,r=w*.46,reach=l/2-r,y=standing(world,v)
+  let at=dest,yaw=null
+  for(const d of [0,reach,-reach]){
+    const p=forward(at,heading,d),held=hold(world,forward(v,v.yaw,d),p,r,y)
+    if(held){at={x:at.x+held.x-p.x,z:at.z+held.z-p.z};yaw=held.yaw}
+  }
+  if(yaw===null)return null
+  const way=v.speed<0?heading+Math.PI:heading,off=turn(way,Math.abs(turn(way,yaw))<Math.PI/2?yaw:yaw+Math.PI),into=Math.abs(Math.sin(off))
+  if(into*Math.abs(v.speed)>4&&!v.scraping)game.emit('sound','bump')
+  v.scraping=true
+  v.speed*=1-into*Math.min(1,dt*9)
+  v.slide=null
+  return {at,heading:heading+clamp(off,-1,1)*Math.min(1,dt*Math.min(5,Math.abs(v.speed)*.6))}
+}
+
 function canDrive(game,v,p,heading){
+  const y=standing(game.world,v)
+  if(afloat(game.world,p,y)||afloat(game.world,forward(p,heading,models[v.type].size[1]/2),y))return false
   const [,l]=models[v.type].size
   const radius=models[v.type].size[0]*.46
   if(blocked(game.world,p,radius,v.deck||0))return false
@@ -121,9 +143,11 @@ function drive(game,input,dt){
   const moved=forward(v,v.heading,v.speed*dt)
   if(v.slide){moved.x+=v.slide.x*dt;moved.z+=v.slide.z*dt}
   settle(v,dt)
-  const dest=animal?moved:sweep(game,v,moved)
-  if(v.lift>1.46 || canDrive(game,v,dest,heading)){
-    Object.assign(v,dest,{yaw:heading})
+  const held=v.lift?null:guard(game,v,moved,heading,dt),way=held?held.heading:heading
+  if(held)v.heading=way;else v.scraping=false
+  const goal=held?held.at:moved,dest=animal?goal:sweep(game,v,goal)
+  if(v.lift>1.46 || canDrive(game,v,dest,way)){
+    Object.assign(v,dest,{yaw:way})
     v.odo+=v.speed*dt
     game.profile.metres+=Math.abs(v.speed)*dt
   }else{
@@ -275,20 +299,21 @@ function fly(game,input,dt){
   drone.y=clamp(drone.y+((input.brake?1:0)-(input.crouch?1:0))*step,2,315)
 }
 
-const inWall=(game,p)=>p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.world,p,.27,p.deck||0)
+const inWall=(game,p)=>afloat(game.world,p,standing(game.world,p))||(p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.world,p,.27,p.deck||0))
 // Back onto the nearest road, at its own height, facing the way traffic goes.
 function backToRoad(game,p,level){
   // Out on the water the nearest road can be far.
-  const spots=[...game.world.streets.near(p,game.world.water?.stops?.(p)?1500:160)].map(road=>{
+  const spots=[...game.world.streets.near(p,afloat(game.world,p,standing(game.world,p))?1500:160)].map(road=>{
     const foot=project(p,road.a,road.b),y=deck(road,foot.t,p)
     return {road,foot,y,cost:foot.d+Math.abs(y-level)*2}
   }).sort((a,b)=>a.cost-b.cost)
-  for(const {road,foot,y} of spots){
+  for(const {road,foot} of spots){
     const along=road.oneway?road.oneway>0:Math.cos(road.yaw-p.yaw)>=0,yaw=road.yaw+(along?0:Math.PI)
-    const at={...p,...forward(foot,yaw,0,-road.laneOffset),yaw,deck:y}
-    const free=p===game.vehicle?canDrive(game,at,at,yaw):!blocked(game.world,at,.27,y)
+    const at={...p,...forward(foot,yaw,0,-road.laneOffset),yaw}
+    at.deck=deck(road,foot.t,at)
+    const free=p===game.vehicle?canDrive(game,at,at,yaw):!blocked(game.world,at,.27,at.deck)
     if(!free||game.cars.some(c=>c!==p&&distance(c,at)<5))continue
-    Object.assign(p,{x:at.x,z:at.z,yaw,deck:y,speed:0})
+    Object.assign(p,{x:at.x,z:at.z,yaw,deck:at.deck,speed:0})
     if(p===game.vehicle)Object.assign(p,{heading:yaw,yawRate:0,slide:null,spin:0,knock:null})
     else p.wantedYaw=yaw
     game.message('Back on the road.')
@@ -305,9 +330,12 @@ export function updateMovement(game,input,dt){
   let layer=game.drone?null:roadAtHeight(game.world,game.focus)
   if(!game.drone&&!game.climbing&&!game.riding&&!game.transit){
     const p=game.focus,level=p.deck||0
-    if(game.world.bridges)p.deck=layer?.y||0
+    if(game.world.bridges){
+      if(perch(game,p,layer))layer=roadAtHeight(game.world,p)
+      p.deck=layer?.y||0
+    }
     // Off a bridge onto a building, or wedged in a wall and trying to move.
-    const wedged=inWall(game,p),fell=wedged&&(level>p.deck+1||!!game.world.water?.stops?.(p))
+    const wedged=inWall(game,p),fell=wedged&&(level>p.deck+1||afloat(game.world,p,standing(game.world,p)))
     game.wedged=wedged&&(input.x||input.z)?(game.wedged||0)+dt:0
     if((fell||game.wedged>.8)&&backToRoad(game,p,level)){game.wedged=0;layer=roadAtHeight(game.world,p)}
   }else if(game.world.bridges&&!game.drone&&!game.climbing)game.focus.deck=layer?.y||0

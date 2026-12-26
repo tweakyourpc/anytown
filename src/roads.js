@@ -4,7 +4,7 @@ import {stopSign} from './world.js'
 import {unlocked} from './community.js'
 import {models} from './models.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
-import {railSpans} from './clearance.js'
+import {railed,railLine,railSpans} from './clearance.js'
 import {deck} from './elevation.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
@@ -31,6 +31,7 @@ export function roadStrip(batch,r,world,lod){
     const wide=w+(r.sidewalk?sidewalkWidth(world,r)*2:1.2)
     const deep=Math.max(...r.rise)+.6
     f.box(0,-deep/2-.16,r.len/2,wide,deep,r.len,'#8d8a78')
+    for(const side of [-1,1])guardrail(f,r,side,world)
   }
   const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
   if(length<.15)return
@@ -233,6 +234,20 @@ export function sidewalkPath(seg,side,osm=false){
     forward(seg.b,seg.yaw,-seg.b.radius-2.2,offset)]
 }
 
+function guardrail(f,r,side,world){
+  if(!railed(r,side))return
+  const x=side*railLine(world,r)
+  for(const [from,to] of railSpans(world,r,side)){
+    const at=(from+to)/2,len=to-from
+    if(r.bridge){
+      f.box(x,.46,at,.41,.91,len+.08,concrete)
+      f.box(x,.96,at,.29,.16,len+.08,'#cec7b6')
+    }else{
+      f.box(x,.73,at,.15,.27,len,metal('#959999'))
+      for(let t=from+Math.min(1,len/2);t<to;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
+    }
+  }
+}
 // One carriageway per mapped one-way line. Preserve lane paint across tile
 // seams, and keep the outside shoulder open at ramp junctions.
 function freeway(f,r,lod,world){
@@ -240,19 +255,9 @@ function freeway(f,r,lod,world){
   const {lanes,paved,lane,shift:inset}=crossSection(r)
   const shift=inset*sign
   for(const side of [-1,1]){
-    const inside=r.oneway&&side===sign,x=side*(half-.22)
+    const inside=r.oneway&&side===sign
     f.flat(shift+side*paved/2,.045,mid,.155,r.len,inside?yellow:cream)
-    if(!r.bridge&&!(inside&&lanes>1&&!lod))continue
-    for(const [from,to] of railSpans(world,r,side)){
-      const at=(from+to)/2,len=to-from
-      if(r.bridge){
-        f.box(x,.46,at,.41,.91,len+.08,concrete)
-        f.box(x,.96,at,.29,.16,len+.08,'#cec7b6')
-      }else{
-        f.box(x,.73,at,.15,.27,len,metal('#959999'))
-        for(let t=from+1;t<to;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
-      }
-    }
+    if(r.bridge||r.graded||!lod)guardrail(f,r,side,world)
   }
   for(let i=1;i<lanes;i++)for(let t=0;t<r.len;t+=12.2){
     const l=Math.min(3.05,r.len-t)

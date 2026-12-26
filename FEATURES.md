@@ -84,7 +84,9 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   deck does not stop a car on it, and leaving a bridge over one puts you back on
   the road. Exit and speed signs stand on their own road's level; billboards and
   distance signs only where nothing passes overhead (`src/clearance.js`,
-  `scripts/sign-check.mjs`). Guardrails open where ramps join. `node scripts/bridge-check.mjs` measures this
+  `scripts/sign-check.mjs`). Guardrails open where ramps join, stand on any
+  road raised more than 1.5 m, and are solid: a car slides along them and nobody
+  leaves a raised road sideways (`src/rails.js`, `scripts/rail-check.mjs`). `node scripts/bridge-check.mjs` measures this
   in real towns, `scripts/bridge-drive.mjs` drives known hard interchanges, and
   `scripts/bridge-shots.mjs` takes pictures.
 - Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by

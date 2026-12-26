@@ -1,4 +1,5 @@
 import {deck} from './elevation.js'
+import {crossSection,sidewalkWidth} from './lanes.js'
 import {forward,project} from './math.js'
 
 // Upright parts of each roadside object: offset across it, half width, bottom, top.
@@ -35,18 +36,24 @@ export function clearOfRoads(world,o){
 export const underBridge=(world,o)=>!!parts[o.type]&&
   [...world.streets.near(o,12)].some(r=>r.graded&&Math.max(...r.rise)>1)&&!clearOfRoads(world,o)
 
+// A bridge has walls and a freeway a median rail. Any other road has a rail only where
+// it is raised, outside its sidewalk.
+const raised=1.5
+const median=(r,side)=>r.kind==='motorway'&&r.oneway&&side===(r.oneway<0?-1:1)&&crossSection(r).lanes>1
+export const railed=(r,side)=>r.bridge||median(r,side)||!!r.graded&&Math.max(...r.rise)>raised
+export const railLine=(world,r)=>r.width/2+(!r.bridge&&r.sidewalk?sidewalkWidth(world,r)+.12:-.22)
 // Where the guardrail on one side of a road runs. It opens wherever another
 // road joins at the same height, so nothing is drawn across a ramp.
 export function railSpans(world,r,side){
-  const across=side*(r.width/2-.22),n=Math.max(1,Math.ceil(r.len)),spans=[]
+  const across=side*railLine(world,r),always=r.bridge||median(r,side),n=Math.max(1,Math.ceil(r.len)),spans=[]
   const others=[...world.streets.near({x:(r.a.x+r.b.x)/2,z:(r.a.z+r.b.z)/2},r.len/2+20)].filter(s=>s!==r&&
     !(s.oneway&&r.oneway&&s.kind===r.kind&&Math.cos(s.yaw-r.yaw)*s.oneway*r.oneway<-.9))
   let from=null
   for(let i=0;i<=n;i++){
     const t=(i+.5)/n,p=i<n&&forward(r.a,r.yaw,t*r.len,across)
-    const rail=p&&!others.some(s=>{
+    const rail=p&&(always||deck(r,t)>raised)&&!others.some(s=>{
       const foot=project(p,s.a,s.b)
-      return foot.d<s.width/2-.4&&Math.abs(deck(s,foot.t)-deck(r,t))<1.2
+      return foot.d<s.width/2+(!r.bridge&&r.sidewalk&&s.sidewalk?1.6:-.4)&&Math.abs(deck(s,foot.t)-deck(r,t))<1.2
     })
     if(rail&&from==null)from=i
     if(!rail&&from!=null){spans.push([from/n*r.len,i/n*r.len]);from=null}

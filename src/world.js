@@ -43,7 +43,7 @@ function network(world){
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
       const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,
         layer:road.layer??(road.bridge?1:0),bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
-        sidewalk:world.osm?road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
+        sidewalk:world.osm?!road.bridge&&road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       corridor(world,seg)
       seg.laneOffset=crossSection(seg).offset
       segments.push(seg)

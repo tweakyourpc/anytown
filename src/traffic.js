@@ -75,11 +75,11 @@ export function population(world,profile,origin=world.spawn,clear=0){
       const q=forward(spot,direction(a,b),fraction<.5?2.2:-2.2)
       if(blocked(world,q,.31))return
       people.push(pedestrian(id,shadyNames[i%shadyNames.length],q,direction(q,{x:(a.x+b.x)/2,z:(a.z+b.z)/2}),rng,
-        {kind:'shady',path:null,lean:rng.range(-.07,.07)}))
+        {kind:'shady',path:null,street:seg,lean:rng.range(-.07,.07)}))
       return
     }
     people.push(pedestrian(id,names[i%names.length],p,direction(p,b),rng,
-      {path,next:rng()<.5?1:0,wait:rng()<.12?rng()*4:0,kind:roll<.34?'grump':'easy'}))
+      {path,street:seg,next:rng()<.5?1:0,wait:rng()<.12?rng()*4:0,kind:roll<.34?'grump':'easy'}))
   }
   const cap=world.osm?Math.round(1+42*busy**3.2):14
   // The inner side of a divided road is a median, not a sidewalk.
@@ -347,6 +347,7 @@ function cruise(game,v,dt){
 }
 
 function walk(game,p,dt){
+  if(p.street)p.deck=deck(p.street,project(p,p.street.a,p.street.b).t,p)
   if(p.stun>0){p.wave=false;p.speed=0;return}
   if(p.kind==='shady'&&!p.talk){
     const d=distance(p,game.body)
