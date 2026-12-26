@@ -392,7 +392,9 @@ export function setParking(world,level){
 // exist, a riverbed under every surface, banks eased down to the water.
 export function addWater(world){
   world.water=waterModel(world,world.waters)
-  world.terrainHeight=world.relief=world.water.relief
+  const {field}=world,wet=world.water.relief
+  // A street over a stream keeps its own level; the bed is cut on either side.
+  world.terrainHeight=world.relief=field?(x,z)=>field.street(x,z)>.6?field(x,z):wet(x,z):wet
   if(world.falls)world.lookouts=waterLookouts(world,world.water)
   return world.water
 }
@@ -421,6 +423,7 @@ export function prepare(data){
     // Rolling hills are invented where no heights are known. Leave them out over
     // the subway, whose stairs meet the street at one level.
     world.terrainHeight=world.relief=hasSubway(world)?undefined:relief(world)
+    if(world.land&&world.relief)world.field=world.relief
     if(world.waters)addWater(world)
     grades(world)
   }

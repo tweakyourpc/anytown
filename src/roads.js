@@ -5,6 +5,7 @@ import {unlocked} from './community.js'
 import {models} from './models.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
 import {railSpans} from './clearance.js'
+import {deck} from './elevation.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
 const yellow=surface('#e8ad44',K.line), iron=metal('#343c3c')
@@ -260,11 +261,19 @@ function freeway(f,r,lod,world){
   if(r.bridge){
     f.box(0,-.38,mid,r.width,.79,r.len+.09,'#ada89d')
     for(let x=-half+1;x<half;x+=2.34)f.box(x,-.99,mid,.51,.62,r.len+.1,'#7e807c')
-    for(const [node,t] of [[r.a,1],[r.b,r.len-1]]){
-      if(node.links.some(e=>e.seg!==r&&e.seg.bridge))continue
+    const legs=[]
+    for(const [node,t] of [[r.a,1],[r.b,r.len-1]])
+      if(!node.links.some(e=>e.seg!==r&&e.seg.bridge))legs.push([node,t,node.rise||0])
+    // Every 32 m along the bridge, counted from its nearer end.
+    const [da,db]=r.reach||[0,0]
+    if(r.graded)for(let d=32;d<Math.min(da,db)+r.len;d+=32)for(const t of new Set([d-da,r.len+db-d])){
+      if(t<0||t>=r.len||Math.abs(Math.min(da+t,db+r.len-t)-d)>.01)continue
+      const k=t/r.len,p={x:r.a.x+(r.b.x-r.a.x)*k,z:r.a.z+(r.b.z-r.a.z)*k}
+      legs.push([p,t,deck(r,k)])
+    }
+    for(const [node,t,tall] of legs){
       // Legs reach the ground from any height, and never stand in a street below.
-      const tall=node.rise||0
-      if(tall<2.6||[...world.streets.near(node,half+3)].some(s=>s.a!==node&&s.b!==node&&!s.bridge&&project(node,s.a,s.b).d<s.width/2+half*.6+1))continue
+      if(tall<2.6||[...world.streets.near(node,half+3)].some(s=>s!==r&&s.a!==node&&s.b!==node&&!s.bridge&&project(node,s.a,s.b).d<s.width/2+half*.6+1))continue
       f.box(0,-1.57,t,r.width-.34,.7,1.43,'#b2aca0')
       for(const x of [-half*.58,half*.58])f.cyl(x,-(tall+1.6)/2-.8,t,.81,tall,concrete,8)
     }

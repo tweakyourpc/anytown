@@ -68,6 +68,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 ## Roads, traffic and terrain
 - Right-hand-lane autopilot traffic with signals, stop signs, turns,
   parking; drive, walk and drone modes; vehicles you can borrow/own/repair.
+- Real hills wherever you travel: ground heights from Mapterhorn arrive with the
+  streets, level from kerb to kerb, with the surrounding country on the horizon.
+  Bridges hang between their two ends. Without a connection, or with Terrain set
+  to Level, the town plays as before
 - Terrain from surveyed elevation where present, gentle seeded relief
   elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so
   roads sit in the landscape. Bridge decks only where OSM says a

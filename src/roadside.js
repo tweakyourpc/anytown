@@ -136,7 +136,8 @@ export function exitSigns(world,blocked){
         if(room<2.6)continue
         const out=Math.atan2(q.x-road.hit.x,q.z-road.hit.z)
         const rise=deck(road.seg,road.hit.t),raised=rise>1
-        gore={...forward(road.hit,out,road.seg.width/2+(raised?-.22:room/2)),deck:raised?rise:0}
+        const at=forward(road.hit,out,road.seg.width/2+(raised?-.22:room/2))
+        gore={...at,deck:raised?deck(road.seg,road.hit.t,at):0}
       }
       walked+=len
     }
@@ -153,7 +154,8 @@ export function exitSigns(world,blocked){
       if(!road)return false
       // On a raised road the post stands in the bridge wall, not on the ground below.
       const rise=deck(road.seg,road.hit.t),raised=rise>1,reach=raised?-.22:3.4
-      const at={...forward(road.hit,road.travel,0,side*(road.seg.width/2+reach)),deck:raised?rise:0}
+      const at=forward(road.hit,road.travel,0,side*(road.seg.width/2+reach))
+      at.deck=raised?deck(road.seg,road.hit.t,at):0
       if(blocked(world,at,.6)||signs.some(s=>distance(s,at)<40))return false
       if(!clearOfRoads(world,{...at,type:'exit',yaw:road.travel+Math.PI,left:side>0,span:road.seg.width,reach}))return false
       signs.push({...at,reach,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,exit,beeRidge,left:side>0,span:road.seg.width,shield:mark,arrow:kind==='now'})
@@ -189,7 +191,8 @@ export function speedSigns(world,blocked){
         roads.some(e=>e.seg.name&&e.seg.name!==s.name&&!local.test(kindOf(e.seg))||e.seg.name&&e.seg.name!==s.name&&from.links.length>=4)
       if(!after)continue
       const along=Math.min(40,s.len*.6),rise=deck(s,dir>0?along/s.len:1-along/s.len),raised=rise>1
-      const at={...forward(from,heading,along,-(s.width/2+(raised?-.22:1.15))),deck:raised?rise:0}
+      const at=forward(from,heading,along,-(s.width/2+(raised?-.22:1.15)))
+      at.deck=raised?deck(s,dir>0?along/s.len:1-along/s.len,at):0
       const key=local.test(kind)?s.name:(s.name||kind)+'|'+Math.round(Math.cos(heading)*2)+Math.round(Math.sin(heading)*2)
       const spacing=kind==='motorway'?1600:local.test(kind)?Infinity:1200
       if((placed.get(key)||[]).some(q=>distance(q,at)<spacing))continue

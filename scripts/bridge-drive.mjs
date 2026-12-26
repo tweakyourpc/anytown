@@ -1,6 +1,6 @@
 // Drives real interchanges with the keyboard and measures what goes wrong:
 // sudden jumps, driving through another road, and a view blocked by one.
-//   SHOTS=dir PAGE=build.html node scripts/bridge-drive.mjs [place ...]   ANYTOWN_GPU=1 for a real GPU
+//   SHOTS=dir PAGE=build.html node scripts/bridge-drive.mjs [place ...]   ANYTOWN_GPU=1 for a real GPU, BROWSER=path for another Chromium
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -16,7 +16,7 @@ const places={
 }
 const dir=process.env.SHOTS||'renders/bridge-drive'
 mkdirSync(dir,{recursive:true})
-const browser=await chromium.launch(process.env.ANYTOWN_GPU==='1'?{channel:'chromium',args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
+const browser=await chromium.launch(process.env.ANYTOWN_GPU==='1'?{...(process.env.BROWSER?{executablePath:process.env.BROWSER}:{channel:'chromium'}),args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
   {args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 async function visit(place){
   const [lat,lon,given]=places[place],errors=[]
@@ -66,27 +66,31 @@ async function visit(place){
       Object.assign(g.player,{x:car.x,z:car.z,yaw,deck:high,hidden:false})
       g.enter(car);car.deck=high
       Object.assign(q.cam,{lookUntil:0,heading:yaw,cut:true});q.cam.switch(g,'street')
+      const base=(x,z)=>w.relief?.(x,z)||0,height=v=>(v.deck||0)+base(v.x,v.z)
       // Height of a road at a place, from what the build itself stores.
       const roads=(x,z,pad)=>[...w.streets.near({x,z},14)].flatMap(s=>{
         const t=((x-s.a.x)*(s.b.x-s.a.x)+(z-s.a.z)*(s.b.z-s.a.z))/(s.len*s.len)
         if(t<0||t>1||Math.hypot(s.a.x+t*(s.b.x-s.a.x)-x,s.a.z+t*(s.b.z-s.a.z)-z)>s.width/2+pad)return []
-        return s.bridge?[q.deck?q.deck(s,t):s.rise?s.rise[Math.min(s.rise.length-1,Math.round(t*(s.rise.length-1)))]:6.9]:[]
+        if(!s.bridge)return []
+        // Absolute heights: with real hills the ground below may do anything.
+        const list=s.top||s.rise,at=t*((list?.length||1)-1),i=Math.min((list?.length||2)-2,Math.floor(at))
+        return [(list?list[i]+(list[i+1]-list[i])*(at-i):6.9)+(s.top?0:base(x,z))]
       })
-      const base=(x,z)=>w.relief?.(x,z)||0,out={jump:0,through:0,blocked:0,top:0,steep:0,time:0,end:''},shots=[]
+      const out={jump:0,through:0,blocked:0,top:0,steep:0,time:0,end:''},shots=[]
       let at=1,stuck=0
       for(let i=0;i<1500&&at<path.length;i++){
-        const v=g.vehicle,[tx,tz]=path[at],e=turn(v.yaw,Math.atan2(tx-v.x,tz-v.z)),before=[v.deck||0,v.x,v.z]
+        const v=g.vehicle,[tx,tz]=path[at],e=turn(v.yaw,Math.atan2(tx-v.x,tz-v.z)),before=[height(v),v.x,v.z]
         press('KeyW',v.speed<9);press('KeyA',e>.05);press('KeyD',e<-.05)
         if(i%10===0)for(let k=g.cars.length-1;k>=0;k--)if(g.cars[k]!==v)g.cars.splice(k,1)
         q.frame(1/30)
-        const y=v.deck||0,moved=Math.hypot(v.x-before[1],v.z-before[2]),rise=Math.abs(y-before[0])
-        if(i>5){out.jump=Math.max(out.jump,rise);if(moved>.1&&rise<.4)out.steep=Math.max(out.steep,rise/moved)}
-        out.top=Math.max(out.top,y)
+        const y=height(v),moved=Math.hypot(v.x-before[1],v.z-before[2]),rise=Math.abs(y-before[0])
+        if(i>5){if(rise>out.jump)out.jumpAt=[Math.round(v.x),Math.round(v.z)];out.jump=Math.max(out.jump,rise);if(moved>.1&&rise<.4)out.steep=Math.max(out.steep,rise/moved)}
+        out.top=Math.max(out.top,v.deck||0)
         // Another road's deck is 1.3 m thick, and the car 1.6 m tall.
         if(roads(v.x,v.z,0).some(d=>d-y>.5&&d-y<2.9))out.through++
         const c=q.cam.previous?.pos
         if(c&&[.15,.3,.45,.6,.75].some(k=>{
-          const x=c.x+(v.x-c.x)*k,z=c.z+(v.z-c.z)*k,h=c.y+(y+base(v.x,v.z)+1.2-c.y)*k-base(x,z)
+          const x=c.x+(v.x-c.x)*k,z=c.z+(v.z-c.z)*k,h=c.y+(y+1.2-c.y)*k
           return roads(x,z,0).some(d=>h>d-1.3&&h<d+.05)
         }))out.blocked++
         if(i%15===0)shots.push(q.view.r.domElement.toDataURL('image/jpeg',.85))
@@ -101,7 +105,7 @@ async function visit(place){
     },[path,name==='over'?6.9:0])
     r.shots.forEach((d,i)=>writeFileSync(`${dir}/${place}-${name}-${String(i).padStart(2,'0')}.jpg`,Buffer.from(d.split(',')[1],'base64')))
     const o=r.out
-    console.log(JSON.stringify({place,route:name,end:o.end,seconds:+o.time.toFixed(1),biggestJump:+o.jump.toFixed(2),secondsThroughARoad:+(o.through/30).toFixed(1),secondsViewBlocked:+(o.blocked/30).toFixed(1),steepest:Math.round(o.steep*100)+'%',highest:+o.top.toFixed(1),shots:r.shots.length,errors}))
+    console.log(JSON.stringify({place,route:name,end:o.end,seconds:+o.time.toFixed(1),biggestJump:+o.jump.toFixed(2),secondsThroughARoad:+(o.through/30).toFixed(1),secondsViewBlocked:+(o.blocked/30).toFixed(1),jumpAt:o.jumpAt,steepest:Math.round(o.steep*100)+'%',highest:+o.top.toFixed(1),shots:r.shots.length,errors}))
   }
   const looks=await page.evaluate(()=>{
     const q=window.CountyQA

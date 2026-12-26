@@ -11,7 +11,7 @@ import {seasonalMesh} from './holidays.js'
 import {lawnClock,lawnWind,seasonDay} from './season.js'
 import {animateFans} from './inflatables.js'
 import {updateBoards} from './workshop.js'
-import {levelOf} from './elevation.js'
+import {groundY,levelOf} from './elevation.js'
 import {closestStation} from './metro.js'
 import {MetroView} from './metro-view.js'
 import {
@@ -25,6 +25,7 @@ import {backup} from './instruments.js'
 import {WeatherFX} from './precipitation.js'
 import {Steam} from './steam.js'
 import {District, ground} from './tiles.js'
+import {horizon} from './land.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
 import worldVert from './world.vert'
@@ -150,7 +151,7 @@ export class Renderer {
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
     this.uniforms=uniforms({
-      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,fog:0,phase:0,
+      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
@@ -270,6 +271,15 @@ export class Renderer {
     this.district=new District(world,this.scene,this.book,this.mat)
     this.land=ground(world,this.mat)
     this.scene.add(this.land)
+    if(this.hills){this.scene.remove(this.hills);this.hills.geometry.dispose();this.hills=null}
+    if(world.field&&world.relief){
+      this.hillMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide,defines:{HORIZON:''}})
+      this.hills=horizon(world,this.hillMat)
+      this.scene.add(this.hills)
+    }
+    this.uniforms.hills.value=this.hills?1:0
+    this.eye.far=this.hills?16000:1600
+    this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
     this.dirty=true;this.lighting=null
   }
   // Generated water can arrive after the district (fetched on the fly).
@@ -398,20 +408,23 @@ export class Renderer {
     // The game clock turns the sun all the time. Follow it in steps of about
     // a texel, or every edge on the street would crawl on every frame.
     if(!sunlit||this.dirty||this.shadeDir.distanceTo(u.lightDir.value)>.00105)this.shadeDir.copy(u.lightDir.value)
-    light.position.set(center.x,0,center.z).addScaledVector(this.shadeDir,sunlit?260:130)
-    light.lookAt(center.x,0,center.z)
+    const floor=this.world.field?u.localFloor.value:0
+    light.position.set(center.x,floor,center.z).addScaledVector(this.shadeDir,sunlit?260:130)
+    light.lookAt(center.x,floor,center.z)
     light.updateMatrixWorld()
     if(sunlit)snapShadow(light,this.settings.shadow)
     u.shadeMatrix.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
     this.atmosphere.visible=this.fx.visible=this.land.visible=false
     const stars=this.stars.visible
     this.stars.visible=false
+    if(this.hills)this.hills.visible=false
     scene.overrideMaterial=this.depth
     r.setRenderTarget(this.shadow)
     r.render(scene,light)
     scene.overrideMaterial=null
     this.atmosphere.visible=this.fx.visible=this.land.visible=true
     this.stars.visible=stars
+    if(this.hills)this.hills.visible=true
   }
   puddles(){
     const {r,scene,uniforms:u,eye,reflected:c}=this
@@ -474,7 +487,11 @@ export class Renderer {
       eye.setViewOffset(w,h,w<750?0:Math.min(198,w*.21),w<750?h*.236:0,w,h)
     }else if(eye.view?.enabled)eye.clearViewOffset()
     eye.position.set(pos.x,pos.y,pos.z)
-    eye.fov=fov; eye.near=pos.y>7?.38:pos.y>3?.17:.055
+    const up=game.world.field&&!game.transit?pos.y-groundY(game.world,pos):pos.y
+    eye.fov=fov; eye.near=up>7?.38:up>3?.17:.055
+    // Seen from well above the roofs nothing is close, and a farther near
+    // plane keeps road paint from shimmering against the road.
+    if(camera.high??game.drone)eye.near=Math.max(eye.near,Math.min(12,(up-this.roofs-12)*.3))
     eye.lookAt(target.x,target.y,target.z)
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
     const t=game.transit

@@ -1,4 +1,4 @@
-import {levelOf} from './elevation.js'
+import {groundY,levelOf} from './elevation.js'
 import {clamp,forward,lerp,turn,inside} from './math.js'
 const modes=['block','street','first']
 
@@ -9,6 +9,8 @@ function obstruction(game,origin,goal){
   const step=.39/span
   const near=game.world.solids.near(origin,span+1)
   let stop=1
+  // On real hills a neighbour's roof is as high as the ground it stands on.
+  const hill=game.world.field&&game.world.relief,here=hill?groundY(game.world,origin):0
   for(const b of near){
     if(b.radius){
       if(b.radius<=.25)continue
@@ -17,10 +19,11 @@ function obstruction(game,origin,goal){
         stop=Math.min(stop,Math.max(.05,t-(b.radius+.35)/span))
       continue
     }
-    if(Math.min(origin.y,goal.y)>b.height+.17)continue
+    const roof=b.height+.17+(hill&&b.x0!=null?groundY(game.world,{x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2})-here:0)
+    if(Math.min(origin.y,goal.y)>roof)continue
     for(let t=step;t<=stop;t+=step){
       const x=origin.x+t*dx,z=origin.z+t*dz
-      if(x<b.x0||x>b.x1||z<b.z0||z>b.z1||origin.y+dy*t>b.height+.18)continue
+      if(x<b.x0||x>b.x1||z<b.z0||z>b.z1||origin.y+dy*t>roof+.01)continue
       if(inside({x,z},b.points)){
         stop=Math.max(.035,t-1.6*step)
         break
@@ -143,6 +146,11 @@ export class CameraRig{
       }
     }
     pos.y+=ground;target.y+=ground
+    // On a hillside the ground behind or between can be higher than the view.
+    if(game.world.field&&game.world.relief&&!fly&&!first&&!game.transit)for(let i=1;i<=6;i++){
+      const t=i/6,x=lerp(target.x,pos.x,t),z=lerp(target.z,pos.z,t),y=groundY(game.world,{x,z})+.5*t+.2
+      if(lerp(target.y,pos.y,t)<y)pos.y=target.y+(y-target.y)/t
+    }
     const cam={pos,target,fov,focus:{x:p.x,z:p.z},hide}
     if(this.previous && !this.cut && !reduced && !first && !fly && !hide){
       const damp=1-Math.exp(-dt*(car?16:15))

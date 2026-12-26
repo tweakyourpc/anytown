@@ -289,7 +289,7 @@ const inWall=(game,p)=>p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.w
 // Back onto the nearest road, at its own height, facing the way traffic goes.
 function backToRoad(game,p,level){
   const spots=[...game.world.streets.near(p,160)].map(road=>{
-    const foot=project(p,road.a,road.b),y=deck(road,foot.t)
+    const foot=project(p,road.a,road.b),y=deck(road,foot.t,p)
     return {road,foot,y,cost:foot.d+Math.abs(y-level)*2}
   }).sort((a,b)=>a.cost-b.cost)
   for(const {road,foot,y} of spots){

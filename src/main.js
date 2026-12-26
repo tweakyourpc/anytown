@@ -9,14 +9,14 @@ import {renderSheet,rubFor,rubbingStage,sheetCanvas} from './rubbing-view.js'
 import {Mementos,kinds,visitors} from './mementos.js'
 import {NameIndex,placeOf} from './name-search.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
-import {levelOf,groundY,poolRibbon} from './elevation.js'
+import {levelOf,groundY,poolRibbon,setRelief} from './elevation.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer,lightings} from './render.js'
 import {Actors} from './actors.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
-import {prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
+import {addWater,prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
 import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
@@ -529,8 +529,15 @@ function waterOnArrival(world){
   if(world.waters||world.falls||!world.osm||!navigator.onLine)return
   districtWater(world).then(snap=>{
     if(!snap||game?.world!==world||!snap.lines.length&&!snap.areas.length&&!snap.points.length)return
-    world.waters=snap;world.water=waterModel(world,snap)
-    if(dry(world))view.setWorld(world)
+    world.waters=snap
+    if(world.field){
+      const level=!world.relief
+      setRelief(world,undefined);addWater(world)
+      const wet=world.terrainHeight
+      world.relief=undefined
+      if(!level)setRelief(world,wet)
+    }else world.water=waterModel(world,snap)
+    if(dry(world)||world.field)view.setWorld(world)
     else view.setWater(world)
   }).catch(()=>{})
 }
@@ -929,13 +936,14 @@ function options(parent,list,fn,value){
   s.value=value;s.onchange=()=>fn(s.value)
   return s
 }
+const hilly=()=>game.world.field?'Real hills':'USGS elevation'
 function display(){
   show('Display & controls','display')
-  if(game.world.terrainHeight)options(node('label','Terrain'),['Level','USGS elevation'],v=>{
+  if(game.world.terrainHeight)options(node('label','Terrain'),['Level',hilly()],v=>{
     profile.terrain=v
-    game.world.relief=v==='Level'?undefined:game.world.terrainHeight
+    setRelief(game.world,v==='Level'?undefined:game.world.terrainHeight)
     scenery();save()
-  },game.world.relief?'USGS elevation':'Level')
+  },game.world.relief?hilly():'Level')
   if(!game.walking)options(node('label','Driving'),['Assisted','Classic'],v=>{profile.driving=v;save()},profile.driving||'Assisted')
   options(node('label','Mouse look'),['Standard','Invert Y','Invert X','Invert both'],v=>{profile.look=v;save()},profile.look||'Standard')
   unitPicker()
@@ -1618,7 +1626,7 @@ function towns(){
       status.textContent=places.length?'Choose a city to download its map.':'No matches. Try the city name alone.'
     }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'Search unavailable. Enter coordinates or use an offline map.':e.message}
   }
-  node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap')
+  node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap · Heights by Mapterhorn')
   node('h3','Famous destinations')
   const dests=[
     ['Anytown · Countryside',()=>load(countryside('Anytown'))],
@@ -1977,7 +1985,7 @@ function help(){
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
     'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
-    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
+    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/'],

@@ -26,6 +26,7 @@ uniform vec2 tyreOrigin;
 uniform float dusk;
 uniform float fog;
 uniform float mist;
+uniform float hills;
 uniform float cloud;
 uniform float reflection;
 uniform float shadowStep;
@@ -398,6 +399,17 @@ void main(){
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
   if(kind==38)fogAmount*=.15;
-  color=mix(color,horizon+towardSun(-V,lightDir,cloud)*daylight,fogAmount);
+  vec3 haze=horizon+towardSun(-V,lightDir,cloud)*daylight;
+  // With real hills around, streets seen from above fade into the land beyond
+  // them and not into a white bank. Seen level, the sky is what lies behind.
+  float below=hills*(.35+.65*smoothstep(.005,.08,V.y))*(1.-smoothstep(.002,.012,fog));
+  haze=mix(haze,mix(vec3(.36,.43,.28)*(.12+.85*daylight),haze,.52),below);
+  #ifdef HORIZON
+  if(dist<285.)discard;
+  fogAmount=max(1.-exp(-(.00006+fog*.16)*dist),1.-.62*smoothstep(300.,mix(1100.,600.,below),dist));
+  #else
+  if(hills>.5&&fogAmount>.992)discard;
+  #endif
+  color=mix(color,haze,fogAmount);
   gl_FragColor=vec4(max(vec3(.0),color),1.);
 }

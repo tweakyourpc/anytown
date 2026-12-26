@@ -1,11 +1,13 @@
 import {descent} from './wall.js'
 import {bounds,clamp,Grid,project,hash} from './math.js'
 import {mapPoint} from './geography.js'
+import {landscape} from './land.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
 
 // Project once per district. Smooth the decimetre samples over adjacent cells
 // to suppress drainage-ditch spikes, then use the same surface for all meshes.
 export function relief(world){
+  if(world.land)return landscape(world)
   if(!world.projection)return
   const {lat,lon,step,grid}=heights
   const a=mapPoint(world,{lat,lon}),b=mapPoint(world,{lat:lat-step,lon:lon+step})
@@ -53,8 +55,8 @@ function crossing(a,b,c,d){
 }
 // Without anything known underneath, height follows the span: a creek bridge
 // barely rises, a river crossing and a long viaduct stay high between their ends.
-function floors(spans){
-  const seen=new Set(),floor=new Map()
+function floors(spans,ground,field){
+  const seen=new Set(),floor=new Map(),rest=ground&&new Map()
   for(const first of spans){
     if(seen.has(first))continue
     const run=[first],ends=new Map(),queue=[]
@@ -65,9 +67,31 @@ function floors(spans){
     for(const s of run)for(const n of [s.a,s.b])if(n.links.filter(e=>e.seg.bridge).length<2||n.links.some(e=>!e.seg.bridge))offer(n,0)
     for(let i=0;i<queue.length;i++)for(const e of queue[i].links)if(e.seg.bridge)offer(e.to,ends.get(queue[i])+e.len)
     const k=.22+.78*clamp((run.reduce((sum,s)=>sum+s.len,0)-40)/160),high=clearance*k*k*(3-2*k)
+    for(const s of run)s.reach=[ends.get(s.a)??1e3,ends.get(s.b)??1e3]
+    if(ground)hang(run,ends,field?.end||(n=>ground(n.x,n.z)),rest)
     for(const s of run)floor.set(s,t=>Math.min(high,.9+.09*Math.min((ends.get(s.a)??1e3)+t*s.len,(ends.get(s.b)??1e3)+(1-t)*s.len)))
   }
-  return floor
+  return {floor,rest}
+}
+// The line of a bridge between its ends, weighing each end by how near it is.
+function hang(run,ends,ground,rest){
+  const feet=[...ends].filter(([,d])=>!d).map(([n])=>n),sum=new Map(),near=20
+  if(!feet.length)feet.push(run[0].a)
+  // The nearest ends decide; a viaduct of many ramps would else be slow.
+  for(const foot of feet.slice(0,240)){
+    const y=ground(foot),far=new Map([[foot,0]]),queue=[foot]
+    for(let i=0;i<queue.length;i++)for(const e of queue[i].links){
+      const d=far.get(queue[i])+e.len
+      if(e.seg.bridge&&d<(far.get(e.to)??Infinity)){far.set(e.to,d);if(feet.length<near||d<900)queue.push(e.to)}
+    }
+    for(const [n,d] of far){
+      const g=1/Math.max(d,1e-3),s=sum.get(n)||[0,0]
+      s[0]+=g*y;s[1]+=g;sum.set(n,s)
+    }
+  }
+  for(const [n,[a,b]] of sum)rest.set(n,()=>a/b)
+  const y=n=>rest.get(n)?.()??ground(n)
+  for(const s of run){const a=y(s.a),b=y(s.b);rest.set(s,t=>a+(b-a)*t)}
 }
 function crossings(world,spans){
   const rails=new Grid(40),list=[]
@@ -77,7 +101,7 @@ function crossings(world,spans){
     for(const under of [...world.streets?.near(mid,over.len/2)||[],...rails.near(mid,over.len/2)]){
       if((under.layer||0)>=(over.layer??1)||[under.a,under.b].some(n=>n===over.a||n===over.b))continue
       const at=crossing(over.a,over.b,under.a,under.b)
-      if(at)list.push({over,under,t:at[0],u:at[1],need:clearance+spare})
+      if(at)list.push({over,under,t:at[0],u:at[1],need:clearance+spare,drop:0})
     }
   }
   return list
@@ -86,7 +110,9 @@ export function grades(world){
   const spans=world.segments.filter(s=>s.bridge)
   if(!spans.length)return
   world.bridges=true
-  const floor=floors(spans),list=crossings(world,spans),limit=new Map(),inner=new Map()
+  const ground=world.relief
+  const field=ground&&world.field
+  const {floor,rest}=floors(spans,ground,field),list=crossings(world,spans),limit=new Map(),inner=new Map()
   // The points along a segment: its two nodes and one about every ten metres.
   const line=s=>{
     if(!inner.has(s)){
@@ -101,8 +127,25 @@ export function grades(world){
     else for(const {seg} of p.links||[]){const l=line(seg);yield [l[0]===p?l[1]:l.at(-2),seg]}
   }
   const around=(s,t)=>{const l=line(s),i=Math.min(l.length-2,Math.floor(t*(l.length-1)));return [l[i],l[i+1]]}
+  // Where a road would lie without climbing: on the ground, or for a bridge on a
+  // line hung between the ground at its ends. A valley below gives headroom free.
+  const place=p=>p.seg?{x:p.seg.a.x+(p.seg.b.x-p.seg.a.x)*p.i/(line(p.seg).length-1),z:p.seg.a.z+(p.seg.b.z-p.seg.a.z)*p.i/(line(p.seg).length-1)}:p
+  const soil=p=>{const q=place(p);return ground?ground(q.x,q.z):0}
+  const level=p=>{
+    const t=p.seg?p.i/(line(p.seg).length-1):0
+    return rest?.get(p.seg||p)?.(t)??(field?p.seg?field.road(p.seg,t):field.end(p):undefined)??soil(p)
+  }
+  if(field)for(const s of field.roads.keys())line(s)
+  const levelAt=(s,t)=>{
+    if(!ground)return 0
+    if(rest.has(s))return rest.get(s)(t)
+    const own=field?.road(s,t)
+    if(own!==undefined)return own
+    return ground(s.a.x+(s.b.x-s.a.x)*t,s.a.z+(s.b.z-s.a.z)*t)
+  }
   const above=new Map()
   for(const c of list){
+    c.drop=levelAt(c.over,c.t)-levelAt(c.under,c.u)
     c.tops=around(c.over,c.t)
     if(c.under.len)for(const p of around(c.under,c.u))if(!c.tops.includes(p)){if(!above.has(p))above.set(p,[]);above.get(p).push(c)}
   }
@@ -116,20 +159,20 @@ export function grades(world){
       if(h<=(height.get(p)||0)+.01)return
       height.set(p,h);cause.set(p,{from,by});queue.push(p)
     }
-    for(const s of spans)line(s).forEach((p,i,l)=>lift(p,floor.get(s)(i/(l.length-1)),null,s))
-    for(const c of list)if(c.need)for(const p of c.tops)lift(p,c.need,null,c)
+    for(const s of spans)line(s).forEach((p,i,l)=>lift(p,floor.get(s)(i/(l.length-1))-(ground?level(p)-soil(p):0),null,s))
+    for(const c of list)if(c.need)for(const p of c.tops)lift(p,c.need-c.drop,null,c)
     for(let i=0;i<queue.length;i++){
       const p=queue[i],h=height.get(p)
       for(const [q,s] of near(p))lift(q,h-(limit.get(s)??slope(s))*s.len/(line(s).length-1),p,s)
       for(const c of above.get(p)||[])if(c.need)for(const q of c.tops){
-        if(h+c.need<=(height.get(q)||0)+.01)continue
+        if(h+c.need-c.drop<=(height.get(q)||0)+.01)continue
         const loop=[c]
         for(let at=p;at;at=cause.get(at)?.from){
           if(at===q)return loop
           if(cause.get(at))loop.push(cause.get(at).by)
           if(loop.length>4000)return loop
         }
-        lift(q,h+c.need,p,c)
+        lift(q,h+c.need-c.drop,p,c)
       }
     }
   }
@@ -154,17 +197,35 @@ export function grades(world){
     }
     height=next
   }
-  for(const n of new Set(world.segments.flatMap(s=>[s.a,s.b])))n.rise=height.get(n)||0
+  const top=p=>level(p)+(height.get(p)||0)
+  for(const n of new Set(world.segments.flatMap(s=>[s.a,s.b])))n.rise=ground?(n.top=top(n))-soil(n):height.get(n)||0
   for(const s of world.segments){
     const l=inner.get(s)
-    s.rise=l&&l.some(p=>(height.get(p)||0)>.02)?l.map(p=>height.get(p)||0):null
+    s.rise=null
+    if(l&&ground){
+      const tops=l.map(top),rise=l.map((p,i)=>tops[i]-soil(p))
+      if(rise.some(h=>Math.abs(h)>.02))Object.assign(s,{rise,top:tops,ground})
+    }else if(l&&l.some(p=>(height.get(p)||0)>.02))s.rise=l.map(p=>height.get(p)||0)
     s.graded=!!s.rise
   }
 }
-export function deck(s,t){
+// Height of a road above the ground: at a point on it, or at p beside its middle.
+export function deck(s,t,p){
   if(!s?.graded)return 0
-  const at=clamp(t)*(s.rise.length-1),i=Math.min(s.rise.length-2,Math.floor(at))
-  return s.rise[i]+(s.rise[i+1]-s.rise[i])*(at-i)
+  t=clamp(t)
+  if(!s.ground)return along(s.rise,t)
+  return along(s.top,t)-s.ground(p?p.x:s.a.x+(s.b.x-s.a.x)*t,p?p.z:s.a.z+(s.b.z-s.a.z)*t)
+}
+function along(list,t){
+  const at=t*(list.length-1),i=Math.min(list.length-2,Math.floor(at))
+  return list[i]+(list[i+1]-list[i])*(at-i)
+}
+// Level or surveyed ground. Bridges hang from the ground, so they follow it.
+export function setRelief(world,relief){
+  if(world.relief===relief||!world.osm){world.relief=relief;return}
+  world.relief=relief
+  for(const s of world.segments)Object.assign(s,{rise:null,top:null,ground:null,graded:false})
+  grades(world)
 }
 export function roadAtHeight(world,p){
   if(!world.bridges)return
@@ -172,7 +233,7 @@ export function roadAtHeight(world,p){
   for(const road of world.streets.near(p,12)){
     const hit=project(p,road.a,road.b)
     if(hit.d>road.width/2+1.5)continue
-    const y=deck(road,hit.t)
+    const y=deck(road,hit.t,p)
     const diff=p.deck==null?0:Math.abs(p.deck-y)
     const cost=hit.d+diff*3+(Number.isFinite(p.yaw)?Math.abs(Math.sin(p.yaw-road.yaw))*4:0)
     if(cost<score){score=cost;best={...hit,road,y}}
@@ -182,12 +243,16 @@ export function roadAtHeight(world,p){
 export function fitMesh(batch,world,from,glows,type,p){
   const road=type==='road'?p:null
   const node=type==='junction'?p:null
-  const fixed=node?.rise||0
+  const hung=road?.graded&&road.ground,fixed=node?.rise||0
   if(!world.relief&&!road?.graded&&!fixed)return
   const pos=batch.pos,base=type==='block'||type==='prop'?groundY(world,p):0
   const dx=road?road.b.x-road.a.x:0,dz=road?road.b.z-road.a.z:0
   for(let i=from;i<pos.length;i+=3){
     const x=pos[i],z=pos[i+2],y=pos[i+1]
+    if(hung||fixed&&node.top!=null&&world.relief){
+      pos[i+1]+=hung?along(road.top,clamp(((x-road.a.x)*dx+(z-road.a.z)*dz)/(road.len*road.len))):node.top
+      continue
+    }
     const h=type==='prop'||type==='block'&&y>.3?base:(world.relief?.(x,z)||0)
     const t=road?.graded?clamp(((x-road.a.x)*dx+(z-road.a.z)*dz)/(road.len*road.len)):0
     pos[i+1]+=h+fixed+deck(road,t)

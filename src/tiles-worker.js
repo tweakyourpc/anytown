@@ -6,6 +6,8 @@ import {DEG,bounds,clamp} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
 import {mapPoint,position} from './geography.js'
+import {survey} from './heights.js'
+import {natural} from './land.js'
 
 const memory=new Map(), ttl=14*86400000
 let db
@@ -168,6 +170,19 @@ async function structures(world){
   }catch{ /* keep what arrived */ }
   world.structures=found
 }
+// One zero level per trip, so the ground meets itself when more streets load.
+const datums=new Map()
+async function land(world){
+  try{
+    const {projection,limit,center}=world,get=url=>resource(url,url)
+    const found=await survey(projection,limit,center,get)
+    if(!datums.has(world.id)){
+      const home=center.x||center.z?await survey(projection,{x0:0,x1:0,z0:0,z1:0},{x:0,z:0},get):found
+      datums.set(world.id,natural({...home,datum:0})(0,0))
+    }
+    world.land={...found,datum:datums.get(world.id)}
+  }catch{ /* The town keeps its gentle made-up hills. */ }
+}
 async function stream(meta,center,half){
   const {lat,lon}=meta
   if(Math.abs(lat)>78||Math.abs(lon)>179.8)throw Error('Choose a location away from the polar and date-line boundaries.')
@@ -191,7 +206,7 @@ async function stream(meta,center,half){
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
   }
-  await Promise.all([enrich(world),structures(world)])
+  await Promise.all([enrich(world),structures(world),land(world)])
   // The densest cities keep the nearest buildings instead of refusing to load.
   const most=16000
   if(world.buildings.length>most){

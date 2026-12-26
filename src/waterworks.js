@@ -111,7 +111,7 @@ function heights(world,t){
 export function waterModel(world,snap){
   const pt=([lat,lon])=>mapPoint(world,{lat,lon})
   const L=world.limit,pad=60,clip={x0:L.x0-pad,x1:L.x1+pad,z0:L.z0-pad,z1:L.z1+pad}
-  const dem=heights(world,snap.terrain)
+  const dem=heights(world,snap.terrain)||world.field
   // Without a survey the water lies flat at the datum and the ground (seeded
   // hills, or level when walking) eases down to meet it.
   const hills=world.relief||(()=>0),base=()=>0
@@ -324,7 +324,7 @@ export function waterModel(world,snap){
     .filter(f=>f.x>L.x0&&f.x<L.x1&&f.z>L.z0&&f.z<L.z1)
   for(const f of fountains)f.y=dem?dem(f.x,f.z):f.basin?inArea(f)?.level??0:0
   // Raster of water surface levels for terrain carving and the mirror.
-  const cell=dem?1.5:3,x0=Math.floor(L.x0/cell)*cell,z0=Math.floor(L.z0/cell)*cell
+  const cell=snap.terrain?1.5:3,x0=Math.floor(L.x0/cell)*cell,z0=Math.floor(L.z0/cell)*cell
   const W=Math.ceil((L.x1-x0)/cell)+1,Hh=Math.ceil((L.z1-z0)/cell)+1,mask=new Float32Array(W*Hh).fill(NaN)
   for(const a of areas){
     const edges=[a.ring,...a.holes]

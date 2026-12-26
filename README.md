@@ -254,6 +254,11 @@ Anytown stands on the work of a lot of generous people.
   [Washington attribution](maps/OSM-ATTRIBUTION.md),
   [Tipton metadata](maps/tipton.json) and [Sarasota sources](maps/SARASOTA.md)
   (Sarasota County GIS and USGS 3DEP).
+- **Hills:** ground heights by [Mapterhorn](https://mapterhorn.com/) and its
+  [sources](https://mapterhorn.com/attribution/). Hanging a bridge between its
+  ends, and real terrain under a mapped town, are ideas from
+  [TerraBake](https://github.com/OldSlash/TerraBake) by Aleksandr Bogdanov (MIT).
+  No TerraBake code or data is included.
 - **New York subway:** station, entrance and route data from [MTA open data](https://www.mta.info/open-data). Not affiliated with or endorsed by the MTA.
 - **Homes and businesses:** housing age and type by census tract from the U.S.
   Census Bureau (American Community Survey 2022, packed in `maps/us-homes.bin`),

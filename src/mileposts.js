@@ -61,7 +61,7 @@ export function mileSigns(world,blocked){
           return foot.d<r.width/2+.45&&Math.abs(deck(r,foot.t)-height)<3
         })
         if(conflict)continue
-        signs.push({...at,type:'mile',mile:p.mile,route:p.route,yaw:yaw+Math.PI,deck:height})
+        signs.push({...at,type:'mile',mile:p.mile,route:p.route,yaw:yaw+Math.PI,deck:deck(s,t,at)})
         break
       }
     }

@@ -33,6 +33,7 @@ export class Batch {
   constructor(){
     this.pos=[];this.norm=[];this.data=[];this.uv=[];this.style=[];this.indices=[]
     this.glows=[];this.pools=[];this.shades=[]
+    this.step=6
   }
   at(x=0,y=0,z=0,yaw=0){ return new Frame(this,x,y,z,yaw) }
   geometry(){
@@ -89,16 +90,22 @@ class Frame {
     this.face([[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],m,uv)
   }
   flat(x,y,z,w,d,m,uv=quadUV){
-    if(this.b.conform&&d>6){
-      const n=Math.ceil(d/6)
+    // Real ground also bends across a road where another one joins it.
+    if(this.b.step<6&&this.b.conform&&w>this.b.step){
+      const n=Math.ceil(w/this.b.step)
+      for(let i=0;i<n;i++)this.flat(x+w*((i+.5)/n-.5),y,z,w/n,d,m,uv)
+      return
+    }
+    if(this.b.conform&&d>this.b.step){
+      const n=Math.ceil(d/this.b.step)
       for(let i=0;i<n;i++)this.flat(x,y,z+d*((i+.5)/n-.5),w,d/n,m,uv)
       return
     }
     this.face([[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2]],m,uv)
   }
   box(x,y,z,w,h,d,m,topOnly=false){
-    if(this.b.conform&&d>6){
-      const n=Math.ceil(d/6)
+    if(this.b.conform&&d>this.b.step){
+      const n=Math.ceil(d/this.b.step)
       for(let i=0;i<n;i++)this.box(x,y,z+d*((i+.5)/n-.5),w,h,d/n,m,topOnly)
       return
     }
@@ -134,8 +141,16 @@ class Frame {
     if(!roof)return
     const poly=points.map(p=>new Vector2(p.x,p.z))
     for(const [i,j,k] of ShapeUtils.triangulateShape(poly,[])){
-      this.face([k,j,i].map(a=>[points[a].x,y+h,points[a].z]),roof)
+      this.cover([k,j,i].map(a=>[points[a].x,y+h,points[a].z]),roof)
     }
+  }
+  // A flat triangle, cut small enough to lie on hilly ground.
+  cover(t,m){
+    if(!this.b.conform)return this.face(t,m)
+    const side=i=>Math.hypot(t[i][0]-t[(i+1)%3][0],t[i][2]-t[(i+1)%3][2]),i=[0,1,2].sort((a,b)=>side(b)-side(a))[0]
+    if(side(i)<4.5)return this.face(t,m)
+    const a=t[i],b=t[(i+1)%3],c=t[(i+2)%3],mid=[(a[0]+b[0])/2,a[1],(a[2]+b[2])/2]
+    this.cover([a,mid,c],m);this.cover([mid,b,c],m)
   }
   tube(a,b,r,m,steps=8,r2=r,caps=true,smooth=true){
     const up=norm(sub(b,a)),x=norm(cross(up,Math.abs(up[1])>.96?[0,0,1]:[0,1,0])),z=cross(x,up)
