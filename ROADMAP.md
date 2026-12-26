@@ -34,6 +34,18 @@ Limits for all three: the frame time in Times Square stays under 10 ms on an
 RTX 4070 laptop, nothing flickers when the camera moves, and the built game
 stays under its size limit.
 
+## In time for New Year's Eve: midnight around the world
+
+A show in one city for each hour as the new year moves west: fireworks and a
+drone show in the sky, and "Happy New Year" in the local language.
+
+- Start with four: the Sydney Opera House and Harbour Bridge, the Eiffel Tower,
+  the Gateway Arch and the Golden Gate Bridge. Times Square is done.
+- Build one show that takes a list (place, local midnight, greeting, colors,
+  drone shapes), so a new city is mostly data plus its landmark.
+- Add a tour that flies from city to city without waiting an hour for each.
+- Done when each city celebrates at its own midnight and the tour plays through.
+
 ## After that
 
 4. **Wet streets at night.** Stronger reflections of the signs in the pavement
@@ -48,7 +60,9 @@ stays under its size limit.
 
 - A walkable inside for the Oculus.
 - Elevated subway stations. Trains pass them today, but they aren't built.
-- Fireworks at midnight in other towns.
+- Add-on packs: extra cities and landmarks in small separate files, each with a
+  format version. The main HTML file keeps working without them.
+- A contributor guide for buildings, props, sounds and music written as code.
 
 ## Known problems
 
