@@ -3,6 +3,8 @@ import {project} from './math.js'
 // Road paint, spawn points and both kinds of automatic driving use the same
 // cross-section. Positive offset is measured to the driver's right.
 export function crossSection(s){
+  // Six narrow lanes cross the Golden Gate Bridge, and a wall on wheels between them.
+  if(s.famous)return {paved:8.4,parking:0,lanes:3,lane:2.8,shift:.1,offset:2.7}
   const w=s.width,ramp=s.kind==='ramp',freeway=s.kind==='motorway'
   const local=!s.kind||['minor','residential','living_street','unclassified'].includes(s.kind)
   const parking=!ramp&&!freeway&&!s.bridge&&w>8.8&&w<=11.5&&s.sidewalk&&!s.aadt&&local

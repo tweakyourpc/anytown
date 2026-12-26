@@ -2,7 +2,8 @@ import {renew} from './traffic.js'
 import {prepare} from './world.js'
 import {keepFacing} from './subway.js'
 import {distance} from './math.js'
-import {streetsBelow} from './drone.js'
+import {streetsBelow,within} from './drone.js'
+import {reading} from './guide.js'
 
 export const url=URL.createObjectURL(new Blob([__WORKER__],{type:'text/javascript'}))
 export class Districts{
@@ -12,7 +13,7 @@ export class Districts{
     this.worker=new Worker(url)
     this.next=0
   }
-  stop(){this.worker.terminate()}
+  stop(){this.worker.terminate();this.leading?.terminate()}
   request(center,report,ready,fail){
     this.pending=true
     const done=error=>{
@@ -42,7 +43,24 @@ export class Districts{
     const {drone}=game
     return game.crossing||game.transit?.run?.to.entry||(drone?{x:drone.x+(drone.vx||0)*3,z:drone.z+(drone.vz||0)*3}:game.focus)
   }
+  // Work out the whole way to a far destination, once, and again when well under way.
+  lead(game){
+    const {target,world,guide}=game,from=game.focus
+    if(!target?.town||!world.template||this.leading||performance.now()<(this.leadAfter||0)||within(world,target,0))return
+    if(guide&&distance(guide.to,target)<1&&distance(guide.from,from)<guide.reach)return
+    const to={x:target.x,z:target.z},worker=this.leading=new Worker(url),at={x:from.x,z:from.z}
+    const done=()=>{worker.terminate();this.leading=null}
+    worker.onerror=()=>{done();this.leadAfter=performance.now()+60000}
+    worker.onmessage=({data})=>{
+      done()
+      if(!data.guide){this.leadAfter=performance.now()+60000;return}
+      game.guide={to,from:at,reach:data.guide.reach,left:reading(data.guide)}
+      if(game.target&&distance(game.target,to)<1)game.reroute()
+    }
+    worker.postMessage({guide:{projection:world.projection,template:world.template,from:at,to}})
+  }
   follow(game,refresh,report){
+    this.lead(game)
     if(this.nextCheck==null||game.time>=this.nextCheck){
       this.nextCheck=game.time+1
       const town=game.world.towns.find(p=>distance(p,game.focus)<680)

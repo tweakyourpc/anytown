@@ -216,6 +216,7 @@ export function parking(batch,lot){
 // Where a bridge stands on the ground: metres along the segment and height of the deck.
 export function bridgeLegs(world,r){
   const legs=[],half=r.width/2
+  if(r.famous)return legs
   for(const [node,t] of [[r.a,1],[r.b,r.len-1]])
     if(!node.links.some(e=>e.seg!==r&&e.seg.bridge))legs.push({p:node,t,tall:node.rise||0})
   // Every 32 m along the bridge, counted from its nearer end.
@@ -250,7 +251,7 @@ export function sidewalkPath(seg,side,osm=false){
 }
 
 function guardrail(f,r,side,world){
-  if(!railed(r,side))return
+  if(!railed(r,side)||r.famous&&side!==(r.oneway<0?-1:1))return
   const x=side*railLine(world,r)
   for(const [from,to] of railSpans(world,r,side)){
     const at=(from+to)/2,len=to-from

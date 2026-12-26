@@ -21,7 +21,7 @@ and planes cross the sky between real airports.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,602,872 bytes** (6,533,317 bytes with
+The whole game is one file of **9,642,803 bytes** (6,548,438 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -76,6 +76,10 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 - Fly the drone out over the bay and across counties, up to 39,000 feet, over
   real hills, coasts and city lights. Open a portal wherever you like and step
   out on the nearest road, car and all.
+- Take a **boat** out from any shore, among sailboats, cruisers and trawlers, and
+  watch the sun rise or set over the water.
+- Cross the **Golden Gate Bridge**, drawn from its survey: towers, cables, truss,
+  trestles and the arch over Fort Point.
 - Rise into **Orbit**, a God's-eye view. Press it again to go higher.
 - Walk down to a **DC Metro** platform, board through the sliding doors and
   take a window seat. Watch the station fall away and the tunnel lights pass.
@@ -115,7 +119,10 @@ moment.
 - **F5** launches the drone. **G** starts a survey and records a site within
   32 m, at 20 to 170 m altitude. On a downloaded map the drone has no limits:
   **Space** climbs, height adds speed, and **T** opens a portal to the nearest
-  road below for you and your car.
+  road below for you and your car. Over open water it leads onto a boat.
+- **F** at the water's edge launches a boat, and near a shore it lets you off
+  again. Your car meets you there. Settings, **Sky** has sunrise and sunset on
+  the water.
 - **P** opens Flights. **L** lists nearby Wikipedia landmarks. **B** pins the
   Mazda's rear camera.
 - **Esc** opens settings: **Explore** is the default; **Walk & drone** removes

@@ -9,6 +9,7 @@ import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
 import {settle,within} from './drone.js'
 import {launchSpot,lookout,freeWater,moveBoats,open,sail} from './boats.js'
 import {reach} from './rails.js'
+import {pass} from './tunnels.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
 import {twilight,atHour,utcOffset,lowSun,sunAt} from './sky.js'
@@ -413,11 +414,18 @@ export class Simulation{
     this.stops=list
     return list
   }
+  guideTo(p){return this.guide&&p&&distance(this.guide.to,p)<1?this.guide.left:null}
+  // The same destination by a better way, without letting go of the wheel.
+  reroute(){
+    if(this.drone||this.wallPath||!this.target)return
+    const path=route(this.world,this.focus,this.target,this.guideTo(this.target))
+    if(path.length>1){this.path=path;this.next=0;this.lanes=null}
+  }
   setTarget(p){
     this.endTrip(false)
     this.target=p?{x:p.x,z:p.z,name:p.name||'Map pin',town:p.town}:null
     this.wallPath=p&&!this.vehicle&&wallRoute(this.world,this.focus,p)
-    this.path=this.wallPath||(p?route(this.world,this.focus,p):[])
+    this.path=this.wallPath||(p?route(this.world,this.focus,p,this.guideTo(p)):[])
     this.reading=p?.entry?.panel?p:null
     this.next=0
   }
@@ -970,7 +978,7 @@ export class Simulation{
       this.updateTrain(dt)
       // Back from a long flight, wait here until the streets are.
       const lost=this.roams&&!this.drone&&!within(this.world,this.body,-60)
-      if(!this.riding&&!lost)updateMovement(this,input,dt)
+      if(!this.riding&&!lost&&!pass(this,dt))updateMovement(this,input,dt)
       if(this.drone)settle(this,dt)
       if(this.ring?.until<this.time)this.closeRing()
       this.checkPortal()

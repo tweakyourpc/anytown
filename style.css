@@ -415,3 +415,4 @@ input,select{min-width:0;width:100%}
  #hud.atFalls #touch{bottom:122px}
  #hud.atFalls #middle{bottom:125px}
 }
+#dark{position:absolute;inset:0;background:#050607;opacity:0;pointer-events:none}

@@ -21,7 +21,7 @@ export function open(world,p,r,tall=2){
   if(!w||!within(world,p,r+3)||Number.isNaN(w.maskAt(p.x,p.z)))return false
   if(r>0&&eighths.some(([s,c])=>Number.isNaN(w.maskAt(p.x+s*r,p.z+c*r))))return false
   // Houses and restaurants stand in the water on piles.
-  for(const b of world.terrain.near(p,r+2))if(b.height>0&&(inside(p,b.points)||polygonDistance(p,b.points).d<r+.5))return false
+  for(const b of world.solids.near(p,r+2))if(b.points&&b.height>0&&(inside(p,b.points)||polygonDistance(p,b.points).d<r+.5))return false
   const level=surfaceAt(world,p)
   for(const s of world.streets.near(p,r+14)){
     const foot=project(p,s.a,s.b)

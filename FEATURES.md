@@ -78,6 +78,16 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   coarse map tiles and real heights, plus every building of the loaded town as a
   plain block. Streets load again wherever it comes down slowly.
   `scripts/drone-check.mjs` flies it.
+- Boats on mapped water (`src/boats.js`, `src/hulls.js`, `src/wake.js`): five
+  kinds, your own from any shore, and traffic that keeps to deep water, clear of
+  bridges, buildings and ice. `scripts/boat-check.mjs` sails them.
+- Trips to far towns follow the whole way (`src/guide.js`): coarse map tiles
+  become a grid of distances by road, so a route never ends at the water because
+  that is the nearest point. Tunnels connect the streets at their two mouths
+  (`src/tunnels.js`); you drive in, and come out at the other end.
+- The Golden Gate Bridge (`src/golden-gate.js`), built from its mapped outline,
+  at its real height, and visible for miles. `scripts/gate-check.mjs` drives
+  across it and through nearby tunnels.
 - Simulated flights between real airports cross every sky (`src/flights.js`).
 - Terrain from surveyed elevation where present, gentle seeded relief
   elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so

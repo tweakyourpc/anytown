@@ -13,6 +13,8 @@ import {corridor,surveyed} from './sarasota.js'
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
 import {underBridge} from './clearance.js'
+import {bore} from './tunnels.js'
+import {clearSite,onGoldenGate,solids} from './golden-gate.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
@@ -41,7 +43,7 @@ function network(world){
       const len=distance(a,b),yaw=direction(a,b)
       total+=len
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
-      const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,
+      const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,famous:road.famous,
         layer:road.layer??(road.bridge?1:0),bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
         sidewalk:world.osm?!road.bridge&&road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       corridor(world,seg)
@@ -115,9 +117,11 @@ function endRoad(world,dest){
   return best
 }
 
-export function route(world,start,dest){
+// `guide` tells how far it still is from a point to a destination beyond these streets.
+export function route(world,start,dest,guide=null){
   const first=startRoad(world,start),last=endRoad(world,dest)
   if(!first||(!last&&!dest.town))return []
+  const beyond=world.projection&&dest.town&&(dest.x<world.limit.x0||dest.x>world.limit.x1||dest.z<world.limit.z0||dest.z>world.limit.z1)
   const compact=p=>({x:p.x,z:p.z})
   const points=[compact(first)]
   const facing=Number.isFinite(start.yaw)&&start.speed!==undefined?start.yaw:null
@@ -169,12 +173,15 @@ export function route(world,start,dest){
       const {x0,x1,z0,z1}=world.limit
       const exit=Math.min(node.x-x0,x1-node.x,node.z-z0,z1-node.z)<2
       const d=distance(node,dest)
-      const rank=d+(dest.town&& !last?(exit?0:600)+amount*.12:0)
+      // Streets that end within sight, at the water or in a valley, lead nowhere.
+      const left=beyond&&exit&&guide?guide(node):Infinity
+      const rank=beyond?left<Infinity?left+amount:(exit?1e7:1e8)+d+amount*.12:d+(dest.town&& !last?(exit?0:600)+amount*.12:0)
       if(rank<score&&(dest.town||d<240)){best=node;score=rank}
     }
     // No turning around in the middle of a junction: never straight back down the street just driven.
     const came=parent.get(node)||back.get(node)
-    for(const e of node.exits)if(e.to!==came||node.exits.length===1)offer(e.to,amount+e.len*(e.seg.width<5?3:1),node)
+    for(const e of node.exits)if(e.to!==came||node.exits.length===1&&!node.under)offer(e.to,amount+e.len*(e.seg.width<5?3:1),node)
+    for(const e of node.under||[])if(e.to!==came)offer(e.to,amount+e.len,node)
   }
   return best?finish(best):[]
 }
@@ -442,6 +449,8 @@ function nameShops(world){
   world.pois=world.pois.filter(p=>!p.building)
 }
 export function prepare(data){
+  if(data.land&&data.roads)for(const r of data.roads)if(!r.famous&&onGoldenGate(data,r))Object.assign(r,{famous:true,width:9})
+  if(data.land&&data.osm)clearSite(data)
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
   if(world.osm){
@@ -452,6 +461,7 @@ export function prepare(data){
     if(world.land&&world.relief)world.field=world.relief
     if(world.waters||world.wet?.areas.length||world.wet?.lines.length)addWater(world)
     grades(world)
+    bore(world)
   }
   // Climbable silo ladders (prototype: silo props). Stand point sits just
   // outside the top-platform floor rect so climbing does not snap to it.
@@ -486,6 +496,7 @@ export function prepare(data){
     world.solids.add(b,box)
     world.terrain.add(b,box)
   }
+  if(world.land&&world.osm)for(const s of solids(world))world.solids.add(s,s)
   if(!locale)nameShops(world)
   if(world.osm){
     passages(world)

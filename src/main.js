@@ -2401,8 +2401,11 @@ function wallExtras(){
   if(pendingGlow){wv.highlight(pendingGlow,4500);pendingGlow=null}
 }
 function follow(){
+  const dark=game.bore?game.dark:0
+  if(dark!==shade)$('dark').style.opacity=shade=dark
   trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
+let shade=0
 function frame(dt,elapsed=dt){
   if(game.atComputer){
     const camera=deck.update(dt)

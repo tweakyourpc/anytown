@@ -592,7 +592,7 @@ function drawStatue(f,o){
 export function drawProp(batch,o,book,lod){
   const {x,z,type,yaw=0,size=1}=o
   // Highway signs stand on their own road, which may be a bridge.
-  const f=batch.at(x,/^(exit|gore|limit|mile)$/.test(type)&&o.deck||0,z,yaw),r=random(x+':'+z)
+  const f=batch.at(x,/^(exit|gore|limit|mile|tunnel)$/.test(type)&&o.deck||0,z,yaw),r=random(x+':'+z)
   if(type==='footway'){
     f.flat(0,.012,0,2.52,o.length+.62,surface('#cfc1a7',K.stone))
     return
@@ -788,6 +788,17 @@ function drawTrain(f){
     f.box(0,2.41,0,4.25,1.38,.15,wood)
     for(const dir of [0,Math.PI])book.write(f.at(0,0,0,dir),0,2.41,.088,4.14,1.26,o.text,'#165642','#f4eac9','bold',
       o.text==='ANYTOWN'?'HEARTLAND COUNTY   •   USA':'EST.  1924',.44)
+  }else if(type==='tunnel'){
+    // The mouth of a tunnel: a dark opening in a concrete wall.
+    const w=o.width+2.2,wall=surface('#a8a295',K.stone),cap=surface('#bbb5a7',K.stone)
+    f.panel(0,2.6,-.5,w,5.8,surface('#060708'))
+    f.box(0,3.1,-2.2,w,6.4,1.2,wall)
+    for(const s of [-1,1]){
+      f.box(s*(w/2+.65),2.9,-1,1.3,7,3.4,wall)
+      f.box(s*(w/2+3.1),2,-1.6,3.8,5.2,1,wall);f.box(s*(w/2+3.1),4.7,-1.6,4,.3,1.3,cap)
+    }
+    f.box(0,6.2,-1,w,1.4,3.4,wall);f.box(0,7,-1,w+3.4,.42,3.8,cap)
+    for(let x=-w/2+1.4;x<w/2-1;x+=2.6)f.box(x+.4,5.36,-.35,1.5,.09,.16,lit('#ffe2ae',1.2))
   }else if(type==='pylon'){
     const b=brands.find(x=>x.key===o.brand)
     for(const s of [-1,1])f.box(s*1.53,3,0,.27,6,.27,tint(b?.wall||'#8a8f96',.72))

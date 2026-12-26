@@ -16,7 +16,7 @@ import {groundY,levelOf} from './elevation.js'
 import {closestStation} from './metro.js'
 import {MetroView} from './metro-view.js'
 import {
-  WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
+  Group,WebGLRenderer, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter,
   LinearMipmapLinearFilter, Scene, ShaderMaterial, PerspectiveCamera, OrthographicCamera, Color, Vector2,
   Vector3, Vector4, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
   RedFormat, Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
@@ -27,6 +27,7 @@ import {WeatherFX} from './precipitation.js'
 import {Steam} from './steam.js'
 import {District, ground} from './tiles.js'
 import {horizon} from './land.js'
+import {goldenGateMesh} from './golden-gate.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
 import worldVert from './world.vert'
@@ -280,6 +281,10 @@ export class Renderer {
       this.scene.add(this.hills)
     }
     this.uniforms.hills.value=this.hills?1:0
+    if(this.gate)this.scene.remove(this.gate)
+    this.gateMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide,defines:{LANDMARK:''}})
+    this.gate=goldenGateMesh(world,Mesh,Group,this.gateMat)
+    if(this.gate)this.scene.add(this.gate)
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
     this.dirty=true;this.lighting=null
   }
@@ -491,6 +496,7 @@ export class Renderer {
     }else if(eye.view?.enabled)eye.clearViewOffset()
     eye.position.set(pos.x,pos.y,pos.z)
     const far=this.aerial.update(game)
+    this.gate?.userData.look(pos)
     this.uniforms.aloft.value=far?1:0
     if(this.hills)this.hills.visible=!this.aerial.wide
     eye.far=Math.max(far,this.hills?16000:1600)

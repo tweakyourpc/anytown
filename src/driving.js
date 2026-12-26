@@ -271,6 +271,14 @@ function autoMove(game,dt){
   }
   v.speed+=clamp(desired-v.speed,-8*dt,2.4*dt)
   if(v.speed<0)v.speed=0
+  // Two cars that each wait for the other would wait for ever. Longer than any red light
+  // lasts, the one in traffic gives up its place.
+  game.jam=v.speed<.15?(game.jam||0)+dt:0
+  if(game.jam>32){
+    const o=game.cars.filter(c=>c.ai&&c!==v&&Math.abs(c.speed||0)<.3&&distance(c,v)<13).sort((a,b)=>distance(a,v)-distance(b,v))[0]
+    if(o)game.cars=game.cars.filter(c=>c!==o)
+    game.jam=26
+  }
   // Steer toward a point a little way down the lane.
   let rest=clamp(3+v.speed*.42,3.6,11),target=null
   for(let j=i,from=foot;j<legs.length;j++){

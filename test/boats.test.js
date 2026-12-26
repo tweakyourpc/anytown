@@ -31,7 +31,7 @@ test('From the shore a boat can be launched, sailed and left again',()=>{
 })
 test('A building on piles in the water is in the way, and nobody boats on ice',()=>{
   const g=start();assert.ok(open(g.world,{x:200,z:200},2))
-  const house={points:square(190,190,210,210),x0:190,z0:190,x1:210,z1:210,height:6};g.world.terrain.add(house,house)
+  const house={points:square(190,190,210,210),x0:190,z0:190,x1:210,z1:210,height:6};g.world.solids.add(house,house)
   assert.ok(!open(g.world,{x:200,z:200},2));assert.ok(!open(g.world,{x:211,z:200},2));assert.ok(open(g.world,{x:216,z:200},2))
   assert.ok(g.world.water.vast,'a bay does not freeze over')
   g.world.water.vast=false;g.conditions={...g.conditions,temp:-20};run(g,2)

@@ -9,6 +9,7 @@ import {mapPoint,position} from './geography.js'
 import {patch,survey} from './heights.js'
 import {picture} from './aerial-paint.js'
 import {natural} from './land.js'
+import {lead} from './guide.js'
 import {fill,flowing,readArea} from './tile-water.js'
 import {Overture,footprints,merge} from './overture.js'
 
@@ -148,6 +149,16 @@ function decode(buffer,x,y,world){
       path.push(b)
     }
   })
+  // Tunnels are not built, but the streets at both ends stay connected (tunnels.js).
+  visit('transportation',(pts,t)=>{
+    let part=null
+    for(let i=1;i<pts.length&&world.tunnels.length<4000;i++){
+      const edge=clip(pts[i-1],pts[i],tile)
+      if(!edge){part=null;continue}
+      if(!part||key(part.at(-1))!==key(edge[0]))world.tunnels.push({points:part=[edge[0]],width:Number(t.ramp)===1?6:widths[t.class],oneway:Math.sign(Number(t.oneway)||0),kind:t.class,name:t.name||nameOf(pts[i-1],pts[i],t.class)||''})
+      part.push(edge[1])
+    }
+  },t=>t.brunnel==='tunnel'&&Object.hasOwn(widths,t.class)&&!/service|track/.test(t.class))
   visit('building',(points,t)=>{
     if(points.length<4||points.length>513||t.render_min_height>0)return
     points.pop()
@@ -257,7 +268,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]}}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]}}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
@@ -291,6 +302,15 @@ async function stream(meta,center,half){
   if(!world.roads.length&&!center.x&&!center.z)throw Error('No streets found. Try another location.')
   return world
 }
+async function around({scale,ox,oy},box,zoom,template){
+  const k=2**(14-zoom),count=2**zoom,jobs=[]
+  for(let i=Math.floor((ox+box.x0/scale)/k);i<=Math.floor((ox+(box.x0+box.side)/scale)/k);i++)
+    for(let j=Math.max(0,Math.floor((oy+box.z0/scale)/k));j<=Math.min(count-1,Math.floor((oy+(box.z0+box.side)/scale)/k));j++){
+      const url=template.replace('{z}',zoom).replace('{x}',(i%count+count)%count).replace('{y}',j)
+      jobs.push(resource(url,url).then(b=>b.byteLength?{layers:new VectorTile(new Pbf(new Uint8Array(b))).layers,x:(i*k-ox)*scale,z:(j*k-oy)*scale,side:k*scale}:null))
+    }
+  return (await Promise.all(jobs)).filter(Boolean)
+}
 // The country from the air: heights and a painted map of one square, from coarse tiles.
 async function country({projection,center,half,zoom,heights,n,level,template:known}){
   const {scale,ox,oy}=projection,k=2**(14-zoom),count=2**zoom,box={x0:center.x-half,z0:center.z-half,side:half*2},jobs=[]
@@ -303,9 +323,15 @@ async function country({projection,center,half,zoom,heights,n,level,template:kno
     }
   const [tiles,ground]=await Promise.all([Promise.all(jobs),patch(projection,box,n,heights,url=>resource(url,url)).catch(()=>null)])
   if(!tiles.some(Boolean))throw Error('No map of the country here.')
-  return {level,center,half,n,ground,...picture(tiles.filter(Boolean),box,zoom)}
+  return {level,center,half,n,ground,...picture(tiles.filter(Boolean),box,zoom,([lat,lon])=>({x:((lon+180)/360*16384-ox)*scale,z:((1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192-oy)*scale}))}
 }
 globalThis.onmessage=async({data})=>{
+  if(data.guide){
+    const {projection,template,from,to}=data.guide
+    try{const guide=await lead((box,zoom)=>around(projection,box,zoom,template),from,to);globalThis.postMessage({guide},[guide.far.buffer])}
+    catch(e){globalThis.postMessage({error:e.message})}
+    return
+  }
   if(data.aerial){
     try{const aerial=await country(data.aerial);globalThis.postMessage({aerial},[aerial.paint,aerial.lights])}
     catch(e){globalThis.postMessage({failed:data.aerial.level,error:e.message})}

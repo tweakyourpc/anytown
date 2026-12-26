@@ -1,5 +1,6 @@
 import {descent} from './wall.js'
-import {bounds,clamp,Grid,project,hash} from './math.js'
+import {bounds,clamp,distance,Grid,project,hash} from './math.js'
+import {roadway} from './golden-gate.js'
 import {mapPoint} from './geography.js'
 import {landscape} from './land.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
@@ -55,7 +56,9 @@ function crossing(a,b,c,d){
 }
 // Without anything known underneath, height follows the span: a creek bridge
 // barely rises, a river crossing and a long viaduct stay high between their ends.
-function floors(spans,ground,field){
+function floors(spans,ground,field,world){
+  // Where the loaded map stops, a bridge does not: it holds its height there.
+  const l=world.osm&&world.limit,cut=n=>l&&n.links.length<2&&Math.min(n.x-l.x0,l.x1-n.x,n.z-l.z0,l.z1-n.z)<2.5
   const seen=new Set(),floor=new Map(),rest=ground&&new Map()
   for(const first of spans){
     if(seen.has(first))continue
@@ -64,11 +67,15 @@ function floors(spans,ground,field){
     for(let i=0;i<run.length;i++)for(const n of [run[i].a,run[i].b])for(const {seg} of n.links)
       if(seg.bridge&&!seen.has(seg)){seen.add(seg);run.push(seg)}
     const offer=(n,d)=>{if(d<(ends.get(n)??Infinity)){ends.set(n,d);queue.push(n)}}
-    for(const s of run)for(const n of [s.a,s.b])if(n.links.filter(e=>e.seg.bridge).length<2||n.links.some(e=>!e.seg.bridge))offer(n,0)
+    for(const s of run)for(const n of [s.a,s.b])if(n.links.filter(e=>e.seg.bridge).length<2||n.links.some(e=>!e.seg.bridge))if(!cut(n))offer(n,0)
     for(let i=0;i<queue.length;i++)for(const e of queue[i].links)if(e.seg.bridge)offer(e.to,ends.get(queue[i])+e.len)
     const k=.22+.78*clamp((run.reduce((sum,s)=>sum+s.len,0)-40)/160),high=clearance*k*k*(3-2*k)
     for(const s of run)s.reach=[ends.get(s.a)??1e3,ends.get(s.b)??1e3]
-    if(ground)hang(run,ends,field?.end||(n=>ground(n.x,n.z)),rest)
+    if(ground){
+      const low=field?.end||(n=>ground(n.x,n.z))
+      hang(run,ends,low,rest)
+      if(run.some(s=>s.famous))crown(world,run,ends,low,rest)
+    }
     for(const s of run)floor.set(s,t=>Math.min(high,.9+.09*Math.min((ends.get(s.a)??1e3)+t*s.len,(ends.get(s.b)??1e3)+(1-t)*s.len)))
   }
   return {floor,rest}
@@ -93,6 +100,19 @@ function hang(run,ends,ground,rest){
   const y=n=>rest.get(n)?.()??ground(n)
   for(const s of run){const a=y(s.a),b=y(s.b);rest.set(s,t=>a+(b-a)*t)}
 }
+// The Golden Gate Bridge keeps its own height and meets the ground at its true ends.
+function crown(world,run,ends,ground,rest){
+  const feet=[...ends].filter(([n,d])=>!d&&n.links.some(e=>e.seg.famous)).map(([n])=>({n,off:ground(n)-roadway(world,n)}))
+  const y=p=>{
+    let v=roadway(world,p)
+    for(const {n,off} of feet){const k=clamp(1-distance(p,n)/70);v+=off*k*k*(3-2*k)/Math.max(1,feet.filter(f=>distance(f.n,n)<1).length)}
+    return v
+  }
+  for(const s of run)if(s.famous){
+    for(const n of [s.a,s.b])rest.set(n,()=>y(n))
+    rest.set(s,t=>y({x:s.a.x+(s.b.x-s.a.x)*t,z:s.a.z+(s.b.z-s.a.z)*t}))
+  }
+}
 function crossings(world,spans){
   const rails=new Grid(40),list=[]
   for(const r of world.rails||[])rails.add(r,bounds([r.a,r.b]))
@@ -112,7 +132,7 @@ export function grades(world){
   world.bridges=true
   const ground=world.relief
   const field=ground&&world.field
-  const {floor,rest}=floors(spans,ground,field),list=crossings(world,spans),limit=new Map(),inner=new Map()
+  const {floor,rest}=floors(spans,ground,field,world),list=crossings(world,spans),limit=new Map(),inner=new Map()
   // The points along a segment: its two nodes and one about every ten metres.
   const line=s=>{
     if(!inner.has(s)){

@@ -42,7 +42,7 @@ function plan(world){
   for(const a of world.water?.areas||[])area([a.ring,...a.holes],'#1f4d63')
   for(const l of world.water?.lines||[]){q.beginPath();l.st.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle='#1f4d63';q.lineWidth=l.width;q.stroke()}
   for(const p of world.props)if(p.type==='tree'){q.beginPath();q.arc(p.x,p.z,2.6,0,7);q.fillStyle='#41582f';q.fill()}
-  for(const [grow,color] of [[3.4,'#a39f92'],[0,'#55565a']])for(const r of world.roads){q.beginPath();r.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=color;q.lineWidth=(r.width||6)+grow;q.stroke()}
+  for(const [grow,color] of [[3.4,'#a39f92'],[0,'#55565a']])for(const r of world.roads)if(!r.famous){q.beginPath();r.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=color;q.lineWidth=(r.width||6)+grow;q.stroke()}
   for(const [i,b] of world.buildings.entries()){
     const h=Math.min(18,b.height*.45)
     area([b.points.map(p=>({x:p.x+h*.7,z:p.z+h*.5}))],'rgba(22,26,30,.33)')

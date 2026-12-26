@@ -9,7 +9,9 @@ const roads={motorway:[26,'#a7a59d',1],trunk:[20,'#a19f97',.8],primary:[15,'#999
 const size=2048,dark=1024
 const canvas=n=>new globalThis.OffscreenCanvas(n,n)
 
-export function picture(tiles,{x0,z0,side},zoom){
+// The Golden Gate Bridge stands above its map. Its road is not painted on the waves.
+const strait=[[37.8112,-122.47756],[37.8283,-122.47956]]
+export function picture(tiles,{x0,z0,side},zoom,at){
   const day=canvas(size),night=canvas(dark),c=day.getContext('2d'),l=night.getContext('2d'),k=size/side,m=dark/side
   c.fillStyle=ground;c.fillRect(0,0,size,size)
   l.fillStyle='#000';l.fillRect(0,0,dark,dark)
@@ -54,5 +56,9 @@ export function picture(tiles,{x0,z0,side},zoom){
     c.globalAlpha=Math.min(1,.35+w);c.strokeStyle=road[1];c.lineWidth=Math.max(least,w);c.stroke(path);c.globalAlpha=1
     for(const [wide,a] of [[5,.07],[1.1,.55]]){l.strokeStyle=`rgba(255,${t.class==='motorway'?214:188},${t.class==='motorway'?150:104},${a*road[2]})`;l.lineWidth=wide;l.stroke(seen)}
   })
+  if(zoom>10&&at){
+    const [a,b]=strait.map(at)
+    c.beginPath();c.moveTo((a.x-x0)*k,(a.z-z0)*k);c.lineTo((b.x-x0)*k,(b.z-z0)*k);c.lineCap='butt';c.strokeStyle=water;c.lineWidth=80*k;c.stroke()
+  }
   return {paint:day.transferToImageBitmap(),lights:night.transferToImageBitmap()}
 }
