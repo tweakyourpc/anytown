@@ -56,7 +56,7 @@ function network(world){
       }
     }
   }
-  if(!segments.length)throw Error('No connected streets in this map.')
+  if(!segments.length&&!(world.center?.x||world.center?.z))throw Error('No connected streets in this map.')
   const junctions=[...nodes.values()].filter(n=>n.links.length>=3)
   for(const s of world.signals){
     let node,dist=21
@@ -244,7 +244,10 @@ function osmDetails(world){
     world.startCar={...car,yaw,deck:world.spawn.deck}
     break
   }
-  if(!world.spawn)throw Error('No safe place to start. Choose another district.')
+  if(!world.spawn){
+    if(!(world.center?.x||world.center?.z))throw Error('No safe place to start. Choose another district.')
+    world.spawn={...world.center,yaw:0,deck:0};world.startCar={...world.spawn}
+  }
   for(const b of world.buildings){
     if(!b.name)continue
     const brand=brandOf(b.name)

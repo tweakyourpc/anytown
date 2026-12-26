@@ -37,10 +37,10 @@ export class Actors {
     const figure=(p,car,visible=true)=>{
       if(!visible)return
       const d=distance(focus,p)
-      if(d>(car?110:64))return
+      if(d>(p.boat?330:car?110:64))return
       const item=items.get(p)
       const high=d<(car?33:20)+(item?.high?4:0)
-      if(car&&!p.animal&&!p.plate)p.plate=plateFor(world,p)
+      if(car&&!p.animal&&!p.boat&&!p.plate)p.plate=plateFor(world,p)
       const type=p.type||'person'
       let obj=item?.obj
       if(!obj || item.high!==high||item.color!==p.color||item.type!==type){
@@ -50,15 +50,20 @@ export class Actors {
         items.set(p,{obj,high,color:p.color,type})
       }
       seen.add(p)
-      const floor=p.riding?p.riding.type==='horse'?.734:.653:car?.036:walkHeight(world,p)
+      const floor=p.boat?0:p.riding?p.riding.type==='horse'?.734:.653:car?.036:walkHeight(world,p)
       const y=levelOf(world,p)
       const next=car?forward(p,p.yaw,1.8):null
-      const pitch=car&&(world.relief||world.bridges)?Math.atan2(y-groundY(world,next)-(roadAtHeight(world,{...next,yaw:p.yaw,deck:p.deck})?.y||0),1.8):0
+      const pitch=car&&!p.boat&&(world.relief||world.bridges)?Math.atan2(y-groundY(world,next)-(roadAtHeight(world,{...next,yaw:p.yaw,deck:p.deck})?.y||0),1.8):0
       obj.position.set(p.x,y+floor+(p.lift||0)+(!car&&floor>.1?Math.min(.95,game.conditions.depth)*.89:0),p.z)
       obj.scale.setScalar(p.scale||1)
       obj.rotation.set((p.flip||0)+pitch,p.yaw,p.stun?Math.min(1,p.stun)*(p.health?.39:1.36):(p.bank||0),'YXZ')
       obj.userData.pose(time)
       const [w,l]=car?models[p.type].size:[.8,.9]
+      if(p.boat){
+        // Red to port, green to starboard.
+        for(const s of [-1,1]){const q=forward(p,p.yaw,l*.38,.3*w*s);effects.glows.push({pos:[q.x,y+1.1+l*.05,q.z],color:s<0?'#37ff7a':'#ff2f22',size:1.1,intensity:.55})}
+        return
+      }
       effects.shades.push({pos:[p.x,0,p.z],yaw:p.yaw,w:w*(car?1.48:1.1),d:l*1.31,amount:p.lift?.24:.95})
       if(car && !p.animal && (p.ai || p===vehicle)){
         const beams=forward(p,p.yaw,l*.47)
@@ -79,8 +84,9 @@ export class Actors {
     }
     for(const p of game.people)figure(p,false)
     for(const v of game.cars)figure(v,true,v!==vehicle||!firstPerson)
+    for(const v of game.boats||[])figure(v,true,v!==vehicle||!firstPerson||v.boat)
     player.riding=vehicle?.animal?vehicle:null
-    figure(player,false,(!vehicle||vehicle.animal) && !firstPerson)
+    figure(player,false,(!vehicle||vehicle.animal||vehicle.boat) && !firstPerson)
     for(const [p,{obj}] of items)if(!seen.has(p)){disposeObject(obj);items.delete(p)}
   }
   dispose(){

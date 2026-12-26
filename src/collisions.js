@@ -113,7 +113,7 @@ export function settle(v,dt){
 
 export function crashes(game){
   const v=game.vehicle
-  if(!v||v.animal||v.lift>1.45)return
+  if(!v||v.animal||v.boat||v.lift>1.45)return
   for(const other of game.cars){
     if(other===v||other.animal||other.lift>1.5)continue
     const c=contact(v,other)

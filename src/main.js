@@ -14,6 +14,7 @@ import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer,lightings} from './render.js'
 import {Actors} from './actors.js'
+import {Wake} from './wake.js'
 import {Corn} from './crops.js'
 import {CameraRig} from './camera.js'
 import {addWater,prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
@@ -66,7 +67,7 @@ import {BAY,inBay,monitor,welcome} from './foundry.js'
 import {deckComputer} from './deck-computer.js'
 import {showroom} from './showroom.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk,deck
+let trip,abort,loading,air,wake,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk,deck
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -1102,7 +1103,7 @@ function navigate(g){
   if(spot)limits.load(spot)
   const was=g.place;g.place=spot?limits.at(spot):null
   if(was?.town&&g.place?.town&&was.town!==g.place.town){w.name=g.place.town;g.message('Entering '+placeName(g.place),4)}
-  const driving=g.vehicle&&!g.drone
+  const driving=g.vehicle&&!g.vehicle.boat&&!g.drone
   gps.next=driving?nextStreet(w,g.body):null
   gps.turning=driving?nextTurn(g):null
   if(!driving||g.riding||profile.gpsVoice===false||!gps.turning?.side)return
@@ -1807,6 +1808,10 @@ function sky(){
   for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Evening',20],['Night',23],['Live sky','live']]){
     go(label,()=>{game.setHour(t);profile.liveClock=t==='live';save()},false,row)
   }
+  if(game.world.water?.tiles&&!game.drone&&!game.transit)for(const [label,dawn] of [['Sunrise on the water',true],['Sunset on the water',false]])button(label,()=>{
+    if(!game.watchSun(dawn)){game.message('No open water with a clear view of the sun near here. Try a bay or a beach.',6);return}
+    profile.liveClock=false;save();cam.switch(game,'street');cam.heading=game.vehicle.yaw;cam.cut=true;close()
+  })
   if(game.world.timesSquare)button('New Year’s Eve, 11:58 PM',()=>{
     game.setDate(new Date(game.ms+game.zoneOffset).getUTCFullYear()+'-12-31');game.setHour(23+58/60);profile.liveClock=false;save()
     date.value=game.dateText;game.message('Two minutes to midnight. Watch the ball on One Times Square.',6)
@@ -2239,7 +2244,7 @@ function instruments(){
   $('dronebar').hidden=!d
   $('land').hidden=!d
   $('rear').hidden=!mazda
-  $('nav').hidden=!v||!!d
+  $('nav').hidden=!v||!!d||!!v.boat
   if(v&&!d){
     const next=gps.next&&gps.next.name!==gps.turning?.name?'Next: '+gps.next.name+' · '+fmt.length(gps.next.away):''
     const rows=rear?[v.speed<-.27?'R  ·  Reverse':'Rear view']:g.target?[guidance(g,gps.turning),next]:[next||guidance(g,null)]
@@ -2350,7 +2355,7 @@ function hud(){
   metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
   $('firstLabel').textContent=v?'Driver':'First person'
-  $('move').textContent=d?'Fly':v?'Drive':'Move'
+  $('move').textContent=d?'Fly':v?.boat?'Steer':v?'Drive':'Move'
   $('brake').textContent=d?'Up':'Stop'
   $('lower').textContent=d?'Down':'Duck'
   $('run').textContent=v||d?'Boost':'Run'
@@ -2446,6 +2451,7 @@ function frame(dt,elapsed=dt){
     partySound.update(newYear(game),game.world.timesSquare?gathering(game)*cheer(game)*clamp((190-game.world.timesSquare.street(game.focus))/130):0)
     spectaculars.update(game,reduced)
     railroad.update(game,dt||.016)
+    wake.update(game,view.uniforms.daylight.value)
   }
   const mode=!game.returnToDeck&&(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
@@ -2507,7 +2513,7 @@ function loop(now){
 async function boot(){
   await loadHomes().catch(()=>{})
   view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
-  air=new Airspace(view.scene)
+  air=new Airspace(view.scene);wake=new Wake(view.scene)
   if(profile.flyovers==='off')air.stop()
   flags=new Flags(view.scene,view.mat)
   railroad=new Railroad(view.scene,view.mat,volume=>audio.bell(volume))

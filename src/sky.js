@@ -124,6 +124,17 @@ export function twilight(ms,world,dawn=false){
   return best
 }
 
+// The moment on this date when the sun stands a little above the horizon.
+export function lowSun(ms,world,dawn=false,height=3.6){
+  const noon=atHour(ms,world,12)
+  let best=noon,score=Infinity
+  for(let n=0;n<=360;n++){
+    const t=noon+(dawn?-1:1)*n*120000,d=Math.abs(sunAt(t,world.lat,world.lon).alt-height)
+    if(d<score){score=d;best=t}
+  }
+  return dawn?best-(score<1?480000:0):best
+}
+
 // Local wall seconds at the upper limb's apparent horizon. Bracket the
 // crossings first, including days when the sun stays above or below it.
 export function sunriseSunset(ms,world,offset=utcOffset(ms,world)){

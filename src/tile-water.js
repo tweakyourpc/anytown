@@ -123,7 +123,9 @@ export function tileWater(world){
   }
   // On level ground (the Terrain switch, New York) all water lies at the kerb's foot.
   const flat=()=>({...model,areas:areas.map(a=>({...a,at:()=>brim})),lines:lines.map(l=>({...l,st:l.st.map(s=>({...s,level:brim}))})),levelAt:()=>brim})
-  const model={tiles:true,edge:40,now:()=>world.relief?model:flat(),dem:field,areas,lines,falls:[],fountains:[],pools:[],cell,maskAt,wetAt,stops,relief,velocityAt,levelNear,ground,
+  // The sea and the great lakes stay open in winter.
+  const vast=areas.some(a=>a.kind==='ocean')||areas.reduce((s,a)=>s+(a.kind==='river'?0:a.size),0)>25e5
+  const model={tiles:true,vast,edge:40,now:()=>world.relief?model:flat(),dem:field,areas,lines,falls:[],fountains:[],pools:[],cell,maskAt,wetAt,stops,relief,velocityAt,levelNear,ground,
     levelAt:(x,z)=>maskAt(x,z)||sea,sea:areas.some(a=>a.kind==='ocean')?sea||-.01:0}
   return model
 }

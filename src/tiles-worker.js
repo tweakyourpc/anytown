@@ -287,7 +287,8 @@ async function stream(meta,center,half){
   }
   if(world.roads.length>30000)throw Error('Dense district. Choose the compact area.')
   connect(world.roads)
-  if(!world.roads.length)throw Error('No streets found. Try another location.')
+  // Out at sea or in the wild there may be none, once a trip is under way.
+  if(!world.roads.length&&!center.x&&!center.z)throw Error('No streets found. Try another location.')
   return world
 }
 // The country from the air: heights and a painted map of one square, from coarse tiles.

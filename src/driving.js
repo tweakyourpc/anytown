@@ -1,4 +1,5 @@
 import {fly} from './drone.js'
+import {sail} from './boats.js'
 import {deck,roadAtHeight,sameLevel,groundY} from './elevation.js'
 import {clamp,direction,distance,forward,lerp,project,turn} from './math.js'
 import {models} from './vehicles.js'
@@ -319,8 +320,14 @@ export function updateMovement(game,input,dt){
   if(input.x||input.z||input.brake||input.crouch)game.endTrip(false)
   if(game.autopilot)autoMove(game,dt)
   else if(game.drone)fly(game,input,dt)
+  else if(game.vehicle?.boat)sail(game,input,dt)
   else if(game.vehicle)drive(game,input,dt)
   else walk(game,input,dt)
+  if(game.vehicle?.boat){
+    // At sea there are no lanes, rails or kerbs.
+    game.onRoad=game.gravel=false;game.street=''
+    return
+  }
   let layer=game.drone?null:roadAtHeight(game.world,game.focus)
   if(!game.drone&&!game.climbing&&!game.riding&&!game.transit){
     const p=game.focus,level=p.deck||0

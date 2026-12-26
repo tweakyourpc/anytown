@@ -2,6 +2,7 @@ import {plateUV,rearOnly} from './plates.js'
 import {Group} from 'three'
 import {Batch,K,lit,surface,pane,metal,tint} from './mesh.js'
 import {TAU} from './math.js'
+import {boatBody} from './hulls.js'
 import {larkspur,larkspurBody,knockOffWheel} from './larkspur.js'
 
 const silver=metal('#d0d0c8'),rubber='#17191c',black=metal('#27282a'),chrome=metal('#9ba3a6')
@@ -23,6 +24,11 @@ export const models={
   combine:{name:'Combine',size:[3.04,6.4,3.87],wheels:[1.341,1.364,-1.771,.89,.546]},
   trolley:{name:'Mall Trolley',size:[2.2,6.8,2.7],wheels:[.95,2.25,-2.25,.42]},
   train:{name:'Local train',size:[2.9,38,3.9],wheels:[0,0,0,.5]},
+  runabout:{name:'Runabout',boat:true,size:[2.3,6.4,2],top:29,push:5.2},
+  pontoon:{name:'Pontoon boat',boat:true,size:[2.7,7.6,3],top:13,push:2.6},
+  cruiser:{name:'Motor yacht',boat:true,size:[4.1,13.4,5.6],top:14,push:1.8},
+  sailboat:{name:'Sailboat',boat:true,size:[3.1,9.8,13.2],top:5,push:.8},
+  trawler:{name:'Shrimp boat',boat:true,size:[4.8,16,10],top:5.6,push:.8},
   horse:{name:'Horse',animal:true,size:[.72,2.26,1.9]},
   cow:{name:'Cow',animal:true,size:[.83,2.29,1.61]}
 }
@@ -337,6 +343,13 @@ function trainBody(f){
   car(-9.6,7.4,coachM);car(-17.8,7.4,coachM);car(-26,7.4,surface('#274435',8))
 }
 export function vehicleMesh(v,mat,book,detail){
+  if(models[v.type].boat){
+    const batch=new Batch(),g=new Group()
+    boatBody(batch.at(),v,detail)
+    const body=batch.mesh(mat);g.add(body)
+    g.userData.pose=()=>{body.rotation.z=v.roll||0;body.rotation.x=v.pitch||0}
+    return g
+  }
   if(v.type==='train'){
     const batch=new Batch(),g=new Group()
     trainBody(batch.at(0,0,11))

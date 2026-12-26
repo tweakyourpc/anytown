@@ -334,7 +334,7 @@ export class Renderer {
     }
     u.sunGate.value=this.sunlit?gate:1
     u.evening.value=world.falls?clamp(1-Math.abs(sun.alt-2)/17)*(1-pale):0
-    u.chill.value=world.water||world.falls?chillOf(world,ms,game.conditions,game.weather):0
+    u.chill.value=world.water||world.falls?Math.min(world.water?.vast?.1:1,chillOf(world,ms,game.conditions,game.weather)):0
     u.rainfall.value=game.rain||0
     if(world.water){u.flowClock.value=game.flowTime;u.cellSize.value=game.fallsPitch}
     if(world.water||world.falls){

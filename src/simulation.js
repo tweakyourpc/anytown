@@ -7,10 +7,11 @@ import {groundY} from './elevation.js'
 import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
 import {settle,within} from './drone.js'
+import {launchSpot,lookout,freeWater,moveBoats,open,sail} from './boats.js'
 import {reach} from './rails.js'
 import {models} from './vehicles.js'
 import {crashes} from './collisions.js'
-import {twilight,atHour,utcOffset} from './sky.js'
+import {twilight,atHour,utcOffset,lowSun,sunAt} from './sky.js'
 import {checkJob,cancelJob,jobLabel} from './jobs.js'
 import {defaultAppearance} from './people.js'
 import {enterStairs,metroAction,metroPrompt,tickMetro} from './metro.js'
@@ -64,7 +65,7 @@ export class Simulation{
     this.styleIndex=0
     this.rng=random(world.seed+'-anytown')
     Object.assign(this,population(world,profile))
-    this.vehicle=null;this.drone=null
+    this.vehicle=null;this.drone=null;this.boats=[]
     this.onRoad=true;this.street=''
     this.target=null;this.path=[];this.autopilot=false;this.next=0
     this.job=null;this.holdUntil=0;this.itinerary=[];this.portal=null
@@ -117,25 +118,89 @@ export class Simulation{
     const c=this.crossing
     if(!c||!within(this.world,c,this.roams?300:0))return
     this.crossing=null
-    const {body,player,vehicle}=this,from={...body}
-    const car=!vehicle&&!this.walking&&this.cars.find(v=>v.owned&&distance(v,player)<60)
-    Object.assign(body,{x:c.x,z:c.z,deck:0,speed:0})
-    if(!backToRoad(this,body,0,1500)){
-      Object.assign(body,from)
+    // Over open water, with no road close by, the way down leads onto a boat.
+    if(open(this.world,c,6)&&![...this.world.streets.near(c,130)].length){
+      const at=freeWater(this,{type:'runabout',...c,yaw:this.drone.yaw||0},30)
+      if(at){
+        this.emit('camera','return')
+        this.boardAt(at)
+        this.showRing(this.vehicle)
+        this.message('Your boat is waiting for you. Steer with WASD. The car meets you when you go ashore.',8)
+        return
+      }
+    }
+    const {body,player,vehicle:was}=this,vehicle=was?.boat?null:was,from={...body}
+    if(was?.boat){this.vehicle=null;Object.assign(player,{x:was.x,z:was.z})}
+    const car=!vehicle&&!this.walking&&(was?.carries||this.cars.find(v=>v.owned&&distance(v,player)<60))
+    const mover=vehicle||player
+    Object.assign(mover,{x:c.x,z:c.z,deck:0,speed:0})
+    if(!backToRoad(this,mover,0,1500)){
+      Object.assign(body,from);this.vehicle=was
       this.message('No road near enough down there. Fly closer to land and try again.',6)
       return
     }
-    if(vehicle)Object.assign(player,{x:body.x,z:body.z,deck:body.deck||0})
-    if(car)Object.assign(car,{...forward(body,body.yaw,6.5),yaw:body.yaw,deck:body.deck||0,speed:0,edge:null,previous:null})
+    if(vehicle)Object.assign(player,{x:vehicle.x,z:vehicle.z,deck:vehicle.deck||0})
+    if(car)Object.assign(car,{...forward(player,player.yaw,6.5),yaw:player.yaw,deck:player.deck||0,speed:0,edge:null,previous:null})
     this.emit('camera','return')
+    this.showRing(mover,vehicle||car?1.5:1)
+    this.message('You stepped out of the portal'+(vehicle&&!vehicle.animal||car?', car and all.':'.'),6)
+  }
+  showRing(from,size=1.5){
     this.closeRing()
-    const prop={type:'portal',...forward(body,body.yaw,-6),yaw:body.yaw,size:vehicle||car?1.5:1}
+    const prop={type:'portal',...forward(from,from.yaw,-6),yaw:from.yaw,size}
     this.world.props.push(prop)
     this.ring={prop,world:this.world,until:this.time+7}
     this.setTarget(null)
-    this.message('You stepped out of the portal'+(vehicle&&!vehicle.animal||car?', car and all.':'.'),6)
     this.emit('portal',{kind:'local',name:'',arrived:true})
     this.emit('scenery')
+  }
+  // ---- on the water
+  boardAt(at,from=null){
+    const car=this.vehicle&&!this.vehicle.boat&&!this.vehicle.animal?this.vehicle:this.vehicle?.carries||this.cars.find(v=>v.owned&&distance(v,this.player)<90)
+    let boat=from||this.boats.find(b=>b.yours)
+    if(!boat){boat={id:'my-boat',type:'runabout',yours:true,boat:true,color:this.profile.color||'#348a88',shade:.3,speed:0};this.boats.push(boat)}
+    if(at)Object.assign(boat,at,{speed:0,vx:0,vz:0})
+    this.endTrip(false)
+    if(this.vehicle)this.vehicle.speed=0
+    Object.assign(boat,{ai:false,boat:true,wheel:0,carries:car||boat.carries||null})
+    this.vehicle=boat
+    Object.assign(this.player,{x:boat.x,z:boat.z,yaw:boat.yaw,speed:0,crouch:false})
+    sail(this,{},1/60)
+    this.emit('sound','door')
+  }
+  goAshore(){
+    const v=this.vehicle
+    if(Math.abs(v.speed)>5){this.message('Slow down to go ashore.');return}
+    const spot=clearSpot(this.world,v,.4,Math.max(12,models[v.type].size[1]*.6+9))
+    if(!spot){this.message('Steer closer to the shore to get out.');return}
+    v.speed=0;this.vehicle=null
+    Object.assign(this.player,spot,{speed:0,deck:0,yaw:direction(v,spot),wantedYaw:direction(v,spot)})
+    this.emit('sound','step');this.emit('save')
+    const car=v.carries
+    v.carries=null
+    if(car&&!this.walking&&distance(car,this.player)>220){
+      const from={...car}
+      this.vehicle=car;Object.assign(car,{x:spot.x,z:spot.z,deck:0,speed:0})
+      const found=backToRoad(this,car,0,1500)
+      this.vehicle=null
+      if(found){
+        if(!this.cars.includes(car))this.cars.push(car)
+        this.setTarget({x:car.x,z:car.z,name:'Your car'});this.message('Ashore. Your car is waiting on the nearest road. It is marked on the map.',6)
+      }else Object.assign(car,from)
+    }else this.message('Ashore.',2)
+  }
+  // A low sun over open water, from a boat turned towards it.
+  watchSun(dawn){
+    if(this.transit||this.riding||this.drone)return false
+    this.liveClock=false
+    const time=lowSun(this.ms,this.world,dawn),{dir}=sunAt(time,this.world.lat,this.world.lon)
+    const at=lookout(this,Math.atan2(dir[0],dir[2]))
+    if(!at)return false
+    this.ms=time;this.rate=12;this.zoneOffset=utcOffset(this.ms,this.world)
+    this.changeWeather('Clear')
+    this.boardAt({...at})
+    this.message((dawn?'Sunrise':'Sunset')+' on the water. Stay a while, or take the boat out with WASD.',7)
+    return true
   }
   closeRing(){
     const at=this.ring&&this.ring.world===this.world?this.world.props.indexOf(this.ring.prop):-1
@@ -376,7 +441,7 @@ export class Simulation{
     if(this.transit)return 'Return to street level first.'
     if(!this.target)return 'Choose a destination first.'
     if(this.walking&&!this.drone)return 'Launch the drone to fly this route.'
-    if(!this.drone && (!this.vehicle ||this.vehicle.animal))return 'Get in a car or switch to the drone first.'
+    if(!this.drone && (!this.vehicle ||this.vehicle.animal||this.vehicle.boat))return 'Get in a car or switch to the drone first.'
     if(this.target.town&&this.drone)return 'Return to your car to follow a road trip.'
     this.setTarget(this.target)
     if(this.drone&&!this.target.town)this.path=[{x:this.focus.x,z:this.focus.z},this.target]
@@ -463,6 +528,7 @@ export class Simulation{
     if(this.transit)return metroPrompt(this.transit)
     if(this.drone)return {label:'Return to you',kind:'return'}
     if(this.returnToDeck)return {label:'Exit test drive',kind:'exit'}
+    if(this.vehicle?.boat)return {label:'Go ashore',kind:'ashore'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
     if(this.world.wall){
@@ -502,6 +568,11 @@ export class Simulation{
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }
+    for(const b of this.boats)consider(b,models[b.type].size[1]/2+4,'board',(b.yours?'Board your boat':'Take the '+models[b.type].name.toLowerCase()),1)
+    if(this.world.water?.tiles&&!best){
+      if(!this.shore||this.time>this.shore.time+.5||distance(p,this.shore.from)>3)this.shore={time:this.time,from:{x:p.x,z:p.z},at:launchSpot(this,p)}
+      if(this.shore.at)best={object:this.shore.at,kind:'launch',label:'Launch your boat'}
+    }
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
 
     return best||null
@@ -530,6 +601,9 @@ export class Simulation{
       case 'trolleyRide':this.emit('trolleyChoice');break
       case 'return':this.emit('camera','return');break
       case 'exit':this.leave();break
+      case 'ashore':this.goAshore();break
+      case 'board':this.boardAt(null,o);this.message(models[o.type].name+'   ·   Steer with WASD');break
+      case 'launch':this.boardAt({...o});this.message('Your boat   ·   Steer with WASD, Shift for full speed');break
       case 'rent':this.emit('rent',o);break
       case 'trainInfo':this.emit('trainInfo',o);break
       case 'ride':this.enter(o);break
@@ -739,6 +813,7 @@ export class Simulation{
     }
     const v=this.vehicle
     if(!v)return
+    if(v.boat)return this.goAshore()
     if(this.riding===v){
       const [w,l]=models[v.type].size
       let loc
@@ -879,7 +954,7 @@ export class Simulation{
     if(Math.floor(this.time/4)!==Math.floor((this.time-dt)/4))this.zoneOffset=utcOffset(this.ms,this.world)
     const values=this.conditions.values
     for(const [i,key] of ['cloud','rain','fog','wet'].entries())this[key]=lerp(this[key],values[i],dt*(i===3?.166:.879))
-    if(this.vehicle&&!this.vehicle.animal&&Math.abs(this.vehicle.speed)<.05&&!this.autopilot){
+    if(this.vehicle&&!this.vehicle.animal&&!this.vehicle.boat&&Math.abs(this.vehicle.speed)<.05&&!this.autopilot){
       this.stoppedFor=(this.stoppedFor||0)+dt
       if(this.stoppedFor>20&&!this.vehicle.hazards){
         this.vehicle.hazards=true
@@ -902,8 +977,9 @@ export class Simulation{
       this.advanceFoundry(dt)
       impacts(this,dt)
       moveNPCs(this,dt)
+      moveBoats(this,dt)
       this.storm(dt)
-      if(this.vehicle&&!this.vehicle.animal && Math.abs(this.vehicle.speed)>.43){
+      if(this.vehicle&&!this.vehicle.animal&&!this.vehicle.boat && Math.abs(this.vehicle.speed)>.43){
         const combine=this.vehicle.type==='combine'
         this.cut(this.vehicle,combine?2.953:1.38,combine)
       }
