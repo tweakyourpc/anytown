@@ -494,10 +494,10 @@ test('Seasonal participation, removal and local midnight are repeatable',()=>{
 })
 
 test('Elevated carriageways meet their approaches and pass above separate traffic',()=>{
-  const a={links:[]},b={links:[]},c={links:[]}
-  const bridge={a,b,bridge:true,len:60},approach={a:b,b:c,len:200},lower={a:{},b:{},len:50}
+  const N=(x,z)=>({x,z,links:[]}),a=N(0,0),b=N(60,0),c=N(260,0)
+  const bridge={a,b,bridge:true,len:60},approach={a:b,b:c,len:200},lower={a:N(30,-25),b:N(30,25),len:50}
   b.links.push({to:c,len:200,seg:approach,yaw:0})
-  grades({segments:[bridge,approach,lower]})
+  grades({segments:[bridge,approach,lower],streets:{near:()=>[bridge,approach,lower]}})
   assert.equal(deck(bridge,1),deck(approach,0))
   assert.equal(deck(approach,1),0)
   assert.ok(deck(approach,.4)>0)
@@ -622,23 +622,43 @@ test('Locals can guide you to nearby places',()=>{
 
 import {grades as bridgeGrades,relief} from '../src/elevation.js'
 import {downtownCrossing} from '../src/roads.js'
-test('Bridge grades stay on their own carriageway, never the street underneath',()=>{
-  const N=(x,z)=>({x,z,links:[]})
-  const seg=(p,q,name,kind,bridge=false)=>{
-    const yaw=Math.atan2(q.x-p.x,q.z-p.z)
-    const s={a:p,b:q,len:Math.hypot(q.x-p.x,q.z-p.z),yaw,name,kind,bridge}
-    p.links.push({to:q,seg:s,yaw,len:s.len});q.links.push({to:p,seg:s,yaw:yaw+Math.PI,len:s.len})
-    return s
+// Roads as the map tiles give them, joined and built into a network.
+function overpass(roads,rails=[]){
+  roads=roads.map(([name,points,extra])=>({name,kind:'residential',width:8,layer:0,points:points.map(([x,z])=>({x,z})),...extra}))
+  connect(roads)
+  const world=prepare({id:'bridge-test',roads,rails,buildings:[],signals:[],lots:[]})
+  bridgeGrades(world)
+  world.height=(name,x,z)=>{
+    const s=world.segments.filter(s=>s.name===name).map(s=>[project({x,z},s.a,s.b),s]).sort((a,b)=>a[0].d-b[0].d)[0]
+    assert.ok(s[0].d<.1,name+' runs through '+x+','+z)
+    return deck(s[1],s[0].t)
   }
-  const west=N(-120,0),a=N(-20,0),b=N(20,0),east=N(120,0),south=N(-20,60),north=N(-20,-60)
-  const bridge=seg(a,b,'Motorway','motorway',true)
-  const appW=seg(west,a,'Motorway','motorway'),appE=seg(b,east,'Motorway','motorway')
-  const crossS=seg(south,a,'Local Street','residential'),crossN=seg(a,north,'Local Street','residential')
-  bridgeGrades({segments:[bridge,appW,appE,crossS,crossN]})
-  assert.ok(appW.graded&&appE.graded,'approaches grade up to the bridge')
-  assert.ok(!crossS.graded&&!crossN.graded,'crossing street stays at ground level')
-  assert.equal(deck(crossS,.5),0)
-  assert.ok(deck(bridge,.5)>6)
+  return world
+}
+const span=[['Bridge',[[-20,0],[20,0]],{bridge:true,layer:1}],['Bridge',[[-300,0],[-20,0]]],['Bridge',[[20,0],[300,0]]]]
+test('A bridge clears the street underneath, and streets at its end climb to meet it',()=>{
+  // The street underneath has a map point exactly where the bridge has one.
+  const over=[['Bridge',[[-20,0],[0,0],[20,0]],{bridge:true,layer:1}],...span.slice(1)]
+  const w=overpass([...over,['Under',[[0,-200],[0,0],[0,200]]],['Side',[[60,0],[60,250]]]])
+  assert.ok(w.height('Bridge',0,0)>6.8)
+  assert.equal(w.height('Under',0,0),0,'the street underneath stays down')
+  assert.ok(w.height('Side',60,0)>1,'the corner is on the ramp')
+  assert.ok(Math.abs(w.height('Side',60,0)-w.height('Bridge',60,0))<.01,'and its streets meet')
+  assert.equal(w.height('Side',60,200),0,'the side street comes back down')
+})
+test('A bridge ends at the cross street it meets there',()=>{
+  const w=overpass([...span,['Under',[[0,-200],[0,200]]],['Cross',[[20,-200],[20,0],[20,200]]]])
+  assert.ok(Math.abs(w.height('Cross',20,0)-w.height('Bridge',20,0))<.01)
+})
+test('Creek bridges stay low, river and railroad bridges stay high',()=>{
+  assert.ok(overpass(span).height('Bridge',0,0)<1.2)
+  assert.ok(overpass(span,[{a:{x:0,z:-90},b:{x:0,z:90},layer:0}]).height('Bridge',0,0)>6.8)
+  const river=[['Bridge',[[-150,0],[150,0]],{bridge:true,layer:1}],['Bridge',[[-500,0],[-150,0]]],['Bridge',[[150,0],[500,0]]]]
+  assert.ok(overpass(river).height('Bridge',0,0)>6.8)
+})
+test('A street stays down under a bridge even beside a ramp it joins',()=>{
+  const w=overpass([...span,['Under',[[0,-200],[0,30],[0,200]]],['Ramp',[[20,0],[20,30],[0,30]]]])
+  assert.ok(w.height('Bridge',0,0)-w.height('Under',0,0)>4.2)
 })
 test('Fallback relief is gentle, bounded and deterministic, and downtown crosswalks are gated',()=>{
   const world={projection:{scale:100,ox:8192,oy:8192},lat:38.89,lon:-77.03,limit:{x0:-1000,z0:-1000,x1:1000,z1:1000}}

@@ -24,6 +24,11 @@ export function roadStrip(batch,r,world,lod){
     freeway(f,r,lod)
     return
   }
+  // A raised street stands on a bank of earth, never on air.
+  if(r.graded){
+    const wide=w+(r.sidewalk?sidewalkWidth(world,r)*2:1.2)
+    f.box(0,-3.72,r.len/2,wide,7.4,r.len,'#8d8a78')
+  }
   const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
   if(length<.15)return
   const z=start+length/2

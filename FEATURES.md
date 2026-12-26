@@ -69,8 +69,12 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   parking; drive, walk and drone modes; vehicles you can borrow/own/repair.
 - Terrain from surveyed elevation where present, gentle seeded relief
   elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so
-  roads sit in the landscape. Bridge decks (6.9 m) only where OSM says a
-  real bridge is, never from `layer` alone, never by default.
+  roads sit in the landscape. Bridge decks only where OSM says a
+  real bridge is, never from `layer` alone, never by default. A bridge over a
+  street or railroad clears it by 6.9 m; over water its height follows its span,
+  so creek bridges stay low. Streets meeting a raised corner climb to it on
+  solid ground. `node scripts/bridge-check.mjs` finds phantom overpasses in real
+  towns and `scripts/bridge-shots.mjs` pictures them.
 - Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by
   paint, parking and traffic.
 

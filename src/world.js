@@ -27,7 +27,7 @@ export function closestRoad(world,p,radius=80) {
 function network(world){
   const nodes=new Map(), segments=[], streets=new Grid(40)
   function nodeFor(p){
-    const id=Math.round(p.x*10)+','+Math.round(p.z*10)
+    const id=Math.round(p.x*10)+','+Math.round(p.z*10)+(p.level==null?'':'@'+p.level)
     if(!nodes.has(id))nodes.set(id,{id,...p,exits:[],links:[],radius:0})
     return nodes.get(id)
   }
@@ -40,7 +40,7 @@ function network(world){
       total+=len
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
       const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,
-        bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
+        layer:road.layer??(road.bridge?1:0),bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
         sidewalk:world.osm?road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       corridor(world,seg)
       seg.laneOffset=crossSection(seg).offset

@@ -95,6 +95,13 @@ function decode(buffer,x,y,world){
       if(edge)world.subways.push(edge)
     }
   },t=>t.class==='transit'&&t.brunnel==='tunnel'&&!t.service)
+  // Open tracks, so a bridge over a railroad keeps its height.
+  visit('transportation',(pts,t)=>{
+    for(let i=1;i<pts.length&&world.rails.length<20000;i++){
+      const edge=clip(pts[i-1],pts[i],tile)
+      if(edge)world.rails.push({a:edge[0],b:edge[1],layer:Number(t.layer)||(t.brunnel==='bridge'?1:0)})
+    }
+  },t=>(t.class==='rail'||t.class==='transit')&&t.brunnel!=='tunnel')
   visit('transportation',(pts,t)=>{
     let path
     const name=t.name||names.get(key(pts[pts.length>>1]))||names.get(key(pts[0]))||''
@@ -167,7 +174,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[]}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')

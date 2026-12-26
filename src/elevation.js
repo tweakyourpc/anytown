@@ -1,5 +1,5 @@
 import {descent} from './wall.js'
-import {clamp,project,hash} from './math.js'
+import {bounds,clamp,Grid,project,hash} from './math.js'
 import {mapPoint} from './geography.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
 
@@ -38,44 +38,76 @@ function fallbackRelief(world){
 }
 export const groundY=(world,p)=>(world.relief?.(p.x,p.z)||0)+descent(world.wall,p)
 
-// OSM layers indicate ordering, not measured clearance. Carry a smooth grade
-// out along the connected carriageway, never across to the street underneath.
+// OSM layers indicate ordering, not measured clearance. A bridge over a street or
+// a railroad gets full clearance. Over water, or over nothing the map knows, its
+// height follows its span: a creek bridge barely rises and a river crossing stays high.
 const approach=155,clearance=6.9
-export function grades(world){
-  const queue=[]
-  const keyOf=s=>s?.name||s?.kind||''
-  const offer=(n,d,key,inYaw)=>{
-    if(d>=approach||d>=(n.deckDistance??Infinity))return
-    if(n.deckKey&&n.deckKey!==key)return
-    n.deckDistance=d;n.deckKey=key;queue.push([n,d,key,inYaw])
-  }
-  const gradedSegs=new Set()
-  for(const s of world.segments)if(s.bridge){
-    gradedSegs.add(s)
-    offer(s.a,0,keyOf(s),s.yaw+Math.PI);offer(s.b,0,keyOf(s),s.yaw)
-  }
-  if(!queue.length)return
-  world.bridges=true
-  // Carry the grade only along the same carriageway: same road name/kind, or a
-  // straight-through continuation on an arterial. Never across to the street
-  // passing underneath — that painted fake overpasses all over town.
-  for(let i=0;i<queue.length;i++){
-    const [n,d,key,inYaw]=queue[i]
-    for(const e of n.links){
-      const same=keyOf(e.seg)===key
-      const straight=Math.abs(Math.atan2(Math.sin(e.yaw-inYaw),Math.cos(e.yaw-inYaw)))<.6
-      if(!same&&!straight)continue
-      if(!same&&!['motorway','trunk','primary'].includes(e.seg.kind||''))continue
-      gradedSegs.add(e.seg);offer(e.to,d+e.len,keyOf(e.seg),e.yaw)
+const freeway=/^(motorway|trunk|ramp)$/
+// Streets climb more steeply than freeways, about 9 percent at most, and about
+// 15 percent where a ramp has to come down beside a street that runs underneath.
+const climb=s=>freeway.test(s.kind||'')?1:1.35,steepest=2.2
+function crossing(a,b,c,d){
+  const ex=b.x-a.x,ez=b.z-a.z,fx=d.x-c.x,fz=d.z-c.z,det=ex*fz-ez*fx
+  if(Math.abs(det)<1e-6)return null
+  const t=((c.x-a.x)*fz-(c.z-a.z)*fx)/det,u=((c.x-a.x)*ez-(c.z-a.z)*ex)/det
+  return t>=0&&t<=1&&u>=0&&u<=1?u:null
+}
+// Give each joined run of bridge its height, as a distance down the approach.
+// Returns the places where a street passes underneath.
+function decks(world,spans){
+  const rails=new Grid(40),seen=new Set(),below=[]
+  for(const r of world.rails||[])rails.add(r,bounds([r.a,r.b]))
+  for(const first of spans){
+    if(seen.has(first))continue
+    const run=[first]
+    let over=false,span=0
+    seen.add(first)
+    for(let i=0;i<run.length;i++){
+      const s=run[i],mid={x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2}
+      span+=s.len
+      for(const n of [s.a,s.b])for(const {seg} of n.links)if(seg.bridge&&!seen.has(seg)){seen.add(seg);run.push(seg)}
+      for(const o of [...world.streets?.near(mid,s.len/2)||[],...rails.near(mid,s.len/2)]){
+        if((o.layer||0)>=(s.layer??1)||[o.a,o.b].some(n=>n===s.a||n===s.b))continue
+        const t=crossing(s.a,s.b,o.a,o.b)
+        if(t==null)continue
+        over=true
+        if(o.len&&!o.bridge)below.push([o,t])
+      }
     }
+    // .22 of the profile is about 0.9 m.
+    const k=over?1:.22+.78*clamp((span-40)/160)
+    for(const s of run)s.deckDistance=approach*(1-k)
   }
-  for(const s of world.segments)s.graded=gradedSegs.has(s)
+  return below
+}
+// Shortest distance along the roads from any of the seeds, up to the approach length.
+function spread(seeds,rate){
+  const found=new Map(),queue=[]
+  const offer=(n,d)=>{if(d<approach&&d<(found.get(n)??Infinity)){found.set(n,d);queue.push(n)}}
+  for(const [n,d] of seeds)offer(n,d)
+  for(let i=0;i<queue.length;i++)for(const e of queue[i].links)offer(e.to,found.get(queue[i])+e.len*rate(e.seg))
+  return n=>found.get(n)??approach
+}
+// Every road at a node shares the node's height, so side streets climb to meet
+// a raised corner. A street under a bridge has nodes of its own and stays down.
+export function grades(world){
+  const spans=world.segments.filter(s=>s.bridge)
+  if(!spans.length)return
+  world.bridges=true
+  const below=decks(world,spans),ends=spans.flatMap(s=>[[s.a,s.deckDistance],[s.b,s.deckDistance]])
+  const gentle=spread(ends,climb),steep=spread(ends,()=>steepest)
+  const ground=spread(below.flatMap(([s,t])=>[[s.a,t*s.len*steepest],[s.b,(1-t)*s.len*steepest]]),()=>steepest)
+  for(const n of new Set(world.segments.flatMap(s=>[s.a,s.b]))){
+    const d=Math.max(gentle(n),Math.min(approach-ground(n),steep(n)))
+    if(d<approach)n.deckDistance=d
+  }
+  for(const s of world.segments)s.graded=[s,s.a,s.b].some(p=>p.deckDistance<approach)
 }
 export function deck(s,t){
   if(!s?.graded)return 0
-  if(s.bridge)return clearance
-  const d=Math.min((s.a.deckDistance??Infinity)+t*s.len,(s.b.deckDistance??Infinity)+(1-t)*s.len)
-  const k=clamp(1-d/approach)
+  const a=s.a.deckDistance??approach,b=s.b.deckDistance??approach
+  const rate=Math.max(climb(s)*s.len,Math.abs(a-b))
+  const k=clamp(1-Math.min(s.deckDistance??approach,a+t*rate,b+(1-t)*rate)/approach)
   return clearance*k*k*(3-2*k)
 }
 export function roadAtHeight(world,p){
