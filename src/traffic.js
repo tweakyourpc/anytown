@@ -1,4 +1,4 @@
-import {deck,sameLevel} from './elevation.js'
+import {deck,sameLevel,setRelief} from './elevation.js'
 import {random,clamp,distance,direction,forward,turn,lerp,project} from './math.js'
 import {blocked,greenLeft,setParking,stopSign} from './world.js'
 import {sidewalkPath} from './roads.js'
@@ -39,7 +39,7 @@ export function population(world,profile,origin=world.spawn,clear=0){
   const rng=random(world.seed+'-life'),busy=urbanity(world,origin)
   const walking=world.falls||profile.mode===walkingMode,level=trafficLevel(profile),light=level==='Light'
   setParking(world,level)
-  world.relief=world.water?.dem?world.terrainHeight:profile.terrain==='Level'||(!profile.terrain&&walking)?undefined:world.terrainHeight
+  setRelief(world,world.water?.dem&&!world.field?world.terrainHeight:profile.terrain==='Level'||(!profile.terrain&&walking&&!world.field)?undefined:world.terrainHeight)
   const start=walking&&world.walkSpawn||world.spawn
   const cars=walking?[]:[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
@@ -112,7 +112,7 @@ export function population(world,profile,origin=world.spawn,clear=0){
     if(blocked(world,p,1) || cars.some(c=>distance(p,c)<(light&&c.ai?23:4.3)) || distance(p,origin)<Math.max(clear,light?18:5))return
     const type=model || (busy>.55&&rng()<.14?'taxi':rng.pick(kinds))
     const car=ride(type,{...p,yaw:edge.yaw},'traffic'+cars.length,type==='taxi'?'#efa821':paint||rng.pick(coats))
-    Object.assign(car,{deck:deck(edge.seg,ahead?fraction:1-fraction),ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),pace:rng.range(6.8,10.2),rng:random(car.id)})
+    Object.assign(car,{deck:deck(edge.seg,ahead?fraction:1-fraction,p),ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),pace:rng.range(6.8,10.2),rng:random(car.id)})
     cars.push(car)
     moving++
   }
@@ -256,7 +256,7 @@ function place(v,game=null){
   }
   if(game&&v.bypassSide){
     const q=forward(p,v.edge.yaw,0,v.bypassSide*2.15)
-    if(!blocked(game.world,q,1.05))return q
+    if(!blocked(game.world,q,1.05,v.deck||0))return q
   }
   return p
 }
@@ -284,7 +284,7 @@ function cruise(game,v,dt){
     if(!v.bypassSide){
       const clear=side=>{
         const q=forward(lane(v.edge,Math.min(v.edge.len,v.progress+4.5)),v.edge.yaw,0,side*2.15)
-        return !blocked(game.world,q,1.05)&&game.cars.every(o=>o===v||o===blocker||distance(o,q)>2.2)
+        return !blocked(game.world,q,1.05,v.deck||0)&&game.cars.every(o=>o===v||o===blocker||distance(o,q)>2.2)
       }
       const l=clear(-1),r=clear(1)
       v.bypassSide=l&&r?(v.rng()<.5?-1:1):l?-1:r?1:0
@@ -343,7 +343,7 @@ function cruise(game,v,dt){
   if(!v.stuck)v.yaw=yaw
   v.x=p.x;v.z=p.z
   const t=clamp(v.progress/v.edge.len)
-  v.deck=deck(v.edge.seg,v.edge.from===v.edge.seg.a?t:1-t)
+  v.deck=deck(v.edge.seg,v.edge.from===v.edge.seg.a?t:1-t,v)
 }
 
 function walk(game,p,dt){

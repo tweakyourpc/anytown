@@ -83,7 +83,7 @@ export function sweep(game,v,dest){
 export function drift(game,v,dt){
   const k=v.knock,grip=clamp(1-.3*game.wet-.6*(game.conditions.ice||0),.25,1)
   const next={x:v.x+k.x*dt,z:v.z+k.z*dt}
-  if(blocked(game.world,next,.9)){k.x*=-.25;k.z*=-.25;v.spin=(v.spin||0)*.5}
+  if(blocked(game.world,next,.9,v.deck||0)){k.x*=-.25;k.z*=-.25;v.spin=(v.spin||0)*.5}
   else Object.assign(v,next)
   v.yaw+=(v.spin||0)*dt
   const speed=Math.hypot(k.x,k.z),slow=Math.max(0,speed-dt*7.5*grip)

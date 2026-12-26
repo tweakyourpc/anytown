@@ -45,9 +45,10 @@ export class District {
   build(tile,lod){
     const {world,book}=this
     const batch=new Batch()
+    if(world.field&&lod<2)batch.step=3
     for(const {type,p} of tile.items){
       const start=batch.pos.length,glows=batch.glows.length
-      batch.conform=type==='road'&&(p.graded||world.relief)
+      batch.conform=type==='road'&&(p.graded||world.relief)||type==='lot'&&!!world.field
       if(type==='prop'){
         if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','train','crossinggate','crosspanel','bufferstop','hero','lincoln','obelisk','whitehouse','pool','distancesign','statue','portal','workshop','foundry','footway','metroEntry','subwayEntry','plaza','redsteps','ballmast','bronze'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench','vent'].includes(p.type))continue
@@ -58,6 +59,8 @@ export class District {
       if(type==='road')roadStrip(batch,p,world,lod)
       if(type==='junction')intersection(batch,p,book,world,lod)
       fitMesh(batch,world,start,glows,type,p)
+      // Keep the paint clear of paving that was cut in other places.
+      if(type==='junction'&&world.field)for(let i=start+1;i<batch.pos.length;i+=3)batch.pos[i]+=.03
     }
     if(!batch.indices.length)return null
     const obj=batch.mesh(this.material)
@@ -131,6 +134,11 @@ export class District {
   }
 }
 
+// Grass on gentle ground, bare earth and rock where it is steep.
+function meadow(x,z,y,up){
+  const k=(Math.sin(x*.043+1.7*Math.sin(z*.031))+Math.sin(z*.057+1.3*Math.sin(x*.023)))*.25+.5,s=clamp((.9-up)*6)
+  return [108+16*k+20*s,114+8*k-6*s,82+10*k+10*s,K.grass]
+}
 export function ground(world,mat){
   const b=new Batch(),f=b.at()
   const {x0,x1,z0,z1}=world.limit
@@ -149,7 +157,7 @@ export function ground(world,mat){
   }
   const obj=b.mesh(mat)
   if(world.relief){
-    const [span,segs]=world.waters?.ground||(world.water?.dem?[720,360]:[960,80]),plane=new PlaneGeometry(span,span,segs,segs)
+    const {field}=world,[span,segs]=field?[960,320]:world.waters?.ground||(world.water?.dem?[720,360]:[960,80]),plane=new PlaneGeometry(span,span,segs,segs)
     plane.rotateX(-Math.PI/2)
     const p=plane.attributes.position,color=obj.geometry.attributes.pigment
     obj.userData.follow=focus=>{
@@ -160,6 +168,8 @@ export function ground(world,mat){
       for(let i=0;i<p.count;i++){
         const wx=x+p.getX(i),wz=z+p.getZ(i)
         let y=world.relief(wx,wz)-.058
+        // Surveyed ground already meets its streets. Keep it just below the paving.
+        if(field){p.setY(i,y-field.under(wx,wz));continue}
         // The ground meets the road: near a street that is not a real deck,
         // blend terrain to the road's own height (cut/fill shoulders), so
         // roads sit in the landscape instead of floating over dips as fake
@@ -182,7 +192,7 @@ export function ground(world,mat){
       }
       p.needsUpdate=true
       plane.computeVertexNormals()
-      const tint=world.water?.tint
+      const tint=field?meadow:world.water?.tint
       if(tint){
         const n=plane.attributes.normal,c=plane.attributes.pigment
         for(let i=0;i<p.count;i++)c.array.set(tint(x+p.getX(i),z+p.getZ(i),p.getY(i),n.getY(i)),i*4)

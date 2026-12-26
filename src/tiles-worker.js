@@ -6,6 +6,8 @@ import {DEG,bounds,clamp} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
 import {mapPoint,position} from './geography.js'
+import {survey} from './heights.js'
+import {natural} from './land.js'
 
 const memory=new Map(), ttl=14*86400000
 let db
@@ -95,6 +97,13 @@ function decode(buffer,x,y,world){
       if(edge)world.subways.push(edge)
     }
   },t=>t.class==='transit'&&t.brunnel==='tunnel'&&!t.service)
+  // Open tracks, so a bridge over a railroad keeps its height.
+  visit('transportation',(pts,t)=>{
+    for(let i=1;i<pts.length&&world.rails.length<20000;i++){
+      const edge=clip(pts[i-1],pts[i],tile)
+      if(edge)world.rails.push({a:edge[0],b:edge[1],layer:Number(t.layer)||(t.brunnel==='bridge'?1:0)})
+    }
+  },t=>(t.class==='rail'||t.class==='transit')&&t.brunnel!=='tunnel')
   visit('transportation',(pts,t)=>{
     let path
     const name=t.name||names.get(key(pts[pts.length>>1]))||names.get(key(pts[0]))||''
@@ -161,13 +170,26 @@ async function structures(world){
   }catch{ /* keep what arrived */ }
   world.structures=found
 }
+// One zero level per trip, so the ground meets itself when more streets load.
+const datums=new Map()
+async function land(world){
+  try{
+    const {projection,limit,center}=world,get=url=>resource(url,url)
+    const found=await survey(projection,limit,center,get)
+    if(!datums.has(world.id)){
+      const home=center.x||center.z?await survey(projection,{x0:0,x1:0,z0:0,z1:0},{x:0,z:0},get):found
+      datums.set(world.id,natural({...home,datum:0})(0,0))
+    }
+    world.land={...found,datum:datums.get(world.id)}
+  }catch{ /* The town keeps its gentle made-up hills. */ }
+}
 async function stream(meta,center,half){
   const {lat,lon}=meta
   if(Math.abs(lat)>78||Math.abs(lon)>179.8)throw Error('Choose a location away from the polar and date-line boundaries.')
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[]}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[]}
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
@@ -184,7 +206,7 @@ async function stream(meta,center,half){
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
   }
-  await Promise.all([enrich(world),structures(world)])
+  await Promise.all([enrich(world),structures(world),land(world)])
   // The densest cities keep the nearest buildings instead of refusing to load.
   const most=16000
   if(world.buildings.length>most){

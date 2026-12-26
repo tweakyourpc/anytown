@@ -11,6 +11,7 @@ import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
 import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
+import {underBridge} from './clearance.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
@@ -27,7 +28,7 @@ export function closestRoad(world,p,radius=80) {
 function network(world){
   const nodes=new Map(), segments=[], streets=new Grid(40)
   function nodeFor(p){
-    const id=Math.round(p.x*10)+','+Math.round(p.z*10)
+    const id=Math.round(p.x*10)+','+Math.round(p.z*10)+(p.level==null?'':'@'+p.level)
     if(!nodes.has(id))nodes.set(id,{id,...p,exits:[],links:[],radius:0})
     return nodes.get(id)
   }
@@ -40,7 +41,7 @@ function network(world){
       total+=len
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
       const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,
-        bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
+        layer:road.layer??(road.bridge?1:0),bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
         sidewalk:world.osm?road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       corridor(world,seg)
       seg.laneOffset=crossSection(seg).offset
@@ -177,9 +178,11 @@ export function route(world,start,dest){
   return best?finish(best):[]
 }
 
-export function blocked(world,p,r=.32){
+// On a raised road, whatever stays below the deck is out of the way.
+export function blocked(world,p,r=.32,deck=p.deck||0){
   if(p.x<world.limit.x0+r || p.x>world.limit.x1-r || p.z<world.limit.z0+r || p.z>world.limit.z1-r) return true
   for(const b of world.solids.near(p,r)){
+    if(deck>1&&deck>(b.height??3)-.3)continue
     if(b.radius){if(distance(p,b)<b.radius+r) return true}
     else if(p.x>b.x0-r && p.x<b.x1+r && p.z>b.z0-r && p.z<b.z1+r){
       const hit=polygonDistance(p,b.points)
@@ -389,7 +392,9 @@ export function setParking(world,level){
 // exist, a riverbed under every surface, banks eased down to the water.
 export function addWater(world){
   world.water=waterModel(world,world.waters)
-  world.terrainHeight=world.relief=world.water.relief
+  const {field}=world,wet=world.water.relief
+  // A street over a stream keeps its own level; the bed is cut on either side.
+  world.terrainHeight=world.relief=field?(x,z)=>field.street(x,z)>.6?field(x,z):wet(x,z):wet
   if(world.falls)world.lookouts=waterLookouts(world,world.water)
   return world.water
 }
@@ -418,6 +423,7 @@ export function prepare(data){
     // Rolling hills are invented where no heights are known. Leave them out over
     // the subway, whose stairs meet the street at one level.
     world.terrainHeight=world.relief=hasSubway(world)?undefined:relief(world)
+    if(world.land&&world.relief)world.field=world.relief
     if(world.waters)addWater(world)
     grades(world)
   }
@@ -464,6 +470,7 @@ export function prepare(data){
     world.vents=vents(world,blocked)
     world.props.push(...world.vents)
   }
+  if(world.bridges)world.props=world.props.filter(p=>/^(exit|gore|limit)$/.test(p.type)||!underBridge(world,p))
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
   if(world.wall)world.places.unshift(world.wall.destination)

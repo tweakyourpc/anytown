@@ -3,13 +3,31 @@ import {bounds,Grid,project,distance} from './math.js'
 // Vector tiles are drawn as polylines. Crossings can have no shared vertex,
 // and quantization can leave a T junction just short of its other street.
 export function connect(roads){
-  const points=new Grid(3),segments=new Grid(37)
-  function snap(p,r=.65){
-    for(const q of points.near(p,r))if(distance(q,p)<r)return q
-    points.add(p)
-    return p
+  const points=new Grid(3),segments=new Grid(37),members=new Map()
+  // A bridge meets the streets on other levels only where it ends. Points it
+  // merely passes over stay apart, even at the very same spot on the map.
+  const meets=(list,layer,end)=>list.some(m=>{
+    if(m.layer===layer)return true
+    const high=Math.abs(m.layer)>Math.abs(layer)?m:{layer,end},low=high===m?{layer,end}:m
+    const ends=list.filter(o=>o.layer===high.layer&&o.end).length+(high===m?0:1)
+    return high.end&&(low.end||ends<2)
+  })
+  function snap(p,layer,end=false,r=.65){
+    let taken=false
+    for(const q of points.near(p,r))if(distance(q,p)<r){
+      const list=members.get(q)
+      if(meets(list,layer,end)){list.push({layer,end});return q}
+      taken=true
+    }
+    // Remember the level, because the road network finds its nodes by position.
+    const q=taken?{...p,level:layer}:p
+    points.add(q);members.set(q,[{layer,end}])
+    return q
   }
-  for(const road of roads)road.points=road.points.map(p=>snap(p))
+  for(const road of roads){
+    const last=road.points.length-1
+    road.points=road.points.map((p,i)=>snap(p,road.layer||0,i===0||i===last))
+  }
   const groups=[]
   for(const road of roads){
     const parts=[]
@@ -31,7 +49,7 @@ export function connect(roads){
         const x=s.a.x-a.x,z=s.a.z-a.z
         const t=(x*s.dz-z*s.dx)/det,u=(x*edge.dz-z*edge.dx)/det
         if(t>=0&&t<=1&&u>=0&&u<=1){
-          const p=snap({x:a.x+t*edge.dx,z:a.z+t*edge.dz},.8)
+          const p=snap({x:a.x+t*edge.dx,z:a.z+t*edge.dz},edge.layer,false,.8)
           edge.cuts.push({t,p});s.cuts.push({t:u,p})
         }else{
           for(const [part,p] of [[s,a],[s,b],[edge,s.a],[edge,s.b]]){

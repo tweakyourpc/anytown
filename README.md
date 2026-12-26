@@ -21,7 +21,7 @@ and the planes overhead are real flights.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,535,557 bytes** (6,502,839 bytes with
+The whole game is one file of **9,553,377 bytes** (6,512,562 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -254,6 +254,11 @@ Anytown stands on the work of a lot of generous people.
   [Washington attribution](maps/OSM-ATTRIBUTION.md),
   [Tipton metadata](maps/tipton.json) and [Sarasota sources](maps/SARASOTA.md)
   (Sarasota County GIS and USGS 3DEP).
+- **Hills:** ground heights by [Mapterhorn](https://mapterhorn.com/) and its
+  [sources](https://mapterhorn.com/attribution/). Hanging a bridge between its
+  ends, and real terrain under a mapped town, are ideas from
+  [TerraBake](https://github.com/OldSlash/TerraBake) by Aleksandr Bogdanov (MIT).
+  No TerraBake code or data is included.
 - **New York subway:** station, entrance and route data from [MTA open data](https://www.mta.info/open-data). Not affiliated with or endorsed by the MTA.
 - **Homes and businesses:** housing age and type by census tract from the U.S.
   Census Bureau (American Community Survey 2022, packed in `maps/us-homes.bin`),

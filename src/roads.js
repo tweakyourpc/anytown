@@ -1,9 +1,11 @@
 import {K,metal,surface} from './mesh.js'
-import {forward,random} from './math.js'
+import {forward,project,random} from './math.js'
 import {stopSign} from './world.js'
 import {unlocked} from './community.js'
 import {models} from './models.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
+import {railSpans} from './clearance.js'
+import {deck} from './elevation.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
 const yellow=surface('#e8ad44',K.line), iron=metal('#343c3c')
@@ -21,8 +23,14 @@ export function roadStrip(batch,r,world,lod){
   const pad=r.len<1?.09:.35
   f.flat(0,.026,r.len/2,w,r.len+pad,r.gravel?surface("#b99b76",32):asphalt)
   if(r.kind==='motorway'||r.kind==='ramp'||r.bridge){
-    freeway(f,r,lod)
+    freeway(f,r,lod,world)
     return
+  }
+  // A raised street stands on a bank of earth, never on air.
+  if(r.graded){
+    const wide=w+(r.sidewalk?sidewalkWidth(world,r)*2:1.2)
+    const deep=Math.max(...r.rise)+.6
+    f.box(0,-deep/2-.16,r.len/2,wide,deep,r.len,'#8d8a78')
   }
   const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
   if(length<.15)return
@@ -227,19 +235,23 @@ export function sidewalkPath(seg,side,osm=false){
 
 // One carriageway per mapped one-way line. Preserve lane paint across tile
 // seams, and keep the outside shoulder open at ramp junctions.
-function freeway(f,r,lod){
+function freeway(f,r,lod,world){
   const half=r.width/2,mid=r.len/2,sign=r.oneway<0?-1:1
   const {lanes,paved,lane,shift:inset}=crossSection(r)
   const shift=inset*sign
   for(const side of [-1,1]){
     const inside=r.oneway&&side===sign,x=side*(half-.22)
     f.flat(shift+side*paved/2,.045,mid,.155,r.len,inside?yellow:cream)
-    if(r.bridge){
-      f.box(x,.46,mid,.41,.91,r.len+.08,concrete)
-      f.box(x,.96,mid,.29,.16,r.len+.08,'#cec7b6')
-    }else if(inside&&lanes>1&&!lod){
-      f.box(x,.73,mid,.15,.27,r.len,metal('#959999'))
-      for(let t=1;t<r.len;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
+    if(!r.bridge&&!(inside&&lanes>1&&!lod))continue
+    for(const [from,to] of railSpans(world,r,side)){
+      const at=(from+to)/2,len=to-from
+      if(r.bridge){
+        f.box(x,.46,at,.41,.91,len+.08,concrete)
+        f.box(x,.96,at,.29,.16,len+.08,'#cec7b6')
+      }else{
+        f.box(x,.73,at,.15,.27,len,metal('#959999'))
+        for(let t=from+1;t<to;t+=4)f.box(x,.36,t,.12,.71,.13,iron)
+      }
     }
   }
   for(let i=1;i<lanes;i++)for(let t=0;t<r.len;t+=12.2){
@@ -249,12 +261,24 @@ function freeway(f,r,lod){
   if(r.bridge){
     f.box(0,-.38,mid,r.width,.79,r.len+.09,'#ada89d')
     for(let x=-half+1;x<half;x+=2.34)f.box(x,-.99,mid,.51,.62,r.len+.1,'#7e807c')
-    for(const [node,t] of [[r.a,1],[r.b,r.len-1]]){
-      if(node.links.some(e=>e.seg!==r&&e.seg.bridge))continue
+    const legs=[]
+    for(const [node,t] of [[r.a,1],[r.b,r.len-1]])
+      if(!node.links.some(e=>e.seg!==r&&e.seg.bridge))legs.push([node,t,node.rise||0])
+    // Every 32 m along the bridge, counted from its nearer end.
+    const [da,db]=r.reach||[0,0]
+    if(r.graded)for(let d=32;d<Math.min(da,db)+r.len;d+=32)for(const t of new Set([d-da,r.len+db-d])){
+      if(t<0||t>=r.len||Math.abs(Math.min(da+t,db+r.len-t)-d)>.01)continue
+      const k=t/r.len,p={x:r.a.x+(r.b.x-r.a.x)*k,z:r.a.z+(r.b.z-r.a.z)*k}
+      legs.push([p,t,deck(r,k)])
+    }
+    for(const [node,t,tall] of legs){
+      // Legs reach the ground from any height, and never stand in a street below.
+      if(tall<2.6||[...world.streets.near(node,half+3)].some(s=>s!==r&&s.a!==node&&s.b!==node&&!s.bridge&&project(node,s.a,s.b).d<s.width/2+half*.6+1))continue
       f.box(0,-1.57,t,r.width-.34,.7,1.43,'#b2aca0')
-      for(const x of [-half*.58,half*.58])f.cyl(x,-4.73,t,.81,6.3,concrete,8)
+      for(const x of [-half*.58,half*.58])f.cyl(x,-(tall+1.6)/2-.8,t,.81,tall,concrete,8)
     }
   }else if(r.graded){
-    f.box(0,-3.68,mid,r.width,7.4,r.len,'#9e9989')
+    const deep=Math.max(...r.rise)+.6
+    f.box(0,-deep/2-.16,mid,r.width,deep,r.len,'#9e9989')
   }
 }

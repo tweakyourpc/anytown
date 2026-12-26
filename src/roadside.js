@@ -1,4 +1,6 @@
 import {position} from './geography.js'
+import {clearOfRoads} from './clearance.js'
+import {deck} from './elevation.js'
 import {bounds,direction,distance,forward,Grid,inside,polygonDistance,project,random,rect} from './math.js'
 
 const paints=['#e9e9e4','#e9e9e4','#c5c8cb','#c5c8cb','#1d1f22','#1d1f22','#6c7075','#24365c','#8e1f1f','#b9ad92','#3d4d3f','#5b2730']
@@ -133,7 +135,9 @@ export function exitSigns(world,blocked){
         const room=road.hit.d-road.seg.width/2-ramp.width/2
         if(room<2.6)continue
         const out=Math.atan2(q.x-road.hit.x,q.z-road.hit.z)
-        gore=forward(road.hit,out,road.seg.width/2+room/2)
+        const rise=deck(road.seg,road.hit.t),raised=rise>1
+        const at=forward(road.hit,out,road.seg.width/2+(raised?-.22:room/2))
+        gore={...at,deck:raised?deck(road.seg,road.hit.t,at):0}
       }
       walked+=len
     }
@@ -148,14 +152,19 @@ export function exitSigns(world,blocked){
       const q=forward(start,travel,-back)
       const road=motorwayAt(world,q,travel,30)
       if(!road)return false
-      const at=forward(road.hit,road.travel,0,side*(road.seg.width/2+3.4))
+      // On a raised road the post stands in the bridge wall, not on the ground below.
+      const rise=deck(road.seg,road.hit.t),raised=rise>1,reach=raised?-.22:3.4
+      const at=forward(road.hit,road.travel,0,side*(road.seg.width/2+reach))
+      at.deck=raised?deck(road.seg,road.hit.t,at):0
       if(blocked(world,at,.6)||signs.some(s=>distance(s,at)<40))return false
-      signs.push({...at,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,exit,beeRidge,left:side>0,span:road.seg.width,shield:mark,arrow:kind==='now'})
+      if(!clearOfRoads(world,{...at,type:'exit',yaw:road.travel+Math.PI,left:side>0,span:road.seg.width,reach}))return false
+      signs.push({...at,reach,type:'exit',yaw:road.travel+Math.PI,size:1,text:name,sub,exit,beeRidge,left:side>0,span:road.seg.width,shield:mark,arrow:kind==='now'})
       return true
     }
-    place(402,'1/4 MILE','ahead')
-    place(70,'','now')
-    if(gore&&!blocked(world,gore,.4))signs.push({...gore,type:'gore',exit,left:side>0,yaw:travel+Math.PI,size:1})
+    // Slide along the road to a spot no bridge passes through.
+    ;[402,380,425,360,450].some(d=>place(d,'1/4 MILE','ahead'))
+    ;[70,55,85,40,100,120].some(d=>place(d,'','now'))
+    if(gore&&!blocked(world,gore,.4)&&clearOfRoads(world,{...gore,type:'gore',yaw:travel+Math.PI}))signs.push({...gore,type:'gore',exit,left:side>0,yaw:travel+Math.PI,size:1})
   }
   return signs
 }
@@ -181,16 +190,51 @@ export function speedSigns(world,blocked){
         local.test(kind)?roads.some(e=>(limits[kindOf(e.seg)]||0)>=40&&kindOf(e.seg)!=='ramp'):
         roads.some(e=>e.seg.name&&e.seg.name!==s.name&&!local.test(kindOf(e.seg))||e.seg.name&&e.seg.name!==s.name&&from.links.length>=4)
       if(!after)continue
-      const at=forward(from,heading,Math.min(40,s.len*.6),-(s.width/2+1.15))
+      const along=Math.min(40,s.len*.6),rise=deck(s,dir>0?along/s.len:1-along/s.len),raised=rise>1
+      const at=forward(from,heading,along,-(s.width/2+(raised?-.22:1.15)))
+      at.deck=raised?deck(s,dir>0?along/s.len:1-along/s.len,at):0
       const key=local.test(kind)?s.name:(s.name||kind)+'|'+Math.round(Math.cos(heading)*2)+Math.round(Math.sin(heading)*2)
       const spacing=kind==='motorway'?1600:local.test(kind)?Infinity:1200
       if((placed.get(key)||[]).some(q=>distance(q,at)<spacing))continue
-      if(blocked(world,at,.3)||onStreet(world,at,.4))continue
+      if(blocked(world,at,.3)||!raised&&onStreet(world,at,.4)||!clearOfRoads(world,{...at,type:'limit',yaw:heading}))continue
       placed.set(key,[...(placed.get(key)||[]),at])
       signs.push({...at,type:'limit',yaw:heading+Math.PI,size:1,speed:kmh||mph,metric:!us})
     }
   }
   return signs
+}
+
+// Big signs stand on the ground beside a road that is on the ground too, clear
+// of anything overhead. Where a stretch has no room, the next one gets the sign.
+function beside(world,blocked,{type,every,long,wide,out},make){
+  const signs=[]
+  let run=0
+  for(const s of world.segments){
+    if(!(s.len>long&&s.width>=wide&&/^(motorway|trunk|primary|secondary)$/.test(s.kind)))continue
+    run+=s.len
+    if(run<every)continue
+    for(const t of [.5,.35,.65,.2,.8]){
+      if(deck(s,t)>.6)continue
+      const at={...forward(s.a,s.yaw,s.len*t,-(s.width/2+out)),type,yaw:s.yaw+Math.PI}
+      if(blocked(world,at,2)||!clearOfRoads(world,at))continue
+      const sign=make(at)
+      if(sign)signs.push({...at,...sign})
+      run=0
+      break
+    }
+  }
+  return signs
+}
+export const jackpotBoards=(world,blocked,allowed)=>
+  beside(world,blocked,{type:'lotteryboard',every:900,long:50,wide:9,out:8},at=>allowed(at)&&{name:'Jackpot billboard'})
+export function distanceSigns(world,blocked,fmt){
+  const towns=new Map()
+  for(const t of world.towns||[])if(t.name&&Number.isFinite(t.x)&&!towns.has(t.name))towns.set(t.name,t)
+  return beside(world,blocked,{type:'distancesign',every:1100,long:40,wide:8,out:6},at=>{
+    const rows=[...towns.values()].map(t=>[t.name,distance(t,at)*1.2]).filter(t=>t[1]<30000)
+      .sort((a,b)=>a[1]-b[1]).slice(0,3).map(([name,d])=>[name,fmt.length(d)])
+    return rows.length&&{name:'Distance sign',rows}
+  })
 }
 
 const boxes=[['#1b1d1f','#5a3b25'],['#1b1d1f','#5a3b25'],['#eeeee8','#eeeee8'],['#2e4a35','#2e4a35'],['#b8bcbf','#5a3b25']]

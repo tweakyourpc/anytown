@@ -27,7 +27,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Tall New York buildings carry wooden rooftop water tanks (a few in Chicago,
   Philadelphia and Boston), visible across the skyline.
 - Steam rises from sidewalk gratings and manholes wherever OpenStreetMap shows
-  a subway tunnel under the street, thicker in cold weather (`src/steam.js`).
+  a subway tunnel under the street (`src/steam.js`). Only some vents steam at a
+  time, thinly, with more of them in cold weather.
 - New York pigeons, all year: flocks strut with a head bob, peck and coo on the
   sidewalks. They edge away as you walk up, burst into the air if you keep
   coming (or sound a horn), and land down the block. Stand still and they stay
@@ -68,10 +69,24 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Right-hand-lane autopilot traffic with signals, stop signs, turns,
   parking; drive, walk and drone modes; vehicles you can borrow or own.
   Cars take no damage, and traffic joins and leaves out of sight.
+- Real hills wherever you travel: ground heights from Mapterhorn arrive with the
+  streets, level from kerb to kerb, with the surrounding country on the horizon.
+  Bridges hang between their two ends. Without a connection, or with Terrain set
+  to Level, the town plays as before
 - Terrain from surveyed elevation where present, gentle seeded relief
   elsewhere; terrain mesh blends to non-bridge road heights (cut/fill), so
-  roads sit in the landscape. Bridge decks (6.9 m) only where OSM says a
-  real bridge is, never from `layer` alone, never by default.
+  roads sit in the landscape. Bridge decks only where OSM says a
+  real bridge is, never from `layer` alone, never by default. A bridge over a
+  street or railroad clears it by 6.9 m; over water its height follows its span,
+  so creek bridges stay low. Streets meeting a raised corner climb to it on
+  solid ground. Heights are solved over the whole road network, so stacked ramps
+  each clear the one below and slopes stay drivable. A building lower than the
+  deck does not stop a car on it, and leaving a bridge over one puts you back on
+  the road. Exit and speed signs stand on their own road's level; billboards and
+  distance signs only where nothing passes overhead (`src/clearance.js`,
+  `scripts/sign-check.mjs`). Guardrails open where ramps join. `node scripts/bridge-check.mjs` measures this
+  in real towns, `scripts/bridge-drive.mjs` drives known hard interchanges, and
+  `scripts/bridge-shots.mjs` takes pictures.
 - Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by
   paint, parking and traffic.
 
