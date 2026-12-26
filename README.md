@@ -106,7 +106,7 @@ moment.
 - You start in Anytown. Talk to Marv outside the hardware store.
 - **WASD** moves or drives. **F** talks, enters or exits. **Space** brakes. Drag
   to look, **V** changes camera.
-- **O** rises to Orbit (WASD pans, Space/Ctrl change height).
+- **O** rises to Orbit (WASD pans, Space/C change height).
 - **F2** opens **Choose a town**. Search a town and pick a result to download it.
   **M** opens directions; **Road trip** queues several towns.
 - **F5** launches the drone. **G** starts a survey and records a site within
