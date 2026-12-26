@@ -8,6 +8,7 @@ import {clip,gravel} from './maps.js'
 import {mapPoint,position} from './geography.js'
 import {survey} from './heights.js'
 import {natural} from './land.js'
+import {Overture,footprints,merge} from './overture.js'
 
 const memory=new Map(), ttl=14*86400000
 let db
@@ -24,7 +25,7 @@ async function cache(key,value){
       store.put({value,time:Date.now()},key)
       const count=store.count()
       count.onsuccess=()=>{
-        let extra=count.result-320
+        let extra=count.result-640
         if(extra<=0)return
         const cursor=store.index('time').openCursor()
         cursor.onsuccess=()=>{
@@ -39,19 +40,20 @@ async function cache(key,value){
     })
   }catch{ /* Private browser windows may only support memory caching. */ }
 }
-async function resource(key,url,json=false){
+async function resource(key,url,json=false,headers=undefined){
   if(memory.has(key))return memory.get(key)
   const hit=await cache(key)
   let value=hit?.value
   if(!hit||Date.now()-hit.time>ttl){
     try{
-      const res=await politeFetch(url,{signal:AbortSignal.timeout(15500)})
+      const res=await politeFetch(url,{signal:AbortSignal.timeout(15500),...(headers&&{headers})})
       if(!res.ok && res.status!==204)throw Error('Tile service returned '+res.status)
-      value=json?await res.json():await res.arrayBuffer()
+      if(headers&&res.status!==206)throw Error('The service cannot send parts of a file')
+      value=json==='text'?await res.text():json?await res.json():await res.arrayBuffer()
       await cache(key,value)
     }catch(e){if(!hit)throw e}
   }
-  if(memory.size>=64)memory.delete(memory.keys().next().value)
+  if(memory.size>=96)memory.delete(memory.keys().next().value)
   memory.set(key,value)
   return value
 }
@@ -146,7 +148,7 @@ function decode(buffer,x,y,world){
     if(Math.min(width,depth)<1||Math.max(width,depth)>540)return
     const height=clamp(+t.render_height||6,2,400)
     const house=height<=7&&width*depth<290
-    world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:''})
+    world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:'',plain:!(t.render_height>6)})
   })
   visit('housenumber',(pts,t)=>{
     const p=pts[0],number=String(t.housenumber||'').match(/^[1-9]\d{0,4}$/)?.[0]
@@ -160,6 +162,19 @@ function decode(buffer,x,y,world){
     if(t.name&&t.class!=='parking'&&p&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)
       world.pois.push({...p,name:t.name,role:'mapped',trade:t.subclass||t.class,wikipedia:t.wikipedia,wikidata:t.wikidata})
   })
+}
+// The buildings OpenStreetMap lacks. Optional too: without them the game makes up houses.
+const overture=new Overture((key,url,from,length)=>resource(key,url,false,{Range:'bytes='+from+'-'+(from+length-1)}),url=>resource('overture/releases',url,'text'))
+async function shapes(world,list){
+  const {scale,ox,oy}=world.projection,{limit}=world
+  try{
+    const parts=await Promise.all(list.map(async([i,j])=>{
+      const bytes=await overture.tile(i,j)
+      return bytes?footprints(bytes,(u,v)=>({x:(i+u-ox)*scale,z:(j+v-oy)*scale}),{x0:Math.max(limit.x0,(i-ox)*scale),x1:Math.min(limit.x1,(i+1-ox)*scale),
+        z0:Math.max(limit.z0,(j-oy)*scale),z1:Math.min(limit.z1,(j+1-oy)*scale)}):[]
+    }))
+    return parts.flat()
+  }catch{return null}
 }
 // Building use and height from FEMA's USA Structures. Optional: a slow or
 // missing answer leaves the map as OpenStreetMap has it.
@@ -209,6 +224,7 @@ async function stream(meta,center,half){
   for(let i=Math.floor(ox+limit.x0/scale);i<=Math.floor(ox+limit.x1/scale);i++)
     for(let j=Math.floor(oy+limit.z0/scale);j<=Math.floor(oy+limit.z1/scale);j++)list.push([i,j])
   if(list.length>49)throw Error('Try the compact map size at this latitude.')
+  const extra=shapes(world,list)
   for(let k=0;k<list.length;k+=4){
     const group=list.slice(k,k+4)
     const bytes=await Promise.all(group.map(([i,j])=>{
@@ -218,6 +234,8 @@ async function stream(meta,center,half){
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
   }
+  const found=await extra
+  if(found?.length){world.found=merge(world,found);world.surveyedAll=true}
   await Promise.all([enrich(world),structures(world),land(world)])
   // The densest cities keep the nearest buildings instead of refusing to load.
   const most=16000

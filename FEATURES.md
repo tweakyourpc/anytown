@@ -276,6 +276,11 @@ work is prototyped and verified against references before it spreads.
   street furniture, `AT-V` vehicles, `AT-W` water features, `AT-P` props,
   `AT-M` monuments), deterministic from type/name/position (`src/skus.js`),
   so the same object keeps its SKU in every session.
+- **Real buildings everywhere:** where the street map has no buildings, their real
+  outlines come from Overture Maps while you drive, about 0.5 MB per area in most
+  towns and more in big cities. Houses are only made up when that service is unreachable.
+- **Town to town:** streets, hills and buildings of the next area load ahead of you,
+  so you can drive out of one town and into another.
 - **Click a house, get its address:** the panel shows number, street, town and
   ZIP code. It looks up the recorded address in OpenStreetMap and says so.
   Offline it names the probable street from the house numbers nearby.

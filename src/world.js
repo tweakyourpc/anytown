@@ -178,6 +178,19 @@ export function route(world,start,dest){
   return best?finish(best):[]
 }
 
+// Airport canopies, arcades and gatehouses stand across a mapped street. Remember those
+// streets, so the building is solid everywhere but there.
+function passages(world){
+  for(const s of world.segments){
+    if(s.bridge)continue
+    const steps=Math.max(1,Math.ceil(s.len/3))
+    for(let i=0;i<=steps;i++){
+      const p={x:s.a.x+(s.b.x-s.a.x)*i/steps,z:s.a.z+(s.b.z-s.a.z)*i/steps}
+      for(const b of world.solids.near(p,.1))
+        if(b.points&&!b.parked&&p.x>b.x0&&p.x<b.x1&&p.z>b.z0&&p.z<b.z1&&!b.through?.includes(s)&&inside(p,b.points))(b.through??=[]).push(s)
+    }
+  }
+}
 // On a raised road, whatever stays below the deck is out of the way.
 export function blocked(world,p,r=.32,deck=p.deck||0){
   if(p.x<world.limit.x0+r || p.x>world.limit.x1-r || p.z<world.limit.z0+r || p.z>world.limit.z1-r) return true
@@ -186,7 +199,7 @@ export function blocked(world,p,r=.32,deck=p.deck||0){
     if(b.radius){if(distance(p,b)<b.radius+r) return true}
     else if(p.x>b.x0-r && p.x<b.x1+r && p.z>b.z0-r && p.z<b.z1+r){
       const hit=polygonDistance(p,b.points)
-      if(hit.inside || hit.d<r)return true
+      if((hit.inside || hit.d<r)&&!b.through?.some(s=>project(p,s.a,s.b).d<s.width/2+.6))return true
     }
   }
   return false
@@ -438,7 +451,8 @@ export function prepare(data){
   }
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   const locale=world.osm?localeOf(world):null
-  if(world.osm&&!world.estimatedHomes)infill(world,locale)
+  // Where every real building is known, an empty lot is really empty.
+  if(world.osm&&!world.estimatedHomes&&!world.surveyedAll)infill(world,locale)
   if(locale){
     nameShops(world)
     dress(world,locale)
@@ -461,6 +475,7 @@ export function prepare(data){
   }
   if(!locale)nameShops(world)
   if(world.osm){
+    passages(world)
     osmDetails(world)
     world.parkingSpots=parkedCars(world,blocked)
     setParking(world,'Busy')

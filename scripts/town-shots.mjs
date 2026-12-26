@@ -1,5 +1,5 @@
 // Street and rooftop pictures of real towns, for judging regional buildings.
-//   SHOTS=dir node scripts/town-shots.mjs philadelphia phoenix ...   ANYTOWN_GPU=1 for a real GPU
+//   SHOTS=dir node scripts/town-shots.mjs philadelphia phoenix ...   ANYTOWN_GPU=1 for a real GPU, BROWSER=path
 // PAGE=other.html SPOTS=dir/id-spots.json pictures another build from the same places.
 // Needs the network: streets come from OpenFreeMap and building use from FEMA.
 import {createRequire} from 'node:module'
@@ -11,9 +11,10 @@ const {chromium}=createRequire(process.env.PLAYWRIGHT_FROM||import.meta.url)('pl
 const dir=process.env.SHOTS||'renders/towns',gpu=process.env.ANYTOWN_GPU==='1'
 const places={philadelphia:[39.927,-75.16],phoenix:[33.476,-112.048],iowa:[40.964,-91.553],chicago:[41.94,-87.715],neworleans:[29.964,-90.045],
   boston:[42.33,-71.05],brooklyn:[40.671,-73.977],downtownbrooklyn:[40.6925,-73.987],flatbush:[40.6501,-73.9496],midtown:[40.752,-73.985],sanfrancisco:[37.757,-122.431],santafe:[35.683,-105.935],seattle:[47.671,-122.34],
-  dallas:[32.98,-96.75],atlanta:[33.755,-84.345],denver:[39.732,-104.952],levittown:[40.724,-73.514],capitolhill:[38.889,-76.994]}
+  dallas:[32.98,-96.75],atlanta:[33.755,-84.345],denver:[39.732,-104.952],levittown:[40.724,-73.514],capitolhill:[38.889,-76.994],
+  bradenton:[27.483,-82.572],galveston:[29.296,-94.79]}
 mkdirSync(dir,{recursive:true})
-const browser=await chromium.launch(gpu?{channel:'chromium',args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
+const browser=await chromium.launch(gpu?{...(process.env.BROWSER?{executablePath:process.env.BROWSER}:{channel:'chromium'}),args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
   {args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 async function visit(id){
   const page=await browser.newPage({viewport:{width:1600,height:900},reducedMotion:'reduce'}),errors=[]

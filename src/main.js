@@ -1662,7 +1662,7 @@ function towns(){
       status.textContent=places.length?'Choose a city to download its map.':'No matches. Try the city name alone.'
     }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'Search unavailable. Enter coordinates or use an offline map.':e.message}
   }
-  node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap · Heights by Mapterhorn')
+  node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap · Buildings by Overture Maps · Heights by Mapterhorn')
   node('h3','Famous destinations')
   const dests=[
     ['Anytown · Countryside',()=>load(countryside('Anytown'))],
@@ -2025,7 +2025,7 @@ function help(){
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
     'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
-    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
+    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · Overture Maps Foundation · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/'],
