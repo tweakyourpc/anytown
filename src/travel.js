@@ -1,4 +1,4 @@
-import {population,trafficCap} from './traffic.js'
+import {renew} from './traffic.js'
 import {prepare} from './world.js'
 import {keepFacing} from './subway.js'
 import {distance} from './math.js'
@@ -32,19 +32,7 @@ export class Districts{
   }
   repopulate(game,world){
     this.lastCrowd={x:game.body.x,z:game.body.z}
-    const {cars,people}=population(world,game.profile,game.body)
-    const keep=game.cars.filter(v=>v===game.vehicle||v.owned||v.id===game.job?.vehicle||
-      (distance(v,game.body)<85&&(!v.ai||game.world===world)))
-    for(const v of keep){
-      if(!v.ai)v.edge=v.previous=null
-      if(world!==game.world){v.route=[];v.refresh=0}
-    }
-    let room=trafficCap(game.profile)-keep.filter(v=>v.ai).length
-    const fresh=cars.filter(v=>!v.owned&&!keep.some(k=>distance(k,v)<5)&&distance(v,game.body)>7&&(!v.ai||room-->0))
-    for(const car of fresh)car.id+='-'+Math.floor(game.time)
-    game.cars=keep.concat(fresh)
-    const locals=game.people.filter(p=>distance(p,game.body)<55)
-    game.people=locals.concat(people.filter(p=>distance(p,game.body)>6&&!locals.some(k=>distance(k,p)<2)))
+    renew(game,world)
   }
   follow(game,refresh,report){
     if(game.drone)return

@@ -733,14 +733,6 @@ export class Simulation{
     this.emit('sound',v.animal?'step':'door')
     this.emit('save')
   }
-  repair(){
-    if(this.walking)return
-    const v=this.vehicle||this.cars[0]
-    if(v.animal || v.condition>.994){this.message('No repairs needed.');return}
-    v.condition=1
-    this.say('Dale','Patched up. On the house — Anytown looks after its own.')
-    this.emit('save')
-  }
   cancelJob(){cancelJob(this)}
 
 
@@ -755,7 +747,7 @@ export class Simulation{
     this.endTrip(false)
     this.vehicle=null;this.drone=null
     if(this.job)this.cancelJob()
-    const car=this.cars[0],fresh={speed:0,condition:1,lift:0,roll:0,pitch:0,slide:null,spin:0,knock:null}
+    const car=this.cars[0],fresh={speed:0,lift:0,roll:0,pitch:0,slide:null,spin:0,knock:null}
     const road=place&&closestRoad(this.world,place,60)
     const kerb=road&&clearSpot(this.world,forward(road,road.yaw,0,road.road.width/2+.9),1.3,14)
     const foot=place&&clearSpot(this.world,place,.4,14)
@@ -777,13 +769,10 @@ export class Simulation{
     this.emit('save')
   }
   collision(mine,other,hit){
-    other.condition=clamp(other.condition-hit.closing*.016)
-    mine.condition=clamp(mine.condition-hit.change*.011)
-    if(!other.condition){other.ai=false}
     this.emit('sound','bump')
     if(hit.closing<3.2||this.time<this.accidentUntil)return
     this.accidentUntil=this.time+6
-    if(hit.fault>=.8 && hit.closing>=4.5)this.message(other.ai?'The other driver leans on the horn.':'Fenders met — check the damage.',3)
+    if(hit.fault>=.8 && hit.closing>=4.5)this.message(other.ai?'The other driver leans on the horn.':'Fenders met. No harm done.',3)
   }
   cut(p,reach,paid){
     const near=this.world.terrain.near(p,reach+2)
@@ -832,7 +821,6 @@ export class Simulation{
         v.fall=(v.fall||0)+dt*16
         v.lift=Math.max(0,v.lift-dt*v.fall)
         v.flip=v.lift>1?(v.flip||0)+dt*2.78:0
-        if(!v.lift && v===this.body && this.vehicle)this.vehicle.condition=clamp(this.vehicle.condition-.22)
       }
     }
   }

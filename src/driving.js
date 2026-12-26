@@ -75,9 +75,9 @@ function drive(game,input,dt){
   const axial=input.z||0
   const dirt=!game.onRoad
   const max=animal?(v.type==='horse'?12.74:6.7):tractor?11.6:combine?8.89:models[v.type].top||(fast?48:32.1)
-  const effective=(assist&&!input.sprint?Math.min(max,19.5):max)*clamp(v.condition*1.9,.22,1)*
+  const effective=(assist&&!input.sprint?Math.min(max,19.5):max)*
     (dirt && !animal && !tractor && !combine?.624:1)
-  const throttle=v.condition<=0?0:axial
+  const throttle=axial
   const {depth,ice}=game.conditions
   const snow=animal?0:clamp(depth/.32)
   const grip=animal?1:clamp(1-(game.gravel?.27:0)-.29*game.wet-.31*snow-.73*ice,.115,1)
@@ -127,11 +127,7 @@ function drive(game,input,dt){
     v.odo+=v.speed*dt
     game.profile.metres+=Math.abs(v.speed)*dt
   }else{
-    if(Math.abs(v.speed)>4 && !animal){
-      v.condition=clamp(v.condition-Math.abs(v.speed)*.0123)
-      game.emit('sound','bump')
-      if(v.condition<.01)game.message('Breakdown. Open the map for roadside repair.')
-    }
+    if(Math.abs(v.speed)>4 && !animal)game.emit('sound','bump')
     v.yawRate=0;v.speed*=-.18;v.slide=null;v.spin=0
     // Keep the last clear orientation so reversing retraces the approach.
     v.heading=v.yaw
@@ -182,11 +178,6 @@ function autoMove(game,dt){
     v.yaw+=turn(v.yaw,a)*(1-Math.exp(-dt*4))
     return
   }
-  if(v.condition<=0){
-    game.endTrip(false)
-    game.message('Mechanical trouble. Use roadside repair on the map.')
-    return
-  }
   const plan=lanes(game),{legs}=plan
   if(!legs.length){game.endTrip(true);return}
   while(plan.leg<legs.length-1&&along(legs,plan.leg,v).t>=1){plan.leg++;v.waited=0}
@@ -202,7 +193,6 @@ function autoMove(game,dt){
   let reach=(1-clamp(foot.t))*leg.len
   const [,length]=models[v.type].size
   let desired=(leg.seg?.mph||limitsMph[leg.seg?.kind]||(leg.seg?.width>=9?40:25))*.447
-  desired*=clamp(v.condition*1.5,.4,1)
   let ruled=false
   for(let j=i;j<legs.length&&reach<90;j++){
     const after=legs[j+1]

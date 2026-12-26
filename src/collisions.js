@@ -92,7 +92,7 @@ export function drift(game,v,dt){
   v.odo+=speed*dt
   if(slow<.12&&Math.abs(v.spin)<.08){
     v.knock=null;v.spin=0
-    if(v.ai&&v.condition>.05)v.rejoin={x:0,z:0,from:{x:v.x,z:v.z,yaw:v.yaw},t:0}
+    if(v.ai)v.rejoin={x:0,z:0,from:{x:v.x,z:v.z,yaw:v.yaw},t:0}
     else if(!v.owned)v.towAt=game.time+40
   }
 }

@@ -60,11 +60,6 @@ export class Actors {
       obj.userData.pose(time)
       const [w,l]=car?models[p.type].size:[.8,.9]
       effects.shades.push({pos:[p.x,0,p.z],yaw:p.yaw,w:w*(car?1.48:1.1),d:l*1.31,amount:p.lift?.24:.95})
-      if(car&&p.condition<.7){
-        const rear=forward(p,p.yaw,-l*.44)
-        effects.glows.push({pos:[rear.x,1+y,rear.z],color:'#ff6633',size:2.8,intensity:.55+.36*Math.sin(time*9)})
-        obj.rotation.z+=.07*(1-p.condition)
-      }
       if(car && !p.animal && (p.ai || p===vehicle)){
         const beams=forward(p,p.yaw,l*.47)
         if(p===vehicle)effects.beams={...beams,y,yaw:p.yaw}

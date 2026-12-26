@@ -67,7 +67,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 
 ## Roads, traffic and terrain
 - Right-hand-lane autopilot traffic with signals, stop signs, turns,
-  parking; drive, walk and drone modes; vehicles you can borrow/own/repair.
+  parking; drive, walk and drone modes; vehicles you can borrow or own.
+  Cars take no damage, and traffic joins and leaves out of sight.
 - Real hills wherever you travel: ground heights from Mapterhorn arrive with the
   streets, level from kerb to kerb, with the surrounding country on the horizon.
   Bridges hang between their two ends. Without a connection, or with Terrain set
@@ -105,7 +106,7 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 ## Vehicles
 - Cars, pickups, wagons, vans, taxis, roadsters, tractors, combines,
   horses/cows (livestock), the Mall Trolley; your own car persists and
-  travels with you; damage/repair at Dale's.
+  travels with you.
 
 ## People and character
 - NPC townsfolk with routines, conversations and encounters.
