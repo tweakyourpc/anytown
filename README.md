@@ -25,7 +25,7 @@ on New Year's Eve. Ride a cow.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,698,355 bytes** (6,571,539 bytes with
+The whole game is one file of **9,699,088 bytes** (6,571,878 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -116,7 +116,7 @@ moment.
   small Iowa town map work offline.
 - **Polite by design.** Every request goes through one gate: at most four at a
   time per host, with backoff that honors `Retry-After`. Map tiles are cached for
-  14 days, weather refreshes at most every 15 minutes, coordinates are rounded and
+  14 days and a newer map is looked for once an hour, weather refreshes at most every 15 minutes, coordinates are rounded and
   the game never asks for your GPS.
 - **Procedural everything.** People, cars, buildings, crops, trees and the score
   are generated, not shipped as assets. The same seed always builds the same

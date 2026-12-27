@@ -16,6 +16,9 @@ import {nationIn} from './nation-of.js'
 import {Overture,footprints,merge} from './overture.js'
 
 const memory=new Map(), ttl=14*86400000
+// Which map is the newest is asked again after an hour. Its tiles have the date in their address,
+// so a new map brings new tiles and an old one keeps the saved ones.
+const newest=()=>resource('source','https://tiles.openfreemap.org/planet',true,undefined,3600000)
 let db
 async function cache(key,value){
   try{
@@ -45,11 +48,11 @@ async function cache(key,value){
     })
   }catch{ /* Private browser windows may only support memory caching. */ }
 }
-async function resource(key,url,json=false,headers=undefined){
+async function resource(key,url,json=false,headers=undefined,fresh=ttl){
   if(memory.has(key))return memory.get(key)
   const hit=await cache(key)
   let value=hit?.value
-  if(!hit||Date.now()-hit.time>ttl){
+  if(!hit||Date.now()-hit.time>fresh){
     try{
       const res=await politeFetch(url,{signal:AbortSignal.timeout(15500),...(headers&&{headers})})
       if(!res.ok && res.status!==204)throw Error('Tile service returned '+res.status)
@@ -302,7 +305,7 @@ async function stream(meta,center,half){
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
   const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]},park:null}
   world.cover={x0:limit.x0,z0:limit.z0,cell:8,w:Math.ceil(2*half/8)+1,h:Math.ceil(2*half/8)+1};world.cover.data=new Uint8Array(world.cover.w*world.cover.h)
-  const source=await resource('source','https://tiles.openfreemap.org/planet',true)
+  const source=await newest()
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
   world.template=template
@@ -351,7 +354,7 @@ async function around({scale,ox,oy},box,zoom,template){
 // The country from the air: heights and a painted map of one square, from coarse tiles.
 async function country({projection,center,half,zoom,heights,n,level,template:known}){
   const {scale,ox,oy}=projection,k=2**(14-zoom),count=2**zoom,box={x0:center.x-half,z0:center.z-half,side:half*2},jobs=[]
-  const template=known||(await resource('source','https://tiles.openfreemap.org/planet',true)).tiles[0]
+  const template=known||(await newest()).tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
   for(let i=Math.floor((ox+box.x0/scale)/k);i<=Math.floor((ox+(box.x0+box.side)/scale)/k);i++)
     for(let j=Math.max(0,Math.floor((oy+box.z0/scale)/k));j<=Math.min(count-1,Math.floor((oy+(box.z0+box.side)/scale)/k));j++){

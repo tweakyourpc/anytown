@@ -21,7 +21,7 @@ import {CameraRig} from './camera.js'
 import {addWater,prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
-import {embeddedMap,readPack,fromOverpass,coordinates} from './maps.js'
+import {embeddedMap,readPack,fromOverpass,coordinates,mapDates} from './maps.js'
 import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
@@ -2183,6 +2183,11 @@ function help(){
     'Radio Browser · Open-Meteo · GeoNames · Nominatim · Flagpedia · OpenFreeMap · Overture Maps Foundation · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
+  const edits=node('details'),dates=mapDates(game.world.template),day=d=>d.toLocaleDateString(undefined,{dateStyle:'long',timeZone:'UTC'})
+  node('summary','Did you make a recent OpenStreetMap edit?',edits)
+  node('p',dates?'The map you are on has edits up to about '+day(dates.edits)+'. It was made on '+day(dates.built)+'.'
+    :'This place is built into the game, so new edits do not show here. Towns you download do get them.',edits)
+  node('p','A new map comes about once a week, and an edit can take up to two weeks to show. Anytown looks for a new map by itself: load the town again to get it. Buildings can take longer.',edits)
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/'],
     ['Times Square headlines · The New York Times','https://www.nytimes.com/'],['Times Square headlines · ABC News','https://abcnews.go.com/'],['Broadway listings · Wikipedia · CC BY-SA 4.0','https://en.wikipedia.org/wiki/Broadway_theatre']]){
     const a=node('a',name);a.href=href;a.target='_blank';a.rel='noopener'

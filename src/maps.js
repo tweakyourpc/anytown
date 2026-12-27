@@ -5,6 +5,14 @@ export const builtins = {
   washington:{id:'washington',name:'Washington, DC',zone:'America/New_York'}
 }
 
+// The date of a map from OpenFreeMap, from the address of its tiles, and the last day whose
+// OpenStreetMap edits are in it: the Monday before (right for 8 of 9 maps in 2026, one day off for the other).
+export function mapDates(template=''){
+  const m=/\/planet\/(\d{4})(\d\d)(\d\d)_/.exec(template)
+  if(!m)return null
+  const built=new Date(Date.UTC(m[1],m[2]-1,m[3])),edits=new Date(built-((built.getUTCDay()+6)%7||7)*86400000)
+  return {built,edits}
+}
 function check(ok,reason='This map is incomplete or damaged.'){
   if(!ok) throw new Error(reason)
 }
