@@ -10,6 +10,18 @@ clips. Hard constraints: single file, build fails over
 must stay green. Nothing is pushed or published without an explicit go-ahead.
 
 ## World and districts
+- **Places to explore** (`src/places.js`): regions, then parks, landmarks, water
+  and towns, each marked In progress, Nearly done or Finished, with a filter,
+  a Wikipedia preview, "Suggest a place" and a link to [PLACES.md](PLACES.md).
+- **National parks**, all 64: ground, rock layers and plants by region and land
+  cover (`src/wild.js`, `src/woods.js`), timber and stone lodges, no made-up
+  houses, street lamps or sidewalks. One arrives facing the view.
+- **Plaques** beside park roads (`src/plaques.js`): F opens the Wikipedia
+  article. "You are in ..." in the menu lists the nearest and shows the way.
+- **Landmarks made by hand** go through one list (`src/handmade.js`).
+  Delicate Arch is the example that PLACES.md explains.
+- **Flags** are those of the country one is in (`src/nation.js`, `src/flags.js`).
+  Without a connection, poles abroad stay bare.
 - Fictional Anytown, USA (seeded procedural county: grid streets, farms,
   fields, groves, Main Street businesses), also the showcase street.
   Canon: Anytown is co-located with **Mount Pleasant, Iowa** (40.978°N,

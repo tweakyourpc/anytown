@@ -453,7 +453,7 @@ export class Simulation{
     if(!town.landmark)this.world.name=town.name
     if(town.zone){this.world.zone=town.zone;this.zoneOffset=utcOffset(this.ms,this.world)}
     if(town.region)this.world.region=town.region
-    if(town.country)this.world.country=town.country
+    if(town.country){this.world.country=town.country;this.world.nation=town.nation}
     this.setTarget(this.itinerary[0])
     this.emit('sound','success')
     this.message((town.landmark?'Arrived at ':'Welcome to ')+town.name+(this.target?' · Next stop, '+this.target.name:' · Trip complete'),6)
@@ -584,6 +584,7 @@ export class Simulation{
         consider(spot,4.8,'place','Face stairs · '+spot.metro.name,-2)
         continue
       }
+      if(spot.role==='plaque'){consider(spot,2.4,'place','Read about '+spot.name,-.6);continue}
       const aisle=spot.role==='counter'&&Math.abs(p.x-spot.x)<4&&p.z>=spot.z
       consider(spot,spot.role==='foundry'?3.5:aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
     }

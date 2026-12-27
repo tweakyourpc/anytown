@@ -10,6 +10,7 @@ import {Mementos,kinds,visitors} from './mementos.js'
 import {NameIndex,placeOf} from './name-search.js'
 import {closestStation,installMetro,startAtMetro,departures,facingTrain,requestService,toggleSeat} from './metro.js'
 import {levelOf,groundY,poolRibbon,setRelief} from './elevation.js'
+import {vista} from './land.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer,lightings} from './render.js'
@@ -58,6 +59,8 @@ import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
+import {guideUrl,kinds as placeKinds,metaOf,places,regions,stages,suggestUrl} from './places.js'
+import {installPlaques} from './plaques.js'
 import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
@@ -865,6 +868,24 @@ function loadWorld(data,stream=null,metroStart=null){
   cam=new CameraRig()
   if(metroStart!==null)startAtMetro(game,metroStart)
   if(world.freeway||game.walking||metroStart!==null)cam.switch(game,'first')
+  // A landmark far from any road: one starts on foot, right in front of it.
+  else if(world.handmade?.some(o=>o.stand&&distance(o.stand,world.center)<60)){
+    const o=world.handmade.find(o=>o.stand&&distance(o.stand,world.center)<60)
+    Object.assign(game.player,{...o.stand,yaw:direction(o.stand,o),deck:0,speed:0})
+    cam.switch(game,'first');cam.heading=game.player.yaw;cam.alt=-.24;cam.lookUntil=game.time+8
+  }
+  // In open country one arrives looking at the view.
+  else if(world.wild&&world.land&&world.relief){
+    const at=game.body,view=vista(world,at,groundY(world,at)+2)
+    cam.switch(game,'street')
+    const car=game.vehicle?null:game.cars[0]
+    if(car&&distance(car,at)<3&&Math.cos(direction(at,car)-(view?.heading??cam.heading))<0){
+      // On the camera's side of the car, so that more than a head shows above its roof.
+      const near={...at,x:2*car.x-at.x,z:2*car.z-at.z}
+      if(!blocked(world,near,.4))Object.assign(game.player,{x:near.x,z:near.z})
+    }
+    if(view){cam.heading=view.heading;cam.alt=clamp(.1-view.rise*.45,-.12,.16);cam.lookUntil=game.time+8}
+  }
   if(metroStart!==null)cam.alt=.133
   if(game.walking&&!world.falls&&metroStart===null)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
   scenery()
@@ -882,6 +903,8 @@ function loadWorld(data,stream=null,metroStart=null){
   if(world.water&&world.falls)for(const f of world.water.falls.slice(0,2))
     game.message(`${f.name||'Falls'} · ${Math.round(f.H)} m drop · ${Math.round(f.Q)} m³/s (${f.source})`,7)
   waterOnArrival(world)
+  lastPark=null
+  plaquesOnArrival(world)
   frame(0)
   status.hidden=true
   document.body.dataset.ready='true'
@@ -1005,17 +1028,17 @@ function menu(){
     options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
   }
   const groups=[
-    ['Explore',[['Map & directions','map'],...(game.world.id==='country'?[['Playground tour','tour']]:[]),...(atWall()?[['Search names','search']]:[]),['Souvenirs','souvenirs'],['Choose a town','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
-    ['You',[['Character','builder']]],
+    ['Explore',[['Places to explore','explore'],['Map & directions','map'],...(game.world.id==='country'?[['Playground tour','tour']]:[]),...(atWall()?[['Search names','search']]:[]),['Search a town or address','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
+    ['You',[['Character','builder'],['Souvenirs','souvenirs']]],
     ['World',[['Sky & weather','sky'],['Flights','flights']]],
     ['Sound & display',[['Sound & radio','radio'],['Display & controls','display']]],
-    ['Help',[['Controls & credits','help'],['Contribute & roadmap','contribute']]],
+    ['Help',[['Controls & credits','help'],['Suggest or build a place','contribute']]],
   ]
   for(const [head,items] of groups){
     node('h4',head)
     for(const [label,action] of items){
       if(game.walking&&action==='planner')continue
-      button(label,()=>act(action))
+      button(label,()=>act(action),action==='explore')
     }
   }
   if(game.walking)go('Return to starting point',()=>game.recover('Back at the starting point',false))
@@ -1495,7 +1518,7 @@ function communityPage(){
   open('Project discussions (meet the community)','https://github.com/tweakyourpc/anytown/discussions')
   open('Roadmap and milestones','https://github.com/tweakyourpc/anytown/milestones')
   open('File an issue / propose a change','https://github.com/tweakyourpc/anytown/issues/new/choose')
-  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/feature/lincoln-memorial/FEATURES.md')
+  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/main/FEATURES.md')
   open("The maintainer's other GitHub projects",'https://github.com/tweakyourpc?tab=repositories')
   open('Follow the project','https://github.com/tweakyourpc')
   go('Back to the street',()=>{},false)
@@ -1626,6 +1649,126 @@ function mapPage(){
   button('Choose a town',towns,false,area)
   node('small',game.walking?'Fly to a pin, then press T to walk there.':'Autopilot stops at the nearest mapped road. Steer to take over.',area)
 }
+// Places to explore: regions, then kinds of place, then the place itself (places.js).
+let shelf=null
+const stageMark=(p,parent)=>node('span',stages[p.stage],parent,'stage s'+p.stage)
+const parkHere=()=>game.world.park&&places.find(p=>p.kind==='park'&&('en:'+game.world.park===p.wikipedia||p.name===game.world.park||game.world.name.startsWith(p.name)))
+function openLink(label,url,parent=box,cls='wide'){
+  const a=node('a',label,parent,cls);a.href=url;a.target='_blank';a.rel='noopener'
+  return a
+}
+function explore(){
+  show('Places to explore','explore')
+  const here=parkHere()
+  if(here){
+    const b=button('You are in '+here.name,()=>placePage(here),true)
+    node('small','Plaques nearby and more about the park',b)
+  }
+  node('p','Pick a part of the country. Each place shows how far along it is.')
+  const list=node('div','',box,'stack regions')
+  regions.forEach((region,i)=>{
+    const all=places.filter(p=>p.region===region),parks=all.filter(p=>p.kind==='park').length,rest=all.length-parks
+    const b=button(region,()=>regionPage(i),false,list)
+    node('small',[parks&&parks+' national park'+(parks>1?'s':''),rest&&rest+(parks?' more':'')+' place'+(rest>1?'s':'')].filter(Boolean).join(' · '),b)
+  })
+  button('Any other town or address',towns)
+  makeBetter()
+}
+function makeBetter(place){
+  node('h3','Make a place better')
+  node('p',place?'Know '+place.short+' well? Tell us what is missing, or build it. The guide has every step.':'Something missing or wrong? Suggest a place, or build it yourself. The guide shows how the Golden Gate Bridge, Times Square and the National Mall were made.')
+  const row=node('div','',box,'stack two')
+  openLink(place?'Suggest a change':'Suggest a place',suggestUrl(place?{title:'Place: '+place.name,place:place.name,where:place.lat!=null?place.lat+', '+place.lon:place.state}:{}),row)
+  openLink('How to build a place',guideUrl,row)
+}
+function regionPage(i,only='Everything'){
+  shelf=()=>regionPage(i,only)
+  show(regions[i],'explore')
+  const all=places.filter(p=>p.region===regions[i]),choices=['Everything','Finished or nearly done','In progress']
+  options(node('label','Show'),choices,v=>regionPage(i,v),only)
+  const list=all.filter(p=>only===choices[0]||(only===choices[1]?p.stage>0:p.stage===0))
+  if(!list.length)node('p','Nothing here yet. Every place in this region is '+(only===choices[2]?'finished or nearly done.':'still in progress.'))
+  const groups=Object.entries(placeKinds).map(([kind,title])=>[title,list.filter(p=>p.kind===kind)]).filter(g=>g[1].length)
+  for(const [title,rows] of groups){
+    const d=node('details');d.open=groups.length===1||rows.length<6||title===placeKinds.park
+    node('summary',title+' · '+rows.length,d)
+    const box=node('div','',d,'stack')
+    for(const p of rows){
+      const b=button(p.short,()=>placePage(p),false,box)
+      node('small',p.state,b);stageMark(p,b)
+    }
+  }
+  button('All regions',explore)
+}
+async function openPlace(p,status){
+  if(!p.open)return travelTo(metaOf(p),status)
+  const [how,id]=p.open.split(':')
+  if(how==='site')return openSite(siteById(id))
+  if(how==='falls')return load(fallsPark())
+  if(how==='home')return load(countryside('Anytown'))
+  if(how==='wall')return visitWall()
+  if(how==='metro')return load(await embeddedMap('washington'),null,'smithsonian')
+  return load(await embeddedMap(id))
+}
+function placePage(p){
+  const back=shelf
+  show(p.name,'place');shelf=back
+  const {signal}=abort,here=parkHere()===p
+  const line=node('p',p.state+' ',box,'where');stageMark(p,line)
+  const intro=node('p',p.wikipedia?'Loading Wikipedia preview…':'The fictional home town where every part of the game is tried out first.')
+  if(p.note)node('p',p.note)
+  const status=node('p','',box,'state');status.setAttribute('role','status')
+  if(here){
+    node('h3','Plaques nearby')
+    const list=node('div','',box,'stack'),signs=(game.world.plaques||[]).map(a=>({...a,d:distance(a.reader,game.body)})).sort((a,b)=>a.d-b.d).slice(0,8)
+    if(!signs.length)node('p','None on the map around you. Drive on and more will appear.',list)
+    for(const a of signs){
+      const b=button(a.title,()=>{if(game.job)throw Error('Finish or cancel your current job first.');game.setTarget({x:a.reader.x,z:a.reader.z,name:a.title});close()},false,list)
+      node('small',lengthText(a.d)+' · Show the way',b)
+    }
+    button('All articles nearby',()=>landmarks())
+  }
+  button(here?'Go back to the start':'Go there',()=>openPlace(p,status),!here)
+  if(!p.open&&!here)button('◎ Open a portal here',()=>{close();game.openPortal({kind:'district',meta:metaOf(p),name:p.name})})
+  const source=node('div','',box,'stack')
+  makeBetter(p)
+  if(p.wikipedia)summary(wikiKey(p),signal).then(a=>{
+    if(signal.aborted)return
+    intro.textContent=a.text
+    openLink('Read on Wikipedia · Article contributors',a.url,source,'')
+    openLink('Excerpt · CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/',source,'')
+    if(window.speechSynthesis)button('Read aloud',()=>{sound(true);audio.speak({name:'Guide',line:a.text},true)},false,source)
+  }).catch(()=>{if(!signal.aborted)intro.textContent='No Wikipedia preview right now. You can still go there.'})
+}
+// Downloads a place and steps into it; what happens meanwhile is told in `status`.
+function travelTo(place,status,half=1600){
+  const {signal}=abort
+  loading?.stop()
+  const worker=loading=new Districts(place,half)
+  status.textContent='Downloading '+place.name+'…'
+  status.scrollIntoView({block:'nearest'})
+  worker.request({x:0,z:0},n=>status.textContent='Downloading map · '+n,world=>{
+    if(signal.aborted||worker!==loading)return
+    load(world,worker)
+    profile.recent=[place,...(profile.recent||[]).filter(p=>p.name!==place.name)].slice(0,3)
+    save()
+  },message=>{worker.stop();status.textContent=message})
+}
+// National parks get their reading panels once the map is up, and again as the streets roll on.
+let lastPark=null
+function plaquesOnArrival(world){
+  const fresh=world.park!==lastPark;lastPark=world.park
+  if(!world.park||!world.osm||!navigator.onLine)return
+  const at=game.body,mark=places.find(p=>p.kind==='park'&&p.name===world.park)
+  nearby(world,at).then(rows=>{
+    if(game?.world!==world||world.plaques)return
+    const self=wikiKey(mark)?.slice(5)||world.park
+    rows=rows.filter(a=>a.name!==self&&a.name!==world.park)
+    if(fresh)rows.unshift({name:world.park,wikipedia:'en:'+self,note:'Welcome',park:true,...forward(at,at.yaw||0,16)})
+    installPlaques(world,rows,lengthText)
+    view.dirty=true
+  }).catch(()=>{})
+}
 function towns(){
   show('Choose a town','towns')
   const {signal}=abort
@@ -1642,26 +1785,14 @@ function towns(){
   status.setAttribute('role','status')
   const results=node('div','',box,'stack')
   if(trip&&!game.walking)button('Drive to another town',planner)
-  function loadPlace(place){
-    loading?.stop()
-    const worker=loading=new Districts(place,[1600,2400,800][size.selectedIndex])
-    status.textContent='Downloading '+place.name+'…'
-    status.scrollIntoView({block:'nearest'})
-    worker.request({x:0,z:0},n=>status.textContent='Downloading map · '+n,world=>{
-      if(signal.aborted||worker!==loading)return
-      load(world,worker)
-      profile.recent=[place,...(profile.recent||[]).filter(p=>p.name!==place.name)].slice(0,3)
-      save()
-    },message=>{worker.stop();status.textContent=message})
-  }
+  const loadPlace=place=>travelTo(place,status,[1600,2400,800][size.selectedIndex])
   function choose(place,container=results){
     button(place.name,()=>loadPlace(place),false,container)
     if(place.lat!==undefined)button('◎ Portal to '+place.name,()=>{
       close()
-      game.openPortal({kind:'district',meta:{name:place.name,lat:place.lat,lon:place.lon,id:place.id,zone:place.zone},name:place.name})
+      game.openPortal({kind:'district',meta:{...place},name:place.name})
     },false,container)
   }
-  const goldenGate={name:'Golden Gate Bridge, San Francisco',lat:37.8199,lon:-122.4783,zone:'America/Los_Angeles',country:'United States'}
   let request=0
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -1669,7 +1800,9 @@ function towns(){
     results.replaceChildren()
     const q=query.value.trim(),id=++request
     if(/^(wall|the wall|vietnam( veterans)?( memorial)?( wall)?)$/i.test(q)){button(wallTitle,visitWall,false,results);status.textContent='Washington, DC · East approach';return}
-    if(/^(the )?golden gate( bridge)?\b/i.test(q)){choose(goldenGate);status.textContent='Choose how to get there.';return}
+    const named=q.length>3&&!coordinates(q)?places.filter(p=>p.name.toLowerCase().includes(q.toLowerCase().replace(/^the /,''))):[]
+    for(const p of named.slice(0,4))p.open?button(p.name,()=>placePage(p),false,results):choose(metaOf(p))
+    if(named.length===1&&named[0].name.toLowerCase().startsWith(q.toLowerCase().replace(/^the /,''))){status.textContent='Choose how to get there.';return}
     if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     status.textContent='Searching for towns…'
     try{
@@ -1680,20 +1813,12 @@ function towns(){
     }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'Search unavailable. Enter coordinates or use an offline map.':e.message}
   }
   node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap · Buildings by Overture Maps · Heights by Mapterhorn')
-  node('h3','Famous destinations')
-  const dests=[
-    ['Anytown · Countryside',()=>load(countryside('Anytown'))],
-    ['San Francisco · Golden Gate Bridge',()=>loadPlace(goldenGate)],
-    ['Sioux Falls, SD · Falls Park',()=>load(fallsPark())],
-    ...waterSites.filter(s=>!s.district).map(s=>[s.name,()=>openSite(s)]),
-    ['Washington, DC · National Mall',async()=>load(await embeddedMap('washington'))],
-    ['Ride Metro · Smithsonian entrance',async()=>load(await embeddedMap('washington'),null,'smithsonian')],
-    [wallTitle,visitWall],
-    ...(profile.recent||[]).filter(p=>!/^tipton,/i.test(p.name)).map(p=>[p.name,()=>loadPlace(p)]),
-    ...(profile.savedPlaces||[]).map(p=>[p.name,()=>loadPlace(p)]),
-  ]
-  const destSel=options(node('label','Destinations'),dests.map(d=>d[0]),()=>{},dests[0][0])
-  button('Go',()=>dests[destSel.selectedIndex]?.[1](),true)
+  button('Places to explore',explore)
+  const dests=[...(profile.recent||[]),...(profile.savedPlaces||[])]
+  if(dests.length){
+    const pickOne=options(node('label','Recent and saved'),dests.map(p=>p.name),()=>{},dests[0].name)
+    button('Go',()=>loadPlace(dests[pickOne.selectedIndex]),true)
+  }
   node('h3','Saved places & place codes')
   const hereNow=position(game.world,game.body)
   const myCode=placeCode(hereNow.lat,hereNow.lon)
@@ -1701,7 +1826,7 @@ function towns(){
   button('Copy my place code',()=>{navigator.clipboard?.writeText(myCode).then(()=>status.textContent='Place code copied: '+myCode,()=>status.textContent='Your code: '+myCode)},false,box)
   button('Save this place',()=>{
     const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
-    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+hereNow.lat.toFixed(5),lon:+hereNow.lon.toFixed(5),country:game.world.country}
+    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+hereNow.lat.toFixed(5),lon:+hereNow.lon.toFixed(5),country:game.world.country,nation:game.world.nation,region:game.world.region,zone:game.world.zone}
     profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
     save();status.textContent='Saved '+saved.name
     choose(saved)
@@ -2025,14 +2150,16 @@ function voices(){
   button('Back to radio',radio)
 }
 function contributePage(){
-  show('Contribute & roadmap','contribute')
+  show('Suggest or build a place','contribute')
+  makeBetter()
+  node('h3','Everything else')
   node('p',"Anytown is built by people, with AI tools doing structural legwork under human direction. Ideas, photos, references and taste come from players — you. Found something off? Walk up to it, click it, and use its SKU to file an issue, or propose the change yourself as a pull request. Complaints become contributions here.")
   node('p',"Every object has a SKU (shown on its panel). Reference it and the maintainers can find the exact thing you mean. Start small: a photo, a dimension, a colour. Good first tasks are labelled in the repo.")
   const open=(label,url)=>go(label,()=>window.open(url,'_blank','noopener'))
   open('Open the GitHub repo','https://github.com/tweakyourpc/anytown')
   open('File an issue / propose a change','https://github.com/tweakyourpc/anytown/issues/new/choose')
   open('Roadmap (milestones)','https://github.com/tweakyourpc/anytown/milestones')
-  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/feature/lincoln-memorial/FEATURES.md')
+  open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/main/FEATURES.md')
   go('Back',menu,false)
 }
 function help(){
@@ -2053,7 +2180,7 @@ function help(){
     'On a downloaded map the drone has no limits: the higher it climbs, the faster it flies. O looks down from higher and higher. T opens a portal on the nearest road below and brings you and your car through.',
     'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
     'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
-    'Radio Browser · Open-Meteo · GeoNames · OpenFreeMap · Overture Maps Foundation · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
+    'Radio Browser · Open-Meteo · GeoNames · Nominatim · Flagpedia · OpenFreeMap · Overture Maps Foundation · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/'],
@@ -2109,7 +2236,7 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -2165,7 +2292,7 @@ function identifyAt(cx,cy){
   game.message('Nothing catalogued that way — try a bright star, the Moon, a plane, or a building.',3)
 }
 function controls(){
-  $('back').onclick=()=>['sample','product'].includes(panelPage)?kiosk.counter():menu()
+  $('back').onclick=()=>['sample','product'].includes(panelPage)?kiosk.counter():panelPage==='place'?(shelf||explore)():panelPage==='explore'&&$('panelTitle').textContent!=='Places to explore'?explore():menu()
   $('close').onclick=close
   $('trial').onclick=()=>{
     if(game.lightTour)kiosk.endTour()
@@ -2414,7 +2541,7 @@ function wallExtras(){
 function follow(){
   const dark=game.bore?game.dark:0
   if(dark!==shade)$('dark').style.opacity=shade=dark
-  trip?.follow(game,scenery,text=>{$('edge').hidden=!text;$('edge').textContent=text})
+  trip?.follow(game,()=>{scenery();plaquesOnArrival(game.world)},text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
 let shade=0
 function frame(dt,elapsed=dt){

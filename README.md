@@ -25,7 +25,7 @@ on New Year's Eve. Ride a cow.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,645,248 bytes** (6,549,599 bytes with
+The whole game is one file of **9,684,387 bytes** (6,565,358 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -59,6 +59,10 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
   fades into static, then scans for the next station.
 - **Real flights overhead.** Live aircraft through a shared relay, or a recorded
   "typical day" pack that needs no connection at all.
+- **All 64 national parks.** **Places to explore** in the menu sorts parks,
+  landmarks and towns by region and says how finished each one is. Parks have
+  their own rock, trees and lodges, and plaques by the road that open Wikipedia.
+- **Every country's own flag.** Paris flies the French one, Kyoto the Japanese.
 - **Wikipedia on the street.** Press L for nearby landmarks, or click any building
   to identify it, with Wikipedia where it's linked and a Read aloud button.
 
@@ -111,7 +115,7 @@ moment.
   time per host, with backoff that honors `Retry-After`. Map tiles are cached for
   14 days, weather refreshes at most every 15 minutes, coordinates are rounded and
   the game never asks for your GPS.
-- **Procedural everything.** People, cars, buildings, crops, flags and the score
+- **Procedural everything.** People, cars, buildings, crops, trees and the score
   are generated, not shipped as assets. The same seed always builds the same
   neighbor.
 - **Survey-grade sample.** A Sarasota County sample is built from county GIS
@@ -124,6 +128,8 @@ moment.
 - **WASD** moves or drives. **F** talks, enters or exits. **Space** brakes. Drag
   to look, **V** changes camera.
 - **O** rises to Orbit (WASD pans, Space/C change height).
+- **Esc**, then **Places to explore**, takes you to a national park or a landmark.
+  Stop at a plaque and press **F** to read it.
 - **F2** opens **Choose a town**. Search a town and pick a result to download it.
   **M** opens directions; **Road trip** queues several towns.
 - **X** hides all buttons and the map for a clear view, and brings them back.
@@ -211,6 +217,14 @@ hours and keeps the last valid copy if a refresh fails. Downloaded files use
 cached or bundled news. Rebuild to refresh the embedded copy. No account,
 API key or scheduled job is required.
 
+## Make a place better
+
+Know a park, a bridge or a building that deserves more?
+[Suggest it](https://github.com/tweakyourpc/anytown/issues/new?template=place.yml),
+or build it yourself. **[PLACES.md](PLACES.md)** is the recipe: how the Golden Gate
+Bridge, Times Square and the National Mall were made, and how to add a place that
+looks real and weighs almost nothing.
+
 ## Play it locally
 
 Play at [tweakyourpc.github.io/anytown](https://tweakyourpc.github.io/anytown/), or download [`docs/index.html`](docs/index.html) and open it in Chrome. It's the whole game.
@@ -296,7 +310,8 @@ Anytown stands on the work of a lot of generous people.
 - **Buildings OpenStreetMap lacks:** [Overture Maps Foundation](https://overturemaps.org/)
   (ODbL 1.0), which combines OpenStreetMap contributors, Microsoft Global ML
   Building Footprints, Google Open Buildings and Esri Community Maps.
-- **Addresses and city limits:** OpenStreetMap contributors through
+- **Flags:** [Flagpedia](https://flagpedia.net/) (public domain), loaded from flagcdn.com.
+- **Addresses, countries and city limits:** OpenStreetMap contributors through
   [Nominatim](https://nominatim.org/) and [Photon](https://photon.komoot.io/)
   (ODbL 1.0), and the Census Bureau's TIGERweb.
 - **The live world:** [Open-Meteo](https://open-meteo.com/) and
@@ -327,7 +342,8 @@ Progress and preferences stay in browser storage. Network features send search
 terms or rounded game coordinates to the providers above, including the map area
 you visit to FEMA's building service on ArcGIS, to Overture Maps for building
 shapes and to the Census Bureau for city limits. Clicking a building sends its position to an OpenStreetMap address search
-(Nominatim, or Photon when that is busy). The game never requests
+(Nominatim, or Photon when that is busy). Near a border or abroad, the map position
+is looked up there too, to find the country, and its flag comes from flagcdn.com. The game never requests
 device GPS. Optional speech recognition may send audio to the browser's speech
 service.
 

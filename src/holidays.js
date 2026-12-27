@@ -3,6 +3,7 @@ import {clamp,distance,random,TAU} from './math.js'
 import {facade,lawn,legend} from './lawns.js'
 import {inflatable} from './inflatables.js'
 import {groundY} from './elevation.js'
+import {american} from './nation.js'
 
 import {displayFor,lightsDay} from './season.js'
 export {seasonDay,displayFor} from './season.js'
@@ -153,7 +154,7 @@ function garden(batch,world,b,s,state,show,range){
 export function seasonalMesh(game,t,material,focus=game.focus){
   const {world}=game,show=lightsDay(t)
   const batch=new Batch()
-  if(t>= -69&&t<=68&&(!world.country||/United States/.test(world.country))){
+  if(t>= -69&&t<=68&&american(world)){
     for(const b of world.solids.near(focus,96)){
       if(b.kind!==1&&b.role!=='house')continue
       const range=distance(focus,b)

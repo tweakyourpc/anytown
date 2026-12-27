@@ -422,3 +422,22 @@ input,select{min-width:0;width:100%}
 .clean #hud{background:none}
 .clean #hud>:not(#show,.task,#dialogue,#touch,#osm,#live,#dark,#portal,#dashboard,#card),.clean #objective{display:none}
 .clean.cockpit #hud>#mapwrap{display:flex}
+
+/* Places to explore: every place says how far along it is. */
+#panel.explore button small,#panel.place button small{display:block;flex:1;margin-left:10px;color:#c3ccd0;font-weight:400;font-size:13px;text-align:right}
+#panel.explore button.primary small{color:#2c2410}
+#panel.explore summary{font-weight:700;font-size:15px;border-bottom:1px solid #ffffff26}
+#panel.explore details>.stack{margin-top:10px}
+.stage{flex:none;margin-left:10px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid #8fa3ad;color:#d3dde1}
+.stage.s1{border-color:#e9b45d;color:#ffd08e}
+.stage.s2{border-color:#7cc48b;background:#7cc48b;color:#0e1f14}
+#panel.place .state:empty{display:none}
+#contents a.wide,#contents .two a{display:flex;align-items:center;min-height:44px;padding:9px 13px;border-radius:11px;border:1px solid #ffab4880;text-decoration:none;font-weight:600;font-size:14px}
+#contents a.wide:hover,#contents .two a:hover{background:#354953}
+#contents .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#panel.explore button small{overflow-wrap:normal}
+@media(max-width:480px){
+ #panel.explore button:has(.stage){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ #panel.explore button:has(.stage) small{grid-row:2;margin:2px 0 0;text-align:left}
+ #panel.explore button .stage{grid-row:1/3;grid-column:2}
+}

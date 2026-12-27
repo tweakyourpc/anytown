@@ -314,6 +314,7 @@ function recipe(b,look){
   if(st==='mobile')set({color:o.pick(['#e4e2d8','#cfd6d4','#d8cbb0','#bfcbc0']),step:2.6,win:{w:.95,h:.95,head:'none',panes:[1,2]},entry:'wood',over:.14,skirt:'#a9a596'})
   if(/southwest|pueblo/.test(region))set({yard:'gravel',tree:o()<.4?'palm':'desert'})
   if(region==='socal'||region==='florida')spec.tree=o()<.6?'palm':'shade'
+  if(look.rustic)set({wall:'siding',color:o.pick(['#6b4a33','#7a5a40','#5f4a38','#6d5a48']),trim:'#8c7a55',roof:o.pick(['#46554a','#5a4a3e','#4d4a45']),plinth:'#8d8778',porch:st==='mobile'?undefined:spec.porch,cornice:0,yard:'gravel',tree:'none'})
   if(region==='northwest'||region==='mountain')spec.tree=o()<.6?'pine':'shade'
   if(/south|gulf|texas/.test(region)&&spec.tree==='shade'&&o()<.4)spec.tree='oak'
   return spec
@@ -478,6 +479,8 @@ function scheme(b,look){
   const s=random('street'+look.street),o=random('own'+look.seed),old=look.era===0,{region,type}=look
   const warm=region==='southwest'||region==='pueblo'||region==='socal'||region==='florida'
   const brick=tint(o.pick([...reds,'#a9765a','#b08a6a']),o.range(.92,1.1)),coin=o()
+  // National park lodges: dark timber on a base of field stone, under a wide roof.
+  if(look.rustic&&type!=='church')return {wall:'siding',color:o.pick(['#6b4a33','#75513a','#5f4530']),step:2.9,fh:3.1,win:{w:1.35,h:1.6,head:'casing',trim:'#8c7a55',panes:[2,2],frame:'#3c4a38'},ground:'ashlar',trim:'#54402f',lodge:o.pick(['#46554a','#5a4a3e','#4d4a45'])}
   if(type==='federal')return {wall:'ashlar',color:s.pick(['#cdc6b2','#d3ccba','#c6bea9']),step:3.6,fh:4.2,win:{w:1.35,h:2.4,head:'lintel',trim:'#d9d3c2',panes:[2,3],frame:'#5b5a4e',deep:.32},ground:'ashlar',columns:true,cornice:1.15,trim:'#d9d3c2',redRoof:region==='capital'&&o()<.45}
   if(type==='church')return {wall:old||o()<.5?o()<.5?'ashlar':'brick':'siding',color:null,step:3.4,win:{w:.95,h:3,sill:1.1,head:'arch',panes:[2,5],frame:'#3b2f2a',deep:.26}}
   if(type==='industrial')return old?{wall:'brick',color:tint(s.pick(reds),1.05),step:4.4,fh:4.2,win:{w:3,h:2.3,head:'lintel',panes:[6,4],frame:'#3a4a4d',deep:.24},piers:.5,cornice:.5,trim:limestone,clerestory:o()<.5}
@@ -627,6 +630,7 @@ export function block(f,b,book,lod){
   }
   parapets(f,b,sides,h,spec.wall==='ashlar'?'ashlar':spec.wall,spec.color,lod,spec.main?.75:.6,spec.trim||limestone)
   if(spec.redRoof)roof(f,b,sides,h+.35,mat('stone',spec.color),'#9a4f38',lod,{top:surface('#9a4f38',K.tiles),hip:true,over:.1,rise:clamp(Math.min(look.w,look.d)*.16,1.5,5),open:true})
+  else if(spec.lodge)roof(f,b,sides,h+.35,mat('siding',spec.color),spec.lodge,lod,{top:surface(spec.lodge,K.shingle),hip:look.area>500,over:.9,rise:clamp(Math.min(look.w,look.d)*.3,1.8,6.5),open:true})
   else clutter(f,b,look,h,r,lod)
 }
 function escape(f,w,floors,fh){

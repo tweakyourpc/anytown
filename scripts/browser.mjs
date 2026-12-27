@@ -115,7 +115,7 @@ try{
     await page.getByText('Start driverless').click()
     if(!await page.evaluate(()=>window.CountyQA.game.autopilot))throw Error('Driverless did not start')
     await page.keyboard.press('Escape')
-    await page.getByText('Choose a town',{exact:true}).click()
+    await page.getByText('Search a town or address',{exact:true}).click()
     await page.locator('form input').fill('Tipton')
     await page.locator('form button').click()
     await page.getByText('Tipton · Iowa · Offline').click()

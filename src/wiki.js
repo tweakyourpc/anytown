@@ -23,7 +23,7 @@ async function cached(key,ttl,load){
   memory.set(key,{value,time:Date.now()})
   return value
 }
-export async function nearby(world,point,signal){
+export async function nearby(world,point,signal=new AbortController().signal){
   const here=position(world,point)
   if(world.landmarks?.length){
     const offline=world.landmarks.map(p=>({...p,d:km(here,p)})).filter(p=>p.d<10).sort((a,b)=>a.d-b.d)

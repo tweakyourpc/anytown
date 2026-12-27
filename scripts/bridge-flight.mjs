@@ -22,7 +22,7 @@ const through=()=>page.evaluate(()=>{const g=window.CountyQA.game,p=g.portal;Obj
 await page.evaluate(()=>window.CountyQA.act('towns'))
 const query=how==='pin'?'37.8087, -122.4750':'golden gate bridge'
 await page.locator('form input').first().fill(query);await page.getByRole('button',{name:'Search',exact:true}).click();await page.waitForTimeout(400)
-await page.getByRole('button',{name:how==='portal'?/^◎ Portal to/:how==='pin'?query:'Golden Gate Bridge, San Francisco',exact:how==='pin'}).first().click()
+await page.getByRole('button',{name:how==='portal'?/^◎ Portal to/:how==='pin'?query:'Golden Gate Bridge, California',exact:how==='pin'}).first().click()
 if(how==='portal'){await page.waitForTimeout(500);await through()}
 await page.waitForFunction(()=>Math.abs(window.CountyQA.game.world.lat-37.81)<.05,null,{timeout:40000});await page.waitForTimeout(2000)
 if(how==='pin'){

@@ -3,7 +3,7 @@ import {sail} from './boats.js'
 import {deck,roadAtHeight,sameLevel,groundY} from './elevation.js'
 import {clamp,direction,distance,forward,lerp,project,turn} from './math.js'
 import {models} from './vehicles.js'
-import {blocked,closestRoad} from './world.js'
+import {blocked,clearSpot,closestRoad} from './world.js'
 import {settle,sweep} from './collisions.js'
 import {lights,obey} from './traffic.js'
 import {afloat,hold,perch,standing} from './rails.js'
@@ -15,6 +15,20 @@ export function touchesVehicle(p,v,r=.28){
   return Math.abs(dx*c-dz*s)<w/2+r && Math.abs(dz*c+dx*s)<l/2+r
 }
 
+// Nobody on foot is ever inside a car, however they or it got there: they step out on the
+// nearer side. Without this, a head comes through the roof.
+export function stepClear(game){
+  const p=game.player,level=p.deck||0
+  if(game.vehicle||game.drone||game.transit||game.climbing||game.riding)return
+  const inside=(at,r)=>game.cars.find(c=>!c.animal&&!c.boat&&!((c.lift||0)>1.45)&&Math.abs((c.deck||0)-level)<2&&touchesVehicle(at,c,r))
+  const car=inside(p,.1)
+  if(!car)return
+  const [w,l]=models[car.type].size,dx=p.x-car.x,dz=p.z-car.z,c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+  const along=clamp(dz*c+dx*s,-l/2,l/2),near=dx*c-dz*s<0?-1:1,out=w/2+.34
+  const free=at=>!blocked(game.world,at,.27,level)&&!inside(at,.2)
+  const spot=[[along,near*out],[along,-near*out],[l/2+.4,0],[-l/2-.4,0]].map(([a,b])=>({...forward(car,car.yaw,a,b),deck:level})).find(free)||clearSpot(game.world,p,.3,8,car)
+  if(spot){p.x=spot.x;p.z=spot.z}
+}
 function canWalk(game,p){
   if(game.foundryCar&&touchesVehicle(p,game.foundryCar,.205))return false
   if(blocked(game.world,p,.27,p.deck??game.player.deck??0))return false
@@ -334,6 +348,7 @@ export function updateMovement(game,input,dt){
   else if(game.vehicle?.boat)sail(game,input,dt)
   else if(game.vehicle)drive(game,input,dt)
   else walk(game,input,dt)
+  stepClear(game)
   if(game.vehicle?.boat){
     // At sea there are no lanes, rails or kerbs.
     game.onRoad=game.gravel=false;game.street=''

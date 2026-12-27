@@ -2,6 +2,7 @@ import {groundY} from './elevation.js'
 import {BufferAttribute,BufferGeometry,Mesh,Sphere} from 'three'
 import {K} from './mesh.js'
 import {clamp,distance,hash} from './math.js'
+import {flagOf} from './nation.js'
 
 const NU=14,NV=8,COUNT=(NU+1)*(NV+1),MAX=64
 
@@ -55,16 +56,14 @@ export class Flags{
     }
     this.index=idx
   }
-  build(book){
+  build(){
     for(const m of this.meshes){this.scene.remove(m);m.geometry.dispose()}
     this.meshes=[];this.active=[]
-    const [[a,u],[b],[,v]]=book.tile('us-flag',256,136,drawFlag)
     for(let n=0;n<MAX;n++){
       const g=new BufferGeometry()
       const uv=new Float32Array(COUNT*2),pig=new Uint8Array(COUNT*4),param=new Float32Array(COUNT).fill(.03)
       for(let j=0;j<=NV;j++)for(let i=0;i<=NU;i++){
         const q=j*(NU+1)+i
-        uv[q*2]=a+(b-a)*i/NU;uv[q*2+1]=v+(u-v)*j/NV
         pig.set([255,255,255,K.sign],q*4)
       }
       g.setAttribute('position',new BufferAttribute(new Float32Array(COUNT*3),3))
@@ -78,18 +77,46 @@ export class Flags{
       mesh.visible=false
       this.scene.add(mesh);this.meshes.push(mesh)
     }
+    this.ready=null
+  }
+  // Every other country's flag comes from Flagpedia the first time it is needed, a kilobyte
+  // or so. Until it is here, and offline, its poles stay bare.
+  hoist(code){
+    if(this.ready===code||this.wanted===code)return
+    this.ready=null;this.wanted=code
+    const show=(key,w,h,draw)=>{
+      const [[a,u],[b],[,v]]=this.book.tile(key,w,h,draw)
+      for(const {geometry:{attributes:{uv}}} of this.meshes){
+        for(let j=0;j<=NV;j++)for(let i=0;i<=NU;i++)uv.setXY(j*(NU+1)+i,a+(b-a)*i/NU,v+(u-v)*j/NV)
+        uv.needsUpdate=true
+      }
+      // Cloths of about equal area, each in its own proportions.
+      this.high=code==='us'?1.08:Math.sqrt(2.2*h/w);this.long=code==='us'?2.04:this.high*w/h
+      this.ready=code;this.world=null
+    }
+    if(code==='us'){show('us-flag',256,136,drawFlag);this.wanted=null}
+    if(code==='us'||!code)return
+    const image=new Image(),{book}=this
+    image.crossOrigin='anonymous'
+    image.onload=()=>{
+      if(this.wanted!==code||this.book!==book)return
+      this.wanted=null
+      show('flag-'+code,256,Math.round(256*image.height/image.width),(c,w,h)=>c.drawImage(image,0,0,w,h))
+    }
+    image.src='https://flagcdn.com/w320/'+code+'.png'
   }
   update(game,view,dt){
-    if(view.book!==this.book){this.book=view.book;this.build(view.book);this.world=null}
+    if(view.book!==this.book){this.book=view.book;this.build();this.world=this.wanted=null}
+    this.hoist(flagOf(game.world))
     this.t+=Math.min(dt,.1)
     const c=game.conditions||{},wind=c.wind||0,angle=c.angle||0
     if(game.world!==this.world||this.t>=this.next){
       this.world=game.world;this.next=this.t+1
       const focus=game.focus,old=this.active
-      const near=game.world.props.filter(p=>p.type==='flag'&&distance(p,focus)<320)
+      const near=(this.ready?game.world.props:[]).filter(p=>p.type==='flag'&&distance(p,focus)<320)
         .sort((p,q)=>distance(p,focus)-distance(q,focus)).slice(0,MAX)
-      this.active=near.map(p=>old.find(s=>s.prop===p)||{prop:p,x:p.x,z:p.z,top:groundY(game.world,p)+8.77*(p.size||1),length:2.04*(p.size||1),
-        height:1.08*(p.size||1),seed:(hash(p.x+','+p.z)%1000)/159,heading:Math.atan2(-Math.sin(angle),Math.cos(angle))})
+      this.active=near.map(p=>old.find(s=>s.prop===p&&s.flag===this.ready)||{prop:p,flag:this.ready,x:p.x,z:p.z,top:groundY(game.world,p)+8.77*(p.size||1),length:this.long*(p.size||1),
+        height:this.high*(p.size||1),seed:(hash(p.x+','+p.z)%1000)/159,heading:Math.atan2(-Math.sin(angle),Math.cos(angle))})
     }
     this.meshes.forEach((mesh,n)=>{
       const s=this.active[n]

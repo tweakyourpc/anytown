@@ -19,7 +19,11 @@ async function pixels(buffer){
 // that are spikes, so a district is better off without them.
 export function sound(v,w){
   let wild=0
-  for(let i=1;i<v.length;i++)if(i%w&&Math.abs(v[i]-v[i-1])>120||!(Math.abs(v[i])<9000))wild++
+  // A real cliff goes down on one side only; noise sticks out on both.
+  for(let i=0;i<v.length;i++){
+    const l=v[i]-v[i-1],r=v[i]-v[i+1]
+    if(i%w&&(i+1)%w&&l*r>0&&Math.min(Math.abs(l),Math.abs(r))>120||!(Math.abs(v[i])<9000))wild++
+  }
   return wild<v.length*.0005
 }
 // A district's own heights at about 7 m, and the hills around it at 120 m.
@@ -68,13 +72,15 @@ export async function patch(projection,{x0,z0,side},n,zoom,get,decode=pixels){
   }
   return out
 }
-export async function survey(projection,limit,center,get,decode=pixels){
+// `wild`: open country, where the hills are the view: twice as fine out to the horizon.
+export async function survey(projection,limit,center,get,decode=pixels,wild=false){
+  const step=wild?spread/2:spread
   const cut=reader(projection,get,decode)
   const around=(x0,z0,x1,z1,m)=>({x0:x0-m,z0:z0-m,x1:x1+m,z1:z1+m})
   const [near,wide]=await Promise.all([cut(fine,around(limit.x0,limit.z0,limit.x1,limit.z1,pad)),
-    cut(coarse,around(center.x,center.z,center.x,center.z,reach+spread))])
-  const n=2*reach/spread+1,v=new Float32Array(n*n),x0=center.x-reach,z0=center.z-reach
+    cut(wild?coarse+1:coarse,around(center.x,center.z,center.x,center.z,reach+spread))])
+  const n=2*reach/step+1,v=new Float32Array(n*n),x0=center.x-reach,z0=center.z-reach
   for(let j=0;j<n;j++)for(let i=0;i<n;i++)
-    v[j*n+i]=wide.v[Math.round((z0+j*spread)*wide.k+wide.q)*wide.w+Math.round((x0+i*spread)*wide.k+wide.u)]
-  return {near,far:{v,n,x0,z0,step:spread}}
+    v[j*n+i]=wide.v[Math.round((z0+j*step)*wide.k+wide.q)*wide.w+Math.round((x0+i*step)*wide.k+wide.u)]
+  return {near,far:{v,n,x0,z0,step}}
 }

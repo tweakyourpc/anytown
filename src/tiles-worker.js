@@ -2,15 +2,17 @@ import {enrich} from './sarasota.js'
 import {politeFetch} from './polite.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import Pbf from 'pbf'
-import {DEG,Grid,bounds,clamp,project} from './math.js'
+import {DEG,Grid,bounds,clamp,inside,project} from './math.js'
 import {connect} from './junctions.js'
 import {clip,gravel} from './maps.js'
-import {mapPoint,position} from './geography.js'
+import {km,mapPoint,position} from './geography.js'
 import {patch,survey} from './heights.js'
 import {picture} from './aerial-paint.js'
 import {natural} from './land.js'
 import {lead} from './guide.js'
 import {fill,flowing,readArea} from './tile-water.js'
+import {coverOf} from './wild.js'
+import {nationIn} from './nation-of.js'
 import {Overture,footprints,merge} from './overture.js'
 
 const memory=new Map(), ttl=14*86400000
@@ -170,6 +172,16 @@ function decode(buffer,x,y,world){
     const house=height<=7&&width*depth<290
     world.buildings.push({points,height,kind:house?1:0,rise:house?1.37:0,name:'',plain:!(t.render_height>6)})
   })
+  // Forest, rock, sand and grass, as a coarse picture of the district.
+  visitFeatures('landcover',(rings,t)=>{
+    const c=coverOf(t)
+    if(c)for(const a of readArea(rings,t,tile))fill(world.cover,a,k=>{world.cover.data[k]=c})
+  })
+  visitFeatures('park',(rings,t)=>{
+    if(t.class!=='national_park'||!t.name||/National/.test(world.park||''))return
+    if(readArea(rings,t,tile).some(a=>inside(world.center,a.ring)&&!a.holes.some(h=>inside(world.center,h))))world.park=t.name
+  })
+  visit('boundary',()=>{world.border=true},t=>Number(t.admin_level)===2&&!Number(t.maritime))
   visitFeatures('water',(rings,t)=>world.wet.areas.push(...readArea(rings,t,tile)))
   visit('waterway',(pts,t)=>{
     let part=null
@@ -229,23 +241,28 @@ async function structures(world){
 }
 // Which of the far country around a district is water, from one coarse map tile.
 async function distant(world){
-  const {far}=world.land,{scale,ox,oy}=world.projection,zoom=8,k=2**(14-zoom),wet=new Uint8Array(far.n*far.n),side=(far.n-1)*far.step
+  const {far}=world.land,{scale,ox,oy}=world.projection,zoom=world.wild?11:8,k=2**(14-zoom),wet=new Uint8Array(far.n*far.n),side=(far.n-1)*far.step
+  const grid={x0:far.x0,z0:far.z0,cell:far.step,w:far.n,h:far.n,data:new Uint8Array(far.n*far.n)}
   try{
     const jobs=[]
     for(let i=Math.floor((ox+far.x0/scale)/k);i<=Math.floor((ox+(far.x0+side)/scale)/k);i++)
       for(let j=Math.floor((oy+far.z0/scale)/k);j<=Math.floor((oy+(far.z0+side)/scale)/k);j++){
         const url=world.template.replace('{z}',zoom).replace('{x}',i).replace('{y}',j)
         jobs.push(resource(url,url).then(buffer=>{
-          const layer=buffer.byteLength?new VectorTile(new Pbf(new Uint8Array(buffer))).layers.water:null
+          const layers=buffer.byteLength?new VectorTile(new Pbf(new Uint8Array(buffer))).layers:{},layer=layers.water,land=world.wild&&layers.landcover
           const tile={x0:(i*k-ox)*scale,x1:((i+1)*k-ox)*scale,z0:(j*k-oy)*scale,z1:((j+1)*k-oy)*scale}
           for(let n=0;n<(layer?.length||0);n++){
             const f=layer.feature(n),rings=f.loadGeometry().map(r=>r.map(p=>({x:((i+p.x/f.extent)*k-ox)*scale,z:((j+p.y/f.extent)*k-oy)*scale})))
-            for(const a of readArea(rings,f.properties,tile))fill({x0:far.x0,z0:far.z0,cell:far.step,w:far.n,h:far.n},a,c=>{wet[c]=1})
+            for(const a of readArea(rings,f.properties,tile))fill(grid,a,c=>{wet[c]=1})
+          }
+          for(let n=0;n<(land?.length||0);n++){
+            const f=land.feature(n),c=coverOf(f.properties)
+            if(c)for(const a of readArea(f.loadGeometry().map(r=>r.map(p=>({x:((i+p.x/f.extent)*k-ox)*scale,z:((j+p.y/f.extent)*k-oy)*scale}))),f.properties,tile))fill(grid,a,q=>{grid.data[q]=c})
           }
         }))
       }
     await Promise.all(jobs)
-    far.wet=wet
+    far.wet=wet;if(world.wild)far.cover=grid
   }catch{ /* The far country stays green. */ }
 }
 // One zero level per trip, so the ground meets itself when more streets load.
@@ -253,7 +270,7 @@ const datums=new Map()
 async function land(world){
   try{
     const {projection,limit,center}=world,get=url=>resource(url,url)
-    const found=await survey(projection,limit,center,get)
+    const found=await survey(projection,limit,center,get,undefined,world.wild)
     if(!datums.has(world.id)){
       const home=center.x||center.z?await survey(projection,{x0:0,x1:0,z0:0,z1:0},{x:0,z:0},get):found
       datums.set(world.id,natural({...home,datum:0})(0,0))
@@ -262,13 +279,29 @@ async function land(world){
     await distant(world)
   }catch{ /* The town keeps its gentle made-up hills. */ }
 }
+// Whose country this is. The map draws the borders but does not say what lies between them,
+// so that is asked where nobody knows it, near a border, and after a long way.
+let home=null
+async function nation(world){
+  const here=position(world,world.center)
+  if(!home&&world.nation&&!world.border)return
+  if(!home||world.border||km(home,here)>40){
+    const lat=here.lat.toFixed(2),lon=here.lon.toFixed(2)
+    try{
+      const found=nationIn(await resource('nation/'+lat+','+lon,'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&accept-language=en&lat='+lat+'&lon='+lon,true))
+      if(found)home={...here,...found}
+    }catch{ /* Stay with what the trip began with. */ }
+  }
+  if(home)Object.assign(world,{country:home.country,nation:home.nation,region:home.region,asked:true})
+}
 async function stream(meta,center,half){
   const {lat,lon}=meta
   if(Math.abs(lat)>78||Math.abs(lon)>179.8)throw Error('Choose a location away from the polar and date-line boundaries.')
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]}}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]},park:null}
+  world.cover={x0:limit.x0,z0:limit.z0,cell:8,w:Math.ceil(2*half/8)+1,h:Math.ceil(2*half/8)+1};world.cover.data=new Uint8Array(world.cover.w*world.cover.h)
   const source=await resource('source','https://tiles.openfreemap.org/planet',true)
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
@@ -289,7 +322,11 @@ async function stream(meta,center,half){
   }
   const found=await extra
   if(found?.length){world.found=merge(world,found);world.surveyedAll=true}
-  await Promise.all([enrich(world),structures(world),land(world)])
+  // A visitor center may stand just outside its park.
+  if(!center.x&&!center.z)world.park||=meta.park||null
+  // Open country: nothing hides the hills, so they are drawn as far as one can see.
+  world.wild=world.buildings.length<(world.park?1100:60)
+  await Promise.all([enrich(world),structures(world),land(world),nation(world)])
   // The densest cities keep the nearest buildings instead of refusing to load.
   const most=16000
   if(world.buildings.length>most){

@@ -27,6 +27,10 @@ import {WeatherFX} from './precipitation.js'
 import {Steam} from './steam.js'
 import {District, ground} from './tiles.js'
 import {horizon} from './land.js'
+import {Woods} from './woods.js'
+import {landOf} from './wild.js'
+import {handmadeMeshes} from './handmade.js'
+import {plaqueMesh} from './plaques.js'
 import {beside,goldenGateMesh} from './golden-gate.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
@@ -154,7 +158,7 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.aerial=new Aerial(this)
     this.uniforms=uniforms({
-      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,sight:20000,hills:0,fog:0,phase:0,
+      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
@@ -281,10 +285,20 @@ export class Renderer {
       this.scene.add(this.hills)
     }
     this.uniforms.hills.value=this.hills?1:0
+    this.uniforms.wild.value=this.hills&&world.wild?1:0
+    if(world.land){const land=landOf(world);this.uniforms.strata.value.set(land.step,world.land.datum,land.layers)}
+    this.woods?.dispose();this.woods=null
+    if(world.cover&&world.relief){
+      this.woodMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide,defines:{FOREST:''}})
+      this.woods=new Woods(this,world,this.woodMat)
+    }
     if(this.gate)this.scene.remove(this.gate)
     this.gateMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide,defines:{LANDMARK:''}})
     this.gate=goldenGateMesh(world,Mesh,Group,this.gateMat)
     if(this.gate)this.scene.add(this.gate)
+    for(const g of this.handmade||[]){this.scene.remove(g);for(const m of g.children)m.geometry.dispose()}
+    this.handmade=handmadeMeshes(world,Mesh,Group,this.mat)
+    if(this.handmade.length)this.scene.add(...this.handmade)
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
     this.dirty=true;this.lighting=null
   }
@@ -423,6 +437,7 @@ export class Renderer {
     this.atmosphere.visible=this.fx.visible=this.land.visible=false
     const stars=this.stars.visible
     this.stars.visible=false
+    this.woods?.shade(true)
     if(this.hills)this.hills.visible=false
     this.aerial.root.visible=false
     scene.overrideMaterial=this.depth
@@ -431,6 +446,7 @@ export class Renderer {
     scene.overrideMaterial=null
     this.atmosphere.visible=this.fx.visible=this.land.visible=true
     this.stars.visible=stars
+    this.woods?.shade(false)
     if(this.hills)this.hills.visible=!this.aerial.wide
     this.aerial.root.visible=true
   }
@@ -497,6 +513,7 @@ export class Renderer {
     eye.position.set(pos.x,pos.y,pos.z)
     const far=this.aerial.update(game)
     this.gate?.userData.look(pos)
+    for(const g of this.handmade||[])g.userData.look(pos)
     this.uniforms.aloft.value=far?1:0
     if(this.hills)this.hills.visible=!this.aerial.wide
     eye.far=Math.max(far,this.hills?16000:1600)
@@ -553,6 +570,17 @@ export class Renderer {
       if(!(game.drone?.y>s.range*1.2)&&(!this.loaded || !this.prev || distance(this.prev,focus)>3 || this.dirty)){
         this.loaded=this.district.update(focus,s.range,s.post===1,this.dirty||!!station&&distance(this.prev||focus,focus)>s.range)
         this.prev={...focus}
+      }
+      if(this.woods){
+        const reach=this.uniforms.reach.value=this.uniforms.wild.value?s.range*1.45:s.range
+        if(far)this.woods.show(false)
+        else this.woods.update(focus,reach,this.dirty)
+      }
+      const {plaques}=game.world
+      if(this.plaques&&(this.plaques.userData.of!==plaques||this.plaques.userData.book!==this.book)){scene.remove(this.plaques);this.plaques.geometry.dispose();this.plaques=null}
+      if(plaques?.length&&!this.plaques){
+        this.plaques=plaqueMesh(game.world,this.book,this.mat);Object.assign(this.plaques.userData,{of:plaques,book:this.book});scene.add(this.plaques)
+        this.woods?.again()
       }
       if(game.world.products)updateBoards(this.book,this.reduced?0:game.time)
       this.book.flush(r)

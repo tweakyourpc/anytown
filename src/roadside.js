@@ -1,6 +1,7 @@
 import {position} from './geography.js'
 import {clearOfRoads} from './clearance.js'
 import {deck} from './elevation.js'
+import {american,flagOf} from './nation.js'
 import {bounds,direction,distance,forward,Grid,inside,polygonDistance,project,random,rect} from './math.js'
 
 const paints=['#e9e9e4','#e9e9e4','#c5c8cb','#c5c8cb','#1d1f22','#1d1f22','#6c7075','#24365c','#8e1f1f','#b9ad92','#3d4d3f','#5b2730']
@@ -173,7 +174,7 @@ const limits={motorway:65,trunk:55,primary:45,secondary:40,tertiary:35,residenti
 const local=/^(residential|living_street|unclassified|service)$/
 export function speedSigns(world,blocked){
   const signs=[],placed=new Map()
-  const us=!world.country||/United States/.test(world.country)
+  const us=american(world)
   const kindOf=s=>s.kind||(s.width>=12?'primary':s.width>=9?'secondary':s.width>=7.5?'tertiary':'residential')
   const length=new Map()
   for(const s of world.segments)if(s.name)length.set(s.name,(length.get(s.name)||0)+s.len)
@@ -291,12 +292,15 @@ export function addresser(world){
 }
 
 const civic=/post office|school|academy|city hall|town hall|village hall|court ?house|fire (station|department|rescue)|police|sheriff|library|veterans|american legion|vfw|county (administration|government)|state capitol|federal building/i
+// Outside the United States names come in every language, so the map's own kinds decide.
+const official=/^(town_?hall|courthouse|police|fire_station|library|embassy|government|post_office|university|college|castle|museum|stadium)$/,hosts=/^(hotel|school|train_station|station)$/
 export function flagpoles(world,blocked){
-  if(world.country&&!/United States/.test(world.country))return []
-  const out=[],seen=new Set()
-  for(const p of [...world.places,...(world.pois||[])]){
+  const out=[],seen=new Set(),us=american(world),all=[...world.places,...(world.pois||[])]
+  if(!us&&!flagOf(world))return []
+  const fits=us?p=>civic.test(p.name):p=>official.test(p.trade||p.building?.trade)
+  for(const p of us?all:[...all.filter(fits),...all.filter(p=>hosts.test(p.trade||p.building?.trade))]){
     if(out.length>=40)break
-    if(!p.name||!civic.test(p.name)||seen.has(p.name))continue
+    if(!p.name||us&&!fits(p)||seen.has(p.name))continue
     const away=p.building?direction({x:(p.building.x0+p.building.x1)/2,z:(p.building.z0+p.building.z1)/2},p):0
     const spot=[[1.5,0],[1.5,3],[1.5,-3],[.5,5],[.5,-5],[0,0],[3,0]].map(([d,l])=>forward(p,away,d,l))
       .find(q=>!blocked(world,q,.5)&&!onStreet(world,q,1.2))

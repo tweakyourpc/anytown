@@ -63,7 +63,9 @@ drone show in the sky, and "Happy New Year" in the local language.
 - Elevated subway stations. Trains pass them today, but they aren't built.
 - Add-on packs: extra cities and landmarks in small separate files, each with a
   format version. The main HTML file keeps working without them.
-- A contributor guide for buildings, props, sounds and music written as code.
+- Parks: geysers at Yellowstone, the other arches at Arches, the four faces of
+  Mount Rushmore. [PLACES.md](PLACES.md) shows how to build one.
+- A contributor guide for sounds and music written as code.
 
 ## Known problems
 

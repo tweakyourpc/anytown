@@ -85,8 +85,7 @@ export class Districts{
       if(Math.max(Math.abs(at().x-center.x),Math.abs(at().z-center.z))>h*(game.drone?1.4:.88))return
       const world=keepFacing(game,()=>prepare(data))
       world.name=game.world.name
-      world.region=game.world.region
-      world.country=game.world.country
+      if(!world.asked)for(const k of ['region','country','nation'])world[k]=game.world[k]
       world.zone=game.world.zone
       this.repopulate(game,world)
       game.world=world

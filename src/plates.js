@@ -33,7 +33,7 @@ export function regionMix(world,origin){
   const xscale=Math.cos(lat*Math.PI/180)*111.32
   let home=world.region||world.country||world.name.split(', ')[0]
   const near=[]
-  if(!world.country||world.country==='United States')for(const state of borders){
+  if(!world.country||/United States/.test(world.country))for(const state of borders){
     let d=Infinity
     for(const ring of state.rings){
       let inside=false

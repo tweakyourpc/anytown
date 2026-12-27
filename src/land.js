@@ -1,6 +1,7 @@
 import {BufferAttribute,BufferGeometry,Mesh} from 'three'
 import {K} from './mesh.js'
 import {clamp,project} from './math.js'
+import {painter} from './wild.js'
 
 // The ground of a district from surveyed heights (heights.js). Everything stands
 // on one height field, so streets are levelled in the field itself: flat from
@@ -88,6 +89,26 @@ export function landscape(world){
   return field
 }
 
+// Where the view is from a spot in open country: the way to the highest mountain in sight,
+// or to the deepest valley.
+export function vista(world,p,eye){
+  const {v,n,x0,z0,step}=world.land.far,{datum}=world.land
+  let best=null,score=.035
+  for(let k=0;k<48;k++){
+    const a=k*Math.PI/24
+    let high=-1,low=0
+    for(let d=350;d<7000;d*=1.12){
+      const i=Math.round((p.x+Math.sin(a)*d-x0)/step),j=Math.round((p.z+Math.cos(a)*d-z0)/step)
+      if(i<0||j<0||i>=n||j>=n)break
+      const rise=(v[j*n+i]-datum-eye)/d
+      // Only ground that nothing nearer hides.
+      if(rise>=high){high=rise;low=Math.min(low,rise)}
+    }
+    const worth=high>0?high:-low*.8
+    if(worth>score){score=worth;best={heading:a,rise:high}}
+  }
+  return best
+}
 // The country around a district, out to about ten kilometres. The town itself
 // fades into haze; its hills stand out above it.
 export function horizon(world,material){
@@ -101,9 +122,10 @@ export function horizon(world,material){
   const g=new BufferGeometry()
   g.setAttribute('position',new BufferAttribute(pos,3))
   g.setIndex(index);g.computeVertexNormals()
-  const up=g.attributes.normal
+  const up=g.attributes.normal,wild=world.wild&&painter(world,world.land.far.cover)
   for(let k=0;k<n*n;k++){
-    if(world.land.far.wet?.[k]){paint.set([38,84,98,K.plain],k*4);continue}
+    if(world.land.far.wet?.[k]){paint.set(world.wild?[46,92,112,K.water]:[38,84,98,K.plain],k*4);continue}
+    if(wild){paint.set([...wild(pos[k*3],pos[k*3+2],pos[k*3+1],up.getY(k)).slice(0,3),K.plain],k*4);continue}
     const rock=clamp((.93-up.getY(k))*7)
     paint.set([86+46*rock,103+17*rock,66+42*rock,K.plain],k*4)
   }

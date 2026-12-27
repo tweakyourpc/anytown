@@ -181,7 +181,7 @@ export function dress(world,locale=localeOf(world)){
     const size=extent(b.points,door.yaw)
     // Small buildings with no street wall, or set well behind one, are back-lot garages.
     if(type==='house'&&!party.length&&area<72&&(!face.front||!face.door||face.front.d>24||size.w<5.5)||type==='house'&&area<34)type='shed'
-    b.look={type,era,region,party,face:face.walls.indexOf(door),area,...size,role:b.role}
+    b.look={type,era,region,rustic:!!(world.park&&world.wild),party,face:face.walls.indexOf(door),area,...size,role:b.role}
     if(type==='house'){
       const narrow=size.w<9.6,joined=party.length>0&&narrow
       let style

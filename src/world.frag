@@ -27,6 +27,14 @@ uniform float dusk;
 uniform float fog;
 uniform float mist;
 uniform float hills;
+uniform float wild;
+uniform float reach;
+uniform vec3 strata;
+#ifdef HORIZON
+bool open(float p){return true;}
+#else
+bool open(float p){return p==-99.;}
+#endif
 uniform float aloft;
 uniform float sight;
 uniform float cloud;
@@ -138,6 +146,19 @@ void main(){
   vec4 grit=texture2D(grain,h*.156);
   float speck=(grit.r-.5);
   float soft=grit.b-.5;
+  if(wild>.5&&open(param)){
+    // Rock faces: layers that run level through a whole canyon, streaks where water ran down.
+    float cliff=1.-smoothstep(.68,.95,N.y);
+    float level=(pos.y+strata.y)/strata.x+(texture2D(grain,pos.xz/900.).b-.5)*1.4;
+    float layer=texture2D(grain,vec2(level*.037,.31)).r+.6*texture2D(grain,vec2(level*.17,.77)).r-.8;
+    float streak=texture2D(grain,vec2((pos.x-pos.z)*.013,pos.y*.0016)).b-.5;
+    float rough=texture2D(grain,vec2(pos.x+pos.z,pos.y)*.021).a-.5;
+    A*=1.+cliff*(layer*strata.z+streak*.5+rough*.42);
+    A=mix(A,A*vec3(1.05,1.16,1.24),cliff*sat(layer*strata.z*1.6));
+    N=normalize(N+cliff*vec3(streak*.8+rough*.5,layer*strata.z*.9,rough*.7-streak*.5));
+    // Tree tops and tussocks, seen as a texture from far away.
+    A*=1.+(1.-cliff)*(texture2D(grain,pos.xz*.011).b-.5)*.5;
+  }
   if(kind==36){
     float seam=1.-(1.-smoothstep(0.,.006,min(coords.x,1.-coords.x)))*(1.-smoothstep(.008,.045,fwidth(coords.x)));
     A*=seam*(.94+speck*.18);polish=.22*seam;shine=.14;
@@ -398,6 +419,13 @@ void main(){
     if(kind==34)emission=A*max(0.,param)*(.36+.52*sampleNight)*(.75+.25*abs(dot(N,V)));
     color=A*(.62+.18*N.y+.4*keyLight)*(1.-.68*sampleNight)+vec3(.1,.16,.21)*edge+emission;
   }
+  #ifdef HORIZON
+  // Lakes beyond the streets, in the colours river.frag gives the near ones.
+  if(kind==15){
+    vec3 mirror=mix(horizon,zenith,smoothstep(.0,.74,V.y))*vec3(.91,.969,1.);
+    color=mix(tint*.42*(.4+.65*daylight),mirror,.19+.5*pow(1.-sat(V.y),3.6));
+  }
+  #endif
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
   if(kind==38)fogAmount*=.15;
@@ -406,15 +434,27 @@ void main(){
   // them and not into a white bank. Seen level, the sky is what lies behind.
   float below=hills*(.35+.65*smoothstep(.005,.08,V.y))*(1.-smoothstep(.002,.012,fog));
   haze=mix(haze,mix(vec3(.36,.43,.28)*(.12+.85*daylight),haze,.52),below);
+  // In open country the air alone takes the distance away, so a canyon keeps its far side.
+  float clear=1.-exp(-(.00003+fog*.1+max(0.,fog-.003)*.9)*dist);
+  if(wild>.5)haze=horizon+towardSun(-V,lightDir,cloud)*daylight;
+  float grain2=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))));
   #ifdef HORIZON
-  if(dist<285.)discard;
-  fogAmount=max(1.-exp(-(.00006+fog*.16)*dist),1.-.62*smoothstep(300.,mix(1100.,600.,below),dist));
+  if(dist<(wild>.5?430.:285.))discard;
+  fogAmount=wild>.5?clear:max(1.-exp(-(.00006+fog*.16)*dist),1.-.62*smoothstep(300.,mix(1100.,600.,below),dist));
   #elif defined(LANDMARK)
   // Floodlights from the road and the piers.
   if(kind!=12)color+=tint*vec3(1.,.74,.5)*(1.-daylight)*(1.-daylight)*.36;
   // Stands out for miles, and in fog only near by.
   fogAmount=1.-exp(-(.00005+max(0.,fog-.0009)*.3)*dist);
   #else
+  if(wild>.5&&aloft<.5){
+    #ifdef FOREST
+    if(smoothstep(reach*.8,reach,dist)>grain2)discard;
+    #else
+    if(param!=-99.&&smoothstep(mist*.76,mist*.98,dist)>grain2)discard;
+    #endif
+    fogAmount=clear;
+  }else
   // From the air the streets give way, grain by grain, to the painted country below them.
   if(aloft>.5){
     if(smoothstep(mist*.76,mist*.98,dist)>fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))))discard;

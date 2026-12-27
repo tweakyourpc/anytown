@@ -4,6 +4,7 @@ import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
 import {drawProp} from './props.js'
 import {intersection,parking,roadStrip} from './roads.js'
+import {coverAt,painter} from './wild.js'
 import {bounds,clamp,distance,project,random,TAU} from './math.js'
 
 function bucketize(world){
@@ -139,6 +140,13 @@ function meadow(x,z,y,up){
   const k=(Math.sin(x*.043+1.7*Math.sin(z*.031))+Math.sin(z*.057+1.3*Math.sin(x*.023)))*.25+.5,s=clamp((.9-up)*6)
   return [108+16*k+20*s,114+8*k-6*s,82+10*k+10*s,K.grass]
 }
+// In town the map's woods, sands and rocks show through the lawn; open country is all theirs.
+function soil(world){
+  if(!world.cover)return meadow
+  const paint=painter(world)
+  if(world.wild)return paint
+  return (x,z,y,up)=>[1,2,3,5,6].includes(coverAt(world.cover,x,z))?paint(x,z,y,up):meadow(x,z,y,up)
+}
 export function ground(world,mat){
   const b=new Batch(),f=b.at()
   const {x0,x1,z0,z1}=world.limit
@@ -192,7 +200,7 @@ export function ground(world,mat){
       }
       p.needsUpdate=true
       plane.computeVertexNormals()
-      const tint=field?meadow:world.water?.tint
+      const tint=field?soil(world):world.water?.tint
       if(tint){
         const n=plane.attributes.normal,c=plane.attributes.pigment
         for(let i=0;i<p.count;i++)c.array.set(tint(x+p.getX(i),z+p.getZ(i),p.getY(i),n.getY(i)),i*4)

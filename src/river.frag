@@ -15,6 +15,8 @@ uniform float rainfall;
 uniform float snow;
 uniform float time;
 uniform float aloft;
+uniform float wild;
+uniform float fog;
 uniform float mist;
 uniform float waterLine;
 uniform vec3 sunDir;
@@ -225,5 +227,5 @@ void main(){
     color+=solar*vec3(1.,.93,.68)*sparkle*1.58;
     color+=pearl*light*smoothstep(.88,1.,current)*.22;
   }
-  gl_FragColor=vec4(mix(color,horizon+towardSun(-eye,lightDir,cloud)*daylight,smoothstep(62.,185.,distanceToEye)*(.52-.44*aloft)),1.);
+  gl_FragColor=vec4(mix(color,horizon+towardSun(-eye,lightDir,cloud)*daylight,mix(smoothstep(62.,185.,distanceToEye)*(.52-.44*aloft),1.-exp(-(.00003+fog*.1+max(0.,fog-.003)*.9)*distanceToEye),wild)),1.);
 }

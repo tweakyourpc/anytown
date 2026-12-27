@@ -1,0 +1,44 @@
+name: Suggest a place
+description: Name a park, building, bridge, beach or street that Anytown should get right.
+title: "Place: "
+labels: ["place"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping. You do not need to write code: a name and two good links are enough.
+        If you want to build it yourself, [PLACES.md](https://github.com/tweakyourpc/anytown/blob/main/PLACES.md) has the steps.
+  - type: input
+    id: place
+    attributes:
+      label: Which place?
+      placeholder: Delicate Arch, Arches National Park, Utah
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where is it?
+      description: Latitude and longitude, a map link, or a place code from the game.
+      placeholder: 38.7435, -109.4993
+    validations:
+      required: true
+  - type: textarea
+    id: first
+    attributes:
+      label: What must be right for you to recognize it?
+      description: The two or three things people notice first. Shape, color, size, what stands around it.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Wikipedia, official drawings, measurements. Only add photos that you took or that have a free license.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Do you want to help build it?
+      options: ["No, just an idea", "I can check how it looks", "I want to build it"]
+    validations:
+      required: true

@@ -3,6 +3,7 @@ import {dress,dry,localeOf,grow} from './locale.js'
 import {vents} from './steam.js'
 import {hasSubway,installSubway} from './subway.js'
 import {installOculus} from './oculus.js'
+import {installHandmade} from './handmade.js'
 import {installTimesSquare} from './times-square.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {crossed,tileWater} from './tile-water.js'
@@ -45,7 +46,7 @@ function network(world){
       if(total>1000000 || segments.length>=75000) throw Error('Choose a smaller road network.')
       const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,famous:road.famous,
         layer:road.layer??(road.bridge?1:0),bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
-        sidewalk:world.osm?!road.bridge&&road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
+        sidewalk:world.osm?!world.wild&&!road.bridge&&road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
       corridor(world,seg)
       seg.laneOffset=crossSection(seg).offset
       segments.push(seg)
@@ -233,8 +234,8 @@ export function onRoad(world,p,margin,except){
 
 function osmDetails(world){
   const rng=random(world.id)
-  const candidates=world.segments.filter(r=>r.len>8 && r.width>=5).sort((a,b)=>{
-    const score=r=>world.freeway?project(world.center,r.a,r.b).d:Math.hypot(r.x-(world.center?.x||0),r.z-(world.center?.z||0)) + (r.name?0:65) - Math.min(r.width,12)*2
+  const candidates=world.segments.filter(r=>r.len>8 && r.width>=(world.wild?4:5)).sort((a,b)=>{
+    const score=r=>world.freeway?project(world.center,r.a,r.b).d:Math.hypot(r.x-(world.center?.x||0),r.z-(world.center?.z||0)) + (r.name?0:65) + (r.width<5?90:0) - Math.min(r.width,12)*2
     return score(a)-score(b)
   })
   const reserved=new Grid(20)
@@ -307,7 +308,7 @@ function osmDetails(world){
         world.props.push({...p,type:'tree',gulf:true,size:trees.range(5,10)})
       }
     }
-    if(r.graded||r.kind==='motorway'||r.kind==='ramp'||r.len<16 || world.props.length>=2600) continue
+    if(r.graded||r.kind==='motorway'||r.kind==='ramp'||r.len<16 || world.wild || world.props.length>=2600) continue
     for(let n=9;n<r.len-7;n+=17){
       const side=rng()<.5?1:-1
       const feature=rng()<.5?'lamp':'tree'
@@ -475,7 +476,7 @@ export function prepare(data){
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   const locale=world.osm?localeOf(world):null
   // Where every real building is known, an empty lot is really empty.
-  if(world.osm&&!world.estimatedHomes&&!world.surveyedAll)infill(world,locale)
+  if(world.osm&&!world.estimatedHomes&&!world.surveyedAll&&!world.park)infill(world,locale)
   if(locale){
     nameShops(world)
     dress(world,locale)
@@ -483,6 +484,7 @@ export function prepare(data){
   installWall(world)
   installOculus(world)
   installTimesSquare(world)
+  installHandmade(world)
   for(const b of world.buildings){
     const box=bounds(b.points)
     Object.assign(b,box,{seed:b.site??hash(world.seed+':'+box.x+','+box.z)})
