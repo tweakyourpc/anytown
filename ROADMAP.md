@@ -61,8 +61,11 @@ drone show in the sky, and "Happy New Year" in the local language.
 
 - A walkable inside for the Oculus.
 - Elevated subway stations. Trains pass them today, but they aren't built.
-- Add-on packs: extra cities and landmarks in small separate files, each with a
-  format version. The main HTML file keeps working without them.
+- Add-on packs: the core stays one small file that works by itself, and
+  everything else is an optional file with a format version. Washington comes
+  first: its map is about 1 MB of the 6.6 MB compressed. Then the waterfall and
+  coast sites and the tour voices. Packs hold data, never code.
+  The plan is in [issue #1](https://github.com/tweakyourpc/anytown/issues/1).
 - Parks: geysers at Yellowstone, the other arches at Arches, the four faces of
   Mount Rushmore. [PLACES.md](PLACES.md) shows how to build one.
 - A contributor guide for sounds and music written as code.

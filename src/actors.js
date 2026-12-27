@@ -15,6 +15,10 @@ export function disposeObject(obj){
   })
 }
 
+// On foot, on a horse and in a boat the player is drawn. In a car nobody is, or the head comes
+// through the roof. Always true or false: figure() draws anyone it gets no answer for.
+export const showsPlayer=vehicle=>!vehicle||!!(vehicle.animal||vehicle.boat)
+
 export class Actors {
   constructor(view,game){
     this.view=view;this.game=game
@@ -88,7 +92,7 @@ export class Actors {
     for(const v of game.boats||[])figure(v,true,v!==vehicle||!firstPerson||v.boat)
     player.riding=vehicle?.animal?vehicle:null
     player.paddles=vehicle&&models[vehicle.type]?.paddle?vehicle:null
-    figure(player,false,(!vehicle||vehicle.animal||vehicle.boat) && !firstPerson)
+    figure(player,false,!firstPerson&&showsPlayer(vehicle))
     for(const [p,{obj}] of items)if(!seen.has(p)){disposeObject(obj);items.delete(p)}
   }
   dispose(){
