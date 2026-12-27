@@ -25,7 +25,7 @@ on New Year's Eve. Ride a cow.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,684,387 bytes** (6,565,358 bytes with
+The whole game is one file of **9,697,186 bytes** (6,571,113 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -60,8 +60,10 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 - **Real flights overhead.** Live aircraft through a shared relay, or a recorded
   "typical day" pack that needs no connection at all.
 - **All 64 national parks.** **Places to explore** in the menu sorts parks,
-  landmarks and towns by region and says how finished each one is. Parks have
-  their own rock, trees and lodges, and plaques by the road that open Wikipedia.
+  landmarks and towns by region and shows which have more detail so far. Most
+  parks are early versions: the land, rock, trees and lodges of the region, and
+  plaques by the road that open Wikipedia. Their famous sights are mostly still
+  missing, and no place is finished.
 - **Every country's own flag.** Paris flies the French one, Kyoto the Japanese.
 - **Wikipedia on the street.** Press L for nearby landmarks, or click any building
   to identify it, with Wikipedia where it's linked and a Read aloud button.
@@ -93,7 +95,7 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 - Take a **boat** out from the shore, among sailboats, cruisers and trawlers, and
   watch the sun rise or set over the water. Where a national park bans motors you
   get a **canoe, kayak or raft**, and Crater Lake stays empty, as in real life.
-- Cross the **Golden Gate Bridge**, drawn from its survey: towers, cables, truss,
+- Cross the **Golden Gate Bridge**, drawn from its mapped measurements: towers, cables, truss,
   trestles and the arch over Fort Point.
 - Rise into **Orbit**, a God's-eye view. Press it again to go higher.
 - Walk down to a **DC Metro** platform, board through the sliding doors and
@@ -119,7 +121,7 @@ moment.
 - **Procedural everything.** People, cars, buildings, crops, trees and the score
   are generated, not shipped as assets. The same seed always builds the same
   neighbor.
-- **Survey-grade sample.** A Sarasota County sample is built from county GIS
+- **Survey-based sample.** A Sarasota County sample is built from county GIS
   address points and building footprints, USGS 3DEP terrain and real I-75
   mileposts.
 
@@ -224,7 +226,7 @@ Know a park, a bridge or a building that deserves more?
 [Suggest it](https://github.com/tweakyourpc/anytown/issues/new?template=place.yml),
 or build it yourself. **[PLACES.md](PLACES.md)** is the recipe: how the Golden Gate
 Bridge, Times Square and the National Mall were made, and how to add a place that
-looks real and weighs almost nothing.
+people recognize and that weighs almost nothing.
 
 ## Play it locally
 
@@ -350,6 +352,7 @@ service.
 
 ## Status
 
-Early build. The road graph is for play, the renderer can pause briefly while it
+Early build. No landmark or park is finished: some are recognizable, others are
+little more than the map. Niagara Falls does not look right yet and is being rebuilt. The road graph is for play, the renderer can pause briefly while it
 swaps districts, and there's no large-scale load test yet. Phone layout and touch
 onboarding still need work on real devices.

@@ -1664,7 +1664,7 @@ function explore(){
     const b=button('You are in '+here.name,()=>placePage(here),true)
     node('small','Plaques nearby and more about the park',b)
   }
-  node('p','Pick a part of the country. Each place shows how far along it is.')
+  node('p','Pick a part of the country. No place is finished yet. The labels show which ones have more detail so far.')
   const list=node('div','',box,'stack regions')
   regions.forEach((region,i)=>{
     const all=places.filter(p=>p.region===region),parks=all.filter(p=>p.kind==='park').length,rest=all.length-parks
@@ -1684,10 +1684,10 @@ function makeBetter(place){
 function regionPage(i,only='Everything'){
   shelf=()=>regionPage(i,only)
   show(regions[i],'explore')
-  const all=places.filter(p=>p.region===regions[i]),choices=['Everything','Finished or nearly done','In progress']
+  const all=places.filter(p=>p.region===regions[i]),choices=['Everything','More detail so far','Early versions']
   options(node('label','Show'),choices,v=>regionPage(i,v),only)
   const list=all.filter(p=>only===choices[0]||(only===choices[1]?p.stage>0:p.stage===0))
-  if(!list.length)node('p','Nothing here yet. Every place in this region is '+(only===choices[2]?'finished or nearly done.':'still in progress.'))
+  if(!list.length)node('p',only===choices[2]?'Every place in this region has some extra detail already.':'Every place in this region is still an early version.')
   const groups=Object.entries(placeKinds).map(([kind,title])=>[title,list.filter(p=>p.kind===kind)]).filter(g=>g[1].length)
   for(const [title,rows] of groups){
     const d=node('details');d.open=groups.length===1||rows.length<6||title===placeKinds.park

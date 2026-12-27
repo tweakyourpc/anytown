@@ -54,7 +54,7 @@ Each one took a different road. Pick the one closest to yours.
 | **Golden Gate Bridge** `src/golden-gate.js` | A table of measured points, and small functions that place beams along it | 4 KB |
 | **Times Square** `src/times-square.js`, `src/spectaculars.js` | Rules that find the right walls, plus five pieces placed by hand | 11 KB of code, 513 KB of ad artwork |
 | **National Mall** `maps/dc-monuments.json`, `src/props.js` | Simple stacked shapes for the skyline, one detailed model for the Lincoln Memorial | 3 KB for the whole skyline, 1 MB for the offline map, 1.8 MB for the Lincoln Memorial |
-| **Niagara, Horsetail Falls** `src/water-sites.js` | Real survey data and the physics of falling water | 130 to 180 KB per site |
+| **Horsetail Falls** `src/water-sites.js` | Survey data for the ground and a simple model of the falling water. The same approach did not work for Niagara, which is being rebuilt | 130 to 180 KB per site |
 | **National parks** `src/wild.js`, `src/woods.js` | One set of rules for all 64 | 5 KB for all of them |
 | **Delicate Arch** `src/delicate-arch.js` | One outline, traced from measurements, wrapped in rock | 1 KB |
 
@@ -167,13 +167,13 @@ Add one line to the table in `src/places.js`:
 
 From left to right: region, kind, time zone, state, name, arrival point, stars, Wikipedia article and a note for the visitor. `=` means that the article has the same name. The arrival point should be a road with a view, or the spot from `stand`.
 
-The stars say how far along it is. Be honest, because players choose by them:
+The stars compare places with each other. They do not say that a place is finished, and no place is. Players choose by them, so when in doubt, leave one out:
 
 | Stars | Badge | Means |
 | --- | --- | --- |
-| none | In progress | The map, land and plaques are there. What people come for is missing |
-| `*` | Nearly done | You recognize it at once. Something smaller is missing |
-| `**` | Finished | It holds up next to a photo, by day and by night, from near and far |
+| none | Early version | The map and the land are there. What people come for is missing or looks wrong |
+| `*` | Taking shape | You can tell where you are. A lot is still simple or missing |
+| `**` | Most detailed so far | Its main sights are built by hand. There is still more to do |
 
 ## A starter file
 

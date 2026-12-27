@@ -40,8 +40,8 @@ A show in one city for each hour as the new year moves west: fireworks and a
 drone show in the sky, and "Happy New Year" in the local language.
 
 - Start with four: the Sydney Opera House and Harbour Bridge, the Eiffel Tower,
-  the Gateway Arch and the Golden Gate Bridge. Times Square is done, and the
-  bridge itself is built. It still needs its show.
+  the Gateway Arch and the Golden Gate Bridge. Times Square already has
+  its midnight, and the bridge has its first version. It still needs its show.
 - Build one show that takes a list (place, local midnight, greeting, colors,
   drone shapes), so a new city is mostly data plus its landmark.
 - Add a tour that flies from city to city without waiting an hour for each.
@@ -69,7 +69,12 @@ drone show in the sky, and "Happy New Year" in the local language.
 
 ## Known problems
 
-- Niagara Falls: the far cliffs break up into thin spikes.
+- Niagara Falls: the water looks weak and seems to move upward, there is no
+  mist, and the far cliffs break up into thin spikes. It is being rebuilt, with
+  boat tours from both sides.
+- Horsetail Falls and Minnehaha Falls use the same water and need the same look.
+- Driving: under some raised roads a building reaches the deck and stops your
+  car while traffic passes, for example on a ramp in St. Louis.
 - Washington: the lawns on the National Mall are bare tan ground, not grass.
 
 ## To settle

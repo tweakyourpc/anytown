@@ -11,7 +11,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 
 ## World and districts
 - **Places to explore** (`src/places.js`): regions, then parks, landmarks, water
-  and towns, each marked In progress, Nearly done or Finished, with a filter,
+  and towns, each marked Early version, Taking shape or Most detailed so far (none is
+  finished), with a filter,
   a Wikipedia preview, "Suggest a place" and a link to [PLACES.md](PLACES.md).
 - **National parks**, all 64: ground, rock layers and plants by region and land
   cover (`src/wild.js`, `src/woods.js`), timber and stone lodges, no made-up

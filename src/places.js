@@ -1,10 +1,10 @@
 // The catalog behind "Places to explore". To add a place, add a line: PLACES.md says how.
 // Each line: region | kind | state | name | latitude, longitude of the arrival point (a road
 // with a view) | how far along it is | English Wikipedia article | a note, if one is needed.
-// Two stars: finished. One star: nearly there. None: the map and its plaques, still in progress.
+// The stars only compare places with each other. None of them is finished: PLACES.md says what they mean.
 export const regions=['Pacific Coast','Rocky Mountains','Southwest','Midwest & Plains','South','Northeast','Alaska','Hawaii & islands']
 export const kinds={park:'National parks',landmark:'Landmarks & buildings',water:'Water & coast',town:'Towns'}
-export const stages=['In progress','Nearly done','Finished']
+export const stages=['Early version','Taking shape','Most detailed so far']
 const zones={A:'America/Anchorage',P:'America/Los_Angeles',M:'America/Denver',Z:'America/Phoenix',C:'America/Chicago',E:'America/New_York',H:'Pacific/Honolulu',S:'Pacific/Pago_Pago',V:'America/St_Thomas'}
 const np=' National Park'
 const table=`
@@ -74,13 +74,13 @@ const table=`
 7|park|V|U.S. Virgin Islands|Virgin Islands|18.3520,-64.7700||${np}|
 2|landmark|M|Utah|Delicate Arch|38.74373,-109.49963|*|=|You start on foot, where the trail ends. Your car waits on the nearest road.
 0|landmark|P|California|Golden Gate Bridge|37.8199,-122.4783|**|=|
-0|water|P|Oregon|Horsetail Falls|site:horsetail|**|=|
+0|water|P|Oregon|Horsetail Falls|site:horsetail|*|=|
 0|water|P|Oregon|Stonefield Beach|site:stonefield|*||
-0|water|P|Oregon|Thor's Well|site:thors-well|**|=|
+0|water|P|Oregon|Thor's Well|site:thors-well|*|=|
 0|water|P|Oregon|Otter Rock tide pools|site:otter-rock|*|Otter Rock, Oregon|
 0|town|P|California|San Francisco hills|37.8021,-122.4187|*|Lombard Street (San Francisco)|
-3|water|C|Minnesota|Minnehaha Falls|site:minnehaha|**|Minnehaha Park (Minneapolis)|
-3|water|C|South Dakota|Falls Park, Sioux Falls|falls|**|Falls Park|
+3|water|C|Minnesota|Minnehaha Falls|site:minnehaha|*|Minnehaha Park (Minneapolis)|
+3|water|C|South Dakota|Falls Park, Sioux Falls|falls|*|Falls Park|
 3|landmark|M|South Dakota|Mount Rushmore|43.8767,-103.4560||=|The road and the forest are there. The four faces are still to be made.
 3|town|C|Iowa|Anytown|home|**||
 3|town|C|Iowa|Tipton|map:tipton|*|Tipton, Iowa|
@@ -91,7 +91,7 @@ const table=`
 5|landmark|E|Washington, DC|Washington Metro|metro|*|=|
 5|landmark|E|New York|Times Square|40.7580,-73.9855|**|=|
 5|landmark|E|New York|The Oculus|40.7113,-74.0110|*|World Trade Center station (PATH)|
-5|water|E|New York|Niagara Falls|site:niagara|*|=|The falls and the boat tours are being rebuilt.
+5|water|E|New York|Niagara Falls|site:niagara||=|The falling water does not look right yet. It is being rebuilt, with mist and boat tours.
 `
 export const places=table.trim().split('\n').map(line=>{
   const [region,kind,zone,state,name,at,stars,wiki,note]=line.split('|'),spot=/^(-?[\d.]+),(-?[\d.]+)$/.exec(at)
