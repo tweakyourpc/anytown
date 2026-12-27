@@ -21,7 +21,7 @@ and planes cross the sky between real airports.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,642,803 bytes** (6,548,438 bytes with
+The whole game is one file of **9,645,248 bytes** (6,549,599 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
@@ -116,6 +116,7 @@ moment.
 - **O** rises to Orbit (WASD pans, Space/C change height).
 - **F2** opens **Choose a town**. Search a town and pick a result to download it.
   **M** opens directions; **Road trip** queues several towns.
+- **X** hides all buttons and the map for a clear view, and brings them back.
 - **F5** launches the drone. **G** starts a survey and records a site within
   32 m, at 20 to 170 m altitude. On a downloaded map the drone has no limits:
   **Space** climbs, height adds speed, and **T** opens a portal to the nearest

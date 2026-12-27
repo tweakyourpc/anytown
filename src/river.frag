@@ -152,7 +152,9 @@ void main(){
     vec3 landscape=mix(horizon,zenith,smoothstep(.0,.74,reflected.y));
     if(reflection>.5 && abs(pos.y-waterLine)<.5 && mirrored.w>0.){
       vec2 uv=mirrored.xy/mirrored.w*.5+.5;
-      landscape=texture2D(mirrorTex,clamp(uv+slope*vec2(.14,.29)+vec2(0.,silver-.5)*.012,.001,.999)).rgb;
+      // Looking steeply down one sees the colour of the sky, not a picture of it.
+      vec3 image=texture2D(mirrorTex,clamp(uv+slope*vec2(.14,.29)+vec2(0.,silver-.5)*.012,.001,.999)).rgb;
+      landscape=mix(image,landscape,smoothstep(.28,.52,eye.y));
     }
     float fresnel=.19+.69*pow(1.-sat(dot(eye,n)),3.2);
     vec3 deep=tint*.38;

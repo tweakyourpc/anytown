@@ -416,3 +416,9 @@ input,select{min-width:0;width:100%}
  #hud.atFalls #middle{bottom:125px}
 }
 #dark{position:absolute;inset:0;background:#050607;opacity:0;pointer-events:none}
+/* Clear view: X hides the controls. Words, map credits and touch steering stay. */
+#show{position:absolute;right:var(--edge);bottom:calc(var(--edge) + 8px);opacity:.6}
+#show:hover,#show:focus-visible{opacity:1}
+.clean #hud{background:none}
+.clean #hud>:not(#show,.task,#dialogue,#touch,#osm,#live,#dark,#portal,#dashboard,#card),.clean #objective{display:none}
+.clean.cockpit #hud>#mapwrap{display:flex}

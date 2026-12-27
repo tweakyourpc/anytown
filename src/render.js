@@ -12,7 +12,7 @@ import {seasonalMesh} from './holidays.js'
 import {lawnClock,lawnWind,seasonDay} from './season.js'
 import {animateFans} from './inflatables.js'
 import {updateBoards} from './workshop.js'
-import {groundY,levelOf} from './elevation.js'
+import {groundY,levelOf,roadAtHeight} from './elevation.js'
 import {closestStation} from './metro.js'
 import {MetroView} from './metro-view.js'
 import {
@@ -27,7 +27,7 @@ import {WeatherFX} from './precipitation.js'
 import {Steam} from './steam.js'
 import {District, ground} from './tiles.js'
 import {horizon} from './land.js'
-import {goldenGateMesh} from './golden-gate.js'
+import {beside,goldenGateMesh} from './golden-gate.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
 import worldVert from './world.vert'
@@ -504,7 +504,11 @@ export class Renderer {
     eye.fov=fov; eye.near=up>7?.38:up>3?.17:.055
     // Seen from well above the roofs nothing is close, and a farther near
     // plane keeps road paint from shimmering against the road.
-    if(camera.high??game.drone)eye.near=Math.max(eye.near,Math.min(Math.max(12,up*.03),(up-this.roofs-12)*.3))
+    // A bridge can stand taller than any roof.
+    if(camera.high??game.drone){
+      const deck=roadAtHeight(game.world,{x:pos.x,z:pos.z})?.y||0,near=beside(game.world,pos)
+      eye.near=Math.max(eye.near,Math.min(Math.max(12,up*.03),(up-Math.max(this.roofs,deck,near?250:0)-12)*.3),Math.min(2,(up-deck-12)*.1)*(near?1:0))
+    }
     eye.lookAt(target.x,target.y,target.z)
     eye.updateProjectionMatrix();eye.updateMatrixWorld()
     const t=game.transit

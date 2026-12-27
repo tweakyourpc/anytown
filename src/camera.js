@@ -1,4 +1,5 @@
 import {groundY,levelOf} from './elevation.js'
+import {beside} from './golden-gate.js'
 import {models} from './vehicles.js'
 import {clamp,forward,lerp,turn,inside} from './math.js'
 const modes=['block','street','first']
@@ -49,7 +50,8 @@ export class CameraRig{
       if(!game.drone){
         game.fly(true)
         this.ground={mode:this.mode,heading:this.heading,alt:this.alt,zoom:this.zoom}
-        this.alt=.59;this.mode=mode;this.phone=!game.walking
+        // At a famous bridge the first look is up at its towers.
+        this.alt=beside(game.world,game.body)?.06:.59;this.mode=mode;this.phone=!game.walking
         this.cut=true
       }
       return

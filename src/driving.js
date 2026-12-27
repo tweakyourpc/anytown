@@ -304,18 +304,21 @@ function autoMove(game,dt){
 
 const inWall=(game,p)=>afloat(game.world,p,standing(game.world,p))||(p===game.vehicle?!canDrive(game,p,p,p.yaw):blocked(game.world,p,.27,p.deck||0))
 // Back onto the nearest road, at its own height, facing the way traffic goes.
-export function backToRoad(game,p,level,reach=0){
+export function backToRoad(game,p,level,reach=0,along=null){
   // Out on the water the nearest road can be far.
   const spots=[...game.world.streets.near(p,reach||(afloat(game.world,p,standing(game.world,p))?1500:160))].map(road=>{
     const foot=project(p,road.a,road.b),y=deck(road,foot.t,p)
-    return {road,foot,y,cost:foot.d+Math.abs(y-level)*2}
+    return {road,foot,y,cost:foot.d+(level!=null?Math.abs(y-level)*2:y<0?-2*y:-y/100)}
   }).sort((a,b)=>a.cost-b.cost)
-  for(const {road,foot} of spots){
-    const along=road.oneway?road.oneway>0:Math.cos(road.yaw-p.yaw)>=0,yaw=road.yaw+(along?0:Math.PI)
-    const at={...p,...forward(foot,yaw,0,-road.laneOffset),yaw}
-    at.deck=deck(road,foot.t,at)
+  // With another car in the way, a little farther along the same road will do.
+  for(const {road,foot} of spots)for(const shift of [0,9,-9,18,-18]){
+    const t=foot.t+shift/road.len
+    if(shift&&(t<0||t>1))continue
+    const ahead=road.oneway?road.oneway>0:Math.cos(road.yaw-p.yaw)>=0,yaw=road.yaw+(ahead?0:Math.PI)
+    const at={...p,...forward(forward(foot,road.yaw,shift),yaw,0,-road.laneOffset),yaw}
+    at.deck=deck(road,t,at)
     const free=p===game.vehicle?canDrive(game,at,at,yaw):!blocked(game.world,at,.27,at.deck)
-    if(!free||game.cars.some(c=>c!==p&&distance(c,at)<5))continue
+    if(!free||game.cars.some(c=>c!==p&&c!==along&&distance(c,at)<5))continue
     Object.assign(p,{x:at.x,z:at.z,yaw,deck:at.deck,speed:0})
     if(p===game.vehicle)Object.assign(p,{heading:yaw,yawRate:0,slide:null,spin:0,knock:null})
     else p.wantedYaw=yaw

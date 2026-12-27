@@ -29,6 +29,7 @@
     <button class="pill" data-act="survey" id="survey"></button>
     <button class="pill" data-act="flyhud">U · Locator</button>
     <button class="pill" data-act="telescope">Telescope</button>
+    <button class="pill" data-act="clean">X · Hide buttons</button>
   </div>
   <div id="flyhud" hidden></div>
   <div id="portal"></div>
@@ -139,10 +140,12 @@
       <button data-act="search" data-i="search" aria-label="Search names on the Wall" title="Search names on the Wall (K)"></button>
       <button data-act="filter" data-i="filter" id="filterBtn" aria-label="View filter" title="View filter (F6)"></button>
       <button data-act="radio" data-i="radio" aria-label="Radio and dialogue" title="Radio and dialogue (R)"></button>
+      <button data-act="clean" data-i="clean" aria-label="Hide buttons" title="Hide buttons (X)"></button>
       <button data-act="help" data-i="help" aria-label="Controls and help" title="Controls and help (?)"></button>
       <button data-act="full" data-i="full" aria-label="Full screen" title="Full screen"></button>
     </div>
   </div>
+  <button id="show" class="circle" data-act="clean" data-i="first" aria-label="Show buttons" title="Show buttons (X)" hidden></button>
   <div id="touch" hidden>
     <div id="stick"><i></i></div>
     <div class="touch-actions">

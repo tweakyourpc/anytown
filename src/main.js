@@ -1661,6 +1661,7 @@ function towns(){
       game.openPortal({kind:'district',meta:{name:place.name,lat:place.lat,lon:place.lon,id:place.id,zone:place.zone},name:place.name})
     },false,container)
   }
+  const goldenGate={name:'Golden Gate Bridge, San Francisco',lat:37.8199,lon:-122.4783,zone:'America/Los_Angeles',country:'United States'}
   let request=0
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -1668,6 +1669,7 @@ function towns(){
     results.replaceChildren()
     const q=query.value.trim(),id=++request
     if(/^(wall|the wall|vietnam( veterans)?( memorial)?( wall)?)$/i.test(q)){button(wallTitle,visitWall,false,results);status.textContent='Washington, DC · East approach';return}
+    if(/^(the )?golden gate( bridge)?\b/i.test(q)){choose(goldenGate);status.textContent='Choose how to get there.';return}
     if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     status.textContent='Searching for towns…'
     try{
@@ -1681,6 +1683,7 @@ function towns(){
   node('h3','Famous destinations')
   const dests=[
     ['Anytown · Countryside',()=>load(countryside('Anytown'))],
+    ['San Francisco · Golden Gate Bridge',()=>loadPlace(goldenGate)],
     ['Sioux Falls, SD · Falls Park',()=>load(fallsPark())],
     ...waterSites.filter(s=>!s.district).map(s=>[s.name,()=>openSite(s)]),
     ['Washington, DC · National Mall',async()=>load(await embeddedMap('washington'))],
@@ -2043,6 +2046,7 @@ function help(){
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
     'Ride the DC Metro from F2. Walk down the stairs, then through open doors. M shows lines and stops. E takes a window seat or stands up. V looks down the car or toward the doors. Press F while moving to get off at the next stop.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
+    'X hides all buttons and the map for a clear view, and brings them back. Every key keeps working.',
     'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
     'Click a star, the Moon, a plane — or any building — to identify it. P opens flyovers; R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
@@ -2064,7 +2068,7 @@ function help(){
   if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
-  if(game.returnToDeck&&!['interact','menu','cycle','street','block','first','horn','sound','full'].includes(k))return
+  if(game.returnToDeck&&!['interact','menu','cycle','street','block','first','horn','sound','full','clean'].includes(k))return
   if(glide&&(k==='interact'||k==='skipglide')){arrive();return}
   if(k==='seat'){
     const name=!game.transit&&game.rubbing()
@@ -2089,6 +2093,11 @@ function act(k){
     return
   }
   if(k==='flyhud'){profile.flyHud=!profile.flyHud;save();game.message('Locator '+(profile.flyHud?'on':'off'),2);return}
+  if(k==='clean'){
+    profile.clean=!profile.clean;save();canvas.focus({preventScroll:true})
+    game.message(profile.clean?'Buttons hidden. X brings them back.':'Buttons are back.',3)
+    return
+  }
   if(k==='telescope'){
     cam.zoom=cam.zoom<.5?1:.37
     game.message(cam.zoom<.5?'Telescope on — click a star, the Moon, or a plane to identify it.':'Telescope off',3)
@@ -2171,7 +2180,7 @@ function controls(){
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
   let ctrlTold=false
-  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',Slash:'help',
+  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',KeyX:'clean',Slash:'help',
     KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
@@ -2234,8 +2243,10 @@ function controls(){
 function instruments(){
   const g=game,v=g.vehicle,d=g.drone
   navigate(g)
-  const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone)
+  const rear=rearView(g),mazda=v?.id==='mazda'&&!d,phone=!!(d&&cam.phone&&!profile.clean)
   const cockpit=(mazda||!!g.returnToDeck)&&cam.mode==='first'
+  document.body.classList.toggle('clean',!!profile.clean)
+  $('show').hidden=!profile.clean
   document.body.classList.toggle('phone',phone)
   document.body.classList.toggle('backing',rear)
   document.body.classList.toggle('mazda',mazda)
@@ -2262,7 +2273,7 @@ function instruments(){
     $('speedNeedle').setAttribute('transform','rotate('+(-135+Math.min(270,6*speed))+')')
     $('wheel').setAttribute('transform','rotate('+(-v.steer*110)+' 310 308)')
   }
-  if(!rear)return
+  if(!rear||profile.clean&&!cockpit)return
   const lines=parkingGuides(v.steer)
   const path=points=>'M'+points.map(([x,y])=>Math.round(x)+' '+Math.round(y)).join('L')
   $('guides').setAttribute('d',lines.map(path).join(''))
@@ -2315,7 +2326,7 @@ function metroHud(t){
 }
 function hud(){
   const g=game,v=g.vehicle,d=g.drone
-  const rear=rearView(g),phone=!!(d&&cam.phone)
+  const rear=rearView(g),phone=!!(d&&cam.phone&&!profile.clean)
   if(d){
     $('feed').textContent=phone?'V · Full feed':'V · Phone'
     $('land').textContent=g.walking?'T · Walk here':g.crossing?'Opening…':'T · Portal here'

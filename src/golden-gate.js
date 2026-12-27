@@ -49,6 +49,8 @@ export function onGoldenGate(world,road){
 }
 // Height of its road in this world's own terms.
 export const roadway=(world,p)=>nearest(local(goldenGate(world),p)).y-world.land.datum
+// Whether a point is close enough to touch the towers and cables.
+export const beside=(world,p)=>{const g=goldenGate(world);return !!g&&nearest(local(g,p)).d<70}
 // Its buildings on the map are towers, pylons and anchorages: here they are the real thing.
 export function clearSite(world){
   const g=goldenGate(world)

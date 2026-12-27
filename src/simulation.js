@@ -1,9 +1,9 @@
 import {goldenHour} from './falls.js'
 import {baseSpot,nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
-import {clamp,random,forward,direction,distance,lerp,mod} from './math.js'
+import {clamp,random,forward,direction,distance,lerp,mod,project} from './math.js'
 import {prepare,blocked,clearSpot,closestRoad,route} from './world.js'
-import {groundY} from './elevation.js'
+import {deck,groundY,levelOf,roadAtHeight} from './elevation.js'
 import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
 import {settle,within} from './drone.js'
@@ -135,7 +135,8 @@ export class Simulation{
     const car=!vehicle&&!this.walking&&(was?.carries||this.cars.find(v=>v.owned&&distance(v,player)<60))
     const mover=vehicle||player
     Object.assign(mover,{x:c.x,z:c.z,deck:0,speed:0})
-    if(!backToRoad(this,mover,0,1500)){
+    // From the air the nearest road is the one seen from there: the bridge, not what is under it.
+    if(!backToRoad(this,mover,null,1500,car)){
       Object.assign(body,from);this.vehicle=was
       this.message('No road near enough down there. Fly closer to land and try again.',6)
       return
@@ -228,18 +229,29 @@ export class Simulation{
     }
     if(!at)at={...clearSpot(this.world,forward(focus,focus.yaw,7),1.1,14)||forward(focus,focus.yaw,7),yaw:focus.yaw}
     if(dest.kind==='local'){
+      dest=this.upon(dest)
       // Keep the pin as chosen, and resolve a walkable exit near it. Pins sit
       // at the middle of a building's footprint as often as beside it. The
       // clearance is re-checked at travel time for the body that crosses.
-      at.destPin={x:dest.x,z:dest.z}
+      at.destPin={x:dest.x,z:dest.z,deck:dest.deck}
       const spot=clearSpot(this.world,{x:dest.x,z:dest.z},.55,40)
       at.destX=spot?spot.x:dest.x;at.destZ=spot?spot.z:dest.z
     }
     const prop={type:'portal',x:at.x,z:at.z,yaw:at.yaw,size:1}
     this.world.props.push(prop)
-    this.portal={...at,prop,kind:dest.kind,meta:dest.meta,name:dest.name||'Portal',groundY:groundY(this.world,at)}
+    this.portal={...at,prop,kind:dest.kind,meta:dest.meta,name:dest.name||'Portal',level:levelOf(this.world,at)}
     this.message('Portal open — through the ring to '+this.portal.name+'.',5)
     this.emit('scenery')
+  }
+  // A pin named after a bridge means the road on top of it, not the shore below.
+  upon(dest){
+    let best=null
+    for(const s of dest.name?this.world.streets.near(dest,250):[]){
+      if(!s.bridge||s.name!==dest.name||s.width<6)continue
+      const foot=project(dest,s.a,s.b)
+      if(!best||foot.d<best.d)best={d:foot.d,x:foot.x,z:foot.z,deck:deck(s,foot.t,foot)}
+    }
+    return best?{...dest,...best}:dest
   }
   checkPortal(){
     const p=this.portal
@@ -249,7 +261,7 @@ export class Simulation{
     const along=dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw),lat=dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw)
     // Ground-bound travelers are always at ring height by construction; only
     // the drone has a real altitude to gate on (its y is height above ground).
-    const heightOk=!this.drone||Math.abs((focus.y||2)-p.groundY-2)<2.2
+    const heightOk=!this.drone||Math.abs((focus.base??groundY(this.world,focus))+focus.y-p.level-2)<2.2
     const crossed=this._portalAlong!==undefined&&this._portalAlong*along<=0
     this._portalAlong=along
     if(heightOk&&Math.abs(lat)<1.9&&(crossed||Math.abs(along)<1.2))this.usePortal()
@@ -279,6 +291,7 @@ export class Simulation{
       const i=this.world.props.indexOf(p.prop)
       if(i>=0)this.world.props.splice(i,1)
       for(const o of [this.player,this.vehicle,this.drone])if(o){o.x+=dx;o.z+=dz}
+      if(pin.deck!=null&&!this.drone)for(const o of [this.player,this.vehicle])if(o)o.deck=pin.deck
       // Safety net for a parked car or a wall edge: step the whole party out.
       const free=clearSpot(this.world,{x:focus.x,z:focus.z},clearance*.8,12)
       if(free&&(free.x!==focus.x||free.z!==focus.z)){
@@ -368,7 +381,7 @@ export class Simulation{
     if(!this.walking||!this.drone)return
     const spot=clearSpot(this.world,this.drone,.45,20)
     if(!spot){this.message('Fly over open ground to start walking.');return}
-    Object.assign(this.player,spot,{yaw,wantedYaw:yaw,deck:0,speed:0})
+    Object.assign(this.player,spot,{yaw,wantedYaw:yaw,deck:roadAtHeight(this.world,{...spot,deck:this.drone.y})?.y||0,speed:0})
     this.emit('camera','return')
   }
   get style(){return this.styleIndex}
@@ -478,7 +491,8 @@ export class Simulation{
     if(this.transit)return
     this.endTrip(false)
     this.crossing=null
-    this.drone=enabled?{x:this.body.x,z:this.body.z,y:29,deck:0,yaw:this.body.yaw,speed:0}:null
+    // It takes off from where you stand, up on a bridge as well.
+    this.drone=enabled?{x:this.body.x,z:this.body.z,y:29+Math.max(0,this.body.deck||0),deck:0,yaw:this.body.yaw,speed:0}:null
     if(this.vehicle)this.vehicle.speed=0
     if(this.target)this.setTarget(this.target)
   }
@@ -577,7 +591,7 @@ export class Simulation{
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }
     for(const b of this.boats)consider(b,models[b.type].size[1]/2+4,'board',(b.yours?'Board your boat':'Take the '+models[b.type].name.toLowerCase()),1)
-    if(this.world.water?.tiles&&!best){
+    if(this.world.water?.tiles&&!best&&!((p.deck||0)>2.5)){
       if(!this.shore||this.time>this.shore.time+.5||distance(p,this.shore.from)>3)this.shore={time:this.time,from:{x:p.x,z:p.z},at:launchSpot(this,p)}
       if(this.shore.at)best={object:this.shore.at,kind:'launch',label:'Launch your boat'}
     }
