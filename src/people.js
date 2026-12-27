@@ -209,7 +209,7 @@ export function personMesh(p,mat,detail=true){
     const pose=gait(a,Math.abs(p.speed||0),crouch)
     const riding=p.riding
     const idle=Math.sin(time*2+(p.phase||0))
-    hip.position.y=p.seated?.604:riding?.901:pose.hip
+    hip.position.y=p.paddles?.13:p.seated?.604:riding?.901:pose.hip
     hip.rotation.y=0
     hip.rotation.z=p.lean||0
     torso.rotation.x=.032+run*.209+crouch*.97+idle*.011
@@ -237,6 +237,12 @@ export function personMesh(p,mat,detail=true){
         foot.rotation.x=.08
         arm.rotation.x=-.24
         elbow.rotation.x=-.97
+      }
+      // Low in a small boat, legs ahead, hands on the paddle.
+      if(p.paddles){
+        const {pull=0,stroke=0,type}=p.paddles,swing=Math.sin(stroke)*pull*(type==='kayak'?side:1)
+        thigh.rotation.x=-1.36;thigh.rotation.z=side*.12;knee.rotation.x=.32;foot.rotation.x=-.1
+        arm.rotation.x=-.82-swing*.28;elbow.rotation.x=-.62+swing*.2
       }
     }
   })

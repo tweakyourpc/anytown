@@ -41,7 +41,7 @@ export class Actors {
       const item=items.get(p)
       const high=d<(car?33:20)+(item?.high?4:0)
       if(car&&!p.animal&&!p.boat&&!p.plate)p.plate=plateFor(world,p)
-      const type=p.type||'person'
+      const type=(p.type||'person')+(p.boat&&p.ai?' with crew':'')
       let obj=item?.obj
       if(!obj || item.high!==high||item.color!==p.color||item.type!==type){
         if(obj)disposeObject(obj)
@@ -60,6 +60,7 @@ export class Actors {
       obj.userData.pose(time)
       const [w,l]=car?models[p.type].size:[.8,.9]
       if(p.boat){
+        if(models[p.type].paddle)return
         // Red to port, green to starboard.
         for(const s of [-1,1]){const q=forward(p,p.yaw,l*.38,.3*w*s);effects.glows.push({pos:[q.x,y+1.1+l*.05,q.z],color:s<0?'#37ff7a':'#ff2f22',size:1.1,intensity:.55})}
         return
@@ -86,6 +87,7 @@ export class Actors {
     for(const v of game.cars)figure(v,true,v!==vehicle||!firstPerson)
     for(const v of game.boats||[])figure(v,true,v!==vehicle||!firstPerson||v.boat)
     player.riding=vehicle?.animal?vehicle:null
+    player.paddles=vehicle&&models[vehicle.type]?.paddle?vehicle:null
     figure(player,false,(!vehicle||vehicle.animal||vehicle.boat) && !firstPerson)
     for(const [p,{obj}] of items)if(!seen.has(p)){disposeObject(obj);items.delete(p)}
   }

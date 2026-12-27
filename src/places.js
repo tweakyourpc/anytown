@@ -91,7 +91,7 @@ const table=`
 5|landmark|E|Washington, DC|Washington Metro|metro|*|=|
 5|landmark|E|New York|Times Square|40.7580,-73.9855|**|=|
 5|landmark|E|New York|The Oculus|40.7113,-74.0110|*|World Trade Center station (PATH)|
-5|water|E|New York|Niagara Falls|site:niagara|**|=|
+5|water|E|New York|Niagara Falls|site:niagara|*|=|The falls and the boat tours are being rebuilt.
 `
 export const places=table.trim().split('\n').map(line=>{
   const [region,kind,zone,state,name,at,stars,wiki,note]=line.split('|'),spot=/^(-?[\d.]+),(-?[\d.]+)$/.exec(at)

@@ -37,6 +37,7 @@ Do not build these. They come from open data, everywhere:
 | Rock layers, sand, lava, meadow colors | Land cover and the region | `src/wild.js` |
 | Forests, cactus, redwoods, Joshua trees | Land cover, region and height | `src/woods.js` |
 | Lakes, rivers, sea, tides | Map, plus USGS and NOAA for special sites | `src/tile-water.js`, [WATER.md](WATER.md) |
+| Boats, paddlers and the rules for them | Park and city boating rules, season, weather | `src/boat-rules.js` |
 | Plaques beside park roads | Wikipedia articles near the road | `src/plaques.js` |
 | Timber and stone park lodges | Buildings inside a national park | `src/styles.js` |
 | Sun, stars, weather, night, seasons | Date, time and position | `src/sky.js` |

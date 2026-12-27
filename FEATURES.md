@@ -93,6 +93,11 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Boats on mapped water (`src/boats.js`, `src/hulls.js`, `src/wake.js`): five
   kinds, your own from any shore, and traffic that keeps to deep water, clear of
   bridges, buildings and ice. `scripts/boat-check.mjs` sails them.
+- Boats follow the rules of the place (`src/boat-rules.js`): a table of national
+  park and city rules, each with its source, says which water allows motors, only
+  paddles, or no boats. Without a rule the size of the water decides. Kayaks,
+  canoes, rafts and inflatables come out by day, in season and in fair weather.
+  Night, snow, wind and storms send them home. `scripts/paddle-check.mjs` looks.
 - Trips to far towns follow the whole way (`src/guide.js`): coarse map tiles
   become a grid of distances by road, so a route never ends at the water because
   that is the nearest point. Tunnels connect the streets at their two mouths

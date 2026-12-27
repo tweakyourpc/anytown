@@ -10,8 +10,8 @@ function quad(f,a,b,c,d,m,out){
   f.face(n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0?[d,c,b,a]:[a,b,c,d],m)
 }
 // Stations from stern to bow: [z, half width, height of the side, depth of the keel].
-function hull(f,stations,paint,{stripe,well,floor=.25,top=deckM}={}){
-  const row=([z,w,h,k])=>({z,w,h,keel:[0,-k,z],chine:[w*.86,-k*.35,z],line:[w*.96,h*.45,z],rim:[w,h,z],inner:[Math.max(0,w-.16),h,z]})
+function hull(f,stations,paint,{stripe,well,floor=.25,top=deckM,lip=.16}={}){
+  const row=([z,w,h,k])=>({z,w,h,keel:[0,-k,z],chine:[w*.86,-k*.35,z],line:[w*.96,h*.45,z],rim:[w,h,z],inner:[Math.max(0,w-lip),h,z]})
   const flip=([x,y,z])=>[-x,y,z],rows=stations.map(row)
   for(let i=1;i<rows.length;i++){
     const a=rows[i-1],b=rows[i]
@@ -35,7 +35,8 @@ function hull(f,stations,paint,{stripe,well,floor=.25,top=deckM}={}){
   }
   if(well)for(const z of well){
     const r=stations.reduce((a,b)=>Math.abs(b[0]-z)<Math.abs(a[0]-z)?b:a)
-    quad(f,[-r[1]+.16,floor,z],[r[1]-.16,floor,z],[r[1]-.16,r[2],z],[-r[1]+.16,r[2],z],white,[0,0,z===well[0]?1:-1])
+    const w=Math.max(0,r[1]-lip)
+    if(w)quad(f,[-w,floor,z],[w,floor,z],[w,r[2],z],[-w,r[2],z],white,[0,0,z===well[0]?1:-1])
   }
 }
 function crew(f,x,y,z,shirt){
@@ -44,12 +45,67 @@ function crew(f,x,y,z,shirt){
   f.tube([x,y+.4,z],[x,y+.9,z],.17,surface(shirt),7,.15)
   f.box(x,y+.3,z+.18,.34,.16,.5,surface('#39475a'))
 }
+// Someone sitting low with the legs ahead, in a life vest. `reach` is where the hands are.
+const vests=['#f28c28','#e8483a','#f2c230','#3f9b57']
+function paddler(f,x,y,z,n,reach){
+  const vest=surface(vests[n%vests.length]),skin=surface('#b98563'),chest=y+.42
+  f.tube([x,y+.02,z],[x,chest+.1,z+.05],.17,vest,8,.16)
+  f.ball(x,y+.76,z+.06,.105,.13,.12,skin,8,6);f.ball(x,y+.83,z+.045,.12,.085,.14,surface(n%2?'#e9e2cf':'#3b2d22'),8,4)
+  for(const s of [-1,1]){
+    f.tube([x+s*.1,y+.06,z+.05],[x+s*.13,y+.16,z+.5],.078,surface('#39475a'),6,.06);f.tube([x+s*.13,y+.16,z+.5],[x+s*.11,y+.03,z+.92],.058,skin,6,.045)
+    const hand=reach?reach(s):[x+s*.2,y+.2,z+.4],elbow=[(x+s*.24+hand[0])/2+s*.09,(chest+hand[1])/2-.1,(z+hand[2])/2]
+    f.tube([x+s*.19,chest+.05,z+.05],elbow,.05,skin,6,.042);f.tube(elbow,hand,.042,skin,6,.034)
+  }
+}
+const shaft=surface('#2b2f33'),blade=surface('#f2c230')
+const oneBlade=(f,s=1)=>{f.tube([0,.42,0],[0,-.55,0],.017,teak,6);f.box(0,.43,0,.13,.035,.04,teak);f.box(0,-.76,0,.035,.46,.17,teak);if(s<0)f.box(0,-.95,0,.036,.06,.17,blade)}
+const oar=(f,s)=>{f.tube([-s*.5,.12,0],[s*1.35,-.33,0],.022,shaft,6);f.box(s*1.5,-.37,0,.42,.03,.15,blade)}
+// The moving parts of a craft without an engine: where each hangs, its shape, and how it swings
+// at phase `a` of the stroke (`pull` 0 at rest to 1).
+export function strokes(v){
+  if(v.type==='kayak')return [{at:[0,.62,.27],
+    draw(f){f.tube([-1.02,0,0],[1.02,0,0],.017,shaft,6);for(const s of [-1,1])f.box(s*1.14,0,0,.42,.15,.03,blade)},
+    move(m,a,pull){m.rotation.set(0,Math.cos(a)*.5*pull,.1+Math.sin(a)*(.1+.48*pull))}}]
+  if(v.type==='canoe')return (v.ai?[[1.05,1],[-1.45,-1]]:[[-1.45,-1]]).map(([z,s])=>({at:[s*.5,.58,z+.42],draw:f=>oneBlade(f,s),
+    move(m,a,pull){const lift=Math.max(0,-Math.cos(a))*pull;m.rotation.set(-Math.sin(a)*.62*pull,0,s*(.1+lift*.3));m.position.y=.58+lift*.3}}))
+  const wide=v.type==='raft'?.98:.62
+  return [-1,1].map(s=>({at:[s*wide,.62,.1],draw:f=>oar(f,s),
+    move(m,a,pull){m.rotation.set(0,s*Math.sin(a)*.6*pull,s*(Math.cos(a)<0?.3*-Math.cos(a)*pull:0))}}))
+}
+function paddleCraft(f,v,color){
+  const paint=surface(color,K.metal),n=Math.round((v.shade||0)*97)
+  if(v.type==='kayak'){
+    hull(f,[[-2.15,.03,.3,0],[-1.45,.2,.25,.08],[-.5,.33,.25,.11],[.5,.33,.27,.11],[1.4,.2,.29,.08],[2.15,.03,.37,0]],paint,{top:paint})
+    f.ball(0,.3,-.12,.25,.05,.45,dark,12,4);f.box(0,.4,-.42,.36,.22,.05,dark);f.ball(0,.31,1.15,.12,.03,.13,dark,8,4)
+    if(v.ai)paddler(f,0,.12,-.2,n,s=>[s*.36,.62,.27])
+  }else if(v.type==='canoe'){
+    hull(f,[[-2.5,.04,.62,0],[-2.1,.17,.5,.05],[-1.3,.37,.4,.09],[0,.46,.36,.11],[1.3,.37,.4,.09],[2.1,.17,.5,.05],[2.5,.04,.62,0]],paint,{well:[-2.5,2.5],floor:.05,top:deckM,lip:.035,stripe:paint})
+    for(const [z,w] of [[-1.6,.48],[.9,.68],[-.3,.8]])f.box(0,.31,z,w,.035,z===-.3?.07:.24,teak)
+    if(v.ai){paddler(f,0,.32,.9,n,s=>[s>0?.48:.3,s>0?.5:.95,1.43]);paddler(f,0,.32,-1.6,n+1,s=>[s<0?-.48:-.3,s<0?.5:.95,-1.07])}
+  }else{
+    const raft=v.type==='raft',w=raft?.8:.5,r=raft?.26:.21,l=raft?1.55:.95,tubeM=surface(color)
+    for(const s of [-1,1]){
+      f.tube([s*w,r*.8,-l],[s*w,r*.8,l*.7],r,tubeM,10);f.ball(s*w,r*.8,-l,r,r,r,tubeM,10,6)
+      f.tube([s*w,r*.8,l*.7],[s*w*.55,r*.8+(raft?.3:.14),l*1.22],r,tubeM,10,r*.94);f.ball(s*w,r*.8,l*.7,r,r,r,tubeM,10,6);f.ball(s*w*.55,r*.8+(raft?.3:.14),l*1.22,r*.94,r*.94,r*.94,tubeM,10,6)
+      f.tube([s*(w+r*.8),r*1.45,-l],[s*(w+r*.8),r*1.45,l*.65],.014,rope,4);f.box(s*(w+.17),r*1.75,.1,.07,.12,.1,dark)
+    }
+    f.tube([-w*.55,r*.8+(raft?.3:.14),l*1.22],[w*.55,r*.8+(raft?.3:.14),l*1.22],r*.94,tubeM,10);f.tube([-w,r*.8,-l],[w,r*.8,-l],r,tubeM,10)
+    f.box(0,.09,-.05,w*2,.07,l*2.1,surface('#4a4f55'))
+    for(const z of raft?[-.95,-.05,.85]:[-.25])f.tube([-w,r*1.15,z],[w,r*1.15,z],raft?.19:.12,raft?tubeM:deckM,8)
+    if(v.ai){
+      const y=raft?.42:.3
+      paddler(f,0,y,raft?-.05:-.25,n,s=>[s*.45,.75,.12+(raft?.12:0)])
+      if(raft)for(const [x,z,k] of [[.42,.85,1],[-.42,.85,2],[.4,-.95,3]])if(k<2||(n+k)%3)paddler(f,x,y,z,n+k)
+    }
+  }
+}
 function outboard(f,z){
   f.box(0,.62,z-.2,.34,.52,.44,dark);f.box(0,.1,z-.22,.14,.7,.2,dark)
 }
-const shirts=['#c84c3a','#2f6f9f','#e0b13c','#4f8a5b','#f0f0ea']
+const paddled=new Set(['kayak','canoe','raft','inflatable']),shirts=['#c84c3a','#2f6f9f','#e0b13c','#4f8a5b','#f0f0ea']
 export function boatBody(f,v,detail){
   const color=v.color||'#2f6f9f',paint=surface(color,K.metal),shirt=shirts[Math.abs(Math.round((v.shade||0)*7))%shirts.length]
+  if(paddled.has(v.type)){paddleCraft(f,v,color);return}
   if(v.type==='runabout'){
     hull(f,[[-3,1.02,.72,.3],[-1.6,1.12,.74,.32],[0,1.14,.78,.32],[1.2,1.02,.86,.28],[2.2,.66,.96,.18],[3.15,.06,1.06,0]],white,{stripe:paint,well:[-3,1.2],floor:.2,top:teak})
     outboard(f,-3)

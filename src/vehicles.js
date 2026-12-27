@@ -2,7 +2,7 @@ import {plateUV,rearOnly} from './plates.js'
 import {Group} from 'three'
 import {Batch,K,lit,surface,pane,metal,tint} from './mesh.js'
 import {TAU} from './math.js'
-import {boatBody} from './hulls.js'
+import {boatBody,strokes} from './hulls.js'
 import {larkspur,larkspurBody,knockOffWheel} from './larkspur.js'
 
 const silver=metal('#d0d0c8'),rubber='#17191c',black=metal('#27282a'),chrome=metal('#9ba3a6')
@@ -29,6 +29,10 @@ export const models={
   cruiser:{name:'Motor yacht',boat:true,size:[4.1,13.4,5.6],top:14,push:1.8},
   sailboat:{name:'Sailboat',boat:true,size:[3.1,9.8,13.2],top:5,push:.8},
   trawler:{name:'Shrimp boat',boat:true,size:[4.8,16,10],top:5.6,push:.8},
+  kayak:{name:'Kayak',boat:true,paddle:true,size:[.7,4.3,1.2],top:2.9,push:1.4},
+  canoe:{name:'Canoe',boat:true,paddle:true,size:[.94,5,1.3],top:2.5,push:1.1},
+  raft:{name:'Raft',boat:true,paddle:true,size:[2.1,4.3,1.4],top:2,push:.8},
+  inflatable:{name:'Inflatable boat',boat:true,paddle:true,size:[1.5,2.9,1.2],top:1.9,push:.9},
   horse:{name:'Horse',animal:true,size:[.72,2.26,1.9]},
   cow:{name:'Cow',animal:true,size:[.83,2.29,1.61]}
 }
@@ -347,7 +351,9 @@ export function vehicleMesh(v,mat,book,detail){
     const batch=new Batch(),g=new Group()
     boatBody(batch.at(),v,detail)
     const body=batch.mesh(mat);g.add(body)
-    g.userData.pose=()=>{body.rotation.z=v.roll||0;body.rotation.x=v.pitch||0}
+    // Paddles and oars swing on their own; what they are fixed to rocks with the water.
+    const arms=models[v.type].paddle?strokes(v).map(s=>{const b=new Batch();s.draw(b.at());const m=b.mesh(mat);m.position.set(...s.at);body.add(m);return [s,m]}):[]
+    g.userData.pose=()=>{body.rotation.z=v.roll||0;body.rotation.x=v.pitch||0;for(const [s,m] of arms)s.move(m,v.stroke||0,v.pull||0)}
     return g
   }
   if(v.type==='train'){

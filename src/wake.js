@@ -37,7 +37,7 @@ export class Wake{
     this.trails=new Map()
   }
   update(game,day){
-    const boats=game.boats.filter(b=>distance(b,game.focus)<340).slice(0,most)
+    const boats=game.boats.filter(b=>!models[b.type].paddle&&distance(b,game.focus)<340).slice(0,most)
     for(const b of this.trails.keys())if(!boats.includes(b))this.trails.delete(b)
     this.mesh.visible=boats.some(b=>Math.abs(b.speed||0)>.6||this.trails.get(b)?.length)
     if(!this.mesh.visible)return

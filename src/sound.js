@@ -1,5 +1,6 @@
 import {hash,clamp} from './math.js'
 import {railCenter} from './metro.js'
+import {models} from './vehicles.js'
 
 // Outside a train, use the nearest moving car rather than the station centre.
 // A point alongside a stopped train should be quiet again.
@@ -263,7 +264,7 @@ export class Sound {
     const {level,speed}=railSound(g.transit)
     this.railFilter.frequency.setTargetAtTime(160+speed*22,t,.1)
     this.railGain.gain.setTargetAtTime(level*1.43,t,.16)
-    this.volume.gain.setTargetAtTime(g.drone?.026:v&&!v.animal?.145:level*.083,t,.06)
+    this.volume.gain.setTargetAtTime(g.drone?.026:v&&!v.animal&&!models[v.type]?.paddle?.145:level*.083,t,.06)
     this.engine.frequency.setTargetAtTime(g.drone?148+Math.sin(t*4)*6:level?38+speed*3.76:42+Math.abs(v?.speed||0)*4.26,t,.08)
     const run=g.transit?.run
     const joint=run&&Math.floor(run.metres/15)

@@ -129,14 +129,14 @@ export class CameraRig{
     const up=p.lift||0
     let fov, pos, target,hide=first
     if(fly || first){
-      const baseY=fly?p.y:up+(car?(riding?2.22:car.boat?models[car.type].size[2]>5?3.4:2.05:car.type==='combine'?2.89:car.type==='tractor'?2.06:1.22):game.player.crouch?1.19:1.71)
+      const baseY=fly?p.y:up+(car?(riding?2.22:car.boat?models[car.type].size[2]>5?3.4:models[car.type].paddle?1.12:2.05:car.type==='combine'?2.89:car.type==='tractor'?2.06:1.22):game.player.crouch?1.19:1.71)
       pos={...forward(p,p.yaw,car && !fly?.37:0),y:baseY}
       target={...forward(pos,h,Math.cos(this.alt)*4),y:pos.y-4*Math.sin(this.alt)}
       fov=(fly?61:game.transit?.train?78:68)*this.zoom
     }else{
       const narrow=clamp(1/aspect-.86,0,1)
       const dist=(block?29.36:car?.boat?models[car.type].size[1]*1.15+4.5:car?10.62:8.39)*this.zoom*(1-.21*narrow)
-      const y=(block?lerp(1.273,2.59,clamp(this.zoom)):car?.boat?1.9:car?1.369:1.22)
+      const y=(block?lerp(1.273,2.59,clamp(this.zoom)):car?.boat?models[car.type].paddle?1:1.9:car?1.369:1.22)
       target={x:p.x,z:p.z,y:y+up}
       pos={...forward(p,h,-dist*Math.cos(this.alt)),y:y+up+dist*Math.sin(this.alt)}
       fov=block?36+14*narrow:44+8*narrow

@@ -44,7 +44,7 @@ test('Boats pass under a bridge they fit under, and never through its legs or a 
 })
 test('Other boats stay on the water, keep apart and get somewhere',()=>{
   const g=start(),from=new Map()
-  Object.assign(g.player,{x:15,z:300})
+  g.setHour(13);Object.assign(g.player,{x:15,z:300})
   run(g,45,{},()=>{for(const b of g.boats){assert.ok(open(g.world,b,.2));if(!from.has(b))from.set(b,{x:b.x,z:b.z});for(const c of g.boats)assert.ok(b===c||Math.hypot(b.x-c.x,b.z-c.z)>2)}})
   assert.ok(from.size>=5);assert.ok([...from].some(([b,p])=>Math.hypot(b.x-p.x,b.z-p.z)>60));assert.ok(g.boats.every(b=>fits(g,b,b)))
 })

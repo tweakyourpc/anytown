@@ -7,6 +7,7 @@ import {deck,groundY,levelOf,roadAtHeight} from './elevation.js'
 import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
 import {settle,within} from './drone.js'
+import {allowed,boatFor} from './boat-rules.js'
 import {launchSpot,lookout,freeWater,moveBoats,open,sail} from './boats.js'
 import {reach} from './rails.js'
 import {pass} from './tunnels.js'
@@ -121,12 +122,13 @@ export class Simulation{
     this.crossing=null
     // Over open water, with no road close by, the way down leads onto a boat.
     if(open(this.world,c,6)&&![...this.world.streets.near(c,130)].length){
-      const at=freeWater(this,{type:'runabout',...c,yaw:this.drone.yaw||0},30)
+      const type=boatFor(this.world,c),at=type&&freeWater(this,{type,...c,yaw:this.drone.yaw||0},30)
+      if(!type)this.message(allowed(this.world,c).why||'No boats here.',8)
       if(at){
         this.emit('camera','return')
-        this.boardAt(at)
+        this.boardAt({...at,type})
         this.showRing(this.vehicle)
-        this.message('Your boat is waiting for you. Steer with WASD. The car meets you when you go ashore.',8)
+        this.message('Your '+(type==='runabout'?'boat':models[type].name.toLowerCase())+' is waiting for you. Steer with WASD. The car meets you when you go ashore.',8)
         return
       }
     }
@@ -594,7 +596,7 @@ export class Simulation{
     for(const b of this.boats)consider(b,models[b.type].size[1]/2+4,'board',(b.yours?'Board your boat':'Take the '+models[b.type].name.toLowerCase()),1)
     if(this.world.water?.tiles&&!best&&!((p.deck||0)>2.5)){
       if(!this.shore||this.time>this.shore.time+.5||distance(p,this.shore.from)>3)this.shore={time:this.time,from:{x:p.x,z:p.z},at:launchSpot(this,p)}
-      if(this.shore.at)best={object:this.shore.at,kind:'launch',label:'Launch your boat'}
+      if(this.shore.at)best={object:this.shore.at,kind:'launch',label:this.shore.at.closed?'No boats here':this.shore.at.type==='runabout'?'Launch your boat':'Launch '+(this.shore.at.type==='inflatable'?'an ':'a ')+models[this.shore.at.type].name.toLowerCase()}
     }
     for(const npc of this.people)consider(npc,1.85,'talk','Talk to '+npc.name,npc.health<1?-1.1:npc.vendor?-1.21:.15)
 
@@ -626,7 +628,10 @@ export class Simulation{
       case 'exit':this.leave();break
       case 'ashore':this.goAshore();break
       case 'board':this.boardAt(null,o);this.message(models[o.type].name+'   ·   Steer with WASD');break
-      case 'launch':this.boardAt({...o});this.message('Your boat   ·   Steer with WASD, Shift for full speed');break
+      case 'launch':{
+        if(o.closed){this.message(o.closed,6);break}
+        const {why}=allowed(this.world,o)
+        this.boardAt({...o});this.message(o.type==='runabout'?'Your boat   ·   Steer with WASD, Shift for full speed':(why?why+' ':'')+'Paddle with WASD, Shift to go faster.',why?8:5);break}
       case 'rent':this.emit('rent',o);break
       case 'trainInfo':this.emit('trainInfo',o);break
       case 'ride':this.enter(o);break

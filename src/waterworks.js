@@ -29,16 +29,17 @@ const niagara=(ms)=>{
 }
 const regulated={Q1373778:ms=>niagara(ms)*.9,Q1320475:ms=>niagara(ms)*.085,Q511247:ms=>niagara(ms)*.015}
 
-// Monthly mean air temperature guess from latitude alone (northern US interior).
-export function climateTemp(lat,ms){
-  const day=(ms/86400000)%365.25,a=Math.abs(lat)
-  return 27-.45*a-.35*a*Math.cos(TAU*(day-16)/365.25)*Math.sign(lat||1)
+// Monthly mean air temperature guess from latitude alone: US interior, milder towards the
+// tropics, and by the sea nearer to the yearly mean.
+export function climateTemp(lat,ms,coast=false){
+  const day=(ms/86400000)%365.25,a=Math.abs(lat),south=clamp((38-a)/12)
+  return Math.min(27,27-.45*a+7*south)-.35*a*(1-.35*south)*(coast?.5:1)*Math.cos(TAU*(day-16)/365.25)*Math.sign(lat||1)
 }
-export function chillOf(world,ms,conditions={},weather=''){
-  let t=Number.isFinite(conditions.temp)?conditions.temp:Number.isFinite(world.temp)?world.temp:climateTemp(world.lat||40,ms)
-  if(/Snow|Ice/.test(weather))t=Math.min(t,weather==='Snow cover'?-3:-6)
-  return clamp(-t/14)
+export function airTemp(world,ms,conditions={},weather=''){
+  const t=Number.isFinite(conditions.temp)?conditions.temp:Number.isFinite(world.temp)?world.temp:climateTemp(world.lat||40,ms)
+  return /Snow|Ice/.test(weather)?Math.min(t,weather==='Snow cover'?-3:-6):t
 }
+export const chillOf=(world,ms,conditions,weather)=>clamp(-airTemp(world,ms,conditions,weather)/14)
 
 export function clipRing(ring,b){
   let out=ring

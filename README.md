@@ -90,8 +90,9 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 - Fly the drone out over the bay and across counties, up to 39,000 feet, over
   real hills, coasts and city lights. Open a portal wherever you like and step
   out on the nearest road, car and all.
-- Take a **boat** out from any shore, among sailboats, cruisers and trawlers, and
-  watch the sun rise or set over the water.
+- Take a **boat** out from the shore, among sailboats, cruisers and trawlers, and
+  watch the sun rise or set over the water. Where a national park bans motors you
+  get a **canoe, kayak or raft**, and Crater Lake stays empty, as in real life.
 - Cross the **Golden Gate Bridge**, drawn from its survey: towers, cables, truss,
   trestles and the arch over Fort Point.
 - Rise into **Orbit**, a God's-eye view. Press it again to go higher.
