@@ -1,6 +1,6 @@
 # Anytown, USA
 
-![Anytown, USA: real America, remixed](docs/hero.jpg)
+![Anytown, USA: the Golden Gate Bridge at dusk, midnight in Times Square, the hills of San Francisco, a boat at sunrise, and a cow you can ride](docs/hero.jpg)
 
 **Real America, remixed, in one offline HTML file.**
 
@@ -17,6 +17,10 @@ leather. Then you open the map, type the name of a real place, and drive there.
 The streets come from OpenStreetMap, the sky over your head is tonight's real sky,
 the weather is the weather outside right now, the radio plays real local stations
 and planes cross the sky between real airports.
+
+Drive over the Golden Gate Bridge, then send the drone up 39,000 feet to look
+back at it. Take a boat out for the sunrise. Stand in Times Square at midnight
+on New Year's Eve. Ride a cow.
 
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
@@ -40,6 +44,12 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 - **Any town in the US.** Search a place and it downloads as a playable district
   as you drive into it: your real main street, your real interstate exit, with
   chain stores that look like themselves.
+- **Real hills.** Streets climb and drop with the land, from the Bradenton
+  riverfront to the steep blocks of San Francisco. Rivers, bays and the sea lie
+  where they belong.
+- **It knows where you are.** The GPS names your next turn, the next cross street,
+  the town and the county. Click a house for its street address, where the map
+  has one.
 - **Live weather.** If it's raining there, it's raining here. Ten conditions,
   from fog and ice to snow cover and a tornado that will absolutely pick up a cow.
   National Weather Service alerts appear in game.
@@ -220,6 +230,9 @@ Copy `dist/anytown.html` to `docs/index.html` and verify with `cmp`.
 Live aircraft need the small local server: on a host with portbroker, run
 `PORT=$(portbroker get --name anytown-web) npm start` and press P. It listens on
 all interfaces and is meant for local use. Projected traffic needs no server.
+
+`node scripts/hero.mjs` takes new pictures in the game and remakes the graphic
+at the top of this page.
 
 ### Flights: simulated, live and projected
 

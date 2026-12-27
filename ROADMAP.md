@@ -1,7 +1,7 @@
 # What's next
 
 Plans for Anytown, USA, in the order we expect to do them. `FEATURES.md` lists
-what already works. Last updated December 25, 2026.
+what already works. Last updated December 26, 2026.
 
 ## Next: a busier, brighter Times Square
 
@@ -40,7 +40,8 @@ A show in one city for each hour as the new year moves west: fireworks and a
 drone show in the sky, and "Happy New Year" in the local language.
 
 - Start with four: the Sydney Opera House and Harbour Bridge, the Eiffel Tower,
-  the Gateway Arch and the Golden Gate Bridge. Times Square is done.
+  the Gateway Arch and the Golden Gate Bridge. Times Square is done, and the
+  bridge itself is built. It still needs its show.
 - Build one show that takes a list (place, local midnight, greeting, colors,
   drone shapes), so a new city is mostly data plus its landmark.
 - Add a tour that flies from city to city without waiting an hour for each.
