@@ -25,7 +25,7 @@ on New Year's Eve. Ride a cow.
 There is no wanted level, no wallet and no score. Neighbors remember you, ask
 small favors and point you somewhere worth seeing. The point is to look around.
 
-The whole game is one file of **9,697,186 bytes** (6,571,113 bytes with
+The whole game is one file of **9,698,343 bytes** (6,571,532 bytes with
 gzip): the renderer, characters, cars, chain-store signs, music, the Washington,
 DC sample, the National Mall, Times Square, the New York City Subway, waterfalls,
 and the housing data that gives every US city its own kind of homes.
