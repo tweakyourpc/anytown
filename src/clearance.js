@@ -1,4 +1,4 @@
-import {deck} from './elevation.js'
+import {deck,groundY} from './elevation.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
 import {forward,project} from './math.js'
 
@@ -44,16 +44,20 @@ export const railed=(r,side)=>r.bridge||median(r,side)||!!r.graded&&Math.max(...
 export const railLine=(world,r)=>r.width/2+(!r.bridge&&r.sidewalk?sidewalkWidth(world,r)+.12:-.22)
 // Where the guardrail on one side of a road runs. It opens wherever another
 // road joins at the same height, so nothing is drawn across a ramp.
+const meets=(r,s)=>s.a===r.a||s.a===r.b||s.b===r.a||s.b===r.b
+// Heights are true ones: on a slope two decks at one level stand differently high above their ground.
 export function railSpans(world,r,side){
+  const level=(s,t,p)=>deck(s,t)+groundY(world,p)
   const across=side*railLine(world,r),always=r.bridge||median(r,side),n=Math.max(1,Math.ceil(r.len)),spans=[]
   const others=[...world.streets.near({x:(r.a.x+r.b.x)/2,z:(r.a.z+r.b.z)/2},r.len/2+20)].filter(s=>s!==r&&
-    !(s.oneway&&r.oneway&&s.kind===r.kind&&Math.cos(s.yaw-r.yaw)*s.oneway*r.oneway<-.9))
+    !(s.oneway&&r.oneway&&s.kind===r.kind&&Math.cos(s.yaw-r.yaw)*s.oneway*r.oneway<-.985))
   let from=null
   for(let i=0;i<=n;i++){
     const t=(i+.5)/n,p=i<n&&forward(r.a,r.yaw,t*r.len,across)
+    const here=p&&level(r,t,forward(r.a,r.yaw,t*r.len))
     const rail=p&&(always||deck(r,t)>raised)&&!others.some(s=>{
       const foot=project(p,s.a,s.b)
-      return foot.d<s.width/2+(!r.bridge&&r.sidewalk&&s.sidewalk?1.6:-.4)&&Math.abs(deck(s,foot.t)-deck(r,t))<1.2
+      return foot.d<s.width/2+(!r.bridge&&r.sidewalk&&s.sidewalk?1.6:-.4)&&(meets(r,s)||Math.abs(level(s,foot.t,foot)-here)<1.2)
     })
     if(rail&&from==null)from=i
     if(!rail&&from!=null){spans.push([from/n*r.len,i/n*r.len]);from=null}

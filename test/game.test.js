@@ -57,7 +57,8 @@ test('Country car, drive, exit, farm navigation and manual override',()=>{
   assert.ok(distance(g.body,end)<3.2,'arrived '+distance(g.body,end))
 })
 test('Native OSM 2 and 4 and damaged data',()=>{
-  for(const [file,n] of [['maps/tipton.osmcity',1339],['maps/washington.osmcity',9041]]){
+  // Three sheds in Washington stand in freeway lanes and are left out.
+  for(const [file,n] of [['maps/tipton.osmcity',1339],['maps/washington.osmcity',9038]]){
     const a=readFileSync(file).buffer
     const w=prepare(readPack(a,{id:file}))
     assert.equal(w.buildings.filter(b=>!b.estimated).length,n)

@@ -73,8 +73,6 @@ drone show in the sky, and "Happy New Year" in the local language.
   mist, and the far cliffs break up into thin spikes. It is being rebuilt, with
   boat tours from both sides.
 - Horsetail Falls and Minnehaha Falls use the same water and need the same look.
-- Driving: under some raised roads a building reaches the deck and stops your
-  car while traffic passes, for example on a ramp in St. Louis.
 - Washington: the lawns on the National Mall are bare tan ground, not grass.
 
 ## To settle

@@ -10,6 +10,9 @@ clips. Hard constraints: single file, build fails over
 must stay green. Nothing is pushed or published without an explicit go-ahead.
 
 ## World and districts
+- **Raised roads stay clear.** No roof reaches into a deck above it, rails open
+  where roads meet, and `scripts/road-check.mjs` drives every road around a
+  place and lists each spot that would stop a car.
 - **Places to explore** (`src/places.js`): regions, then parks, landmarks, water
   and towns, each marked Early version, Taking shape or Most detailed so far (none is
   finished), with a filter,

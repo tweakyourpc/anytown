@@ -7,7 +7,7 @@ import {installHandmade} from './handmade.js'
 import {installTimesSquare} from './times-square.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {crossed,tileWater} from './tile-water.js'
-import {deck} from './elevation.js'
+import {deck,deck as heightOf} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
 import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
@@ -187,17 +187,49 @@ export function route(world,start,dest,guide=null){
   return best?finish(best):[]
 }
 
+// Where a road lies over or under a building, or null: points along its middle and both edges,
+// and the building's own corners where they reach into the road.
+function overlap(s,b,box,edge=.5){
+  if(project(box,s.a,s.b).d>Math.hypot(box.x1-box.x0,box.z1-box.z0)/2+s.width*edge)return null
+  const out=[],steps=Math.max(1,Math.ceil(s.len/3))
+  for(let i=0;i<=steps;i++)for(const side of [-edge,0,edge]){
+    const p=forward(s.a,s.yaw,s.len*i/steps,side*s.width)
+    if(p.x>box.x0&&p.x<box.x1&&p.z>box.z0&&p.z<box.z1&&inside(p,b.points))out.push({...p,t:i/steps})
+  }
+  for(const q of b.points){const foot=project(q,s.a,s.b);if(foot.d<s.width*edge)out.push({x:q.x,z:q.z,t:foot.t})}
+  return out.length?out:null
+}
+const reachOf=box=>Math.max(box.x1-box.x0,box.z1-box.z0)/2+9
+// Heights of buildings are rounded, guessed or missing. One that would reach into the road above
+// it is really lower, unless it rises well past the road: then the road runs through it. A nameless
+// shed in the middle of a street is a mistake in the map. Returns whether a building may stay.
+function headroom(world){
+  const raised=new Grid(40),streets=new Grid(40)
+  for(const s of world.segments)(s.graded&&Math.max(...s.rise)>3.6?raised:streets).add(s,bounds([s.a,s.b]))
+  return (b,box)=>{
+    if(!b.points||b.kind===2)return true
+    const reach=reachOf(box)
+    if(!b.name&&(box.x1-box.x0)*(box.z1-box.z0)<60)for(const s of streets.near(box,reach)){
+      if(s.width<7||s.graded||s.bridge)continue
+      if(project(box,s.a,s.b).d<s.width/2-1)return false
+    }
+    let room=Infinity
+    for(const s of raised.near(box,reach))for(const p of overlap(s,b,box)||[])room=Math.min(room,heightOf(s,p.t,p)+groundY(world,p)-groundY(world,box)-1.5)
+    if(room>=2.2&&b.height>room&&b.height<room+6){
+      // Too low for the house that was planned here: a plain one instead.
+      for(const k of ['style','look','plan','design'])delete b[k]
+      b.rise=Math.min(b.rise||0,room*.25);b.height=room
+    }
+    return true
+  }
+}
 // Airport canopies, arcades and gatehouses stand across a mapped street. Remember those
 // streets, so the building is solid everywhere but there.
 function passages(world){
   for(const s of world.segments){
-    if(s.bridge)continue
-    const steps=Math.max(1,Math.ceil(s.len/3))
-    for(let i=0;i<=steps;i++){
-      const p={x:s.a.x+(s.b.x-s.a.x)*i/steps,z:s.a.z+(s.b.z-s.a.z)*i/steps}
-      for(const b of world.solids.near(p,.1))
-        if(b.points&&!b.parked&&p.x>b.x0&&p.x<b.x1&&p.z>b.z0&&p.z<b.z1&&!b.through?.includes(s)&&inside(p,b.points))(b.through??=[]).push(s)
-    }
+    const mid={x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2}
+    for(const b of world.solids.near(mid,s.len/2+8))
+      if(b.points&&!b.parked&&!b.through?.includes(s)&&overlap(s,b,b,s.graded?.5:0))(b.through??=[]).push(s)
   }
 }
 // On a raised road, whatever stays below the deck is out of the way.
@@ -209,7 +241,10 @@ export function blocked(world,p,r=.32,deck=p.deck||0){
     if(b.radius){if(distance(p,b)<b.radius+r) return true}
     else if(p.x>b.x0-r && p.x<b.x1+r && p.z>b.z0-r && p.z<b.z1+r){
       const hit=polygonDistance(p,b.points)
-      if((hit.inside || hit.d<r)&&!b.through?.some(s=>project(p,s.a,s.b).d<s.width/2+.6))return true
+      if((hit.inside || hit.d<r)&&!b.through?.some(s=>{
+        const foot=project(p,s.a,s.b)
+        return foot.d<s.width/2+.6&&(!s.graded||Math.abs(deck-heightOf(s,foot.t,p))<1.6)
+      }))return true
     }
   }
   return false
@@ -485,7 +520,8 @@ export function prepare(data){
   installOculus(world)
   installTimesSquare(world)
   installHandmade(world)
-  for(const b of world.buildings){
+  const fits=world.osm?headroom(world):()=>true
+  world.buildings=world.buildings.filter(b=>{
     const box=bounds(b.points)
     Object.assign(b,box,{seed:b.site??hash(world.seed+':'+box.x+','+box.z)})
     if(world.gulf&&b.kind===1&&!b.style&&Math.min(box.x1-box.x0,box.z1-box.z0)>6){
@@ -495,9 +531,11 @@ export function prepare(data){
       b.height=b.floors*2.84+b.rise
     }
     if(b.kind===1&&b.style&&!b.look)layout(world,b)
+    if(!fits(b,box))return false
     world.solids.add(b,box)
     world.terrain.add(b,box)
-  }
+    return true
+  })
   if(world.land&&world.osm)for(const s of solids(world))world.solids.add(s,s)
   if(!locale)nameShops(world)
   if(world.osm){

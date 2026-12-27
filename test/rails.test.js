@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {prepare} from '../src/world.js'
+import {blocked,prepare} from '../src/world.js'
 import {deck,roadAtHeight} from '../src/elevation.js'
 import {railSpans} from '../src/clearance.js'
 import {afloat,hold,perch,reach,standing} from '../src/rails.js'
@@ -48,4 +48,15 @@ test('people have no sidewalk on a bridge, and raised streets carry a rail',()=>
   assert.ok(!span.sidewalk)
   assert.ok(world.segments.some(s=>s.sidewalk))
   for(const s of world.segments)for(const [a,b] of railSpans(world,s,1))assert.ok(s.bridge||deck(s,(a+b)/2/s.len)>1.5)
+})
+test('A building never reaches into the road above it, and a tower lets the road through',()=>{
+  const at=(z,height)=>({points:box(-8,z-6,8,z+6),height,kind:height>20?0:1,rise:height>20?0:1.4,name:''})
+  const w=prepare({...world,id:'roofs',bridges:undefined,wet:undefined,waters:undefined,water:undefined,relief:undefined,places:[],props:[],
+    buildings:[at(0,high+.9),at(80,40),at(-80,3)],roads:[{name:'Bridge',kind:'secondary',width:10,bridge:true,layer:1,points:[{x:0,z:-300},{x:0,z:300}]},{name:'North',kind:'residential',width:8,points:[{x:0,z:-560},{x:0,z:-300}]},
+      {name:'Cross',kind:'residential',width:8,points:[{x:200,z:200},{x:560,z:200}]}]})
+  const s=w.segments.find(s=>s.bridge),up=z=>deck(s,(z-s.a.z)/(s.b.z-s.a.z)),low=w.buildings.find(b=>Math.abs(b.z)<1)
+  assert.ok(low.height<up(0)-1.2,'the roof stays below the deck')
+  for(let z=-120;z<=120;z+=2)for(const x of [-2.5,2.5])assert.ok(!blocked(w,{x,z},.85,up(z)),`free at ${x},${z}`)
+  assert.ok(blocked(w,{x:0,z:80},.85,0),'the tower is solid on the ground')
+  assert.ok(blocked(w,{x:7,z:80},.85,up(80)),'and beside the road')
 })
