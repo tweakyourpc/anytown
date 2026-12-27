@@ -2187,7 +2187,7 @@ function help(){
   node('summary','Did you make a recent OpenStreetMap edit?',edits)
   node('p',dates?'The map you are on has edits up to about '+day(dates.edits)+'. It was made on '+day(dates.built)+'.'
     :'This place is built into the game, so new edits do not show here. Towns you download do get them.',edits)
-  node('p','A new map comes about once a week, and an edit can take up to two weeks to show. Anytown looks for a new map by itself: load the town again to get it. Buildings can take longer.',edits)
+  node('p','Historically, an edit can show up within 2 to 4 weeks. Anytown looks for a new map by itself: load the town again to get it.',edits)
   for(const [name,href] of [['GeoNames · CC BY 4.0','https://www.geonames.org/'],['Open-Meteo','https://open-meteo.com/'],['Radio Browser','https://www.radio-browser.info/'],
     ['Times Square headlines · The New York Times','https://www.nytimes.com/'],['Times Square headlines · ABC News','https://abcnews.go.com/'],['Broadway listings · Wikipedia · CC BY-SA 4.0','https://en.wikipedia.org/wiki/Broadway_theatre']]){
     const a=node('a',name);a.href=href;a.target='_blank';a.rel='noopener'
