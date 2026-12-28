@@ -18,7 +18,7 @@ test('Every landmark is drawn at a sensible size and leaves room for its visitor
   for(const of of handmade){
     const b=new Batch();of.build(b.at(),b.at())
     assert.ok(b.indices.length>30&&b.indices.length/3<60000,of.name);assert.ok(b.pos.every(Number.isFinite),of.name)
-    const high=b.pos.filter((_,i)=>i%3===1).reduce((m,v)=>Math.max(m,v),0);assert.ok(high>1&&high<600,of.name+' '+high)
+    const high=b.pos.filter((_,i)=>i%3===1).reduce((m,v)=>Math.max(m,v),0);assert.ok(high>(of.kind==='spring'?0:1)&&high<600,of.name+' '+high)
   }
   const arch=new Batch();handmade[0].build(arch.at())
   assert.ok(Math.abs(arch.pos.filter((_,i)=>i%3===1).reduce((m,v)=>Math.max(m,v))-16)<.3,'Delicate Arch is 16 m high')

@@ -14,6 +14,8 @@ import {drawBird} from './wildlife.js'
 import {drawBronze,drawMast,drawPlaza,drawRedSteps} from './times-square.js'
 import {animalById} from './animals.js'
 import {drawSubwayEntry} from './subway-entry.js'
+import {build} from './engine/shapes/kit.js'
+import hydrant from './engine/shapes/hydrant.js'
 const steel=metal('#414746'), gold=metal('#aa8860'), white='#e5d9c1', zinc=metal('#989c96')
 const wood=surface('#905b35',K.wood,1)
 const half=Math.PI/2
@@ -852,12 +854,15 @@ function drawTrain(f){
     f.box(0,.797,.266,.312,.158,.018,white)
     for(const s of [-1,1])f.box(s*.246,.267,0,.081,.297,.411,blue)
   }else if(type==='hydrant'){
-    const red=metal('#c43822')
-    f.cyl(0,.529,0,.126,.79,red)
-    f.ball(0,.941,0,.157,.112,.157,red,9,5)
-    for(const y of [.26,.844])f.cyl(0,y,0,.168,.065,red)
-    f.tube([-.238,.632,0],[.238,.632,0],.093,red)
-    f.cyl(0,1.079,0,.047,.066,zinc,6)
+    build(hydrant,f.at(0,.13,0),lod)
+  }else if(type==='progress'){
+    // Tells how far a place is: wire model, being built, or a first version.
+    const post=wood,frame=o.far==='soon'?'#2f6fa3':o.far==='building'?'#d9822b':'#4d6b45'
+    for(const s of [-1,1])f.box(s*1.02,.95,0,.1,1.9,.1,post)
+    f.box(0,1.42,.02,2.3,1.02,.08,frame)
+    book.write(f,0,1.67,.066,2.16,.42,o.title,frame,'#ffffff','bold','',.5)
+    book.write(f,0,1.2,.066,2.16,.46,o.name,'#f6f1e4','#24312a','bold',o.text,.5)
+    f.shade(0,0,2.3,.5)
   }else if(type==='board'){
     for(const x of [-.35,.35])for(const s of [-1,1])f.tube([x,.117,s*.289],[x,1.336,0],.042,wood,5)
     f.box(0,.792,0,.762,.967,.181,wood)

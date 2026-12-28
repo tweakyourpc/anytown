@@ -59,7 +59,7 @@ import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
-import {guideUrl,kinds as placeKinds,metaOf,places,regions,stages,suggestUrl} from './places.js'
+import {guideUrl,kinds as placeKinds,metaOf,places,regions,suggestUrl} from './places.js'
 import {installPlaques} from './plaques.js'
 import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
@@ -869,10 +869,14 @@ function loadWorld(data,stream=null,metroStart=null){
   if(metroStart!==null)startAtMetro(game,metroStart)
   if(world.freeway||game.walking||metroStart!==null)cam.switch(game,'first')
   // A landmark far from any road: one starts on foot, right in front of it.
-  else if(world.handmade?.some(o=>o.stand&&distance(o.stand,world.center)<60)){
-    const o=world.handmade.find(o=>o.stand&&distance(o.stand,world.center)<60)
+  // The map may know a park sight a little beside the listed spot.
+  else if(world.handmade?.some(o=>o.stand&&distance(o.stand,world.center)<(o.of.park?350:60))){
+    const o=world.handmade.filter(o=>o.stand).sort((a,b)=>distance(a.stand,world.center)-distance(b.stand,world.center))[0]
     Object.assign(game.player,{...o.stand,yaw:direction(o.stand,o),deck:0,speed:0})
-    cam.switch(game,'first');cam.heading=game.player.yaw;cam.alt=-.24;cam.lookUntil=game.time+8
+    cam.switch(game,'first');cam.heading=game.player.yaw
+    // High sights are looked up to, a pool is looked down on.
+    const high=p=>world.relief?.(p.x,p.z)||0,{size,kind}=o.of
+    cam.alt=size&&kind!=='view'?-clamp(Math.atan2(high(o)+(size.high||0)*.45-high(o.stand)-1.7,distance(o,o.stand)),-.3,.8):-.24;cam.lookUntil=game.time+8
   }
   // In open country one arrives looking at the view.
   else if(world.wild&&world.land&&world.relief){
@@ -1651,7 +1655,7 @@ function mapPage(){
 }
 // Places to explore: regions, then kinds of place, then the place itself (places.js).
 let shelf=null
-const stageMark=(p,parent)=>node('span',stages[p.stage],parent,'stage s'+p.stage)
+const stageMark=(p,parent)=>node('span',p.label,parent,'stage s'+p.stage)
 const parkHere=()=>game.world.park&&places.find(p=>p.kind==='park'&&('en:'+game.world.park===p.wikipedia||p.name===game.world.park||game.world.name.startsWith(p.name)))
 function openLink(label,url,parent=box,cls='wide'){
   const a=node('a',label,parent,cls);a.href=url;a.target='_blank';a.rel='noopener'
@@ -1801,9 +1805,9 @@ function towns(){
     const q=query.value.trim(),id=++request
     if(/^(wall|the wall|vietnam( veterans)?( memorial)?( wall)?)$/i.test(q)){button(wallTitle,visitWall,false,results);status.textContent='Washington, DC · East approach';return}
     const named=q.length>3&&!coordinates(q)?places.filter(p=>p.name.toLowerCase().includes(q.toLowerCase().replace(/^the /,''))):[]
+    if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     for(const p of named.slice(0,4))p.open?button(p.name,()=>placePage(p),false,results):choose(metaOf(p))
     if(named.length===1&&named[0].name.toLowerCase().startsWith(q.toLowerCase().replace(/^the /,''))){status.textContent='Choose how to get there.';return}
-    if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     status.textContent='Searching for towns…'
     try{
       const places=await search(q,signal)
@@ -2672,7 +2676,7 @@ async function boot(){
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={designs:deckDesigns,view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

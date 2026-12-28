@@ -7,6 +7,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {basename} from 'node:path'
 import {discover} from './packs.mjs'
 import {models} from '../src/models.js'
+import {listShapes} from './shapes-index.mjs'
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const read = path => readFile(path,'utf8')
@@ -53,6 +54,7 @@ for(const id of ['smithsonian','obelisk','wwii-memorial','reflecting-pool','linc
 for(const n of ['chat1','chat2','chat3','chat4','chat5']){
   try{tourAudio[n]=(await readFile(`tour-clips/${n}.mp3`)).toString('base64')}catch{}
 }
+await listShapes()
 const tables={models,tours:JSON.stringify(discover('attractions',process.argv.includes('--demo'))),tourAudio:JSON.stringify(tourAudio)}
 const assets={name:'offline-tables',setup(builder){
   builder.onLoad({filter:/\/src\/tour-data\.js$/},()=>({contents:`export default ()=>{const packs=JSON.parse(__TABLES__.tours);const a=JSON.parse(__TABLES__.tourAudio||'{}');for(const p of packs)if(a[p.id])p.audio=a[p.id];return packs};export const tourAudio=()=>JSON.parse(__TABLES__.tourAudio||'{}')`} ))

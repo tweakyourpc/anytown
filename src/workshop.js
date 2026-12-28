@@ -2,6 +2,8 @@
 import {K,lit,surface,pane,metal} from './mesh.js'
 import {ANIMALS} from './animals.js'
 import {placeFoundry} from './foundry.js'
+import {shapes} from './engine/shapes/index.js'
+import {handmade} from './handmade.js'
 import {rect} from './math.js'
 import {community, TIERS, unlocked, votesFor, LIGHTS, STOP} from './community.js'
 import {collection} from './inflatables.js'
@@ -87,8 +89,13 @@ export const catalog = [
 const trialVehicles=[
   {sku:'AT-GA-011',label:'Jaguar E-Type',status:'Foundry prototype',department:'GARAGE',vehicle:'larkspur',color:'#1d4a35',group:'Vehicles',prototype:true},
 ]
+// Every finished object of src/engine/shapes. One that props.js draws is already listed as that prop.
+const made=shapes.filter(o=>!o.prop&&!o.sight).map(o=>({sku:'AT-SK-'+o.id.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.title,group:o.group,shape:o.id,prototype:false}))
+const standing=handmade.map(o=>({sku:'AT-LM-'+o.name.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.name,group:o.park?'National parks':'Landmarks',landmark:o.name,note:'A scale model. The real size stands in its park.',prototype:false}))
 export const deckDesigns=[
   ...trialVehicles,
+  ...made,
+  ...standing,
   ...catalog.filter(i=>i.vehicle||i.model||i.prop||i.lamp||i.figure!=null).map(item=>({
     ...item,group:item.vehicle?'Vehicles':({
       'HOLIDAY LIGHTING':'Lighting','OUTDOOR DECORATIONS':'Outdoor décor','SEASONAL LIVING':'Seasonal',
@@ -105,7 +112,7 @@ export function findDesigns(status,group,query){
   return deckDesigns.filter(d=>{
     if(status!=='All'&&d.prototype!==(status==='Prototypes'))return false
     if(group&&d.group!==group)return false
-    const text=[d.label,d.sku,d.group,d.department,d.species,d.vehicle,d.prop?.type].join(' ').toLowerCase()
+    const text=[d.label,d.sku,d.group,d.department,d.shape,d.species,d.vehicle,d.prop?.type].join(' ').toLowerCase()
     return words.every(word=>text.includes(word))
   })
 }

@@ -1,0 +1,26 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readdirSync,readFileSync} from 'node:fs'
+import {Batch} from '../src/mesh.js'
+import {build} from '../src/engine/shapes/kit.js'
+import {shapes} from '../src/engine/shapes/index.js'
+import {deckDesigns} from '../src/workshop.js'
+import {designMesh,BAY} from '../src/foundry.js'
+import {listShapes} from '../scripts/shapes-index.mjs'
+import {unsafe} from '../scripts/shapes/safe.mjs'
+
+const index=new URL('../src/engine/shapes/index.js',import.meta.url)
+test('Every finished object is listed and shown in the Foundry',async()=>{
+  const before=readFileSync(index,'utf8');await listShapes();assert.equal(readFileSync(index,'utf8'),before,'node scripts/shapes-index.mjs renews the list')
+  assert.deepEqual(shapes.map(s=>s.id),readdirSync(new URL('.',index)).filter(f=>f.endsWith('.js')&&!/^(kit|index)\./.test(f)).map(f=>f.slice(0,-3)).sort())
+  assert.deepEqual(deckDesigns.filter(d=>d.shape).map(d=>d.shape).sort(),shapes.filter(s=>!s.prop).map(s=>s.id).sort())
+  for(const s of shapes)assert.ok(s.title&&s.group&&s.group!=='Other objects',s.id)
+})
+test('Every finished object only uses the shape kit, is sound and fits its place',()=>{
+  for(const s of shapes){
+    assert.equal(unsafe('const shape='+readFileSync(new URL(s.id+'.js',index),'utf8').split('export default ')[1]),'',s.id)
+    const b=new Batch();build(s.recipe,b.at(),0);assert.ok(b.indices.length>60&&b.indices.length/3<30000,s.id);assert.ok(b.pos.every(Number.isFinite),s.id)
+  }
+  for(const d of deckDesigns.filter(d=>d.shape)){const {x,y,z}=designMesh(d).userData.dimensions;assert.ok(x>0&&y>0&&z>0&&y<BAY.h&&x<BAY.w&&z<BAY.d,d.sku)}
+  for(const bad of ['fetch(1)','k.constructor(1)','window.x=1','while(1){}','new Date()'])assert.ok(unsafe('function shape(k){'+bad+'}'),bad)
+})

@@ -297,7 +297,8 @@ export class Renderer {
     this.gate=goldenGateMesh(world,Mesh,Group,this.gateMat)
     if(this.gate)this.scene.add(this.gate)
     for(const g of this.handmade||[]){this.scene.remove(g);for(const m of g.children)m.geometry.dispose()}
-    this.handmade=handmadeMeshes(world,Mesh,Group,this.mat)
+    if(!this.wireMat){this.wireMat=this.gateMat.clone();this.wireMat.uniforms=this.gateMat.uniforms;this.wireMat.wireframe=true}
+    this.handmade=handmadeMeshes(world,Mesh,Group,this.gateMat,this.wireMat)
     if(this.handmade.length)this.scene.add(...this.handmade)
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
     this.dirty=true;this.lighting=null

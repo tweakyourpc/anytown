@@ -62,8 +62,9 @@ What works today is in [FEATURES.md](FEATURES.md), and what's coming is in
 - **All 64 national parks.** **Places to explore** in the menu sorts parks,
   landmarks and towns by region and shows which have more detail so far. Most
   parks are early versions: the land, rock, trees and lodges of the region, and
-  plaques by the road that open Wikipedia. Their famous sights are mostly still
-  missing, and no place is finished.
+  plaques by the road that open Wikipedia. 86 famous sights stand in them as
+  first versions or as wire models with a sign that says Coming soon, and no
+  place is finished.
 - **Every country's own flag.** Paris flies the French one, Kyoto the Japanese.
 - **Wikipedia on the street.** Press L for nearby landmarks, or click any building
   to identify it, with Wikipedia where it's linked and a Read aloud button.

@@ -25,7 +25,7 @@ test('Every place on the mainland lies in the state it names',()=>{
     if(p.open||/Samoa|Virgin Islands|Washington, DC|Alaska|Hawaii/.test(p.state)||/Tortugas|Key West|Biscayne/.test(p.name))continue
     const found=stateAt(p.lat,p.lon)
     // The outlines are coarse; the Great Smoky Mountains arrival is on the state line itself.
-    if(found&&p.short!=='Great Smoky Mountains')assert.equal(found,p.state,p.name)
+    if(found&&!/Great Smoky Mountains|Kuwohi/.test(p.name))assert.equal(found,p.state,p.name)
   }
   assert.equal(metaOf(places.find(p=>p.short==='Zion')).park,'Zion National Park')
   assert.match(suggestUrl({place:'Zion'}),/template=place\.yml&place=Zion/)

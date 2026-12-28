@@ -442,8 +442,8 @@ void main(){
   if(dist<(wild>.5?430.:285.))discard;
   fogAmount=wild>.5?clear:max(1.-exp(-(.00006+fog*.16)*dist),1.-.62*smoothstep(300.,mix(1100.,600.,below),dist));
   #elif defined(LANDMARK)
-  // Floodlights from the road and the piers.
-  if(kind!=12)color+=tint*vec3(1.,.74,.5)*(1.-daylight)*(1.-daylight)*.36;
+  // Floodlights from the road and the piers. Nobody lights the open country.
+  if(kind!=12&&wild<.5)color+=tint*vec3(1.,.74,.5)*(1.-daylight)*(1.-daylight)*.36;
   // Stands out for miles, and in fog only near by.
   fogAmount=1.-exp(-(.00005+max(0.,fog-.0009)*.3)*dist);
   #else

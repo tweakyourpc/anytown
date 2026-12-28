@@ -175,6 +175,18 @@ The stars compare places with each other. They do not say that a place is finish
 | `*` | Taking shape | You can tell where you are. A lot is still simple or missing |
 | `**` | Most detailed so far | Its main sights are built by hand. There is still more to do |
 
+The famous sights of the national parks label themselves, in the list and on a sign where you arrive:
+
+| Label | What it means |
+| --- | --- |
+| Coming soon | Nobody is building it yet. A wire model shows where it will stand and how big it is |
+| In progress | Somebody is on it. A first simple version stands there |
+| Early version | A first simple version that anybody can make better |
+| Taking shape | A model made for it stands there |
+
+They are listed with their position and size in `src/sights-data.js`, and `src/sights.js` draws the first versions.
+To take one on, open an issue with its name. The sheets in `scripts/shapes/jobs` say what each one needs.
+
 ## A starter file
 
 Save this as `src/example-light.js` and change it. A test builds this exact code, so it works as it stands.

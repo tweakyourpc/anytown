@@ -1,9 +1,11 @@
+import {sightList,visitorAt} from './sights-data.js'
+import {progress,sights} from './sights.js'
 // The catalog behind "Places to explore". To add a place, add a line: PLACES.md says how.
 // Each line: region | kind | state | name | latitude, longitude of the arrival point (a road
 // with a view) | how far along it is | English Wikipedia article | a note, if one is needed.
 // The stars only compare places with each other. None of them is finished: PLACES.md says what they mean.
 export const regions=['Pacific Coast','Rocky Mountains','Southwest','Midwest & Plains','South','Northeast','Alaska','Hawaii & islands']
-export const kinds={park:'National parks',landmark:'Landmarks & buildings',water:'Water & coast',town:'Towns'}
+export const kinds={park:'National parks',sight:'Sights in national parks',landmark:'Landmarks & buildings',water:'Water & coast',town:'Towns'}
 export const stages=['Early version','Taking shape','Most detailed so far']
 const zones={A:'America/Anchorage',P:'America/Los_Angeles',M:'America/Denver',Z:'America/Phoenix',C:'America/Chicago',E:'America/New_York',H:'Pacific/Honolulu',S:'Pacific/Pago_Pago',V:'America/St_Thomas'}
 const np=' National Park'
@@ -93,9 +95,17 @@ const table=`
 5|landmark|E|New York|The Oculus|40.7113,-74.0110|*|World Trade Center station (PATH)|
 5|water|E|New York|Niagara Falls|site:niagara||=|The falling water does not look right yet. It is being rebuilt, with mist and boat tours.
 `
-export const places=table.trim().split('\n').map(line=>{
+// Every park sight of sights-data.js is a place too. It takes the state and the time zone of its park.
+const lines=table.trim().split('\n'),sightLines=sightList.map(s=>{
+  const [region,,zone,state]=lines.map(l=>l.split('|')).find(l=>l[1]==='park'&&l[4]===s.park)
+  return [region,'sight',zone,state,s.name,visitorAt(s).map(v=>v.toFixed(5)).join(','),'','','In '+s.park+np+'.'].join('|')
+})
+export const places=[...lines,...sightLines].map(line=>{
   const [region,kind,zone,state,name,at,stars,wiki,note]=line.split('|'),spot=/^(-?[\d.]+),(-?[\d.]+)$/.exec(at)
-  return {name:name+(kind==='park'&&!/National/.test(name)?np:''),short:name,region:regions[region],kind,state,zone:zones[zone],stage:stars.length,note,
+  // A sight tells how far it is by itself. A park takes shape with its first model and leads with all of them.
+  const own=sights.filter(s=>kind==='sight'?s.name===name:kind==='park'&&s.park===name),made=own.filter(s=>s.far==='shaped').length
+  const stage=Math.max(stars.length,made&&kind==='park'&&made===own.length&&made>1?2:made?1:0)
+  return {name:name+(kind==='park'&&!/National/.test(name)?np:''),short:name,region:regions[region],kind,state,zone:zones[zone],stage,label:kind==='sight'?progress[own[0].far].label:stages[stage],note,
     wikipedia:wiki&&'en:'+(wiki==='='?name:wiki===np?name+np:wiki),...(spot?{lat:+spot[1],lon:+spot[2]}:{open:at})}
 }).sort((a,b)=>a.short.localeCompare(b.short))
 // What the map loader needs to know about a place.

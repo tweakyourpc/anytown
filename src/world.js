@@ -3,7 +3,7 @@ import {dress,dry,localeOf,grow} from './locale.js'
 import {vents} from './steam.js'
 import {hasSubway,installSubway} from './subway.js'
 import {installOculus} from './oculus.js'
-import {installHandmade} from './handmade.js'
+import {claimPools,installHandmade} from './handmade.js'
 import {installTimesSquare} from './times-square.js'
 import {waterModel,lookouts as waterLookouts} from './waterworks.js'
 import {crossed,tileWater} from './tile-water.js'
@@ -495,6 +495,7 @@ export function prepare(data){
     // the subway, whose stairs meet the street at one level.
     world.terrainHeight=world.relief=hasSubway(world)?undefined:relief(world)
     if(world.land&&world.relief)world.field=world.relief
+    claimPools(world)
     if(world.waters||world.wet?.areas.length||world.wet?.lines.length)addWater(world)
     grades(world)
     bore(world)
@@ -546,8 +547,8 @@ export function prepare(data){
     world.props.push(...exitSigns(world,blocked),...speedSigns(world,blocked))
     world.props.push(...mileSigns(world,blocked))
     world.props.push(...mailboxes(world,blocked,closestRoad),...flagpoles(world,blocked))
-    world.vents=vents(world,blocked)
-    world.props.push(...world.vents)
+    world.vents=[...vents(world,blocked),...(world.plumes||[])]
+    world.props.push(...world.vents.filter(v=>!v.always))
   }
   if(world.bridges)world.props=world.props.filter(p=>/^(exit|gore|limit)$/.test(p.type)||!underBridge(world,p))
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))

@@ -2,6 +2,7 @@ import {InstancedBufferAttribute,InstancedBufferGeometry,Mesh,PlaneGeometry,Shad
 import {Grid,clamp,direction,distance,forward,hash,project,random} from './math.js'
 import {levelOf} from './elevation.js'
 import {seasonDay} from './season.js'
+import {playing} from './sights.js'
 
 // Steam over the subway. The map knows where trains run underground; wherever
 // a tunnel follows a street, sidewalk gratings and manholes are set above it.
@@ -45,7 +46,7 @@ export function steamAmount(conditions,day=null){
 }
 
 // Most vents are quiet at any time: about one in eight steams in summer, one in three in a freeze.
-export const steaming=(v,amount)=>hash(v.x+','+v.z)%997/997<amount*.5-.03
+export const steaming=(v,amount,time)=>v.jet?playing(v.jet,time):v.power>=.6&&v.always||hash(v.x+','+v.z)%997/997<amount*.5-.03
 const most=14,puffs=16,range=150
 export class Steam{
   constructor(scene,shared){
@@ -64,11 +65,13 @@ export class Steam{
       varying vec2 st;varying vec3 pos;varying float fade,seed,floorY,shade;
       float chance(float n){return fract(sin(n*12.9898)*43758.5453);}
       void main(){
-        float life=4.4+puff.y*2.6,turn=clock/life+puff.x,age=fract(turn);
+        // Springs and geysers are seen from far away, and a geyser is quick.
+        bool wide=puff.w<0.;float spread=abs(puff.w);
+        float life=(4.4+puff.y*2.6)*(spread>5.?.55:1.),turn=clock/life+puff.x,age=fract(turn);
         seed=chance(floor(turn)*.37+puff.y*91.7);
         vec3 c=vent.xyz;
         // A grating breathes along its length, a manhole from its middle.
-        c.xz+=vec2(sin(vent.w),cos(vent.w))*puff.w*(seed-.5);
+        c.xz+=vec2(sin(vent.w),cos(vent.w))*spread*(seed-.5)*(spread>5.?.1:1.);
         float power=puff.z;
         c.y+=power*(.15+3.7*pow(age,.8));
         vec2 blow=gust*min(1.,4.5/max(.01,length(gust)));
@@ -82,7 +85,7 @@ export class Steam{
         st=position.xy;floorY=vent.y;
         vec4 view=viewMatrix*vec4(pos,1.);
         float d=distance(cameraPosition.xz,vent.xz);
-        fade=smoothstep(0.,.07,age)*pow(1.-age,1.15)*power*(1.-smoothstep(reach*.72,reach,d))*smoothstep(.35,2.6,-view.z);
+        fade=smoothstep(0.,.07,age)*pow(1.-age,1.15)*power*(1.-smoothstep(wide?1200.:reach*.72,wide?1600.:reach,d))*smoothstep(.35,2.6,-view.z);
         shade=1.;
         if(shadowStep>0.){
           vec3 s=(shadeMatrix*vec4(c,1.)).xyz*.5+.5;
@@ -123,18 +126,19 @@ export class Steam{
     this.mesh.visible=!!list?.length
     if(!list?.length)return
     const amount=this.own.amount.value=steamAmount(game.conditions,seasonDay(game.ms,game.zoneOffset))
-    if(this.world!==world||this.full!==full||distance(this.last,focus)>7){
-      this.world=world;this.full=full;this.last={x:focus.x,z:focus.z}
-      const near=list.filter(v=>steaming(v,amount)).map(v=>[distance(v,focus),v]).filter(x=>x[0]<range+8).sort((a,b)=>a[0]-b[0])
+    const jets=list.filter(v=>v.jet&&playing(v.jet,game.time)).length
+    if(this.jets!==jets||this.world!==world||this.full!==full||distance(this.last,focus)>7){
+      this.jets=jets;this.world=world;this.full=full;this.last={x:focus.x,z:focus.z}
+      const near=list.filter(v=>steaming(v,amount,game.time)).map(v=>[distance(v,focus),v]).filter(x=>x[0]<(x[1].always?1600:range+8)).sort((a,b)=>a[0]-b[0])
       // With more vents than the limit, the last ones fade out instead of popping.
-      this.own.reach.value=Math.min(range,near[most]?.[0]-7||range)
+      this.own.reach.value=Math.min(range,near.filter(x=>!x[1].always)[most]?.[0]-7||range)
       const each=full?puffs:puffs/2
       let i=0
       for(const [,v] of near.slice(0,most)){
         const y=levelOf(world,v)+(v.grate?.13:.04),key=hash(v.x+','+v.z)%997/997
         for(let k=0;k<each;k++){
           this.vent.setXYZW(i,v.x,y,v.z,v.yaw)
-          this.puff.setXYZW(i,(k+key)/each,((k*.618+key)%1),v.power,v.grate?2.5:.35);i++
+          this.puff.setXYZW(i,(k+key)/each,((k*.618+key)%1),v.power,v.jet?-6:v.always?-2.5:v.grate?2.5:.35);i++
         }
       }
       this.geo.instanceCount=i

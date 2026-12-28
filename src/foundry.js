@@ -9,6 +9,9 @@ import {models} from './models.js'
 import {inflatable} from './inflatables.js'
 import {lightTree,candyCane} from './holidays.js'
 import {drawProp} from './props.js'
+import {build} from './engine/shapes/kit.js'
+import {shapes} from './engine/shapes/index.js'
+import {handmade} from './handmade.js'
 
 export const FOUNDRY_STAGES=['Wireframe','Glyphs','Pixels','Materialized']
 export const BAY={x:278,z:118,w:48,d:32,h:10,door:14,clearance:7}
@@ -80,6 +83,8 @@ export function designMesh(ex,material,book){
   else{
     const b=new Batch()
     if(sp)drawBird(b.at(),{...sp,size:sp.size*2.6},true)
+    else if(ex.landmark){const f=b.at();handmade.find(o=>o.name===ex.landmark).build(f,f)}
+    else if(ex.shape)build(shapes.find(o=>o.id===ex.shape).recipe,b.at(),0)
     else if(ex.prop)drawProp(b,{x:0,z:0,...ex.prop},book,0)
     else if(ex.figure!=null)inflatable(b,{x:0,y:0,z:0,yaw:0,scale:1.14,sku:ex.sku},ex.figure,null,ex.sku)
     else if(ex.lamp==='tree')lightTree(b.at(),1.18,0)
@@ -92,7 +97,12 @@ export function designMesh(ex,material,book){
   obj.userData.pose?.(0)
   obj.updateMatrixWorld(true)
   obj.skeleton?.update()
-  const bounds=new Box3().setFromObject(obj,true)
+  let bounds=new Box3().setFromObject(obj,true)
+  if(ex.shape||ex.landmark){
+    // Large things stand as scale models, so one can walk around them.
+    const {x,y,z}=bounds.getSize(new Vector3()),fit=Math.min(1,11/Math.hypot(x,z),8/y)
+    if(fit<1){obj.scale.setScalar(fit);obj.updateMatrixWorld(true);bounds=new Box3().setFromObject(obj,true)}
+  }
   const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3())
   if(!ex.vehicle)obj.position.set(-center.x,-bounds.min.y,-center.z)
   const pivot=new Group()
