@@ -1,0 +1,9 @@
+// Quality 72.2
+export const title='General Sherman'
+export default k=>{
+  const barkColor='#8a3324',woodColor='#6b3a22',greenColor='#2d4a1e',scarColor='#1a1a1a',bark=k.wood(barkColor),wood=k.wood(woodColor),leaves=k.green(greenColor),scar=k.plain(scarColor),trunkBottom=k.turned({name:'trunk',profile:[[0,.5428],[.0454,.5333],[.0908,.5238],[.1815,.5143],[.2723,.5047],[.363,.4952],[.4538,.4857],[.5445,.4762],[.726,.4571],[.9075,.4381],[1.089,.419],[1.3613,.4],[1.6336,.3809],[1.8151,.3714],[1.9966,.3619],[2.1781,.3524],[2.3596,.3428],[2.5411,.3333],[2.7226,.3238]],m:wood,steps:24})
+  for(let i=0;i<7;i++){const o=k.around(7,.55)[i];k.turned({name:'root',to:trunkBottom,side:'bottom',m:wood,profile:[[.3062,0],[.2449,.0999],[.1225,.2497],[.0612,.3996]],ahead:o.ahead,right:o.right,height:-.1})}const trunkHeight=3,numBark=12,segmentHeight=trunkHeight/numBark
+  for(let i=0;i<numBark;i++){const t=i/numBark,barkRadius=.57-(.57-.34)*t+.02;k.turned({name:'bark',to:trunkBottom,side:'top',height:i*segmentHeight,m:bark,profile:[[0,barkRadius],[.01,barkRadius-.005],[.02,barkRadius],[.03,barkRadius-.005],[.04,barkRadius]],steps:24})}k.sheet({name:'scar',to:trunkBottom,side:'front',m:scar,right:0,ahead:0,height:.2,thick:.03,outline:[[-.15,-.1],[.15,-.1],[.12,.05],[-.12,.08]],facing:'front'})
+  const sides=['front','back','left','right'],branchesPerSide=4
+  for(let i=0;i<branchesPerSide;i++){const height=(.45+i/branchesPerSide*.5)*trunkHeight;for(const side of sides){const branchTurned=k.turned({name:'branch',to:trunkBottom,side,height,m:wood,profile:[[.06,0],[.04,.0916],[.02,.1832],[.01,.2748]],steps:8}),foliage=k.turned({name:'crown',to:branchTurned,side:'end',m:leaves,profile:[[.1497,0],[.1796,.0196],[.1996,.049],[.1796,.0784],[.1497,.098]],steps:8});for(let j=0;j<3;j++)k.turned({name:'crown',to:foliage,side:['top','bottom','left','right'][j%4],m:leaves,profile:[[0,.1+j*.02],[.02,.12],[.04,.1]],steps:6})}}
+}
