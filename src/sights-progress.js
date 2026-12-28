@@ -1,7 +1,9 @@
 // Made by scripts/sights-progress.mjs. Do not edit.
 export const building=[
   "Chimney Rock",
-  "Shark Valley Tower"
+  "Desert View Watchtower",
+  "Kennecott Mill",
+  "Kuwohi Tower"
 ]
 export const waiting=[
   "Annaberg Windmill",
@@ -10,13 +12,10 @@ export const waiting=[
   "Balcony House",
   "Carlsbad Natural Entrance",
   "Cliff Palace",
-  "Desert View Watchtower",
   "Ellsworth Rock Gardens",
   "Fort Jefferson",
   "Guadalupe Peak",
   "Hot Springs Mountain Tower",
-  "Kennecott Mill",
-  "Kuwohi Tower",
   "Lehman Caves",
   "Historic Entrance",
   "New River Gorge Bridge",
