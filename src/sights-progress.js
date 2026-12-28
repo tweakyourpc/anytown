@@ -1,10 +1,7 @@
 // Made by scripts/sights-progress.mjs. Do not edit.
 export const building=[
   "Chimney Rock",
-  "John Oliver Cabin",
-  "Proenneke's Cabin",
-  "Shark Valley Tower",
-  "Chapel of the Transfiguration"
+  "Shark Valley Tower"
 ]
 export const waiting=[
   "Annaberg Windmill",
