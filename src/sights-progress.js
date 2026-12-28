@@ -3,8 +3,8 @@ export const building=[
   "Chimney Rock",
   "John Oliver Cabin",
   "Proenneke's Cabin",
-  "Chapel of the Transfiguration",
-  "Watchman Lookout"
+  "Shark Valley Tower",
+  "Chapel of the Transfiguration"
 ]
 export const waiting=[
   "Annaberg Windmill",
@@ -29,7 +29,6 @@ export const waiting=[
   "High Peaks",
   "Pola Tai",
   "Echo Canyon",
-  "Shark Valley Tower",
   "Signal Hill",
   "Skull Rock",
   "Thor's Hammer",
