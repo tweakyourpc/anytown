@@ -28,7 +28,9 @@ try{
   if(mm)lotterySnapshot.mega=mm
   if(pb||mm)lotterySnapshot.date=new Date().toISOString().slice(0,10)
 }catch{}
-console.log('lottery snapshot',lotterySnapshot)
+// LOTTERY holds the numbers of an earlier build, so the same page can be made again.
+if(process.env.LOTTERY)lotterySnapshot=JSON.parse(process.env.LOTTERY)
+console.log('lottery snapshot '+JSON.stringify(lotterySnapshot))
 console.log(importWall(wall).length,'verified Wall entries')
 const maps = {
   tipton:await pack('maps/tipton.osmcity'),

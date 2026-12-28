@@ -6,7 +6,7 @@ import {TAU,clamp,lerp,random} from './math.js'
 import {sightList} from './sights-data.js'
 import {shapes} from './engine/shapes/index.js'
 import {build as assemble} from './engine/shapes/kit.js'
-import {building,waiting} from './sights-progress.js'
+import {building,good,waiting} from './sights-progress.js'
 
 const stone=c=>surface(c,K.stone),wood=c=>surface(c,K.wood),rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))
 const blend=(a,b,t)=>{const p=rgb(a),q=rgb(b);return '#'+p.map((v,i)=>Math.round(clamp(lerp(v,q[i],t),0,255)).toString(16).padStart(2,'0')).join('')}
@@ -296,16 +296,18 @@ const partly=new Set(['grove','hoodoos','dwelling','fort'])
 const modelOf=s=>shapes.find(m=>m.sight===s.name)||(s.kind==='view'?shapes.find(m=>m.id==='overlook'):null)
 // How far a sight is. Nobody has to keep this up to date: the queue and the finished models say it.
 //   soon      waits for somebody to build it. A wire model stands in its place
-//   building  somebody is on it. The first simple version stands there
-//   first     a first simple version that anybody can make better
-//   shaped    a model made for it stands there
+//   building  somebody is on it. The wire model stays until the first round is done
+//   phase1    a first simple version stands there
+//   phase2    a model made for it stands there
+//   phase3    that model is a good one. It can still get better
 export const progress={
-  soon:{label:'Coming soon',sign:'COMING SOON',text:'Nobody is building it yet. You can.'},
-  building:{label:'In progress',sign:'IN PROGRESS',text:'Being built right now. This is a first version.'},
-  first:{label:'Early version',sign:'FIRST VERSION',text:'You can help to make it better.'},
-  shaped:{label:'Taking shape'}
+  soon:{label:'Coming soon',sign:'COMING SOON',text:'Nobody is building it yet. You can.',wire:true},
+  building:{label:'In progress',sign:'IN PROGRESS',text:'It is being built right now.',wire:true},
+  phase1:{label:'Phase 1 complete',sign:'PHASE 1 COMPLETE',text:'A first version. Phase 2 brings a better model.'},
+  phase2:{label:'Phase 2 complete',sign:'PHASE 2 COMPLETE',text:'A new model. Phase 3 makes it better.'},
+  phase3:{label:'Phase 3 complete',sign:'PHASE 3 COMPLETE',text:'It can still get better. You can help.'}
 }
-const farOf=(s,shape)=>shape?'shaped':building.includes(s.name)?'building':waiting.includes(s.name)?'soon':'first'
+const farOf=(s,shape)=>shape?good.includes(s.name)?'phase3':'phase2':building.includes(s.name)?'building':waiting.includes(s.name)?'soon':'phase1'
 export function enlarged(shape){
   return (f,share=1)=>{
     const {b}=f,from=b.pos.length,by=shape.scale*share

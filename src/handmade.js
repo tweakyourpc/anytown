@@ -46,7 +46,7 @@ export function installHandmade(world,list=handmade){
       const to=direction(o.stand,o),p=forward(o.stand,to,Math.min(6.5,of.stand[1]*.6),3)
       world.props.push({type:'progress',x:p.x,z:p.z,yaw:direction(p,o.stand),title:note.sign,name:of.name,text:note.text,far:of.far})
     }
-    for(const [x,z,w,d,height] of of.far==='soon'?[]:of.solids||[]){
+    for(const [x,z,w,d,height] of note?.wire?[]:of.solids||[]){
       const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>spot(o,[x+a*w/2,z+b*d/2])),box=bounds(points)
       world.solids.add({points,...box,height},box)
     }
@@ -95,7 +95,7 @@ export function handmadeMeshes(world,Mesh,Group,material,wire=material){
   return (world.handmade||[]).map(o=>{
     const far=new Batch(),near=new Batch(),group=new Group()
     o.of.build(far.at(),near.at(),o.site)
-    for(const b of [far,near])if(b.indices.length)group.add(new Mesh(b.geometry(),o.of.far==='soon'?wire:material))
+    for(const b of [far,near])if(b.indices.length)group.add(new Mesh(b.geometry(),progress[o.of.far]?.wire?wire:material))
     group.position.set(o.x,groundY(world,o),o.z);group.rotation.y=o.yaw
     // Far away the terrain is drawn coarser and would cover what lies flat on it.
     const flat=['spring','lava','geyser','terraces'].includes(o.of.kind),y=group.position.y

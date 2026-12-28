@@ -1,10 +1,11 @@
 // Made by scripts/sights-progress.mjs. Do not edit.
 export const building=[
-  "Castle Geyser",
-  "Double Arch",
-  "Landscape Arch",
-  "Old Faithful",
-  "Steamboat Geyser"
+  "Boardwalk Loop",
+  "Chimney Rock",
+  "General Grant",
+  "Grizzly Giant",
+  "Tall Trees Grove",
+  "General Sherman"
 ]
 export const waiting=[
   "Anacapa Light",
@@ -12,28 +13,20 @@ export const waiting=[
   "Pinnacles Overlook",
   "Balanced Rock",
   "Balcony House",
-  "Boardwalk Loop",
   "Bass Harbor Head Light",
   "Boca Chita Lighthouse",
   "Carlsbad Natural Entrance",
-  "Chimney Rock",
   "Cliff Palace",
   "Desert View Watchtower",
-  "Double O Arch",
   "Ellsworth Rock Gardens",
   "Fort Jefferson",
-  "General Grant",
-  "Grizzly Giant",
   "Guadalupe Peak",
-  "Hickman Bridge",
-  "Hōlei Sea Arch",
   "Hot Springs Mountain Tower",
   "Kennecott Mill",
   "Kuwohi Tower",
   "Lehman Caves",
   "Maltese Cross Cabin",
   "Historic Entrance",
-  "Mesa Arch",
   "New River Gorge Bridge",
   "John Oliver Cabin",
   "Mather Point",
@@ -42,10 +35,8 @@ export const waiting=[
   "High Peaks",
   "Pola Tai",
   "Proenneke's Cabin",
-  "Tall Trees Grove",
   "Echo Canyon",
   "Rock Harbor Light",
-  "General Sherman",
   "Shark Valley Tower",
   "Signal Hill",
   "Skull Rock",
@@ -54,3 +45,4 @@ export const waiting=[
   "Watchman Lookout",
   "Wind Cave Entrance"
 ]
+export const good=[]

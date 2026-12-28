@@ -180,9 +180,10 @@ The famous sights of the national parks label themselves, in the list and on a s
 | Label | What it means |
 | --- | --- |
 | Coming soon | Nobody is building it yet. A wire model shows where it will stand and how big it is |
-| In progress | Somebody is on it. A first simple version stands there |
-| Early version | A first simple version that anybody can make better |
-| Taking shape | A model made for it stands there |
+| In progress | Somebody is on it. The wire model stays until the first round is done |
+| Phase 1 complete | A first simple version stands there |
+| Phase 2 complete | A model made for it stands there |
+| Phase 3 complete | That model is a good one. It can still get better |
 
 They are listed with their position and size in `src/sights-data.js`, and `src/sights.js` draws the first versions.
 To take one on, open an issue with its name. The sheets in `scripts/shapes/jobs` say what each one needs.

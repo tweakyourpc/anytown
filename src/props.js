@@ -857,7 +857,7 @@ function drawTrain(f){
     build(hydrant,f.at(0,.13,0),lod)
   }else if(type==='progress'){
     // Tells how far a place is: wire model, being built, or a first version.
-    const post=wood,frame=o.far==='soon'?'#2f6fa3':o.far==='building'?'#d9822b':'#4d6b45'
+    const post=wood,frame={soon:'#2f6fa3',building:'#d9822b',phase1:'#4d6b45',phase2:'#2e7d5b',phase3:'#8a6a1f'}[o.far]
     for(const s of [-1,1])f.box(s*1.02,.95,0,.1,1.9,.1,post)
     f.box(0,1.42,.02,2.3,1.02,.08,frame)
     book.write(f,0,1.67,.066,2.16,.42,o.title,frame,'#ffffff','bold','',.5)

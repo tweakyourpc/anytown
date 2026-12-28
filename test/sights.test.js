@@ -4,7 +4,8 @@ import {readdirSync,readFileSync} from 'node:fs'
 import {Batch} from '../src/mesh.js'
 import {places} from '../src/places.js'
 import {freeView} from '../src/handmade.js'
-import {enlarged,playing,shoreOf,sights,slopeNear} from '../src/sights.js'
+import {enlarged,playing,progress,shoreOf,sights,slopeNear} from '../src/sights.js'
+import {shapes} from '../src/engine/shapes/index.js'
 import hydrant from '../src/engine/shapes/hydrant.js'
 
 test('Every national park has a sight, and every sight is a place to visit',()=>{
@@ -32,4 +33,7 @@ test('The shore of a pool follows its outline, and a fall finds the cliff',()=>{
 test('A visitor starts where no hill hides the sight',()=>{
   const o={x:0,z:0,yaw:0,of:{size:{high:20},stand:[0,100]}},listed=freeView({terrainHeight:()=>0},o),moved=freeView({terrainHeight:(x,z)=>Math.abs(x)<15&&z>30&&z<70?60:0},o)
   assert.ok(Math.hypot(listed.x,listed.z-100)<.01);assert.ok(Math.abs(moved.x)>20)
+})
+test('Every sight says how far it is, and a wire model stands only where nothing is done',()=>{
+  for(const s of sights){const p=progress[s.far];assert.ok(p.label&&p.sign&&p.text,s.name);if(shapes.some(m=>m.sight===s.name))assert.ok(!p.wire,s.name)}
 })

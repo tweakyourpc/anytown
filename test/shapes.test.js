@@ -13,7 +13,9 @@ const index=new URL('../src/engine/shapes/index.js',import.meta.url)
 test('Every finished object is listed and shown in the Foundry',async()=>{
   const before=readFileSync(index,'utf8');await listShapes();assert.equal(readFileSync(index,'utf8'),before,'node scripts/shapes-index.mjs renews the list')
   assert.deepEqual(shapes.map(s=>s.id),readdirSync(new URL('.',index)).filter(f=>f.endsWith('.js')&&!/^(kit|index)\./.test(f)).map(f=>f.slice(0,-3)).sort())
-  assert.deepEqual(deckDesigns.filter(d=>d.shape).map(d=>d.shape).sort(),shapes.filter(s=>!s.prop).map(s=>s.id).sort())
+  assert.deepEqual(deckDesigns.filter(d=>d.shape).map(d=>d.shape).sort(),shapes.filter(s=>!s.prop&&!s.sight).map(s=>s.id).sort())
+  // A model for a park sight stands in its park, and the Foundry shows the sight.
+  for(const s of shapes.filter(s=>s.sight))assert.ok(deckDesigns.some(d=>d.landmark===s.sight),s.id)
   for(const s of shapes)assert.ok(s.title&&s.group&&s.group!=='Other objects',s.id)
 })
 test('Every finished object only uses the shape kit, is sound and fits its place',()=>{

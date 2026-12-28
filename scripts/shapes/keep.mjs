@@ -22,6 +22,6 @@ for(const c of inside){
   else if(')]}'.includes(c))depth--
   text+=c===';'&&!depth&&!quote?'\n  ':c
 }
-writeFileSync(new URL(`../../src/engine/shapes/${id}.js`,import.meta.url),`export const title='${title}'\nexport default k=>{\n  ${text.replace(/"/g,"'")}\n}\n`)
+writeFileSync(new URL(`../../src/engine/shapes/${id}.js`,import.meta.url),`// Quality ${best.score}\nexport const title='${title}'\nexport default k=>{\n  ${text.replace(/"/g,"'")}\n}\n`)
 await listShapes()
 console.log(id,best.round+'-'+best.machine,best.score,best.triangles)

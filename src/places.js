@@ -103,7 +103,7 @@ const lines=table.trim().split('\n'),sightLines=sightList.map(s=>{
 export const places=[...lines,...sightLines].map(line=>{
   const [region,kind,zone,state,name,at,stars,wiki,note]=line.split('|'),spot=/^(-?[\d.]+),(-?[\d.]+)$/.exec(at)
   // A sight tells how far it is by itself. A park takes shape with its first model and leads with all of them.
-  const own=sights.filter(s=>kind==='sight'?s.name===name:kind==='park'&&s.park===name),made=own.filter(s=>s.far==='shaped').length
+  const own=sights.filter(s=>kind==='sight'?s.name===name:kind==='park'&&s.park===name),made=own.filter(s=>/phase[23]/.test(s.far)).length
   const stage=Math.max(stars.length,made&&kind==='park'&&made===own.length&&made>1?2:made?1:0)
   return {name:name+(kind==='park'&&!/National/.test(name)?np:''),short:name,region:regions[region],kind,state,zone:zones[zone],stage,label:kind==='sight'?progress[own[0].far].label:stages[stage],note,
     wikipedia:wiki&&'en:'+(wiki==='='?name:wiki===np?name+np:wiki),...(spot?{lat:+spot[1],lon:+spot[2]}:{open:at})}

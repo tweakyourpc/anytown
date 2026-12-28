@@ -1,3 +1,4 @@
+// Quality 75
 export const title='Fire hydrant'
 export default k=>{
   const red=k.paint('#b03a2e'),silver=k.metal('#c0c0c0'),dark=k.paint('#331111'),flange1=k.turned({name:'flange',m:red,profile:[[0,.1534],[.0061,.1564],[.012,.1534],[.024,.1505],[.036,.1485]],height:.0199,steps:12})
