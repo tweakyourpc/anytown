@@ -1,26 +1,19 @@
 // Made by scripts/sights-progress.mjs. Do not edit.
 export const building=[
-  "Annaberg Windmill",
+  "Balcony House",
   "Chimney Rock",
-  "Desert View Watchtower",
-  "Fort Jefferson",
-  "Kennecott Mill"
+  "Guadalupe Peak"
 ]
 export const waiting=[
   "Pinnacles Overlook",
-  "Balanced Rock",
-  "Balcony House",
   "Carlsbad Natural Entrance",
-  "Cliff Palace",
   "Ellsworth Rock Gardens",
-  "Guadalupe Peak",
   "Hot Springs Mountain Tower",
   "Lehman Caves",
   "Historic Entrance",
   "New River Gorge Bridge",
   "Mather Point",
   "Jasper Forest",
-  "Phantom Ship",
   "High Peaks",
   "Pola Tai",
   "Echo Canyon",
