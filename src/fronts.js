@@ -2,6 +2,7 @@ import {K,lit,metal,surface,tint} from './mesh.js'
 import {clamp,polygonDistance} from './math.js'
 import {garageDoor,quad,steps} from './styles.js'
 import {kinds} from './kinds.js'
+import {brandOf} from './brands.js'
 
 // Fronts that tell what a building is: shops by their window, lettering and sign,
 // public buildings by the part everyone knows them by. In every drawing x runs along
@@ -18,7 +19,8 @@ export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false){
   // A low bulkhead, tall glass, a door, a sign band and sometimes an awning.
   kind||=kinds.gift
   if(kind.look==='garage'&&w>5){workshop(q,x,w,book,name,r,lod);return}
-  const banking=kind.look==='bank',color=r.pick(modern?bold:awnings),frame=banking?'#b9b09a':modern?'#3b4245':tint(color,.8),fascia=modern&&!banking?color:hex(tint(color,.8))
+  const chain=brandOf(name),own=r.pick(modern?bold:awnings),color=chain?chain.band||chain.plate||chain.ink:own,board=chain&&(chain.plate||'#f4f1ea')
+  const banking=!chain&&kind.look==='bank',frame=banking?'#b9b09a':modern?'#3b4245':tint(color,.8),fascia=modern&&!banking?color:hex(tint(color,.8))
   quad(q,x-w/2,x+w/2,0,3.75,frame,.02)
   if(lod>1){q.panel(x,1.7,.04,w-.5,2.5,surface('#3d4a50',K.glass));q.panel(x,3.35,.05,w-.3,.62,banking?frame:color);return}
   const art=book.shop(kind.window),glass=surface(0xffffff,K.window,.95),side=w<5.5?r()<.5?0:1:.5
@@ -33,10 +35,11 @@ export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false){
   const dx=x-w/2+.2+each*before+.6
   q.panel(dx,1.2,.052,1,2.3,glass,part(art,.42,.58));q.box(dx,2.42,.08,1.15,.1,.12,frame)
   if(!lod){q.box(dx,.14,.09,.98,.26,.05,tint(frame,.8));q.box(dx+.36,1.1,.12,.035,.5,.05,metal('#b9a878'))}
-  q.box(x,3.38,.13,w-.06,.72,.22,banking?frame:modern?color:frame)
+  q.box(x,3.38,.13,w-.06,.72,.22,board||(banking?frame:modern?color:frame))
   if(banking)for(const s of [-1,1])q.box(x+s*(w/2-.22),1.75,.16,.4,3.5,.32,'#cfc6b0')
   const wide=Math.min(w-.4,name.length*(kind.sign==='bold'?.38:.33)+1.4)
-  if(name){
+  if(chain)book.write(q,x,3.38,.255,Math.min(w-.4,chain.text.length*.38+1.4),.6,chain.text,board,chain.ink,{script:'italic bold',serif:'serif bold'}[chain.font]||'bold','',.9,small)
+  else if(name){
     const text=kind.sign==='bold'?name.toUpperCase():name
     if(banking)letters(q,book,x,3.38,.255,wide,.56,text.slice(0,30),frame)
     else book.write(q,x,3.38,.255,wide,.56,text.slice(0,32),fascia,'#f6e8c8',kind.sign==='serif'?'serif bold':kind.sign==='italic'?'italic bold':'bold','',.8,small)

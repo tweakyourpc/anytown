@@ -5,6 +5,7 @@ import {sort} from '../src/locale.js'
 import {Batch} from '../src/mesh.js'
 import {drawLook} from '../src/styles.js'
 import {hasRoom} from '../src/displays.js'
+import {brands,brandOf} from '../src/brands.js'
 
 test('Names and map types give the right kind of place',()=>{
   for(const [name,trade,want] of [['Fayette County Circuit Court','public_building','courthouse'],['Atlanta Municipal Court','government','courthouse'],['Manatee County Courthouse','','courthouse'],
@@ -37,5 +38,20 @@ test('Every kind draws a finite front at all distances, in old and new towns, wi
   }
 })
 test('Every window has a drawing',()=>{
-  for(const k of Object.values(kinds))assert.ok(hasRoom(k.window)||/^(diner|shop|books|market|drugstore)$/.test(k.window),k.key+' '+k.window)
+  for(const k of Object.values(kinds))assert.ok(hasRoom(k.window)||/^(shop|books|market|drugstore)$/.test(k.window),k.key+' '+k.window)
+})
+test('Every chain has one entry, a readable sign and a window of its own trade',()=>{
+  assert.equal(new Set(brands.map(b=>b.key)).size,brands.length)
+  const light=c=>{const [r,g,b]=[1,3,5].map(i=>(parseInt(c.slice(i,i+2),16)/255)**2.2);return .2126*r+.7152*g+.0722*b}
+  for(const b of brands){
+    const [low,high]=[light(b.ink),light(b.plate||'#f4f1ea')].sort((x,y)=>x-y)
+    assert.ok((high+.05)/(low+.05)>2.2,b.key+' can be read')
+  }
+  for(const [name,brand,kind] of [['McDonald’s','mcdonalds','fastfood'],['T-Mobile','tmobile','phones'],['Metro by T-Mobile','metrotmobile','phones'],['AT&T','att','phones'],["Jimmy John's",'jimmyjohns','fastfood'],
+    ['FedEx Office','fedexoffice','gift'],['Potbelly','potbelly','fastfood'],['76','seventysix','fuel'],['Walgreens','walgreens','pharmacy']]){
+    assert.equal(brandOf(name)?.key,brand);assert.equal(kindOf(name,'')?.key,kind,name)
+  }
+  assert.equal(kindOf('Ross Avenue Church','')?.key,'church');assert.equal(kindOf('Target','')?.key,'grocery')
+  assert.ok(brandOf('State Farm').tenant&&!brandOf('Walmart').tenant)
+  for(const name of ['Ross Avenue Church','Regions of Art','National Museum','Citizens Advice','Applewood Grill'])assert.ok(!['regions','citizens','apple','national'].includes(brandOf(name)?.key),name)
 })

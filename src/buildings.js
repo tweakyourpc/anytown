@@ -5,6 +5,7 @@ import {K,lit,metal,pane,surface,tint} from './mesh.js'
 import {distance,direction,random} from './math.js'
 import {closestRoad} from './world.js'
 import {brandOf,fuelBrands,bankBrands} from './brands.js'
+import {kindOf} from './kinds.js'
 import {pumpPrices} from './gasprices.js'
 import {clockSign} from './clocksign.js'
 
@@ -343,6 +344,7 @@ function mainStreet(f,b,book,r,lod){
 
 function mapped(f,world,b,book,r,lod){
   const house=b.kind===1||b.kind===6,h=b.height-b.rise,brand=house?null:brandOf(b.name)
+  const goods=brand&&kindOf(b.name,b.trade)?.window||'market'
   const color=brand?brand.wall:r.pick(house?['#ced5cb','#cba979','#a2adaa','#d6cabc']:
     ['#a17a64','#844c3c','#b89779','#b9a186','#bcae98','#80786a','#944f3f'])
   const wall=surface(color,house?K.wood:brand?K.stone:K.brick)
@@ -375,10 +377,10 @@ function mapped(f,world,b,book,r,lod){
     if(brand){
       q.box(0,h-.15,.095,w,.27,.22,tint(brand.wall,.77))
       if(brand.band)q.box(0,h-.43,.069,w,.32,.16,brand.band)
-      if(s===door){marketFront(q,book,w,h,brand,lod);if(fuelBrands.has(brand.key))drawPumps(q,book);if(bankBrands.has(brand.key))drawBankSign(q,book,w)}
+      if(s===door){marketFront(q,book,w,h,brand,lod,goods);if(fuelBrands.has(brand.key))drawPumps(q,book);if(bankBrands.has(brand.key))drawBankSign(q,book,w)}
       else if(lod<2&&w>6&&w<30){
         const span=Math.min(12,w*.76)
-        q.panel(0,1.68,.028,span,1.86,surface(0xffffff,K.window,.8),book.shop('market'))
+        q.panel(0,1.68,.028,span,1.86,surface(0xffffff,K.window,.8),book.shop(goods))
         for(let j=1;j<span/1.65;j++)q.box(j*1.65-span/2,1.68,.067,.08,1.86,.08,iron)
       }
       continue
@@ -458,7 +460,7 @@ function drawBankSign(q,book,w){
     if(clockSign.temp)book.write(p,0,1.48,.17,2.6,.5,clockSign.temp,'#14161a','#ffb020','bold','',.95,true)
   }
 }
-function marketFront(q,book,w,h,b,lod){
+function marketFront(q,book,w,h,b,lod,goods){
   const anchor=/^(publix|walmart|target|winndixie|homedepot|lowes)$/.test(b.key)
   const arcade=/^(publix|walgreens|cvs)$/.test(b.key)
   const sign=Math.min(w*.88,anchor?14:10.4),height=sign/4
@@ -483,13 +485,13 @@ function marketFront(q,book,w,h,b,lod){
   const bays=Math.max(2,Math.round(glass/3.2))
   for(let k=0;k<bays;k++){
     const x=glass*((k+.5)/bays-.5)
-    q.panel(x,1.6,.265,glass/bays-.12,2.61,surface(0xffffff,K.window,.95),book.shop('market'))
+    q.panel(x,1.6,.265,glass/bays-.12,2.61,surface(0xffffff,K.window,.95),book.shop(goods))
   }
   q.box(0,2.57,.31,glass,.105,.137,iron)
   q.box(0,.12,.31,glass,.24,.42,iron)
   q.box(0,1.38,.42,2.85,2.76,.37,'#35525a')
   for(const side of [-1,1]){
-    q.panel(side*.67,1.36,.613,1.23,2.51,surface(0xffffff,K.window,.67),book.shop('shop'))
+    q.panel(side*.67,1.36,.613,1.23,2.51,surface(0xffffff,K.window,.67),book.shop(goods))
     q.box(side*(width/2-.28),(roof-3.5)/2,deep-.28,.53,roof-3.5,.57,b.wall)
     q.box(side*(width/2-.28),.47,deep-.28,.77,.94,.82,tint(b.wall,.74))
     if(arcade&&width>10)q.box(side*width*.18,(roof-3.5)/2,deep-.28,.41,roof-3.5,.47,b.wall)

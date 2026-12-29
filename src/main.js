@@ -33,7 +33,7 @@ import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryAt} from './lotteries.js'
 import {distanceSigns,jackpotBoards} from './roadside.js'
-import {fetchFlock} from './flock.js'
+import {fetchFlock,plateCard,plateFacts,plateLinks,cameraAlongRay} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
 import {Pigeons} from './pigeons.js'
@@ -568,9 +568,10 @@ function waterOnArrival(world){
 }
 // License plate cameras, on the first map and on every piece that rolls in while driving.
 function plateCameras(world){
+  world.plateCams=world.props.filter(p=>p.type==='flockcam')
   fetchFlock(world).then(list=>{
     if(!list.length)return
-    world.props.push(...list)
+    world.props.push(...list);world.plateCams.push(...list)
     if(view.district?.world===world)view.district.add(list)
   }).catch(()=>{})
 }
@@ -1289,6 +1290,18 @@ function buildingPanel(b){
   go('Directions',()=>{game.setTarget({x:b.x,z:b.z,name:named||address.text||'Building'});close()},false)
   go('Nearby landmarks',()=>landmarks({x:b.x,z:b.z,name:named||address.text||'Building'}),false)
 }
+// License plate cameras: what they do, what the map knows about this one, and where that comes from.
+function platePanel(c){
+  show(plateCard.title,'building')
+  node('p',plateCard.text)
+  const facts=plateFacts(c)
+  if(facts.length)node('p',facts.join(' · '))
+  const source=node('div','',box,'stack')
+  for(const [label,url] of plateLinks(c)){
+    const link=node('a',label,source);link.href=url;link.target='_blank';link.rel='noopener'
+  }
+  node('small',c.id?'Location and details recorded by OpenStreetMap contributors.':'This one belongs to the game. Real towns show the cameras people have mapped.',source)
+}
 function metroPanel(){
   const t=game.transit
   if(!t)return
@@ -1338,6 +1351,7 @@ function metroPanel(){
   map.render(diagram,game,cam,false)
 }
 function place(o){
+  if(o.type==='flockcam')return platePanel(o)
   if(o.role==='zoo')return zooPage(o.species)
   if(o.role==='foundry')return useTerminal()
   if(o.role==='community')return communityPage()
@@ -2396,6 +2410,8 @@ function identifyAt(cx,cy){
   if(Math.hypot(...right)<.01)right=[1,0,0];else right=norm(right)
   const upv=cross(right,fwd),tan=Math.tan(fov*Math.PI/360)
   const ray=norm(fwd.map((v,i)=>v+right[i]*((2*cx/w-1)*tan*w/h)+upv[i]*((1-2*cy/h)*tan)))
+  const plate=cameraAlongRay(game.world.plateCams,pos,ray,c=>groundY(game.world,c))
+  if(plate&&!buildingAlongRay(game.world,pos,ray,plate.t)){platePanel(plate.camera);return}
   let best=null
   const skyId=view.lighting?identifySky(view.lighting,ray):null
   if(skyId)best={angle:skyId.angle,text:`${skyId.name} — ${skyId.detail}`}

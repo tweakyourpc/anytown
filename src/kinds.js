@@ -28,9 +28,9 @@ const table=[
   ['community','Community or senior center',{look:'community',map:'community_centre sports_centre social_facility social_centre',name:/\b(community|senior|recreation|youth|convention|civic) cent(er|re)\b|\bymca\b|\belks lodge\b|\bamerican legion\b|\bvfw\b/i}],
   ['theatre','Theater or cinema',{look:'theatre',whole:1,map:'theatre cinema',name:/\b(theat(er|re)|cinemas?|playhouse|opera house)\b/i,part:'marquee'}],
   // Food and drink
-  ['restaurant','Restaurant',{map:'restaurant food_court',name:/\b(grill|pizz(a|eria)|restaurant|kitchen|diner|tacos?|taqueria|bbq|barbecue|sushi|bistro|steakhouse|trattoria|cantina|noodles?|ramen)\b/i,window:'diner',sign:'serif',awning:.7,part:'menubox'}],
-  ['fastfood','Fast food',{map:'fast_food',name:/\b(burgers?|wings?|subs|hot dogs?|chicken|sandwich(es)?|bagels?)\b/i,window:'diner',awning:.35,part:'menuboard'}],
-  ['cafe','Café',{map:'cafe coffee tea coffee_shop internet_cafe',name:/\b(caf[eé]|coffee|espresso|tea ?house|teas?)\b/i,window:'diner',sign:'italic',awning:.8,part:'cafetable'}],
+  ['restaurant','Restaurant',{map:'restaurant food_court',name:/\b(grill|pizz(a|eria)|restaurant|kitchen|diner|tacos?|taqueria|bbq|barbecue|sushi|bistro|steakhouse|trattoria|cantina|noodles?|ramen)\b/i,window:'restaurant',sign:'serif',awning:.7,part:'menubox'}],
+  ['fastfood','Fast food',{map:'fast_food',name:/\b(burgers?|wings?|subs|hot dogs?|chicken|sandwich(es)?|bagels?)\b/i,window:'fastfood',awning:.35,part:'menuboard'}],
+  ['cafe','Café',{map:'cafe coffee tea coffee_shop internet_cafe',name:/\b(caf[eé]|coffee|espresso|tea ?house|teas?)\b/i,window:'coffee',sign:'italic',awning:.8,part:'cafetable'}],
   ['bakery','Bakery or sweets',{map:'bakery ice_cream confectionery chocolate pastry',name:/\b(baker(y|s)|donuts?|doughnuts?|ice cream|gelato|cakes?|cupcakes?|creamery|candy|chocolates?)\b/i,window:'cakes',sign:'italic',awning:.85,part:'cakestand'}],
   ['bar','Bar or pub',{map:'bar pub biergarten nightclub brewery',name:/\b(bar|pub|tavern|saloon|brew(ery|ing|pub)|taproom|lounge|ale ?house)\b/i,window:'bar',sign:'serif',awning:.2,neon:'OPEN',part:'pubsign'}],
   // Shops
@@ -69,14 +69,23 @@ const list=Object.values(kinds),byMap=new Map(list.flatMap(k=>[...k.map].filter(
 
 // Names the map often files under a broad type, or under none.
 const chains=Object.entries({
+  grocery:/^(publix|kroger|winn-?dixie|aldi$|trader joe'?s|sprouts$|sprouts farmers|h-?e-?b|safeway|costco|sam'?s club|walmart|target$|super target)\b/i,
+  pharmacy:/^(walgreens|rite aid|duane reade|cvs)\b/i,
+  pet:/^(petsmart|petco)\b/i,
+  books:/^(barnes & noble)\b/i,
+  optician:/^(warby parker|sunglass hut)\b/i,
+  jewelry:/^(pandora$)\b/i,
+  clothes:/^(t\.?j\.? ?maxx|marshalls$|ross$|ross dress|kohl'?s|macy'?s|burlington|urban outfitters|lululemon|anthropologie|uniqlo|zara$|h&m|banana republic|victoria'?s secret|the north face)\b/i,
+  bakery:/^(ben & jerry'?s|baskin-?robbins)\b/i,
+  restaurant:/^(waffle house|cracker barrel|ihop|denny'?s|applebee'?s|olive garden|outback$|outback steak|buffalo wild wings)\b/i,
   bank:/^(chase|bank of america|wells fargo|u\.?s\.? bank|td bank|pnc|citi(bank|zens)|truist|bmo|keybank|santander|regions|fifth third|capital one|m&t|huntington)\b/i,
-  phones:/^(at&t|verizon|t-mobile|metro by t-mobile|boost mobile|cricket|xfinity|spectrum|apple store)\b/i,
-  gift:/^(fedex office|the ups store|fedex|staples|office depot|goodwill|salvation army|hallmark)\b/i,
-  fastfood:/^(subway|jimmy john'?s|chipotle|potbelly|five guys|panda express|qdoba|sweetgreen|shake shack|wingstop|popeyes|raising cane'?s|jack in the box|auntie anne'?s|einstein bros)\b/i,
+  phones:/^(at&t|verizon|t-mobile|metro by t-mobile|boost mobile|cricket|xfinity|spectrum|apple store|apple$|best buy)\b/i,
+  gift:/^(fedex office|the ups store|fedex|staples|office depot|goodwill|salvation army|hallmark|dollar general|dollar tree|family dollar|the salvation army)\b/i,
+  fastfood:/^(subway|jimmy john'?s|chipotle|potbelly|five guys|panda express|qdoba|sweetgreen|shake shack|wingstop|popeyes|raising cane'?s|jack in the box|auntie anne'?s|einstein bros|mcdonald'?s|wendy'?s|chick-?fil-?a|dairy queen|domino'?s|papa john'?s|kfc|arby'?s|sonic$|sonic drive|cava$|carl'?s jr|little caesars?|pret a manger|panera)\b/i,
   cafe:/^(starbucks|dunkin'?|peet'?s|blue bottle|caribou|dutch bros|tim hortons|gong cha|kung fu tea|smoothie king)/i,
   office:/^(h&r block|state farm|allstate|geico|farmers|liberty tax|jackson hewitt|re\/max|coldwell banker|keller williams|century 21|compass|wework)\b/i,
   fuel:/^(shell|chevron|exxon|mobil|bp|sunoco|citgo|texaco|valero|marathon|conoco|phillips 66|76|arco|sinclair)$/i,
-  convenience:/^(7-eleven|circle k|quiktrip|speedway|wawa|sheetz|casey'?s|kwik)/i,
+  convenience:/^(racetrac|buc-?ee'?s|7-eleven|circle k|quiktrip|speedway|wawa|sheetz|casey'?s|kwik)/i,
   garage:/^(firestone|midas|jiffy lube|goodyear|valvoline|meineke|pep boys|caliber|autozone|o'?reilly|advance auto|napa)\b/i,
   hardware:/^(sherwin-?williams|ace hardware|true value|home depot|lowe'?s)\b/i,
   beauty:/^(sephora|ulta|european wax|massage envy|bath & body)/i,
@@ -97,7 +106,7 @@ export function kindOf(name='',trade=''){
   if(outdoors.has(trade))return null
   const id=trade+'|'+name
   if(cache.has(id))return cache.get(id)
-  const mapped=byMap.get(trade),chain=chains.find(([,m])=>m.test(name.trim()))
+  const mapped=byMap.get(trade),chain=chains.find(([,m])=>m.test(name.trim().replace(/[’`]/g,'\'')))
   let kind=mapped
   if(chain&&(!mapped||broad.has(trade)))kind=kinds[chain[0]]
   else if(broad.has(trade)||!mapped)kind=[...mapped?publicFirst:list].find(k=>k.name?.test(name))||mapped||null

@@ -5,10 +5,10 @@ Counted in 63 American places on the map: big cities, county seats, suburbs and 
 
 | Kind | Named places | Look | Window | Street object | Examples |
 |---|---:|---|---|---|---|
-| Restaurant | 7976 | shop | diner | menubox (waiting) | Pizza Hut, CAVA, Fogo de Chão |
+| Restaurant | 7976 | shop | restaurant | menubox (waiting) | Pizza Hut, CAVA, Fogo de Chão |
 | Office or agency | 3697 | shop | office |  | H&R Block, WeWork, State Farm |
-| Fast food | 2954 | shop | diner |  | Subway, Dunkin', McDonald's |
-| Café | 2814 | shop | diner | cafetable (waiting) | Starbucks, Peet's Coffee, Blue Bottle Coffee |
+| Fast food | 2954 | shop | fastfood |  | Subway, Dunkin', McDonald's |
+| Café | 2814 | shop | coffee | cafetable (waiting) | Starbucks, Peet's Coffee, Blue Bottle Coffee |
 | Bar or pub | 2795 | shop | bar | pubsign (waiting) | Margaritas, Beers of the World, The Library |
 | Clothing and shoes | 2131 | shop | clothes | shopwindow (waiting), shopdoor (waiting), awning (waiting) | Urban Outfitters, Target, Lululemon |
 | Church | 1845 | church |  |  | First Presbyterian Church, The Church of Jesus Christ of Latter-day Saints, First Baptist Church |

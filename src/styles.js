@@ -6,6 +6,7 @@ import {palm,shrub} from './gulf.js'
 import {pine,tree} from './props.js'
 import {clearOfPavement} from './lanes.js'
 import {kindOf,kinds} from './kinds.js'
+import {brandOf} from './brands.js'
 import {crown,publicFront,shopfront} from './fronts.js'
 
 // What stands beside a shop when the map does not say.
@@ -657,7 +658,7 @@ export function block(f,b,book,lod){
       // Covered walk along the shops, with a taller section over the anchor.
       q.box(0,3.95,1.5,w,.5,3,mat(spec.wall,tint(spec.color,1.04)));q.box(0,4.28,1.5,w+.2,.16,3.2,spec.trim)
       for(let k=0;k<=count;k++)q.box(clamp(-w/2+w*k/count,-w/2+.3,w/2-.3),1.85,2.8,.22,3.7,.22,spec.trim,true)
-      if(b.name&&!lod)book.write(q,0,3.95,3.02,Math.min(w-.6,b.name.length*.42+1.6),.44,b.name.toUpperCase().slice(0,30),'#2c3438','#f6e8c8','bold','',.8)
+      if(b.name&&!lod){const c=brandOf(b.name);book.write(q,0,3.95,3.02,Math.min(w-.6,b.name.length*.42+1.6),.44,(c?.text||b.name.toUpperCase()).slice(0,30),c?c.plate||'#f4f1ea':'#2c3438',c?.ink||'#f6e8c8','bold','',.8)}
       if(spec.tileRoof)q.face([[-w/2-.2,4.35,3.2],[w/2+.2,4.35,3.2],[w/2+.2,5.4,.4],[-w/2-.2,5.4,.4]],surface('#a65f43',K.tiles))
       q.box(0,h+.75,.3,Math.min(9,w*.3),1.9,.7,mat(spec.wall,tint(spec.color,1.06)))
     }

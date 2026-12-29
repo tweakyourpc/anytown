@@ -116,6 +116,43 @@ const rooms={
     for(const y of [40,122])for(let i=0;i<7;i++){const x=8+i*72;box(c,x,y,66,80,'#eceeed');box(c,x,y,66,14,'#a9b4b8');disc(c,x+33,y+48,25,'#8b9498');disc(c,x+33,y+48,19,'#26343c');shape(c,'#ffffff30',[[x+20,y+58],[x+38,y+32],[x+44,y+36],[x+28,y+62]])}
     box(c,60,212,390,8,'#d07a3a')
   },
+  restaurant(c,w,r){
+    // Set tables under low lamps, a wine rack and pictures on a dark wall.
+    wall(c,w,'#5b2f26','#8a4a36','#4a2f20')
+    box(c,0,118,w,88,'#4b2c1c');for(let x=0;x<w;x+=32)box(c,x,118,2,88,'#0003')
+    picture(c,r,34,50,60,44);picture(c,r,418,50,60,44)
+    for(const y of [66,88,110]){for(let x=196;x<316;x+=14)disc(c,x+7,y-7,5,r.pick(['#3a1518','#23412b','#6a3a17']));box(c,190,y,132,4,'#8a5a2b')}
+    for(const x of [86,256,426]){
+      box(c,x-1,0,2,70,dark);shape(c,'#d9a441',[[x-22,86],[x+22,86],[x+9,68],[x-9,68]]);fade(c,x,96,80,'#ffd08a88')
+      for(const s of [-1,1]){box(c,x+s*62-9,150,18,62,'#2f1c12');box(c,x+s*62-(s<0?9:25),186,34,8,'#2f1c12');box(c,x+s*62+s*-22,194,4,38,'#2f1c12')}
+      shape(c,'#f4efe4',[[x-42,168],[x+42,168],[x+46,214],[x-46,214]]);box(c,x-42,166,84,4,'#ffffff')
+      box(c,x-3,146,6,20,'#efe6cd');disc(c,x,143,4,'#ffd98a');for(const s of [-1,1]){disc(c,x+s*24,153,6,'#dfe8ea88');box(c,x+s*24-1,157,2,9,'#dfe8ea88')}
+    }
+  },
+  fastfood(c,w,r){
+    // Bright menu boards over a counter with tills, and fixed tables in front.
+    wall(c,w,'#e9e2d2','#f4efe4','#a8a296')
+    for(let x=0;x<w;x+=16)for(let k=0;k<2;k++)box(c,x+(k?8:0),120+k*8,8,8,'#b3262e')
+    for(let i=0;i<4;i++){
+      const x=20+i*122;box(c,x,34,108,58,'#1c1e20');box(c,x+4,38,100,14,r.pick(['#c23b36','#e3a02f','#2f5a3f']))
+      disc(c,x+24,71,12,'#c98b4a');box(c,x+12,70,24,4,'#4a7a35');box(c,x+12,74,24,4,'#6a3420');box(c,x+13,78,22,5,'#d9a15c')
+      for(let k=0;k<4;k++){box(c,x+46,58+k*8,34,3,'#f4efe4');box(c,x+86,58+k*8,12,3,'#f1c84b')}
+    }
+    box(c,0,150,w,8,'#d5d2ca');box(c,0,158,w,40,'#b3262e');box(c,0,170,w,5,'#f1c84b')
+    for(const x of [90,250,410]){box(c,x-15,128,30,20,'#23272b');box(c,x-11,131,22,13,'#8fc3d8');box(c,x+24,136,9,14,'#f4efe4');box(c,x+24,140,9,4,'#c23b36')}
+    for(const x of [66,256,446]){box(c,x-34,200,68,6,'#f1c84b');box(c,x-3,206,6,36,'#5d6468');for(const s of [-1,1]){box(c,x+s*50-12,212,24,6,'#b3262e');box(c,x+s*50-2,218,4,26,'#5d6468')}}
+  },
+  coffee(c,w,r){
+    // A chalkboard menu, the machine on a wooden counter, and stools along the glass.
+    wall(c,w,'#4f5f58','#7b8a7e','#8a6a4a')
+    box(c,30,36,200,72,'#8a5f3a');box(c,35,41,190,62,'#22282a');for(let k=0;k<5;k++)for(const x of [46,142]){box(c,x,50+k*10,r.range(30,52),3,'#e9e4d8');box(c,x+62,50+k*10,12,3,'#d9b45a')}
+    shelves(c,[72,106],270,490,'#9a7148',(y,x0,x1)=>{for(let x=x0+6;x<x1-14;x+=20){const jar=r()<.4;box(c,x,y-(jar?20:12),jar?12:13,jar?20:12,jar?'#6a3f2a':r.pick(['#f4efe4','#c98b4a','#3f7d86']));if(!jar)box(c,x+13,y-9,3,5,'#f4efe4')}})
+    box(c,0,150,w,8,'#b98a62');box(c,0,158,w,50,'#6a4a30');for(let x=0;x<w;x+=26)box(c,x,158,2,50,'#0003')
+    box(c,70,112,92,38,'#b9c0c4');box(c,70,112,92,7,'#5d6468');for(const x of [92,138]){box(c,x-6,128,12,5,dark);box(c,x-4,140,9,9,'#f4efe4')}
+    box(c,300,112,130,38,'#dfeaee66');box(c,300,112,130,3,'#f4efe4');for(let x=308;x<424;x+=19){disc(c,x+7,142,7,r.pick(['#b9773a','#6a3f2a','#e9b9bd']))}
+    for(const x of [100,190,280,370]){box(c,x-16,196,32,7,'#3a2a1e');box(c,x-10,203,3,42,dark);box(c,x+7,203,3,42,dark);box(c,x-10,226,20,3,dark)}
+    for(const x of [54,256,458]){box(c,x-1,0,2,20,dark);disc(c,x,24,8,'#ffe2a1');fade(c,x,28,60,'#ffe2a166')}
+  },
   garage(c,w,r){
     wall(c,w,'#7d8386','#9da2a2','#5d5f60')
     for(const y of [84,130])for(let i=0;i<11;i++){disc(c,30+i*46,y-22,21,'#1c1e20');disc(c,30+i*46,y-22,11,'#8b9094')}

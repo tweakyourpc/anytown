@@ -1,7 +1,7 @@
 // Vector sign shop. All dimensions are in the atlas tile's 512 × 128 space.
 // Shapes and lettering share one cached tile per chain across all storefronts.
 export function drawSign(c,b){
-  const {ink,key,text}=b
+  const {ink,text}=b,key=b.emblem===false?'':b.key
   const fill=color=>{c.fillStyle=color}
   const rect=(x,y,w,h,color)=>{fill(color);c.fillRect(x,y,w,h)}
   const disc=(x,y,r,color)=>{fill(color);c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()}

@@ -592,6 +592,7 @@ export class Simulation{
       const aisle=spot.role==='counter'&&Math.abs(p.x-spot.x)<4&&p.z>=spot.z
       consider(spot,spot.role==='foundry'?3.5:aisle?6:2.78,'place',spot.role==='house'?'Enter '+spot.name:spot.name,-.239)
     }
+    for(const c of this.world.plateCams||[])consider(c,2.6,'place','Look at the plate reader',.2)
     for(const item of this.world.products||[]){
       if(!item.drive)consider(item,2.54,'place','Inspect '+item.name)
     }

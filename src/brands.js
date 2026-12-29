@@ -1,4 +1,8 @@
-// Mapped chains use shared, procedurally drawn signs.
+// Mapped chains use shared, procedurally drawn signs: the name on the map, in similar colors.
+// Two switches for all of them. chainColors false: only the name stays, in colors of our own.
+// chainEmblems false: plain lettering in place of the emblems drawn in src/signs.js.
+export const chainColors=true
+export const chainEmblems=true
 const W='#f4f1ea'
 const list=[
   // groceries and big boxes
@@ -32,6 +36,32 @@ const list=[
   ['oreilly',/^o'?reilly/,'O\'REILLY AUTO PARTS','#00a650',null,W],
   ['ace',/^ace hardware/,'ACE Hardware','#ffffff','#d40029','#e4ddd0'],
   ['tractorsupply',/^tractor supply/,'TRACTOR SUPPLY CO','#ffffff','#b5121b','#c9b99b'],
+  ['safeway',/^safeway/,'SAFEWAY','#d71920',null,W],
+  ['keyfood',/^key food/,'KEY FOOD','#ffffff','#d5232c',W],
+  ['advance',/^advance auto/,'ADVANCE AUTO PARTS','#ffd200','#d71920',W],
+  ['firestone',/^firestone/,'Firestone','#d3202b',null,W,'#d3202b'],
+  ['sherwin',/^sherwin.?williams/,'SHERWIN-WILLIAMS','#ffffff','#0068b3',W,'#d2232a'],
+  ['goodwill',/^goodwill/,'goodwill','#ffffff','#00539f',W],
+  ['burlington',/^burlington( coat)?/,'Burlington','#d0202e',null,W],
+  ['urban',/^urban outfitters/,'URBAN OUTFITTERS','#1c1c1c',null,'#d5d0c6'],
+  ['lululemon',/^lululemon/,'lululemon','#ffffff','#c8102e',W],
+  ['anthropologie',/^anthropologie/,'ANTHROPOLOGIE','#2b2b2b',null,'#e6dfd0',null,'serif'],
+  ['uniqlo',/^uniqlo/,'UNIQLO','#ffffff','#e60012',W],
+  ['zara',/^zara$/,'ZARA','#111111',null,W,null,'serif'],
+  ['hm',/^h ?& ?m$/,'H&M','#d9111b',null,W,null,'script'],
+  ['banana',/^banana republic/,'BANANA REPUBLIC','#1c1c1c',null,'#e6dfd0',null,'serif'],
+  ['victoria',/^victoria'?s secret/,'VICTORIA\'S SECRET','#1c1c1c','#f3b6c8',W,null,'serif'],
+  ['northface',/^the north face/,'THE NORTH FACE','#ffffff','#c8102e','#d5d0c6'],
+  ['pandora',/^pandora$/,'PANDORA','#1c1c1c','#f6dfe0',W,null,'serif'],
+  ['warbyparker',/^warby parker/,'WARBY PARKER','#ffffff','#1f8fc6',W],
+  ['sunglasshut',/^sunglass hut/,'sunglass hut','#111111',null,W,'#e4002b'],
+  ['sephora',/^sephora/,'SEPHORA','#ffffff','#111111',W],
+  ['bathbody',/^bath (&|and) body/,'Bath & Body Works','#1f4e8c',null,W,null,'serif'],
+  ['greatclips',/^great clips/,'Great Clips','#ffffff','#c8202f',W],
+  ['supercuts',/^supercuts/,'SUPERCUTS','#ffffff','#1c1c1c',W,'#d8232a'],
+  ['waxcenter',/^european wax/,'EUROPEAN WAX CENTER','#7a1f3d',null,W],
+  ['massageenvy',/^massage envy/,'Massage Envy','#5b2d82',null,W],
+  ['salvation',/^the salvation army|^salvation army/,'THE SALVATION ARMY','#ffffff','#d2232a',W],
   // pharmacies and banks
   ['cvs',/^cvs/,'CVS pharmacy','#cc0000',null,W],
   ['walgreens',/^walgreens/,'Walgreens','#e31837',null,'#e8e0d0',null,'script'],
@@ -39,6 +69,34 @@ const list=[
   ['wellsfargo',/^wells fargo/,'WELLS FARGO','#ffcd41','#d71e28','#d9d2c4'],
   ['bofa',/^bank of america/,'BANK OF AMERICA','#012169',null,W,'#e31837'],
   ['ups',/^the ups store/,'The UPS Store','#ffb500','#351c15',W],
+  ['riteaid',/^rite aid/,'RITE AID','#ffffff','#1b3a7a',W,'#d52b1e'],
+  ['duanereade',/^duane reade/,'DUANE READE','#ffffff','#1b3c87',W,'#d52b1e'],
+  ['usbank',/^u\.?s\.? bank/,'U.S. BANK','#ffffff','#0c2074','#d9d6d0','#cf2a36'],
+  ['tdbank',/^td bank/,'TD Bank','#ffffff','#1a8a2d','#d9d6d0'],
+  ['pnc',/^pnc/,'PNC BANK','#f58025','#1d1f24','#d9d6d0'],
+  ['citizens',/^citizens( bank)?$/,'Citizens','#008555',null,'#e4e0d6'],
+  ['citibank',/^citi(bank)?$/,'citibank','#ffffff','#0f5ba7','#d9d6d0','#d9261c'],
+  ['fifththird',/^fifth third/,'FIFTH THIRD BANK','#ffffff','#0a4f9e','#d9d6d0','#2f8f4e'],
+  ['santander',/^santander/,'Santander','#ffffff','#e60000','#d9d6d0'],
+  ['truist',/^truist/,'TRUIST','#ffffff','#2e1a47','#d9d6d0'],
+  ['bmo',/^bmo/,'BMO','#ffffff','#0079c1','#d9d6d0','#ed1c24'],
+  ['keybank',/^key ?bank/,'KeyBank','#cc0000',null,'#e4e0d6'],
+  ['capitalone',/^capital one/,'Capital One','#ffffff','#0d4a73','#d9d6d0','#d03027'],
+  ['regions',/^regions( bank)?$/,'REGIONS','#ffffff','#4f9a2d','#d9d6d0'],
+  ['fedexoffice',/^fedex/,'FedEx Office','#4d148c',null,W,'#ff6200'],
+  ['att',/^at ?& ?t\b/,'AT&T','#ffffff','#0a9fdb',W],
+  ['metrotmobile',/^metro by t.?mobile|^metropcs/,'metro by T-Mobile','#ffffff','#5b1f7c',W],
+  ['tmobile',/^t.?mobile/,'T-Mobile','#ffffff','#e20074',W],
+  ['verizon',/^verizon/,'verizon','#111111',null,W,'#cd040b'],
+  ['boost',/^boost mobile/,'boost mobile','#ffffff','#f07a1c',W],
+  ['cricket',/^cricket wireless/,'cricket wireless','#ffffff','#3f8f2f',W],
+  ['apple',/^apple( store)?$/,'Apple','#ffffff','#8c9094','#c9ccce'],
+  ['hrblock',/^h ?& ?r block/,'H&R BLOCK','#ffffff','#1c8a3c',W],
+  ['jacksonhewitt',/^jackson hewitt/,'JACKSON HEWITT','#ffffff','#1b4c9b',W,'#d8232a'],
+  ['statefarm',/^state farm/,'State Farm','#e22925',null,W],
+  ['allstate',/^allstate/,'Allstate','#ffffff','#0a4f9e',W],
+  ['farmers',/^farmers insurance/,'FARMERS INSURANCE','#ffffff','#1d3f8c',W,'#d8232a'],
+  ['wework',/^wework/,'wework','#111111',null,W],
   // restaurants
   ['mcdonalds',/^mcdonald'?s/,'McDonald\'s','#ffc72c','#da291c','#c9b9a3',null,'bold',true],
   ['burgerking',/^burger king/,'BURGER KING','#d62300','#f5ebdc','#7a4a2a',null,'bold',true],
@@ -66,6 +124,31 @@ const list=[
   ['chipotle',/^chipotle/,'CHIPOTLE','#ffffff','#451400','#b8a58a',null,'bold',true],
   ['panera',/^panera/,'PANERA BREAD','#4a6b2f',null,'#e3d6bd',null,'serif',true],
   ['fivegarage',/^five guys/,'FIVE GUYS','#ffffff','#c8102e',W,null,'bold',true],
+  ['jimmyjohns',/^jimmy john'?s/,'JIMMY JOHN\'S','#ffffff','#1c1c1c',W,'#d2232a'],
+  ['potbelly',/^potbelly/,'POTBELLY','#f3e3b8','#6b1f1c','#c9ad86',null,'serif'],
+  ['sweetgreen',/^sweetgreen/,'sweetgreen','#e6ff55','#0f3d2e',W],
+  ['pandaexpress',/^panda express/,'PANDA EXPRESS','#ffffff','#c8202f',W,'#1c1c1c','bold',true],
+  ['shakeshack',/^shake shack/,'SHAKE SHACK','#3f9c35',null,'#4a4a48'],
+  ['einstein',/^einstein bros/,'EINSTEIN BROS. BAGELS','#f7e3a8','#6b2d1e','#d9c9ad'],
+  ['qdoba',/^qdoba/,'QDOBA','#ffffff','#a3202c','#d9c9ad'],
+  ['peets',/^peet'?s/,'Peet\'s Coffee','#f0dfb8','#3a2418','#c9bba4',null,'serif'],
+  ['bluebottle',/^blue bottle/,'Blue Bottle Coffee','#1f9bd7',null,W],
+  ['cane',/^raising cane/,'Raising Cane\'s','#ffffff','#c8202f',W,'#ffd100','script',true],
+  ['jackinthebox',/^jack in the box/,'jack in the box','#ffffff','#d8232a',W,null,'bold',true],
+  ['auntieannes',/^auntie anne/,'Auntie Anne\'s','#ffffff','#1d4f9c',W,'#f5c518','script'],
+  ['gongcha',/^gong cha/,'Gong cha','#ffffff','#a6192e',W],
+  ['kungfutea',/^kung fu tea/,'KUNG FU TEA','#ffffff','#c8202f','#4a4038'],
+  ['smoothieking',/^smoothie king/,'SMOOTHIE KING','#ffffff','#d8232a',W],
+  ['benjerry',/^ben (&|and) jerry/,'BEN & JERRY\'S','#ffffff','#2a62b0',W,'#7fbf3f'],
+  ['baskin',/^baskin.?robbins/,'baskin robbins','#e0218a',null,W,'#1f5fb0'],
+  ['cava',/^cava$/,'CAVA','#ffffff','#e2582a',W],
+  ['wingstop',/^wingstop/,'WINGSTOP','#ffffff','#0f5a3c','#d9c9ad'],
+  ['jerseymikes',/^jersey mike/,'Jersey Mike\'s Subs','#ffffff','#1b5fb4',W,'#d8232a','script'],
+  ['littlecaesars',/^little caesar/,'Little Caesars','#f26722',null,W,'#1c1c1c','bold',true],
+  ['carlsjr',/^carl'?s jr/,'Carl\'s Jr.','#ffffff','#d8232a',W,'#ffc72c','script',true],
+  ['caribou',/^caribou coffee/,'CARIBOU COFFEE','#ffffff','#23778c','#8a6a4a'],
+  ['pret',/^pret/,'PRET A MANGER','#ffffff','#8a1538',W],
+  ['bww',/^buffalo wild wings/,'BUFFALO WILD WINGS','#1c1c1c','#ffc72c','#4a4038',null,'bold',true],
   // fuel
   ['wawa',/^wawa/,'Wawa','#c8102e',null,W,'#ffd200','script',true],
   ['circlek',/^circle k/,'CIRCLE K','#ffffff','#da291c',W,'#f68b1f','bold',true],
@@ -82,6 +165,12 @@ const list=[
   ['caseys',/^casey'?s/,'CASEY\'S','#ffffff','#c8102e','#d9cbb1','#ffcd00','bold',true],
   ['quiktrip',/^quiktrip|^qt$/,'QT','#ffffff','#c8102e',W,null,'bold',true],
   ['buccees',/^buc.?ee'?s/,'BUC-EE\'S','#e31837','#ffd200','#c9b9a3',null,'bold',true],
+  ['seventysix',/^76$/,'76','#ffffff','#f0561d',W,'#1b3f8b','bold',true],
+  ['texaco',/^texaco/,'TEXACO','#ffffff','#c8202f',W,'#1c1c1c','bold',true],
+  ['citgo',/^citgo/,'CITGO','#1b3f8b',null,W,'#e2452a','bold',true],
+  ['valero',/^valero/,'VALERO','#ffffff','#0a7f8c',W,'#ffc72c','bold',true],
+  ['conoco',/^conoco/,'CONOCO','#d8232a',null,W,null,'bold',true],
+  ['phillips',/^phillips 66/,'PHILLIPS 66','#ffffff','#c8202f',W,'#1c1c1c','bold',true],
   // car rental and moving trucks (mapped locations get rental vehicles)
   ['enterprise',/^enterprise/,'Enterprise','#ffffff','#169873','#e8e8e8','#169873'],
   ['national',/^national car rental/,'National','#ffffff','#0a5c36','#e8e8e8','#0a5c36'],
@@ -90,10 +179,16 @@ const list=[
   ['budget',/^budget( rent-a-car| truck)?$/,'Budget','#ffffff','#0033a0','#e8e8e8','#0033a0'],
   ['uhaul',/^u-?haul/,'U-Haul','#f26522','#ffffff','#e8e8e8','#f26522','bold',true],
 ]
-export const brands=list.map(([key,match,text,ink,plate,wall,band,font='bold',pylon=false])=>({key,match,text,ink,plate,wall,band,font,
+// These rent a shop in an ordinary building; the others have a building of their own.
+const tenants=new Set(`ups fedexoffice att metrotmobile tmobile verizon boost cricket apple hrblock jacksonhewitt statefarm allstate farmers wework urban lululemon anthropologie uniqlo zara hm banana victoria
+  northface pandora warbyparker sunglasshut sephora bathbody greatclips supercuts waxcenter massageenvy sweetgreen einstein peets bluebottle auntieannes gongcha kungfutea smoothieking benjerry baskin cava
+  jerseymikes pret potbelly`.split(/\s+/))
+const ours=['#8f2f2a','#234a6b','#2f5a3f','#a8652a','#4a3a5f','#2b2f33','#1f5f66']
+const colors=(key,ink,plate,wall,band)=>chainColors?{ink,plate,wall,band}:{ink:'#f6e8c8',plate:ours[[...key].reduce((n,c)=>n*31+c.charCodeAt(0)>>>0,7)%ours.length],wall:'#ddd6c8',band:null}
+export const brands=list.map(([key,match,text,ink,plate,wall,band,font='bold',pylon=false])=>({key,match,text,...colors(key,ink,plate,wall,band),font,emblem:chainColors&&chainEmblems,tenant:tenants.has(key),
   pylon:pylon||['publix','walmart','target','walgreens','cvs','winndixie','homedepot','lowes'].includes(key)}))
-export const fuelBrands=new Set(['wawa','circlek','seveneleven','shell','racetrac','sunoco','marathon','bp','chevron','exxon','mobil','speedway','caseys','quiktrip','buccees'])
-export const bankBrands=new Set(['chase','wellsfargo','bofa'])
+export const fuelBrands=new Set(['wawa','circlek','seveneleven','shell','racetrac','sunoco','marathon','bp','chevron','exxon','mobil','speedway','caseys','quiktrip','buccees','seventysix','texaco','citgo','valero','conoco','phillips'])
+export const bankBrands=new Set(['chase','wellsfargo','bofa','usbank','tdbank','pnc','citizens','citibank','fifththird','santander','truist','bmo','keybank','capitalone','regions'])
 export const rentalBrands=new Set(['enterprise','national','hertz','avis','budget','uhaul'])
 export const rentalType=key=>key==='uhaul'?'van':key==='enterprise'||key==='national'?'sedan':'compact'
 const cache=new Map()
