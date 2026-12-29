@@ -21,7 +21,8 @@ import {CameraRig} from './camera.js'
 import {addWater,prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
-import {embeddedMap,readPack,fromOverpass,coordinates,mapDates} from './maps.js'
+import {keep,note,recall,settle} from './resume.js'
+import {builtins,embeddedMap,readPack,fromOverpass,coordinates,mapDates} from './maps.js'
 import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
@@ -2345,7 +2346,9 @@ function controls(){
     e.preventDefault();e.returnValue=true;clear()
   })
   window.addEventListener('blur',clear)
-  window.addEventListener('pagehide',save)
+  window.addEventListener('pagehide',()=>{save();remember()})
+  // A crash or a phone that drops the tab gives no warning.
+  window.setInterval(remember,3000)
   window.addEventListener('resize',()=>{view.resize();if(panelPage==='map'||panelPage==='metro')mapPage()})
   document.addEventListener('visibilitychange',()=>{clear();last=0;if(document.hidden){guide.stop();audio.quiet()}})
   canvas.onpointerdown=e=>{downAt=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.focus()}
@@ -2660,6 +2663,42 @@ function loop(now){
   }else last=0
   window.requestAnimationFrame(loop)
 }
+// Where the player is, for a refresh. A guest visit is not remembered, nor a world that stands in for a town that would not load.
+const tab=()=>window.sessionStorage
+let standIn=null
+function remember(){
+  if(visit||directWarehouse||!game||standIn===game.world)return
+  keep(note(game,cam,trip,Object.keys(builtins)),tab)
+}
+function reopen(here){
+  if(here.how==='home')return load(countryside(here.seed))
+  if(here.how==='pack')return embeddedMap(here.id).then(data=>load(data))
+  if(here.how==='falls')return siteById(here.id)?siteWorld(siteById(here.id),()=>{}).then(data=>load(data)):load(fallsPark())
+  return new Promise((done,fail)=>{
+    const worker=loading=new Districts(here.place,here.half),late=setTimeout(()=>{worker.stop();fail(Error('The map took too long.'))},60000)
+    worker.request(here.center,n=>{status.textContent='Back to '+here.name+' · '+n},world=>{
+      clearTimeout(late);world.name=here.name
+      Promise.resolve(load(world,worker)).then(done,fail)
+    },message=>{clearTimeout(late);worker.stop();fail(Error(message))})
+  })
+}
+async function resume(here){
+  status.textContent='Back to '+here.name+'…'
+  try{
+    await reopen(here)
+    settle(game,here)
+    if(here.drone){cam.switch(game,'drone');Object.assign(game.drone,here.drone)}
+    else if(here.view.mode)cam.switch(game,here.view.mode)
+    for(const k of ['heading','alt'])if(Number.isFinite(here.view[k]))cam[k]=here.view[k]
+    cam.lookUntil=0;cam.cut=true
+    game.message('Back where you were · '+here.name,4)
+    frame(0)
+  }catch(e){
+    loading=null
+    load(countryside(profile.seed));standIn=game.world
+    game.message('Could not open '+here.name+' again. Refresh to try once more. '+e.message,9)
+  }
+}
 async function boot(){
   await loadHomes().catch(()=>{})
   view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
@@ -2672,7 +2711,11 @@ async function boot(){
   partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound)
   crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})
   controls();sound(false)
-  if(!visit&&params.has('falls'))load(fallsPark())
+  // A link to a certain place opens that place; only a refresh of it goes on where the player was.
+  const linked=['falls','water','metro'].some(k=>params.has(k)),again=window.performance.getEntriesByType('navigation')[0]?.type==='reload'
+  const here=!visit&&!directWarehouse&&(!linked||again)&&recall(tab)
+  if(here)await resume(here)
+  else if(!visit&&params.has('falls'))load(fallsPark())
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
