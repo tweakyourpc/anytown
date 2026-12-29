@@ -60,9 +60,8 @@ export class Steam{
     this.own={clock:{value:0},amount:{value:1},reach:{value:range}}
     this.mesh=new Mesh(geo,new ShaderMaterial({uniforms:{...shared,...this.own},transparent:true,depthWrite:false,
       vertexShader:`attribute vec4 vent,puff;
-      uniform float clock,reach,shadowStep;uniform vec2 gust;uniform mat4 shadeMatrix;
-      uniform highp sampler2DShadow shadowTex;
-      varying vec2 st;varying vec3 pos;varying float fade,seed,floorY,shade;
+      uniform float clock,reach;uniform vec2 gust;uniform mat4 shadeMatrix;
+      varying vec2 st;varying vec3 pos,sunAt;varying float fade,seed,floorY;
       float chance(float n){return fract(sin(n*12.9898)*43758.5453);}
       void main(){
         // Springs and geysers are seen from far away, and a geyser is quick.
@@ -86,17 +85,18 @@ export class Steam{
         vec4 view=viewMatrix*vec4(pos,1.);
         float d=distance(cameraPosition.xz,vent.xz);
         fade=smoothstep(0.,.07,age)*pow(1.-age,1.15)*power*(1.-smoothstep(wide?1200.:reach*.72,wide?1600.:reach,d))*smoothstep(.35,2.6,-view.z);
-        shade=1.;
-        if(shadowStep>0.){
-          vec3 s=(shadeMatrix*vec4(c,1.)).xyz*.5+.5;
-          if(max(abs(s.x-.5),abs(s.y-.5))<.49)shade=textureLod(shadowTex,s,0.);
-        }
+        sunAt=(shadeMatrix*vec4(c,1.)).xyz*.5+.5;
         gl_Position=projectionMatrix*view;
       }`,
-      fragmentShader:`uniform sampler2D grain,lights;uniform vec2 center;
+      // The shadow map is read here and not above: a vertex shader that reads one does not
+      // compile in Direct3D, and Chrome on Windows then loses the whole picture.
+      fragmentShader:`uniform sampler2D grain,lights;uniform vec2 center;uniform float shadowStep;uniform highp sampler2DShadow shadowTex;
       uniform float amount,daylight,dusk,cloud,fog,mist,golden,sunGate,sunlit;uniform vec3 horizon,lightDir;
-      varying vec2 st;varying vec3 pos;varying float fade,seed,floorY,shade;
+      varying vec2 st;varying vec3 pos,sunAt;varying float fade,seed,floorY;
       void main(){
+        // One value for the whole puff, from its middle.
+        float shade=1.;
+        if(shadowStep>0.&&max(abs(sunAt.x-.5),abs(sunAt.y-.5))<.49)shade=textureLod(shadowTex,sunAt,0.);
         float body=1.-smoothstep(.08,.5,length(st));
         vec2 at=st*.19+vec2(seed*7.3,seed*3.1);
         float n=texture2D(grain,at).a*.62+texture2D(grain,at*2.7+.31).g*.38;
