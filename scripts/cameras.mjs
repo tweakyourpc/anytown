@@ -4,7 +4,8 @@ import {mkdirSync,rmSync,writeFileSync} from 'node:fs'
 import {directions} from '../src/flock.js'
 
 const source='https://cdn.deflock.me/regions/',out='docs/cameras/'
-const regions=['20/-160','20/-120','20/-100','20/-80','40/-140','40/-120','40/-100','40/-80','60/-180','60/-160','60/-140']
+// Squares of 20 degrees that touch the country, from Hawaii and Alaska to Puerto Rico.
+const regions=[0,20,40,60].flatMap(lat=>[-180,-160,-140,-120,-100,-80].map(lon=>lat+'/'+lon))
 const index=await (await fetch(source+'index.json')).json(),tiles=new Map()
 let count=0
 for(const region of regions.filter(r=>index.regions.includes(r))){

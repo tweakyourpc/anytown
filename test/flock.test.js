@@ -13,6 +13,9 @@ test('Plate cameras come from the files of the degrees a town touches',()=>{
   assert.deepEqual(area({osm:false}),[])
   const {names,rows}=JSON.parse(readFileSync(new URL('../docs/cameras/27_-83.json',import.meta.url)))
   assert.ok(rows.length>100&&names.includes('Flock Safety'))
+  // Every corner of the country is there: San Francisco Bay, Los Angeles, Seattle, Chicago, New York, Miami, Dallas, Honolulu.
+  const list=JSON.parse(readFileSync(new URL('../docs/cameras/list.json',import.meta.url)))
+  for(const key of ['38_-123','37_-123','34_-119','47_-123','41_-88','40_-74','25_-81','32_-97','21_-158'])assert.ok(list.includes(key),key)
 })
 test('A plate camera stands where it is mapped and looks at its road',()=>{
   const w=world(),at=(x,z)=>{const p=position(w,{x,z});return [p.lat,p.lon]}
