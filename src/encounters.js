@@ -121,14 +121,5 @@ export function impacts(game,dt){
       v.speed*=.52
       break
     }
-  }else if(!v&&game.time>(game.hitUntil||0)){
-    for(const car of game.cars){
-      if(!car.ai||car.speed<3||!touchesVehicle(game.player,car,.22))continue
-      game.hitUntil=game.time+2
-      car.speed=0
-      game.emit('sound','bump')
-      game.message('Hit by traffic — watch the crossing!')
-      break
-    }
   }
 }

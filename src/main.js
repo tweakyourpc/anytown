@@ -2390,7 +2390,7 @@ function act(k){
   const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>{sound(!audio.enabled);profile.sound=audio.enabled;save()},welcome:welcomePage,inside:insidePage,opening:playOpening,front:titleAgain,fresh:freshPage,
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
-    jetpack:()=>{wear(game);save()},cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
+    jetpack:()=>{wear(game);save()},cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){game.honked=game.time;audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
   actions[k]?.()
 }
 
@@ -2477,6 +2477,7 @@ function controls(){
       seq=''
       profile.flags={...profile.flags,jetpack:true};profile.jet=true;save()
       game.message('Unlocked! '+howTo,9)
+      game.honked=game.time
       audio.play('horn')
     }
     if(hotkeys[e.code])act(hotkeys[e.code])
