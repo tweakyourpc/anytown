@@ -1,9 +1,7 @@
 // Made by scripts/sights-progress.mjs. Do not edit.
 export const building=[
-  "Pinnacles Overlook",
-  "Jasper Forest",
-  "Pola Tai",
-  "Wind Cave Entrance"
+  "Echo Canyon",
+  "Skull Rock"
 ]
 export const waiting=[
   "Carlsbad Natural Entrance",
@@ -11,8 +9,6 @@ export const waiting=[
   "Hot Springs Mountain Tower",
   "Lehman Caves",
   "Historic Entrance",
-  "Mather Point",
-  "Echo Canyon",
-  "Skull Rock"
+  "Mather Point"
 ]
 export const good=[]
