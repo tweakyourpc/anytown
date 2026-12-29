@@ -290,6 +290,10 @@ FPV spiral or portrait camera, and writes PNGs plus an MP4.
 
 Anytown stands on the work of a lot of generous people.
 
+- The proportions of the horses were measured on two models from Sketchfab, both
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): "Horse Rigged(Game Ready)" by abhayexe and
+  "Title Midnight, Rigged & Animated Western Horse" by Hoodbooger420. The game contains no part of them.
+
 - **Engine:** [Three.js](https://threejs.org/), Mapbox Vector Tile and Point
   Geometry, pbf and esbuild. License notices ship inside the HTML. Sky, article
   lookup and aircraft work draw on [Vertex City](https://github.com/tweakyourpc/vertex-city)

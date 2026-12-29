@@ -12,8 +12,10 @@ export const CROSSINGS=[
   {x:16,w:8.6},{x:-60,w:6.6},{x:-172,w:6.6},
 ]
 const TRACK_Z=112
-// Loud beside the gates, faint on Main Street, gone 200 m away.
-export const bellVolume=d=>clamp(1-(d-10)/190)**2
+// Heard only at the crossing: full at the gates, silent two car lengths from the tracks.
+export const bellVolume=d=>clamp(1-(d-4)/6)
+// Meters from the road and rails of a crossing. Up in a drone it is quiet too.
+const away=(c,p)=>Math.hypot(Math.max(0,Math.abs(c.x-p.x)-c.w/2),Math.max(0,Math.abs(TRACK_Z-p.z)-.8),p.y||0)
 
 function gateMeshes(mat,span){
   const steelM=metal('#5a6068'),darkM=metal('#2b2e33'),white=surface('#f2efe6',8)
@@ -77,7 +79,7 @@ export class Railroad{
       const target=active?0:-1.25
       g.angle+=clamp(target-g.angle,-dt/2.6,dt/2.6)
       g.arm.rotation.z=g.angle
-      if(active)nearest=Math.min(nearest,Math.hypot(g.crossing.x-focus.x,TRACK_Z-focus.z))
+      if(active)nearest=Math.min(nearest,away(g.crossing,focus))
       anyActive||=active
     }
     if(anyActive){

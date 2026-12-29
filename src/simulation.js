@@ -1,6 +1,7 @@
 import {goldenHour} from './falls.js'
 import {baseSpot,nameNear,wallRoute} from './wall.js'
 import {conversation,impacts} from './encounters.js'
+import {herds} from './herd.js'
 import {clamp,random,forward,direction,distance,lerp,mod,project} from './math.js'
 import {prepare,blocked,clearSpot,closestRoad,route} from './world.js'
 import {deck,groundY,levelOf,roadAtHeight} from './elevation.js'
@@ -574,7 +575,7 @@ export class Simulation{
     }
     if(this.foundryCar)consider(this.foundryCar,3.7,'ride','Test drive '+this.world.foundry.exhibit.label,-.5)
     for(const v of this.cars){
-      if(v.lift || v.ai&&Math.abs(v.speed)>1.59)continue
+      if(v.lift || v.ai&&Math.abs(v.speed)>1.59 || models[v.type].wild)continue
       const verb=v.animal?'Ride ':v.owned?'Enter ':'Take '
       const range=v.type==='combine'?4.7:v.animal?2.3:3.38
       if(v.type==='train')consider(v,30,'trainInfo','Look at the train',-.5)
@@ -1008,6 +1009,7 @@ export class Simulation{
       this.advanceFoundry(dt)
       impacts(this,dt)
       moveNPCs(this,dt)
+      herds(this,dt)
       moveBoats(this,dt)
       this.storm(dt)
       if(this.vehicle&&!this.vehicle.animal&&!this.vehicle.boat && Math.abs(this.vehicle.speed)>.43){

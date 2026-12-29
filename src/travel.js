@@ -34,7 +34,7 @@ export class Districts{
   }
   repopulate(game,world){
     const at=this.at(game)
-    this.lastCrowd={x:at.x,z:at.z}
+    this.lastCrowd={x:at.x,z:at.z};this.crowdAt=game.time
     renew(game,world)
   }
   // Whose surroundings are wanted: a traveller stepping through a portal, the train's
@@ -69,7 +69,8 @@ export class Districts{
         if(!game.drone)game.message('Entering '+town.name)
       }
     }
-    if(distance(this.at(game),this.lastCrowd||game.world.spawn)>100&&(!game.drone||streetsBelow(game))){
+    // Also for whoever stands still: cars drive off, others come along.
+    if((distance(this.at(game),this.lastCrowd||game.world.spawn)>100||game.time-(this.crowdAt??=game.time)>15)&&(!game.drone||streetsBelow(game))){
       this.repopulate(game,game.world)
     }
     if(this.pending||this.next>performance.now())return

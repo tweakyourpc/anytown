@@ -121,7 +121,7 @@ const pairOf=named=>[...new Set(named.map(e=>e.seg.name))].sort().join('|')
 // changes name), and only once per crossing even when a divided road splits it into several nodes.
 export function nameSign(world,node,named){
   const names=new Set(named.map(e=>e.seg.name))
-  if(names.size<2)return false
+  if(names.size<2||world.open?.(node))return false
   const through=[...names].some(n=>named.filter(e=>e.seg.name===n).length>1)
   if(!through)return false
   const local=named.every(e=>/^(minor|residential|living_street|unclassified)$/.test(e.seg.kind||''))
@@ -251,7 +251,7 @@ export function sidewalkPath(seg,side,osm=false){
 }
 
 function guardrail(f,r,side,world){
-  if(!railed(r,side)||r.famous&&side!==(r.oneway<0?-1:1))return
+  if(!railed(r,side)||r.famous===true&&side!==(r.oneway<0?-1:1))return
   const x=side*railLine(world,r)
   for(const [from,to] of railSpans(world,r,side)){
     const at=(from+to)/2,len=to-from

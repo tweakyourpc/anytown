@@ -224,7 +224,9 @@ export function personMesh(p,mat,detail=true){
   const A=player?(p.appearance||{}):null
   const feminine=A?A.presentation==='female':(!player&&rand()<.49)
   const flesh=A?.skin||(player?'#c58b61':rand.pick(skin))
-  const hairColor=A?.hair||(player?'#342421':rand.pick(hair))
+  // Dark skin goes with dark or gray hair.
+  const light=parseInt(flesh.slice(1,3),16)>.75*255,shades=light?hair:hair.filter(h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));return r<80||Math.max(r,g,b)-Math.min(r,g,b)<45&&r>120})
+  const hairColor=A?.hair||(player?'#342421':rand.pick(shades.length?shades:hair))
   const shady=p.kind==='shady'
   const g=A?A.buildG||1:p.build||1,fat=Math.max(0,g-1),thin=Math.min(1,g)
   const R=(row,kw,kd,kz=0)=>[row[0],row[1]*thin*(1+kw*fat),row[2]*thin*(1+kd*fat),(row[3]||0)+kz*fat,row[4]]
@@ -234,7 +236,7 @@ export function personMesh(p,mat,detail=true){
   const cap=A?(A.hairStyle==='cap'?A.jacket:null):player?'#b94123':shady?rand.pick(['#141518','#23252b','#3b3530']):rand()<.34?rand.pick(fabric):null
   const hat=A?false:!!cap && !player&&rand()<.25
   const beard=A?A.presentation==='male'&&A.beard:(player||(!feminine&&rand()<.33))
-  const long=A?['long','bun'].includes(A.hairStyle):feminine&&rand()<.72,bag=!player&&rand()<.21
+  const long=A?['long','bun'].includes(A.hairStyle):feminine&&rand()<.72,bag=!player&&rand()<.21&&p.vest==null&&!p.sits
   // `dress` comes from the weather: light when it is warm, heavy when it freezes.
   const tee=player?A?.top==='tee'||A?.top!=='jacket'&&p.dress==='light':!shady&&p.dress==='light'
   const coat=!tee&&(!!p.coat||shady||(!player&&rand()<(p.dress==='heavy'?.72:.23))), shorts=!player&&!shady&&p.dress!=='heavy'&&rand()<(tee?.5:.14)
@@ -266,6 +268,11 @@ export function personMesh(p,mat,detail=true){
       }
       f.tube([0,-.018,.123],[0,.286,.149],.009,edge,4)
       for(let i=0;i<4;i++)f.ball(0,.028+i*.078,.136+i*.007,.009,.01,.009,buckle,5,3)
+    }
+    if(p.vest!=null){
+      const vest=surface(['#f28c28','#e8483a','#f2c230','#3f9b57'][p.vest%4],K.cloth),w=.43*fitted
+      f.loft([R([.03,.345*fitted,.262,0,.07],1,1.7,.05),R([.17,.39*fitted,.29,.006,.09],1,1.4,.05),R([.34,w,.29,.008,.095],.75,1,.03),R([.445,.33*fitted,.235,0,.07],.4,.5)],vest,detail?3:2)
+      if(detail)for(const y of [.12,.24])f.box(0,y,.158+.08*fat,.3,.022,.012,'#22262a')
     }
     // The wire, from the belt up to the left ear.
     if(p.phones)for(const [a,b] of [[[.14,-.05,.15],[.115,.2,.175]],[[.115,.2,.175],[.13,.43,.13]],[[.13,.43,.13],[.155,.585,.035]]])f.tube(a,b,.008,'#17191d',4)
@@ -327,7 +334,7 @@ export function personMesh(p,mat,detail=true){
     const pose=gait(a,Math.abs(p.speed||0),crouch)
     const riding=p.riding
     const idle=Math.sin(time*2+(p.phase||0))
-    hip.position.y=p.paddles?.13:p.seated?.604:riding?.901:pose.hip
+    hip.position.y=p.paddles?.13:p.sits?p.sits:p.seated?.604:riding?.901:pose.hip
     hip.rotation.y=0
     hip.rotation.z=p.lean||0
     torso.rotation.x=.032+run*.209+crouch*.97+idle*.011
@@ -356,6 +363,13 @@ export function personMesh(p,mat,detail=true){
         arm.rotation.x=-.24
         elbow.rotation.x=-.97
       }
+      // On a seat of any height: the lower the seat, the further ahead the feet.
+      if(p.sits){
+        const shin=Math.acos(clamp((p.sits-.09)/.5))
+        thigh.rotation.x=-1.46;thigh.rotation.z=side*.1;knee.rotation.x=1.46-shin;foot.rotation.x=shin*.55
+        arm.rotation.x=-.3;elbow.rotation.x=-.8
+      }
+      if(p.drives){arm.rotation.x=p.sits?-.72:-.5;elbow.rotation.x=p.sits?-.62:-.9;arm.rotation.z=side*.02}
       // Low in a small boat, legs ahead, hands on the paddle.
       if(p.paddles){
         const {pull=0,stroke=0,type}=p.paddles,swing=Math.sin(stroke)*pull*(type==='kayak'?side:1)
@@ -384,65 +398,6 @@ export function personMesh(p,mat,detail=true){
       neck.rotation.y=up*Math.max(-1.1,Math.min(1.1,near<2?0:turn))
       neck.rotation.x=.4*(1-up)-up*Math.min(.75,Math.atan2(y,near+1))
       torso.rotation.y=0
-    }
-  })
-}
-
-
-export function stockMesh(v,mat,detail){
-  const rig=new Rig(),cow=v.type==='cow',main=cow?'#ede5d0':v.color,spots=cow?'#392a20':'#3d281f'
-  const r=random(v.id)
-  const torso=rig.part(null,0,1.081,0,f=>{
-    f.ball(0,0,0,cow?.427:.372,cow?.436:.393,.872,main,13,9)
-    for(const s of [-1,1]){
-      f.ball(0,.084,s*.573,.369,.407,.424,main,9,7)
-      if(cow){
-        for(let j=0;j<5;j++)f.ball(.31*s,.062+r.range(-.11,.13),r.range(-.66,.66),.118,r.range(.11,.269),r.range(.132,.258),spots,8,5)
-      }
-    }
-    if(!cow){
-      f.loft([[.29,.642,.874,-.073,.135],[.466,.528,.686,-.086,.185]],'#663a23')
-      f.box(0,.463,-.298,.526,.137,.173,spots)
-    }
-  })
-  const neck=rig.part(torso,0,.16,.552,f=>{
-    const y=cow?.134:.589,z=cow?.39:.337
-    f.tube([0,0,0],[0,y,z],.284,main,10,.156)
-    f.ball(0,y,z,.221,.229,.226,main)
-    f.tube([0,y,z+.08],[0,y-.214,z+.41],.18,main,10,.124)
-    f.ball(0,y-.21,z+.4,.157,.112,.125,cow?'#ce967c':'#47302a')
-    if(!cow)f.tube([0,.211,-.093],[0,.739,z-.082],.115,spots,7,.086)
-    for(const s of [-1,1]){
-      f.ball(s*.169,y+.051,z+.143,.044,.039,.041,'#1e1814',6,4)
-      f.tube([s*.112,y+.118,z],[s*(cow?.419:.201),y+(cow?.184:.353),z-.071],.098,main,6,.011)
-      if(detail)f.ball(s*.067,y-.197,z+.507,.036,.021,.018,spots,6,4)
-    }
-  })
-  const tail=rig.part(torso,0,.18,-.948,f=>{
-    f.tube([0,0,0],[0,-.81,-.168],cow?.039:.117,spots,7,.055)
-    f.ball(0,-.855,-.18,.069,.176,.074,spots)
-  })
-  const legs=[]
-  for(const s of [-1,1])for(const t of [-1,1]){
-    const leg=rig.part(torso,.216*s,-.093,.583*t,f=>{
-      f.tube([0,0,0],[0,-.511,0],.149,main,8,.068)
-      f.ball(0,-.453,0,.089,.106,.086,main,7,4)
-    })
-    const knee=rig.part(leg,0,-.481,0,f=>{
-      f.tube([0,0,0],[0,-.436,0],.061,cow?main:spots,7,.049)
-      f.cyl(0,-.444,.018,.081,.116,spots,8,.06)
-    })
-    legs.push({leg,knee,s,t})
-  }
-  return rig.finish(mat,time=>{
-    const phase=v.odo*2.4||0,motion=clamp(Math.abs(v.speed||0)/2.4)
-    torso.position.y=1.081+motion*.051*Math.sin(2*phase)
-    neck.rotation.x=(1-motion)*(.474+.343*Math.sin(.683*time+v.phase))+(motion*.074*Math.cos(2*phase))
-    neck.rotation.y=.19*Math.sin(.792*time+v.phase)
-    tail.rotation.z=.213*Math.sin(time*3.38+v.phase)
-    for(const {leg,knee,s,t} of legs){
-      leg.rotation.x=.536*Math.sin(phase+t*.41)*motion*s*t
-      knee.rotation.x=-t*.417*motion*Math.max(0,Math.cos(phase)*s*t)
     }
   })
 }

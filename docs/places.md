@@ -3,58 +3,58 @@
 Counted in 63 American places on the map: big cities, county seats, suburbs and small towns, about 25 square kilometers each. OpenStreetMap contributors (ODbL), tiles by OpenFreeMap 20261220_080001_pt.
 `src/kinds.js` holds the rules. `node scripts/places-tally.mjs --write` renews this page.
 
-| Kind | Named places | Look | Window | Street object | Examples |
-|---|---:|---|---|---|---|
-| Restaurant | 7976 | shop | restaurant | menubox (waiting) | Pizza Hut, CAVA, Fogo de Chão |
-| Office or agency | 3697 | shop | office |  | H&R Block, WeWork, State Farm |
-| Fast food | 2954 | shop | fastfood |  | Subway, Dunkin', McDonald's |
-| Café | 2814 | shop | coffee | cafetable (waiting) | Starbucks, Peet's Coffee, Blue Bottle Coffee |
-| Bar or pub | 2795 | shop | bar | pubsign (waiting) | Margaritas, Beers of the World, The Library |
-| Clothing and shoes | 2131 | shop | clothes | shopwindow (waiting), shopdoor (waiting), awning (waiting) | Urban Outfitters, Target, Lululemon |
-| Church | 1845 | church |  |  | First Presbyterian Church, The Church of Jesus Christ of Latter-day Saints, First Baptist Church |
-| Hotel or motel | 1664 | hotel |  | hotelcanopy (waiting) | Courtyard, Hotel Indigo, Holiday Inn Express |
-| Corner store | 1351 | shop | market |  | 7-Eleven, Circle K, QuikTrip |
-| Gifts and toys | 1107 | shop | shop |  | FedEx Office, The UPS Store, Goodwill |
-| School | 1100 | school |  |  | Bright Horizons, Lincoln Elementary School, KinderCare |
-| Beauty and nails | 1072 | shop | salon |  | Sephora, European Wax Center, Massage Envy |
-| Hairdresser or barber | 1059 | shop | salon | barberpole (waiting) | Great Clips, Supercuts, Barber Shop |
-| Bank | 1023 | bank | office | atm (waiting) | Chase, Bank of America, Wells Fargo |
-| Doctor, dentist or clinic | 984 | shop | office |  | CityMD, One Medical, Planned Parenthood |
-| Government office | 892 | bureau |  |  | Social Security Administration, Federal Building, British Consulate |
-| Bakery or sweets | 784 | shop | cakes |  | Coors Field Ice Cream, Kilwins, Van Leeuwen Ice Cream |
-| Grocery or market | 756 | shop | market | fruitcrate (waiting), awning (waiting) | Whole Foods Market, Trader Joe's, Publix |
-| Gallery | 753 | shop | gallery |  | SLEEPCENTER, Essex Flowers Gallery, FIERMAN |
-| Museum | 720 | museum |  |  | Museum of Illusions, Sarasota Art Museum, South Street Seaport Museum |
-| Theater or cinema | 629 | theatre |  | marquee (waiting) | Orpheum Theatre, Alamo Drafthouse Cinema, State Theatre |
-| Car repair and parts | 614 | garage |  |  | AutoZone, Advance Auto Parts, Firestone |
-| Community or senior center | 462 | community |  |  | YMCA, Alfred E. Smith Recreation Center, Murry Bergtraum Educational Campus Athletic Field |
-| Jewelry and watches | 447 | shop | jewelry |  | Pandora, Tiffany & Company, Gorjana |
-| Gas station | 447 | shop | market |  | Shell, Chevron, Circle K |
-| Pharmacy | 444 | shop | drugstore |  | CVS Pharmacy, Walgreens, Duane Reade |
-| Sports and bicycles | 414 | shop | sports |  | CorePower Yoga, Adidas, REI |
-| Furniture and home | 404 | shop | furniture |  | west elm, Rent-A-Center, Mattress Firm |
-| Liquor or wine | 393 | shop | bottles |  | Idaho State Liquor Store, Virginia ABC, Fine Wine & Good Spirits |
-| Books and music | 393 | shop | books |  | Barnes & Noble, Christian Science Reading Room, Kinokuniya |
-| Laundry or dry cleaner | 352 | shop | laundry |  | Dependable Cleaners, Bridgestone Dry Cleaners & Laundry, Coleman Cleaners |
-| Phones and electronics | 338 | shop | phones |  | AT&T, T-Mobile, Verizon |
-| Library | 275 | library |  | bookdrop (waiting) | Central Library, Brooklyn Public Library, Chatham Square Library |
-| College or university | 275 | college |  |  | Academy of Art University, Georgia State University, University Heights College Suites |
-| Railway station | 251 | station |  |  | Union Station, Downtown Transit Center, Denver Avenue Station |
-| Tattoo studio | 232 | shop | bar |  | New Moon Studio, Black & Blue Tattoo, Cleopatra Ink |
-| Car dealer or rental | 230 | shop | phones |  | Rivian, Bentley Gold Coast, Land Rover |
-| Hardware and garden | 225 | shop | shop |  | Sherwin-Williams, Ace Hardware, The Home Depot |
-| Pets and vets | 212 | shop | shop |  | Bond Vet, PetSmart, Banfield Pet Hospital |
-| Courthouse | 207 | courthouse |  | column (waiting), pediment (waiting) | Thurgood Marshall United States Courthouse, Daniel Patrick Moynihan United States Courthouse, Atlanta Municipal Court |
-| Glasses | 204 | shop | phones |  | Warby Parker, Sunglass Hut, LensCrafters |
-| Police or sheriff | 186 | police |  | bluelamp (waiting) | Harris County Sheriff's Office, Miami - Dade County Police Department, 1 Police Plaza |
-| Fire station | 184 | fire |  | baydoor (waiting) | Fire Station 1, FDNY Engine 205/Ladder 118, Fire Station 6 |
-| Post office | 159 | post |  | mailbox (waiting) | United States Post Office, USPS, United States Postal Service |
-| Synagogue, mosque or temple | 153 | worship |  |  | Sung Tak Buddhist Temple, Chung Te Buddhist Association, World Buddhist Center |
-| Florist | 142 | shop | flowers | flowerbucket (waiting) | Victoria's Flower Shop, City Scents, Bouquets |
-| Hospital | 97 | hospital |  |  | Columbia Memorial Hospital, NewYork-Presbyterian Lower Manhattan Hospital, Brooklyn Hospital Center |
-| City or town hall | 71 | cityhall |  | clocktower (waiting) | David N. Dinkins Manhattan Municipal Building, Fulton County Government Center, City Hall |
-| Jail or prison | 44 | jail |  |  | Metropolitan Correctional Center, Brooklyn House Residential Reentry Center, Harris County Correctional Center |
-| Capitol | 1 | courthouse |  |  | Massachusetts State House Post Office |
+| Kind | Named places | Look | Window | Outdoors, on the street | Indoors, behind the glass | Examples |
+|---|---:|---|---|---|---|---|
+| Restaurant | 7976 | shop | restaurant | menubox (waiting) |  | Pizza Hut, CAVA, Fogo de Chão |
+| Office or agency | 3697 | shop | office |  |  | H&R Block, WeWork, State Farm |
+| Fast food | 2954 | shop | fastfood |  |  | Subway, Dunkin', McDonald's |
+| Café | 2814 | shop | coffee | cafetable (waiting) |  | Starbucks, Peet's Coffee, Blue Bottle Coffee |
+| Bar or pub | 2795 | shop | bar | pubsign (waiting) |  | Margaritas, Beers of the World, The Library |
+| Clothing and shoes | 2131 | shop | clothes | shopwindow (waiting), shopdoor (waiting), awning (waiting) |  | Urban Outfitters, Target, Lululemon |
+| Church | 1845 | church |  |  |  | First Presbyterian Church, The Church of Jesus Christ of Latter-day Saints, First Baptist Church |
+| Hotel or motel | 1664 | hotel |  | hotelcanopy (waiting) |  | Courtyard, Hotel Indigo, Holiday Inn Express |
+| Corner store | 1351 | shop | market |  |  | 7-Eleven, Circle K, QuikTrip |
+| Gifts and toys | 1107 | shop | shop |  |  | FedEx Office, The UPS Store, Goodwill |
+| School | 1100 | school |  |  |  | Bright Horizons, Lincoln Elementary School, KinderCare |
+| Beauty and nails | 1072 | shop | salon |  |  | Sephora, European Wax Center, Massage Envy |
+| Hairdresser or barber | 1059 | shop | salon | barberpole (waiting) |  | Great Clips, Supercuts, Barber Shop |
+| Bank | 1023 | bank | office | atm (waiting) |  | Chase, Bank of America, Wells Fargo |
+| Doctor, dentist or clinic | 984 | shop | office |  |  | CityMD, One Medical, Planned Parenthood |
+| Government office | 892 | bureau |  |  |  | Social Security Administration, Federal Building, British Consulate |
+| Bakery or sweets | 784 | shop | cakes |  |  | Coors Field Ice Cream, Kilwins, Van Leeuwen Ice Cream |
+| Grocery or market | 756 | shop | market | fruitcrate (waiting), awning (waiting) |  | Whole Foods Market, Trader Joe's, Publix |
+| Gallery | 753 | shop | gallery |  |  | SLEEPCENTER, Essex Flowers Gallery, FIERMAN |
+| Museum | 720 | museum |  |  |  | Museum of Illusions, Sarasota Art Museum, South Street Seaport Museum |
+| Theater or cinema | 629 | theatre |  | marquee (waiting) |  | Orpheum Theatre, Alamo Drafthouse Cinema, State Theatre |
+| Car repair and parts | 614 | garage |  |  |  | AutoZone, Advance Auto Parts, Firestone |
+| Community or senior center | 462 | community |  |  |  | YMCA, Alfred E. Smith Recreation Center, Murry Bergtraum Educational Campus Athletic Field |
+| Jewelry and watches | 447 | shop | jewelry |  |  | Pandora, Tiffany & Company, Gorjana |
+| Gas station | 447 | shop | market |  |  | Shell, Chevron, Circle K |
+| Pharmacy | 444 | shop | drugstore |  |  | CVS Pharmacy, Walgreens, Duane Reade |
+| Sports and bicycles | 414 | shop | sports |  |  | CorePower Yoga, Adidas, REI |
+| Furniture and home | 404 | shop | furniture |  |  | west elm, Rent-A-Center, Mattress Firm |
+| Liquor or wine | 393 | shop | bottles |  |  | Idaho State Liquor Store, Virginia ABC, Fine Wine & Good Spirits |
+| Books and music | 393 | shop | books |  |  | Barnes & Noble, Christian Science Reading Room, Kinokuniya |
+| Laundry or dry cleaner | 352 | shop | laundry |  |  | Dependable Cleaners, Bridgestone Dry Cleaners & Laundry, Coleman Cleaners |
+| Phones and electronics | 338 | shop | phones |  |  | AT&T, T-Mobile, Verizon |
+| Library | 275 | library |  | bookdrop (waiting) |  | Central Library, Brooklyn Public Library, Chatham Square Library |
+| College or university | 275 | college |  |  |  | Academy of Art University, Georgia State University, University Heights College Suites |
+| Railway station | 251 | station |  |  |  | Union Station, Downtown Transit Center, Denver Avenue Station |
+| Tattoo studio | 232 | shop | bar |  |  | New Moon Studio, Black & Blue Tattoo, Cleopatra Ink |
+| Car dealer or rental | 230 | shop | phones |  |  | Rivian, Bentley Gold Coast, Land Rover |
+| Hardware and garden | 225 | shop | shop |  |  | Sherwin-Williams, Ace Hardware, The Home Depot |
+| Pets and vets | 212 | shop | shop |  |  | Bond Vet, PetSmart, Banfield Pet Hospital |
+| Courthouse | 207 | courthouse |  | column (waiting), pediment (waiting) |  | Thurgood Marshall United States Courthouse, Daniel Patrick Moynihan United States Courthouse, Atlanta Municipal Court |
+| Glasses | 204 | shop | phones |  |  | Warby Parker, Sunglass Hut, LensCrafters |
+| Police or sheriff | 186 | police |  | bluelamp (waiting) |  | Harris County Sheriff's Office, Miami - Dade County Police Department, 1 Police Plaza |
+| Fire station | 184 | fire |  | baydoor (waiting) |  | Fire Station 1, FDNY Engine 205/Ladder 118, Fire Station 6 |
+| Post office | 159 | post |  | mailbox (waiting) |  | United States Post Office, USPS, United States Postal Service |
+| Synagogue, mosque or temple | 153 | worship |  |  |  | Sung Tak Buddhist Temple, Chung Te Buddhist Association, World Buddhist Center |
+| Florist | 142 | shop | flowers | flowerbucket (waiting) |  | Victoria's Flower Shop, City Scents, Bouquets |
+| Hospital | 97 | hospital |  |  |  | Columbia Memorial Hospital, NewYork-Presbyterian Lower Manhattan Hospital, Brooklyn Hospital Center |
+| City or town hall | 71 | cityhall |  | clocktower (waiting) |  | David N. Dinkins Manhattan Municipal Building, Fulton County Government Center, City Hall |
+| Jail or prison | 44 | jail |  |  |  | Metropolitan Correctional Center, Brooklyn House Residential Reentry Center, Harris County Correctional Center |
+| Capitol | 1 | courthouse |  |  |  | Massachusetts State House Post Office |
 
 Not classified, so drawn from the building survey instead: dormitory 300, attraction 273, stadium 92, mall 81, office 76, escape_game 33, wholesale 28, ice_rink 24, hackerspace 23, security 23, moving_company 18, construction_company 18, guide 17, rowing 15, cycling 12, camera 11, billiards 10, nursing_home 10.
 

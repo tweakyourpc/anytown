@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {prepare} from '../src/world.js'
 import {Simulation} from '../src/simulation.js'
 import {fits,launchSpot,open,surfaceAt} from '../src/boats.js'
+import {MeshBasicMaterial} from 'three'
+import {aboard} from '../src/hulls.js'
+import {vehicleMesh} from '../src/vehicles.js'
 import {groundY} from '../src/elevation.js'
 import {lowSun,sunAt} from '../src/sky.js'
 
@@ -65,4 +68,13 @@ test('Streets are not needed once a trip is under way',()=>{
   const sea=bay({roads:[],center:{x:3000,z:0},limit:{x0:1400,z0:-1600,x1:4600,z1:1600},wet:{areas:[{kind:'ocean',ring:square(1400,-1600,4600,1600),holes:[]}],lines:[]}})
   const g=new Simulation(bay());g.world=sea;g.vehicle=null;g.boardAt({x:3000,z:0,yaw:0});run(g,10,{z:1})
   assert.ok(g.vehicle.z>60);assert.throws(()=>bay({roads:[]}),/No connected streets/)
+})
+test('Everybody aboard is a real person near by, and simple shapes far away',()=>{
+  for(const type of ['runabout','pontoon','cruiser','sailboat','trawler','kayak','canoe','inflatable','raft']){
+    const v={id:'x',type,ai:true,boat:true,shade:.62,color:'#b8382f',stroke:1,pull:.5},crew=aboard(v)
+    assert.ok(crew.length>0,type+' sails alone');assert.equal(aboard({...v,ai:false}).length,0)
+    const near=vehicleMesh(v,new MeshBasicMaterial(),null,true),far=vehicleMesh(v,new MeshBasicMaterial(),null,false),people=m=>{let n=0;m.traverse(o=>{if(o.isSkinnedMesh)n++});return n}
+    near.userData.pose(1);far.userData.pose(1)
+    assert.equal(people(near),crew.length,type);assert.equal(people(far),0)
+  }
 })

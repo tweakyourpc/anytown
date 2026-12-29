@@ -259,8 +259,9 @@ function parts([body,breast,wing,bar,head]){
     }),
     ...Object.fromEntries([-1,1].map(s=>[s>0?'right':'left',make(f=>{
       const quad=(pts,up,down)=>{
-        const p=pts.map(([x,y,z])=>[s*x,y,z]),q=[...p].reverse()
-        f.face(s>0?p:q,m(up));f.face(s>0?q:p,m(down))
+        // The underside lies a little lower: both sides of a face are drawn, and they would flicker.
+        const p=pts.map(([x,y,z])=>[s*x,y,z]),q=pts.map(([x,y,z])=>[s*x,y-.004,z])
+        f.face(s>0?p.reverse():p,m(up));f.face(s>0?q:q.reverse(),m(down))
       }
       quad([[0,0,-.075],[.125,.006,-.085],[.13,.008,.062],[0,0,.055]],wing,pale)
       quad([[.125,.006,-.085],[.31,.012,-.075],[.27,.012,.02],[.13,.008,.062]],body,pale)

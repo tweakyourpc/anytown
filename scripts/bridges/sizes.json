@@ -1,0 +1,772 @@
+{
+ "Golden Gate Bridge": {
+  "main": 4200,
+  "length": 8980,
+  "tower": 746.0,
+  "under": 220.0,
+  "width": 90.0,
+  "year": 1937,
+  "lat": 37.81972222,
+  "lon": -122.47861111
+ },
+ "Sunshine Skyway Bridge": {
+  "main": 1200,
+  "length": 21859,
+  "tower": 431,
+  "under": 180,
+  "width": 94,
+  "year": 1987,
+  "lat": 27.6204,
+  "lon": -82.6555
+ },
+ "Brooklyn Bridge": {
+  "main": 1595.5,
+  "length": 6016.0,
+  "tower": 272.0,
+  "under": 127.0,
+  "width": 85.0,
+  "year": 1883,
+  "lat": 40.7057,
+  "lon": -73.9964
+ },
+ "San Francisco–Oakland Bay Bridge": {
+  "main": 2310.0,
+  "length": 10304.0,
+  "tower": 526.0,
+  "under": 220.0,
+  "width": 57.5,
+  "year": 1936,
+  "lat": 37.81805556,
+  "lon": -122.34666667
+ },
+ "Eastern span replacement of the San Francisco–Oakland Bay Bridge": {
+  "main": 1263,
+  "length": 11616,
+  "tower": 525,
+  "under": 191.0,
+  "width": 258.3,
+  "year": 2013,
+  "lat": 37.8168,
+  "lon": -122.3519
+ },
+ "Manhattan Bridge": {
+  "main": 1480.0,
+  "length": 6855.0,
+  "tower": 336.0,
+  "under": 135.0,
+  "width": 120.0,
+  "year": 1909,
+  "lat": 40.707,
+  "lon": -73.9905
+ },
+ "George Washington Bridge": {
+  "main": 3500.0,
+  "length": 4760.0,
+  "tower": 604.0,
+  "under": 212.0,
+  "width": 119.0,
+  "year": 1931,
+  "lat": 40.8517,
+  "lon": -73.9527
+ },
+ "Verrazzano–Narrows Bridge": {
+  "main": 4260.0,
+  "length": 13700.0,
+  "tower": 693.0,
+  "under": 228.0,
+  "width": 103.0,
+  "year": 1964,
+  "lat": 40.60638889,
+  "lon": -74.04555556
+ },
+ "Mackinac Bridge": {
+  "main": 3800.0,
+  "length": 26372.0,
+  "tower": 552.0,
+  "under": 155,
+  "width": 68.6,
+  "year": 1957,
+  "lat": 45.817059,
+  "lon": -84.727822
+ },
+ "New River Gorge Bridge": {
+  "main": 1700.0,
+  "length": 3030.0,
+  "tower": null,
+  "under": 876,
+  "width": 69.3,
+  "year": 1977,
+  "lat": 38.06833333,
+  "lon": -81.08333333
+ },
+ "Mike O'Callaghan–Pat Tillman Memorial Bridge": {
+  "main": 1060.0,
+  "length": 1900.0,
+  "tower": null,
+  "under": 890.0,
+  "width": null,
+  "year": 2010,
+  "lat": 36.0125,
+  "lon": -114.74138889
+ },
+ "Bixby Bridge": {
+  "main": 360.0,
+  "length": 714.0,
+  "tower": null,
+  "under": 260.0,
+  "width": 24.0,
+  "year": 1932,
+  "lat": 36.37138889,
+  "lon": -121.90194444
+ },
+ "Tacoma Narrows Bridge": {
+  "main": 2800.0,
+  "length": 5400.0,
+  "tower": null,
+  "under": 187.5,
+  "width": null,
+  "year": 1950,
+  "lat": 47.26805556,
+  "lon": -122.55055556
+ },
+ "Queensboro Bridge": {
+  "main": 1182,
+  "length": 7449.0,
+  "tower": 350.0,
+  "under": null,
+  "width": 100.0,
+  "year": 1909,
+  "lat": 40.7569,
+  "lon": -73.9547
+ },
+ "Leonard P. Zakim Bunker Hill Memorial Bridge": {
+  "main": 745.0,
+  "length": 1432.0,
+  "tower": 270.0,
+  "under": 40.0,
+  "width": 183.0,
+  "year": 2003,
+  "lat": 42.36888889,
+  "lon": -71.06333333
+ },
+ "Arthur Ravenel Jr. Bridge": {
+  "main": 1546,
+  "length": 13200,
+  "tower": 575,
+  "under": 186,
+  "width": null,
+  "year": 2005,
+  "lat": 32.80277778,
+  "lon": -79.915
+ },
+ "Ambassador Bridge": {
+  "main": 1850.0,
+  "length": 7500.0,
+  "tower": 386.0,
+  "under": 152.0,
+  "width": 47.0,
+  "year": 1929,
+  "lat": 42.312,
+  "lon": -83.074
+ },
+ "Gordie Howe International Bridge": {
+  "main": 2798.6,
+  "length": 8202.1,
+  "tower": 721.8,
+  "under": null,
+  "width": 123.0,
+  "year": 2026,
+  "lat": 42.2875,
+  "lon": -83.09777778
+ },
+ "Astoria–Megler Bridge": {
+  "main": 1233.0,
+  "length": 21474.0,
+  "tower": null,
+  "under": 196.0,
+  "width": 28.0,
+  "year": 1966,
+  "lat": 46.217,
+  "lon": -123.863
+ },
+ "Eads Bridge": {
+  "main": 520.0,
+  "length": 6442.0,
+  "tower": null,
+  "under": 88.0,
+  "width": 46.0,
+  "year": 1874,
+  "lat": 38.62805556,
+  "lon": -90.17138889
+ },
+ "Chesapeake Bay Bridge–Tunnel": {
+  "main": null,
+  "length": 92928.0,
+  "tower": null,
+  "under": 75.0,
+  "width": null,
+  "year": 1964,
+  "lat": null,
+  "lon": null
+ },
+ "Seven Mile Bridge": {
+  "main": 135.0,
+  "length": 35719,
+  "tower": null,
+  "under": 65.0,
+  "width": 38.0,
+  "year": 1982,
+  "lat": 24.6982,
+  "lon": -81.1767
+ },
+ "Lake Pontchartrain Causeway": {
+  "main": null,
+  "length": 126033.6,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": 1956,
+  "lat": null,
+  "lon": null
+ },
+ "St. Johns Bridge": {
+  "main": 1207.0,
+  "length": 2067.0,
+  "tower": 400.0,
+  "under": 205.0,
+  "width": null,
+  "year": 1931,
+  "lat": 45.58508,
+  "lon": -122.76477
+ },
+ "John A. Roebling Suspension Bridge": {
+  "main": 1057.0,
+  "length": 1642.0,
+  "tower": null,
+  "under": 100.0,
+  "width": null,
+  "year": 1867,
+  "lat": 39.09223,
+  "lon": -84.50957
+ },
+ "Benjamin Franklin Bridge": {
+  "main": 1750.0,
+  "length": 9650.0,
+  "tower": 385.0,
+  "under": 135,
+  "width": 128.0,
+  "year": 1926,
+  "lat": 39.953,
+  "lon": -75.134
+ },
+ "Bayonne Bridge": {
+  "main": 1675.0,
+  "length": 5780.0,
+  "tower": null,
+  "under": 215.0,
+  "width": 85.0,
+  "year": 1931,
+  "lat": 40.6419,
+  "lon": -74.1422
+ },
+ "Hell Gate Bridge": {
+  "main": 1017.0,
+  "length": 17000.0,
+  "tower": null,
+  "under": 135.0,
+  "width": 100.0,
+  "year": 1917,
+  "lat": 40.7825,
+  "lon": -73.9219
+ },
+ "Williamsburg Bridge": {
+  "main": 1600.0,
+  "length": 7308.0,
+  "tower": null,
+  "under": 135.0,
+  "width": 118.0,
+  "year": 1903,
+  "lat": 40.71356,
+  "lon": -73.97197
+ },
+ "Robert F. Kennedy Bridge": {
+  "main": 1380.0,
+  "length": 2780.0,
+  "tower": null,
+  "under": 143.0,
+  "width": null,
+  "year": 1936,
+  "lat": 40.78056,
+  "lon": -73.9275
+ },
+ "Bronx–Whitestone Bridge": {
+  "main": 2300.0,
+  "length": 3770.0,
+  "tower": null,
+  "under": 134.0,
+  "width": null,
+  "year": 1939,
+  "lat": 40.80111111,
+  "lon": -73.82916667
+ },
+ "Throgs Neck Bridge": {
+  "main": 1800.0,
+  "length": 2910.0,
+  "tower": null,
+  "under": 142.0,
+  "width": null,
+  "year": 1961,
+  "lat": 40.802,
+  "lon": -73.793
+ },
+ "Tappan Zee Bridge (2017–present)": {
+  "main": 1200.0,
+  "length": 16368.0,
+  "tower": 419.0,
+  "under": 139.0,
+  "width": 183.0,
+  "year": 2017,
+  "lat": 41.07138889,
+  "lon": -73.89111111
+ },
+ "Bear Mountain Bridge": {
+  "main": 1632.0,
+  "length": 2255.0,
+  "tower": 360.0,
+  "under": 155.0,
+  "width": 48.0,
+  "year": 1924,
+  "lat": 41.32,
+  "lon": -73.98027778
+ },
+ "Claiborne Pell Newport Bridge": {
+  "main": 1600.0,
+  "length": 11248.0,
+  "tower": 400.0,
+  "under": 206.0,
+  "width": 48.0,
+  "year": 1969,
+  "lat": 41.50285556,
+  "lon": -71.33937778
+ },
+ "Delaware Memorial Bridge": {
+  "main": 2150.0,
+  "length": 10765.0,
+  "tower": null,
+  "under": 174.0,
+  "width": 59.1,
+  "year": 1951,
+  "lat": 39.68927,
+  "lon": -75.51897
+ },
+ "Chesapeake Bay Bridge": {
+  "main": 1600.0,
+  "length": 21273.0,
+  "tower": 354.0,
+  "under": 186.0,
+  "width": 28.0,
+  "year": 1952,
+  "lat": 38.99166667,
+  "lon": -76.37222222
+ },
+ "Walt Whitman Bridge": {
+  "main": 2001.3,
+  "length": 11981.0,
+  "tower": null,
+  "under": 150.0,
+  "width": 92.0,
+  "year": 1957,
+  "lat": 39.90527778,
+  "lon": -75.12972222
+ },
+ "Penobscot Narrows Bridge and Observatory": {
+  "main": 1161.0,
+  "length": 2120.0,
+  "tower": 447.0,
+  "under": 135.0,
+  "width": null,
+  "year": 2006,
+  "lat": 44.559,
+  "lon": -68.803
+ },
+ "Dames Point Bridge": {
+  "main": 1300.0,
+  "length": 10646.0,
+  "tower": 471.0,
+  "under": 175.0,
+  "width": 106.0,
+  "year": 1989,
+  "lat": 30.3858,
+  "lon": -81.5574
+ },
+ "Talmadge Memorial Bridge": {
+  "main": 1100.0,
+  "length": 10032.0,
+  "tower": null,
+  "under": 185.0,
+  "width": null,
+  "year": 1991,
+  "lat": 32.08908,
+  "lon": -81.0988
+ },
+ "Fred Hartman Bridge": {
+  "main": 1250.0,
+  "length": 13730.3,
+  "tower": 436.4,
+  "under": 179.8,
+  "width": 154.2,
+  "year": 1995,
+  "lat": 29.70347,
+  "lon": -95.01742
+ },
+ "Margaret Hunt Hill Bridge": {
+  "main": 603,
+  "length": 1206,
+  "tower": 400,
+  "under": null,
+  "width": null,
+  "year": 2012,
+  "lat": 32.78,
+  "lon": -96.8221
+ },
+ "Pennybacker Bridge": {
+  "main": 600.0,
+  "length": 1150.0,
+  "tower": null,
+  "under": 100,
+  "width": null,
+  "year": 1982,
+  "lat": 30.35,
+  "lon": -97.797
+ },
+ "Crescent City Connection": {
+  "main": 1575.0,
+  "length": 13428.0,
+  "tower": null,
+  "under": 170.0,
+  "width": 52.0,
+  "year": 1958,
+  "lat": 29.93861,
+  "lon": -90.0575
+ },
+ "Huey P. Long Bridge (Jefferson Parish)": {
+  "main": 790.0,
+  "length": 8076.0,
+  "tower": null,
+  "under": 153.0,
+  "width": 84.0,
+  "year": 1935,
+  "lat": 29.94417,
+  "lon": -90.16889
+ },
+ "Hernando de Soto Bridge": {
+  "main": 900.0,
+  "length": 9432.6,
+  "tower": null,
+  "under": 109.0,
+  "width": 90.0,
+  "year": 1973,
+  "lat": 35.15277778,
+  "lon": -90.06388889
+ },
+ "Stan Musial Veterans Memorial Bridge": {
+  "main": 1500.0,
+  "length": 2803.0,
+  "tower": null,
+  "under": 75.0,
+  "width": 102.0,
+  "year": 2014,
+  "lat": 38.64444,
+  "lon": -90.17833
+ },
+ "Clark Bridge": {
+  "main": 756.0,
+  "length": 4620.0,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": 1994,
+  "lat": 38.88222,
+  "lon": -90.17889
+ },
+ "Christopher S. Bond Bridge (Kansas City, Missouri)": {
+  "main": null,
+  "length": null,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": 2010,
+  "lat": 39.12492,
+  "lon": -94.56758
+ },
+ "Fremont Bridge (Portland, Oregon)": {
+  "main": 1255.0,
+  "length": 2154.0,
+  "tower": 381.0,
+  "under": 175.0,
+  "width": null,
+  "year": 1973,
+  "lat": 45.5377083,
+  "lon": -122.6825027
+ },
+ "Yaquina Bay Bridge": {
+  "main": 600.0,
+  "length": 3223.0,
+  "tower": null,
+  "under": 133.0,
+  "width": null,
+  "year": 1936,
+  "lat": 44.62207,
+  "lon": -124.05636
+ },
+ "Tower Bridge (Sacramento, California)": {
+  "main": 209,
+  "length": 737.0,
+  "tower": 160,
+  "under": 100.0,
+  "width": 52.0,
+  "year": 1935,
+  "lat": 38.580556,
+  "lon": -121.508333
+ },
+ "Vincent Thomas Bridge": {
+  "main": 1500.0,
+  "length": 6060.0,
+  "tower": 365.0,
+  "under": 185.0,
+  "width": 52.0,
+  "year": 1963,
+  "lat": 33.74944444,
+  "lon": -118.27166667
+ },
+ "San Diego–Coronado Bridge": {
+  "main": 660.0,
+  "length": 11179.0,
+  "tower": null,
+  "under": 200.0,
+  "width": 63.0,
+  "year": 1969,
+  "lat": 32.6865,
+  "lon": -117.1583
+ },
+ "Sundial Bridge at Turtle Bay": {
+  "main": null,
+  "length": 700.0,
+  "tower": null,
+  "under": 26.0,
+  "width": 23.0,
+  "year": 2004,
+  "lat": 40.59222222,
+  "lon": -122.3775
+ },
+ "Foresthill Bridge": {
+  "main": 862.0,
+  "length": 2428.0,
+  "tower": null,
+  "under": 730.0,
+  "width": null,
+  "year": 1973,
+  "lat": 38.9224,
+  "lon": -121.0387
+ },
+ "Deception Pass Bridge": {
+  "main": 511.0,
+  "length": 1487.0,
+  "tower": null,
+  "under": 180.0,
+  "width": 28.0,
+  "year": null,
+  "lat": null,
+  "lon": null
+ },
+ "Aerial Lift Bridge": {
+  "main": 385.8,
+  "length": 501.6,
+  "tower": null,
+  "under": null,
+  "width": 24.0,
+  "year": 1905,
+  "lat": 46.779,
+  "lon": -92.0929
+ },
+ "Roberto Clemente Bridge": {
+  "main": null,
+  "length": 884.0,
+  "tower": 78.0,
+  "under": null,
+  "width": null,
+  "year": null,
+  "lat": 40.44559983,
+  "lon": -80.00329983
+ },
+ "Smithfield Street Bridge": {
+  "main": 360,
+  "length": 1184.0,
+  "tower": null,
+  "under": 42.5,
+  "width": null,
+  "year": 1883,
+  "lat": 40.43472222,
+  "lon": -80.00222222
+ },
+ "Fort Pitt Bridge": {
+  "main": 750.0,
+  "length": 1207.0,
+  "tower": 479.0,
+  "under": 47.1,
+  "width": null,
+  "year": 1959,
+  "lat": 40.43883,
+  "lon": -80.01113
+ },
+ "Navajo Bridge": {
+  "main": 616,
+  "length": 834.0,
+  "tower": null,
+  "under": 467,
+  "width": 18.0,
+  "year": 1929,
+  "lat": 36.81777778,
+  "lon": -111.63166667
+ },
+ "Glen Canyon Dam Bridge": {
+  "main": null,
+  "length": 1271.0,
+  "tower": null,
+  "under": 700,
+  "width": null,
+  "year": null,
+  "lat": 36.9356,
+  "lon": -111.4834
+ },
+ "Royal Gorge Bridge": {
+  "main": 880.0,
+  "length": 1260.0,
+  "tower": null,
+  "under": 955.0,
+  "width": 18.0,
+  "year": 1929,
+  "lat": 38.46167,
+  "lon": -105.325
+ },
+ "Perrine Bridge": {
+  "main": 993,
+  "length": 1500.0,
+  "tower": null,
+  "under": 486,
+  "width": null,
+  "year": 1976,
+  "lat": 42.6,
+  "lon": -114.4537
+ },
+ "Rio Grande Gorge Bridge": {
+  "main": null,
+  "length": null,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": null,
+  "lat": 36.47611,
+  "lon": -105.73222
+ },
+ "London Bridge (Lake Havasu City)": {
+  "main": 149.6,
+  "length": 930.0,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": 1831,
+  "lat": 34.4716789,
+  "lon": -114.3471778
+ },
+ "Rainbow Bridge (Niagara Falls)": {
+  "main": 960.0,
+  "length": 1450.0,
+  "tower": null,
+  "under": 202,
+  "width": null,
+  "year": 1941,
+  "lat": 43.09023333,
+  "lon": -79.06774444
+ },
+ "Natchez Trace Parkway Bridge": {
+  "main": 582.0,
+  "length": 1572.0,
+  "tower": null,
+  "under": 107.0,
+  "width": 37.0,
+  "year": 1994,
+  "lat": 35.9866,
+  "lon": -86.9923
+ },
+ "Bourne Bridge": {
+  "main": 616.0,
+  "length": 2384.0,
+  "tower": 274.0,
+  "under": 135.0,
+  "width": 45.0,
+  "year": 1935,
+  "lat": 41.74770278,
+  "lon": -70.58953056
+ },
+ "Commodore Barry Bridge": {
+  "main": 1644.0,
+  "length": 13912.0,
+  "tower": null,
+  "under": 192.0,
+  "width": 77.0,
+  "year": 1974,
+  "lat": 39.82555556,
+  "lon": -75.36833333
+ },
+ "Big Four Bridge": {
+  "main": 547.0,
+  "length": 2525.0,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": 1895,
+  "lat": 38.26555556,
+  "lon": -85.73888889
+ },
+ "Key Bridge (Washington, D.C.)": {
+  "main": null,
+  "length": null,
+  "tower": null,
+  "under": 60.0,
+  "width": null,
+  "year": null,
+  "lat": 38.90236111,
+  "lon": -77.06988889
+ },
+ "Arlington Memorial Bridge": {
+  "main": null,
+  "length": 2163.0,
+  "tower": null,
+  "under": null,
+  "width": null,
+  "year": null,
+  "lat": 38.88722222,
+  "lon": -77.05555556
+ },
+ "Longfellow Bridge": {
+  "main": 188.5,
+  "length": 1767.5,
+  "tower": null,
+  "under": null,
+  "width": 105.0,
+  "year": 1906,
+  "lat": 42.36163,
+  "lon": -71.07541
+ },
+ "Tilikum Crossing": {
+  "main": 780.0,
+  "length": 1720.0,
+  "tower": 180.0,
+  "under": 77.5,
+  "width": null,
+  "year": 2015,
+  "lat": 45.5049,
+  "lon": -122.667
+ }
+}

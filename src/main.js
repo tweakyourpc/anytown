@@ -17,6 +17,7 @@ import {Renderer,lightings} from './render.js'
 import {Actors} from './actors.js'
 import {Wake} from './wake.js'
 import {Corn} from './crops.js'
+import {Crops} from './farm.js'
 import {CameraRig} from './camera.js'
 import {addWater,prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
 import {nameSign} from './roads.js'
@@ -29,6 +30,7 @@ import {NoonWhistle} from './whistle.js'
 import {howTo,wear,wears} from './jetpack.js'
 import {builtins,embeddedMap,readPack,fromOverpass,coordinates,mapDates} from './maps.js'
 import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
+import {lowest} from './county-lines.js'
 import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryAt} from './lotteries.js'
@@ -101,7 +103,7 @@ const directWarehouse=params.has('foundry')||location.pathname.endsWith('/Anytow
 community.load([...catalog,...deckDesigns])
 features.developer=qa&&params.has('unlock')
 const audio=new Sound(),keys=new Set(),touch={x:0,z:0}
-let profile=newProfile(),game,view,actors,cam,map,corn,last=0,radar=0,then=0,seq='',panelPage='',lastCam=null,lastFlyHud=0,downAt=null
+let profile=newProfile(),game,view,actors,cam,map,corn,crops,last=0,radar=0,then=0,seq='',panelPage='',lastCam=null,lastFlyHud=0,downAt=null
 const held=key=>keys.has(key)
 let opening,tips,startTitle=false
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -520,10 +522,10 @@ function souvenirPage(){
 function scenery(){
   deck?.dispose()
   deck=null
-  actors?.dispose();corn?.dispose()
+  actors?.dispose();corn?.dispose();crops?.dispose()
   view.setWorld(game.world)
   actors=new Actors(view,game)
-  corn=new Corn(view)
+  corn=new Corn(view);crops=new Crops(view)
   map=new RoadMap(game.world)
   radar=0
 }
@@ -2370,6 +2372,12 @@ function act(k){
     return
   }
   if(k==='flyhud'){profile.flyHud=!profile.flyHud;save();game.message('Locator '+(profile.flyHud?'on':'off'),2);return}
+  if(k==='counties'){
+    if(!game.drone)return
+    profile.counties=!profile.counties;save()
+    game.message(!profile.counties?'County lines off':game.drone.y>lowest?'County lines on':'County lines on. Climb with Space to see them.',3)
+    return
+  }
   if(k==='clean'){
     profile.clean=!profile.clean;save();canvas.focus({preventScroll:true})
     game.message(profile.clean?'Buttons hidden. X brings them back.':'Buttons are back.',3)
@@ -2461,7 +2469,7 @@ function controls(){
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
   let ctrlTold=false
   // Never a key the browser needs: F1, F3, F5, F6, F7, F11, F12 and everything with Ctrl stay with it.
-  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',KeyX:'clean',Slash:'help',
+  const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',KeyX:'clean',Digit1:'counties',Slash:'help',
     KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',KeyI:'weather',F4:'time',KeyY:'drone',KeyQ:'jetpack',KeyZ:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
@@ -2754,8 +2762,8 @@ function frame(dt,elapsed=dt){
   }
   game.player.phones=!game.vehicle&&listening()
   if(!game.transit||game.transit.stairs&&game.transit.d<=12){
-    actors.update(camera.hide);corn.update(game.focus)
-    air.draw(game,camera,view.uniforms.daylight.value)
+    actors.update(camera.hide);corn.update(game.focus);crops.update(game,game.focus)
+    air.draw(game,camera,view.uniforms.daylight.value,view.eye.far)
     flags.update(game,view,dt||.016)
     wildlife.update(game,dt||.016)
     pigeons.update(game,reduced)
@@ -2875,7 +2883,7 @@ async function openSpot(spot){
 async function boot(){
   await loadHomes().catch(()=>{})
   view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
-  air=new Airspace(view.scene);wake=new Wake(view.scene)
+  air=new Airspace(view.scene,view.uniforms);wake=new Wake(view.scene)
   if(profile.flyovers==='off')air.stop()
   flags=new Flags(view.scene,view.mat)
   railroad=new Railroad(view.scene,view.mat,volume=>audio.bell(volume))

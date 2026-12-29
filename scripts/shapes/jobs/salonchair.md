@@ -1,5 +1,5 @@
 title: Barber chair
-group: Storefront parts
+group: Indoors, behind the glass
 wide: .68
 tall: 1.15
 deep: .95

@@ -64,15 +64,15 @@ for(const k of out.kinds){
 }
 if(process.argv.includes('--write')){
   const rows=Object.entries(sums).sort((a,b)=>b[1].n-a[1].n),cell=s=>String(s).replace(/\|/g,'/')
-  const done=k=>(table[k].part||'').split(' ').filter(p=>existsSync('scripts/shapes/jobs/'+p+'.md')).map(p=>p+(existsSync('src/engine/shapes/'+p+'.js')?' (done)':' (waiting)')).join(', ')
+  const done=(k,where='part')=>(table[k][where]||'').split(' ').filter(p=>existsSync('scripts/shapes/jobs/'+p+'.md')).map(p=>p+(existsSync('src/engine/shapes/'+p+'.js')?' (done)':' (waiting)')).join(', ')
   writeFileSync('docs/places.md',`# Kinds of places
 
 Counted in ${out.towns} American places on the map: big cities, county seats, suburbs and small towns, about 25 square kilometers each. ${out.source}.
 \`src/kinds.js\` holds the rules. \`node scripts/places-tally.mjs --write\` renews this page.
 
-| Kind | Named places | Look | Window | Street object | Examples |
-|---|---:|---|---|---|---|
-${rows.map(([k,s])=>`| ${table[k].title} | ${s.n} | ${table[k].look} | ${table[k].look==='shop'||table[k].look==='bank'?table[k].window:''} | ${done(k)} | ${cell([...s.names].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', '))} |`).join('\n')}
+| Kind | Named places | Look | Window | Outdoors, on the street | Indoors, behind the glass | Examples |
+|---|---:|---|---|---|---|---|
+${rows.map(([k,s])=>`| ${table[k].title} | ${s.n} | ${table[k].look} | ${table[k].look==='shop'||table[k].look==='bank'?table[k].window:''} | ${done(k)} | ${done(k,'inside')} | ${cell([...s.names].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', '))} |`).join('\n')}
 
 Not classified, so drawn from the building survey instead: ${open.join(', ')}.
 

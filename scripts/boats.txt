@@ -1,0 +1,25 @@
+# name | what | scale (1 = real size) | where and when it is seen in the game
+cruiseship|Large modern cruise ship, about 330 m, white, many balcony decks, lifeboats in a row, a funnel, a pool deck|100|Miami, Port Canaveral, Fort Lauderdale, Galveston, Seattle, Alaska
+midcruise|Mid-size cruise ship of about 260 m that is low enough to pass below the Sunshine Skyway Bridge (less than 53 m above the water)|100|Tampa, New Orleans, Baltimore
+containership|Container ship of about 300 m with stacks of mixed colors and a white bridge house near the stern|100|Every large sea port
+tanker|Oil products tanker of about 180 m, long flat deck with pipes, house at the stern|100|Gulf Coast, Tampa Bay, large harbors
+carferry|Double-ended car ferry of about 110 m in white and green, like those on Puget Sound, with a tunnel for cars open at both ends|50|Seattle, San Juan Islands
+harborferry|Orange harbor ferry of about 90 m with rows of windows, like the ones to Staten Island|50|New York harbor
+tugboat|Harbor tug of about 28 m, high bow, low stern, black rubber fenders all round, tall wheelhouse|1|Every harbor with ships
+towboat|River towboat with square push knees and a high wheelhouse, about 40 m|10|Mississippi, Ohio and other large rivers
+barge|Hopper barge, 59 m by 10.7 m, with raked ends and rolling covers, pushed in groups by a towboat|10|Mississippi, Ohio
+paddlewheeler|Sternwheel riverboat of about 85 m with white lace railings, two tall black chimneys and a red wheel|20|New Orleans, Memphis, Louisville
+parasailboat|Parasail boat of about 10 m: open flat launch deck and winch at the stern, tow arch, small console ahead, bench seats|1|Warm coasts by day in light wind
+parasail|The parasail alone: a round-topped canopy of about 9 m across in bright panels, lines that meet at a bar, two people sitting side by side below it. It hangs in the air, height 0 is the lowest foot|1|Behind the parasail boat
+centerconsole|Center console fishing boat of about 8 m with T-top, rod holders, two outboard engines|1|Every warm coast
+sportfisher|Sportfishing yacht of about 17 m with flybridge, tuna tower and long outriggers|1|Florida, Carolinas, Gulf
+catamaran|Cruising sailing catamaran of about 14 m, two hulls, wide cabin, mast with main sail and jib set|1|Florida Keys, islands, San Diego
+jetski|Personal watercraft for two of about 3.3 m|1|Beaches and lakes in summer
+airboat|Everglades airboat of about 5.5 m: flat hull, high seats, large caged propeller, twin rudders|1|Everglades, Louisiana marsh
+lobsterboat|Maine lobster boat of about 11 m, high bow, low stern, small wheelhouse open at the back, traps on the stern|1|Maine, New England
+rescueboat|Orange and silver harbor rescue boat of about 9 m with a fender collar around the hull and a closed cabin, no emblem|1|Harbors and coasts
+houseboat|Lake houseboat of about 18 m on two long floats, flat roof with rail and slide|1|Lake Powell, Lake Mead, Lake Shasta
+driftboat|Wooden drift boat of about 5 m for fly fishing, flat bottom, both ends strongly curved up, oars, swivel seats|1|Trout rivers in the West
+bassboat|Low bass boat of about 6 m with metal flake paint, casting decks and a small electric motor at the bow|1|Lakes of the South
+fireboat|Red and white fireboat of about 40 m with water cannons on towers|10|New York, Los Angeles, Seattle, Tampa
+pirateship|Three-masted pirate ship for a parade, about 45 m with bowsprit, black hull with gold trim, no flag emblem|10|Tampa in late January

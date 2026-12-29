@@ -1,3 +1,4 @@
+import {farmHeight} from './farm.js'
 import {speciesAt} from './props.js'
 import {Grid,bounds,clamp,distance,hash,inside,polygonDistance,project,random} from './math.js'
 import {mapPoint} from './geography.js'
@@ -177,7 +178,7 @@ export function dress(world,locale=localeOf(world)){
     b.guess=uncertain.has(Math.round(b.height*10)/10)
     if(b.guess&&use?.height>2.4&&use.height<250){b.height=use.height;b.guess=false}
     const place=b.name&&kindOf(b.name,b.trade)||surveyedKind(use?.use)
-    let type=sort(b,use,area,cell,region,place)
+    let type=b.farm&&!place?'farm':sort(b,use,area,cell,region,place)
     const face=facing(world,b)
     // Neighbors on one block share a builder; one house in five is an exception.
     const road=face.front?.road
@@ -237,6 +238,7 @@ const porches={victorian:2.4,foursquare:2.7,farmhouse:2.3,bungalow:2.7,shotgun:2
 const garages={ranch:1,brickranch:2,stuccoranch:2,blockranch:1,stuccotile:2,suburb:2,colonial:1,raised:0,cape:0}
 function settle(b,r){
   const look=b.look,known=!b.guess
+  if(look.type==='farm'){farmHeight(b);return}
   if(look.type==='house'){
     const [lo,hi]=storeys[look.style]||[1,1],fh=floorHeight[look.style]||2.75,base=plinth[look.style]??.25
     look.roof=flat.test(look.style)?'flat':'pitched'

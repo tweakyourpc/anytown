@@ -1,9 +1,10 @@
 import {politeFetch} from './polite.js'
 // Based on Vertex City's observed aircraft fields (Christopher Davis, MIT).
-import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,BoxGeometry} from 'three'
+import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,SphereGeometry} from 'three'
 import {km,mapPoint,position} from './geography.js'
 import {DEG,clamp,hash} from './math.js'
 import {simulated} from './flights.js'
+import {kinds,lookOf,plane} from './airliner.js'
 
 export function observations(data,here,now=Date.now()){
   const rows=[]
@@ -23,19 +24,16 @@ export function observations(data,here,now=Date.now()){
 export function offset(game,flight,now=Date.now()){
   const p=mapPoint(game.world,flight),eye=game.focus
   const delta=flight.speed*clamp((now-flight.time)/1000,0,65)
-  return {x:p.x-eye.x+Math.sin(flight.track)*delta,z:p.z-eye.z-Math.cos(flight.track)*delta,y:flight.alt-(eye.y||0)}
+  // Observed heights count from the sea, the ground of the map lies at height 0.
+  const ground=flight.simulated?0:game.world.land?.datum||0
+  return {x:p.x-eye.x+Math.sin(flight.track)*delta,z:p.z-eye.z-Math.cos(flight.track)*delta,y:Math.max(60,flight.alt-ground)-(eye.y||0)}
 }
-function model(){
-  const body=new BufferGeometry()
-  // Swept wings, fuselage and stabilizers. Nose along local negative Z.
-  const points=[]
-  for(const s of [-1,1]){
-    for(const [x,y,z] of [[0,0,-.62],[.064,0,-.34],[.04,0,.47],[0,0,-.62],[0,.056,.41],[.04,0,.47],
-      [0,0,-.21],[.582,0,.16],[.55,0,.211],[0,0,-.21],[.55,0,.211],[0,0,.07],
-      [0,0,.28],[.233,0,.475],[0,0,.43],[0,0,.3],[0,.175,.47],[0,0,.48]])points.push(x*s,y,z)
-  }
-  body.setAttribute('position',new Float32BufferAttribute(points,3))
-  return new Mesh(body,new MeshBasicMaterial({color:0xeef2f8,side:DoubleSide}))
+// Where to draw a plane that is `distance` away: at its place as long as the scene reaches that far, else nearer and
+// smaller by the same measure. So it covers what it should, hides behind the rest and shrinks with distance.
+// Beyond about 35 km it stays a dot instead of vanishing.
+export function placed(distance,reach,span,fov=39){
+  const near=Math.min(1,reach*.93/Math.max(1,distance))
+  return {near,scale:near*Math.max(1,distance*.00105*fov/39/span)}
 }
 // In dry air a trail is gone after a moment. In damp air, the kind that brings clouds, it
 // stays and reaches across the sky. In plane lengths, and it changes from day to day.
@@ -79,26 +77,25 @@ export class Airspace{
     this._cache={sec:Math.floor(sec),rows:capped}
     return capped
   }
-  constructor(scene){
-    this.root=new Group()
-    this.base=model()
-    this.light=new Mesh(new BoxGeometry(.09,.09,.09),new MeshBasicMaterial({color:0xfff7cb}))
-    this.light.position.z=-.39
-    // High flights draw a trail across the sky.
-    // One streak behind each wing. They grow wider, run into each other and fade.
-    const trail=new BufferGeometry(),at=[],tone=[]
-    const steps=[[0,.17,.012,0],[.03,.17,.03,.8],[.25,.15,.06,.7],[.6,.1,.11,.4],[1,.08,.17,0]]
-    for(const side of [-1,1])for(let i=1;i<steps.length;i++){
-      const [a,b]=[steps[i-1],steps[i]],corner=([z,x,w,o],e)=>{at.push(side*x+e*w,0,z);tone.push(1,1,1,o)}
-      corner(a,-1);corner(a,1);corner(b,-1);corner(a,1);corner(b,1);corner(b,-1)
-    }
-    trail.setAttribute('position',new Float32BufferAttribute(at,3))
-    trail.setAttribute('color',new Float32BufferAttribute(tone,4))
-    this.trail=new Mesh(trail,new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:DoubleSide}))
-    this.trail.position.z=.45
+  constructor(scene,uniforms){
+    this.root=new Group();this.uniforms=uniforms
+    const ball=new SphereGeometry(1,8,6)
+    this.lights=[[0xff2a1c,-1],[0x2cff6a,1],[0xffffff,0]].map(([color,side])=>{const m=new Mesh(ball,new MeshBasicMaterial({color}));m.userData.side=side;return m})
+    this.trail=new Mesh(new BufferGeometry(),new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:DoubleSide}))
     scene.add(this.root)
     this.stop()
     this.mode='simulated'
+  }
+  // One streak behind each engine. They grow wider, run into each other and fade. All in metres.
+  drawTrail(long){
+    if(Math.abs((this.drawn||0)-long)<1)return
+    this.drawn=long
+    const at=[],tone=[],wide=1+long*.55,steps=[[0,5,.5,0],[.02,5,1,.85],[.2,5+wide*.2,wide*.55,.7],[.55,4+wide*.35,wide,.42],[1,wide*.4,wide*1.6,0]]
+    for(const side of [-1,1])for(let i=1;i<steps.length;i++){
+      const [a,b]=[steps[i-1],steps[i]],corner=([z,x,w,o],e)=>{at.push(side*x+e*w,0,24+z*long*190);tone.push(1,1,1,o)}
+      corner(a,-1);corner(a,1);corner(b,-1);corner(a,1);corner(b,1);corner(b,-1)
+    }
+    const g=this.trail.geometry;g.setAttribute('position',new Float32BufferAttribute(at,3));g.setAttribute('color',new Float32BufferAttribute(tone,4));g.computeBoundingSphere()
   }
   stop(){
     this.controller?.abort()
@@ -134,31 +131,37 @@ export class Airspace{
   }
   // The flights to show now, wherever they come from.
   current(game){return this.mode==='simulated'?this.simulatedRows(game):this.mode==='projected'?this.projectedRows(game):this.rows}
-  draw(game,camera,day=1){
+  draw(game,camera,day=1,reach=1600){
     const projected=this.mode!=='live'
     if(this.mode==='off'||!projected&&!this.active){this.root.visible=false;return}
     const now=Date.now()
     if(!projected&&now>=this.next)this.refresh(game)
-    const rows=this.current(game)
-    const long=trailLength(game.cloud,now)
-    this.trail.material.opacity=day*(1-clamp(((game.cloud||0)-.6)/.3))
+    const rows=this.current(game),focus=game.focus,night=1-day
+    this.drawTrail(trailLength(game.cloud,now))
+    this.trail.material.opacity=(.12+.88*day)*(1-clamp(((game.cloud||0)-.6)/.3))
     this.root.visible=rows.length>0
-    while(this.root.children.length<rows.length){
-      const mesh=this.base.clone()
-      mesh.add(this.light.clone(),this.trail.clone());this.root.add(mesh)
-    }
-    this.root.children.forEach((mesh,i)=>{
+    while(this.root.children.length<rows.length){const g=new Group();g.rotation.order='YXZ';this.root.add(g)}
+    this.root.children.forEach((group,i)=>{
       const a=rows[i]
-      mesh.visible=!!a&&(projected||now-a.time<95000)
-      if(!mesh.visible)return
-      const {x,y,z}=offset(game,a,now),distance=Math.hypot(x,y,z)
-      const scale=450/Math.max(distance,1)
-      mesh.position.set(camera.pos.x+x*scale,camera.pos.y+y*scale,camera.pos.z+z*scale)
-      mesh.rotation.y=-(a.track||0)
-      mesh.scale.setScalar(clamp(58*scale,13,44))
-      mesh.children[0].visible=(now+i*127)%1430<235
-      mesh.children[1].visible=a.alt>8000
-      mesh.children[1].scale.z=long
+      group.visible=!!a&&(projected||now-a.time<95000)
+      if(!group.visible)return
+      const look=lookOf(a,hash),name=look.kind+look.paint
+      if(group.userData.look!==name){
+        group.children[0]?.material.dispose();group.clear()
+        const k=kinds[look.kind],body=plane(look,this.uniforms),tipZ=k.long*(k.high?-.2:-.1)-k.root*.35+k.sweep+k.tip*.5
+        group.add(body,this.trail.clone(),...this.lights.map(l=>{const m=l.clone(),side=l.userData.side;m.position.set(side*k.span*.5,side?(k.high?k.wide*.6:k.span*.045-k.wide*.27):k.wide*.56,side?tipZ:0);return m}))
+        group.userData.look=name;group.userData.span=k.span
+      }
+      const o=offset(game,a,now),x=focus.x+o.x-camera.pos.x,y=(focus.y||0)+o.y-camera.pos.y,z=focus.z+o.z-camera.pos.z,distance=Math.hypot(x,y,z)
+      const {near,scale}=placed(distance,reach,group.userData.span,camera.fov)
+      group.position.set(camera.pos.x+x*near,camera.pos.y+y*near,camera.pos.z+z*near)
+      group.rotation.set(a.pitch||0,-(a.track||0),a.bank||0);group.scale.setScalar(scale)
+      const [body,trail,...lights]=group.children,u=body.material.uniforms
+      u.far.value=distance*(1/52000+(game.fog||0)*.0006);u.above.value=clamp((a.alt-1200)/2300)
+      trail.visible=a.alt>8000;trail.scale.setScalar(near/scale)
+      // Lights are seen for miles by night, and hardly by day.
+      const dot=Math.max(.16,distance*near/scale*(.0006+.0007*night)*(camera.fov||39)/39)
+      lights.forEach((l,n)=>{l.visible=n<2?night>.25:(now+i*127)%1300<90;l.scale.setScalar(n<2?dot:dot*1.5)})
     })
   }
 }

@@ -163,6 +163,13 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   sparrows, cardinals, crows; small lizards in warm months. Birds fly in
   from out of view, land, forage, then relocate or depart, decoration,
   not tracked individuals.
+- **Who lives where**: `src/fauna.js` has one line per animal: region, land, how
+  many per square kilometer, herd, hour, season. `src/fauna-life.js` turns it into
+  what you may meet at a place, and the birds near you follow it. `docs/wildlife.md`
+  shows the table. `node scripts/fauna-tally.mjs --check` compares it with
+  published totals.
+- **Animal crossing signs**: yellow deer, moose and open range cattle signs beside
+  through roads in woods and farmland, only where the table says these animals live.
 - **Anytown Zoo** (Showcase Park east grounds): regional exhibit habitats
   with SKU signs, wetland shore, Florida aviary garden, interior
   woodland, prototype aviary (stork, flamingo, osprey, bald eagle display
@@ -281,7 +288,7 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - License plate cameras at the places volunteers mapped, on every piece of map you drive into
   (`src/flock.js`). A pilot of the drone stands there with a controller and a phone.
 - Noon whistle: at twelve the firehouse siren sounds in Anytown and in half of the small towns
-  (`src/whistle.js`). High airplanes draw trails, short in dry air and long in damp air.
+  (`src/whistle.js`). High airplanes draw trails, short in dry air and long in damp air. Planes have their true size and place, hide behind buildings, hills and clouds, and wear the colors of their airline (`src/airliner.js`; pictures: `scripts/plane-sheet.mjs`).
 - Wikipedia news and on-this-day lines for the trolley driver.
 - Live clock/weather where enabled.
 
@@ -404,3 +411,19 @@ work is prototyped and verified against references before it spreads.
   heavy asset work (Blender) runs on legion, never falls back to CPU.
 - Branch `feature/lincoln-memorial` holds un-merged work; merge to `main`
   and publish `dist/anytown.html` → `docs/index.html` only on go-ahead.
+
+## Famous bridges
+
+- `scripts/bridges/table.txt` lists 77 famous bridges with kit, color, what makes them special and their lights; `sizes.json` holds the published sizes in feet. `scripts/bridges/sheet.py FILE.xlsx` puts them into the to-do spreadsheet.
+- The Golden Gate Bridge (`src/golden-gate.js`) and the Sunshine Skyway (`src/skyway.js`) stand at their real place, height and length. Other bridges are drawn from the map alone.
+- Skyway: 4.1 miles, spans of 540, 1,200 and 540 feet, masts 431 feet above the bay, 21 yellow stays over each mast, piers every 135 feet on the approaches. The shape of the piers and the places of the ship guards follow photographs, not plans.
+- After dark colored lights shine from below its high part. `src/bridge-lights.js` picks them by the day of the year: blue in winter, red, white and blue on national holidays, pink in October, red and green in December and ten more. This calendar is the game's own, not the schedule of the state.
+
+## Open country
+
+- Street trees, streetlights, sidewalks and street-name signs end where a town ends (`src/country.js`: fewer than 16 buildings in the squares around a spot).
+- Roads carry the traffic typical for their class, some 7 % of a day's cars in an hour, and out of town the cars drive the limit on the signs (`src/traffic.js`, `src/passing.js`). The amounts are typical values, not counts.
+- Mapped buildings that stand together become a farm: house, red or white barn, metal sheds and grain bins, with one yard light, sometimes silos, and a windbreak (`src/farm.js`).
+- Fields of corn, soybeans, wheat, cotton and hay follow the state and the day of the year: bare soil, green, ripe, stubble. The shares by state are estimates.
+- Exit and distance signs stand on the right and face the drivers. A ramp's side is where it leaves the road, not where it ends.
+- `1` while flying the drone shows county borders and names from the Census Bureau, with a compass grid every 0.1 degrees.

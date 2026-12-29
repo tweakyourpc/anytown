@@ -3,7 +3,9 @@ import {groundY,levelOf,roadAtHeight} from './elevation.js'
 import {plateFor} from './plates.js'
 import {distance,forward} from './math.js'
 import {vehicleMesh,models} from './vehicles.js'
-import {stockMesh,personMesh} from './people.js'
+import {personMesh} from './people.js'
+import {beastMesh} from './beasts.js'
+import {species} from './species.js'
 import {walkHeight} from './roads.js'
 import {Batch} from './mesh.js'
 import {dressFor,warmth} from './climate.js'
@@ -48,19 +50,19 @@ export class Actors {
       const d=distance(focus,p)
       if(d>(p.boat?330:car?110:64))return
       const item=items.get(p)
-      const high=d<(car?33:20)+(item?.high?4:0)
+      const high=d<(p.boat?70:car?33:20)+(item?.high?4:0)
       if(car&&!p.animal&&!p.boat&&!p.plate)p.plate=plateFor(world,p)
-      if(!car)p.dress=dressFor(degrees,p.id||'traveler')
+      if(!car||p.boat&&p.ai)p.dress=dressFor(degrees,p.id||'traveler')
       const type=(p.type||'person')+(p.dress||'')+(p.boat&&p.ai?' with crew':'')+(p.phones?' listening':'')+(p.flying?' flying':'')+(p.jet?' jetpack':'')
       let obj=item?.obj
       if(!obj || item.high!==high||item.color!==p.color||item.type!==type){
         if(obj)disposeObject(obj)
-        obj=car?(p.animal?stockMesh(p,view.mat,high):vehicleMesh(p,view.mat,view.book,high)):personMesh(p,view.mat,high)
+        obj=car?(p.animal?beastMesh(p,species[p.type]||species.horse,view.mat,high):vehicleMesh(p,view.mat,view.book,high)):personMesh(p,view.mat,high)
         view.scene.add(obj)
         items.set(p,{obj,high,color:p.color,type})
       }
       seen.add(p)
-      const floor=p.boat?0:p.riding?p.riding.type==='horse'?.734:.653:car?.036:walkHeight(world,p)
+      const floor=p.boat?0:p.riding?p.riding.type==='horse'?.67:.55:car?.036:walkHeight(world,p)
       const y=levelOf(world,p)
       const next=car?forward(p,p.yaw,1.8):null
       const pitch=car&&!p.boat&&(world.relief||world.bridges)?Math.atan2(y-groundY(world,next)-(roadAtHeight(world,{...next,yaw:p.yaw,deck:p.deck})?.y||0),1.8):0
@@ -98,6 +100,9 @@ export class Actors {
     for(const v of game.cars)figure(v,true,(v!==vehicle||!firstPerson)&&!stage?.off(v))
     for(const v of game.boats||[])figure(v,true,v!==vehicle||!firstPerson||v.boat)
     player.riding=vehicle?.animal?vehicle:null
+    // An animal with a rider does not graze.
+    if(this.rode&&this.rode!==player.riding)this.rode.ridden=false
+    if(this.rode=player.riding)this.rode.ridden=true
     player.paddles=vehicle&&models[vehicle.type]?.paddle?vehicle:null
     player.flying=game.drone&&!vehicle&&!game.transit?game.drone:null
     player.jet=wears(game)?game.jet||{fire:0}:null

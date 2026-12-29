@@ -1,4 +1,5 @@
 import {Aerial} from './aerial.js'
+import {CountyLines} from './county-lines.js'
 import {fallsGeometry,poolLevel} from './falls.js'
 import riverFrag from './river.frag'
 import hazeFrag from './haze.frag'
@@ -32,6 +33,8 @@ import {landOf} from './wild.js'
 import {handmadeMeshes} from './handmade.js'
 import {plaqueMesh} from './plaques.js'
 import {beside,goldenGateMesh} from './golden-gate.js'
+import {besideSkyway,skywayMesh} from './skyway.js'
+import {glowParts,glowUniforms,setGlow} from './bridge-lights.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
 import {skyAt} from './sky.js'
 import worldVert from './world.vert'
@@ -156,8 +159,8 @@ export class Renderer {
     this.depth=new MeshDepthMaterial({side:DoubleSide})
     this.blank=new OrthographicCamera()
     this.lamps=lightCanvas()
-    this.aerial=new Aerial(this)
-    this.uniforms=uniforms({
+    this.aerial=new Aerial(this);this.counties=new CountyLines(this.scene)
+    this.uniforms=uniforms({...glowUniforms(),
       waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),draft:new Vector4(0,0,0,0),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
@@ -293,8 +296,8 @@ export class Renderer {
       this.woods=new Woods(this,world,this.woodMat)
     }
     if(this.gate)this.scene.remove(this.gate)
-    this.gateMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide,defines:{LANDMARK:''}})
-    this.gate=goldenGateMesh(world,Mesh,Group,this.gateMat)
+    this.gateMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag.replace('void main(',glowParts+'void main('),side:DoubleSide,defines:{LANDMARK:''}})
+    this.gate=goldenGateMesh(world,Mesh,Group,this.gateMat)||skywayMesh(world,Mesh,Group,this.gateMat)
     if(this.gate)this.scene.add(this.gate)
     for(const g of this.handmade||[]){this.scene.remove(g);for(const m of g.children)m.geometry.dispose()}
     if(!this.wireMat){this.wireMat=this.gateMat.clone();this.wireMat.uniforms=this.gateMat.uniforms;this.wireMat.wireframe=true}
@@ -512,8 +515,8 @@ export class Renderer {
       eye.setViewOffset(w,h,w<750?0:Math.min(198,w*.21),w<750?h*.236:0,w,h)
     }else if(eye.view?.enabled)eye.clearViewOffset()
     eye.position.set(pos.x,pos.y,pos.z)
-    const far=this.aerial.update(game)
-    this.gate?.userData.look(pos)
+    const far=this.aerial.update(game);this.counties.update(game,game.profile.counties)
+    if(this.gate){this.gate.userData.look(pos);setGlow(this.uniforms,game.ms,game.zoneOffset)}
     for(const g of this.handmade||[])g.userData.look(pos)
     this.uniforms.aloft.value=far?1:0
     if(this.hills)this.hills.visible=!this.aerial.wide
@@ -524,7 +527,7 @@ export class Renderer {
     // plane keeps road paint from shimmering against the road.
     // A bridge can stand taller than any roof.
     if(camera.high??game.drone){
-      const deck=roadAtHeight(game.world,{x:pos.x,z:pos.z})?.y||0,near=beside(game.world,pos)
+      const deck=roadAtHeight(game.world,{x:pos.x,z:pos.z})?.y||0,near=beside(game.world,pos)||besideSkyway(game.world,pos)
       eye.near=Math.max(eye.near,Math.min(Math.max(12,up*.03),(up-Math.max(this.roofs,deck,near?250:0)-12)*.3),Math.min(2,(up-deck-12)*.1)*(near?1:0))
     }
     eye.lookAt(target.x,target.y,target.z)

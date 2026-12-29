@@ -30,7 +30,10 @@ void main(){
   vec4 local=vec4(position,1.);
   vec3 n=normal;
   #ifdef USE_SKINNING
-    mat4 part=bindMatrixInverse*getBoneMatrix(skinIndex.x)*bindMatrix;
+    // Stiff parts hang on one bone, the soft skin of an animal on up to four.
+    mat4 hold=getBoneMatrix(skinIndex.x);
+    if(skinWeight.x<.99)hold=hold*skinWeight.x+getBoneMatrix(skinIndex.y)*skinWeight.y+getBoneMatrix(skinIndex.z)*skinWeight.z+getBoneMatrix(skinIndex.w)*skinWeight.w;
+    mat4 part=bindMatrixInverse*hold*bindMatrix;
     local=part*local;
     n=mat3(part)*n;
   #endif
@@ -69,5 +72,7 @@ void main(){
   param=parameter;
   shaded=shadeMatrix*vec4(pos+norm*shadeLift,1.);
   mirrored=puddleMatrix*wp;
+  // Hair and spots are part of the animal, wherever it goes and however it moves.
+  if(kind==56)mirrored=vec4(position,1.);
   gl_Position=projectionMatrix*viewMatrix*wp;
 }

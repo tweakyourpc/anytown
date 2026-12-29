@@ -1,9 +1,11 @@
+import {draw,landsAround,meets,regionOf} from './fauna-life.js'
+import {crossers} from './silhouettes.js'
 import {position} from './geography.js'
 import {BAY,clearBays,reserve} from './bays.js'
 import {clearOfRoads} from './clearance.js'
 import {deck} from './elevation.js'
 import {american,flagOf} from './nation.js'
-import {bounds,direction,distance,forward,Grid,inside,polygonDistance,project,random,rect} from './math.js'
+import {hash,bounds,direction,distance,forward,Grid,inside,polygonDistance,project,random,rect} from './math.js'
 
 const paints=['#e9e9e4','#e9e9e4','#c5c8cb','#c5c8cb','#1d1f22','#1d1f22','#6c7075','#24365c','#8e1f1f','#b9ad92','#3d4d3f','#5b2730']
 const bodies=['sedan','sedan','sedan','suv','suv','pickup','hatch']
@@ -142,13 +144,15 @@ export function exitSigns(world,blocked){
     const name=destination(world,chain,end)
     if(!name&&!ref)continue
     const travel=main.travel
-    let walked=0,gore=null
+    let walked=0,gore=null,side=0
     for(let i=1;i<pts.length&&!gore&&walked<240;i++){
       const a=pts[i-1],b=pts[i],len=distance(a,b),yaw=direction(a,b)
       for(let t=0;t<len&&!gore;t+=3){
         const q=forward(a,yaw,t),road=motorwayAt(world,q,travel,45)
         if(!road)continue
         const room=road.hit.d-road.seg.width/2-ramp.width/2
+        // The side is where the ramp leaves the road. A loop or a flyover may end on the other one.
+        if(!side&&road.hit.d>2.5)side=Math.sign((q.x-road.hit.x)*Math.cos(road.travel)-(q.z-road.hit.z)*Math.sin(road.travel))
         if(room<2.6)continue
         const out=Math.atan2(q.x-road.hit.x,q.z-road.hit.z)
         const rise=deck(road.seg,road.hit.t),raised=rise>1
@@ -157,8 +161,7 @@ export function exitSigns(world,blocked){
       }
       walked+=len
     }
-    const p=end
-    const side=Math.sign((p.x-start.x)*Math.cos(travel)-(p.z-start.z)*Math.sin(travel))||-1
+    side||=-1
     const mark=shield(main.seg.ref,main.seg.network)
     const location=world.projection&&position(world,start)
     const beeRidge=location&&mark?.kind==='interstate'&&mark.number==='75'&&name==='Bee Ridge Road'&&
@@ -186,6 +189,7 @@ export function exitSigns(world,blocked){
 }
 
 const limits={motorway:65,trunk:55,primary:45,secondary:40,tertiary:35,residential:25,living_street:15,unclassified:30}
+const sources={deer:['whitetail','muledeer','elk'],moose:['moose'],cow:['cow']},danger={deer:1,moose:120,cow:.1}
 const local=/^(residential|living_street|unclassified|service)$/
 export function speedSigns(world,blocked){
   const signs=[],placed=new Map()
@@ -220,19 +224,54 @@ export function speedSigns(world,blocked){
   return signs
 }
 
+// Yellow signs warn of the big animals that really cross here: on through roads in woods, brush, marsh and farmland, away from houses.
+export function animalSigns(world,blocked){
+  const signs=[]
+  if(!american(world)||!world.cover)return signs
+  const share={}
+  const warn=land=>share[land]??=crossers.map(id=>[id,meets(world,land,{month:10,hour:18}).filter(m=>sources[id].includes(m.id)).reduce((n,m)=>n+m.here,0)])
+  for(const s of world.segments){
+    if(signs.length>=24)break
+    if(s.len<45||s.gravel||deck(s,.5)>.6||!/^(trunk|primary|secondary|tertiary|unclassified|minor)$/.test(s.kind))continue
+    const mid={x:(s.a.x+s.b.x)/2,z:(s.a.z+s.b.z)/2}
+    if([...world.solids.near(mid,70)].filter(b=>b.points).length>2)continue
+    for(const dir of s.oneway?[s.oneway]:[1,-1]){
+      const from=dir>0?s.a:s.b,yaw=dir>0?s.yaw:s.yaw+Math.PI,at=forward(from,yaw,s.len*.5,-(s.width/2+1.5))
+      if(signs.some(q=>distance(q,at)<(q.heading===dir?1700:420)))continue
+      const land=landsAround(world,at).find(l=>/woods|farm|wet|scrub|grass|high/.test(l))
+      if(!land)continue
+      // A herd at pasture stands behind its fence. Cattle signs belong to the open range of the West.
+      const here=warn(land).filter(([id,n])=>n>.03&&(id!=='cow'||/RM|SW/.test(regionOf(world))))
+      const animal=draw(here.map(h=>h[0]),here.map(([id,n])=>n*danger[id]),Math.abs(hash(at.x+':'+at.z))%997/997)
+      if(!animal||blocked(world,at,.4)||onStreet(world,at,.5)||!clearOfRoads(world,{...at,type:'crossing',yaw}))continue
+      signs.push({...at,type:'crossing',yaw:yaw+Math.PI,size:1,animal,heading:dir})
+    }
+  }
+  return signs
+}
+
 // Big signs stand on the ground beside a road that is on the ground too, clear
 // of anything overhead. Where a stretch has no room, the next one gets the sign.
+const big=/^(motorway|trunk|primary|secondary)$/
 function beside(world,blocked,{type,every,long,wide,out},make){
   const signs=[]
   let run=0
   for(const s of world.segments){
-    if(!(s.len>long&&s.width>=wide&&/^(motorway|trunk|primary|secondary)$/.test(s.kind)))continue
+    if(!(s.len>long&&s.width>=wide&&big.test(s.kind)))continue
     run+=s.len
     if(run<every)continue
     for(const t of [.5,.35,.65,.2,.8]){
       if(deck(s,t)>.6)continue
-      const at={...forward(s.a,s.yaw,s.len*t,-(s.width/2+out)),type,yaw:s.yaw+Math.PI}
-      if(blocked(world,at,2)||!clearOfRoads(world,at))continue
+      // On the right for those who drive toward it, and facing them.
+      const back=s.oneway<0,travel=s.yaw+(back?Math.PI:0)
+      const at={...forward(forward(s.a,s.yaw,s.len*t),travel,0,-(s.width/2+out)),type,yaw:travel+Math.PI}
+      // Between two roads side by side it would stand on the left of the other one.
+      const left=[...world.streets.near(at,out+14)].some(r=>{
+        if(r===s||!big.test(r.kind)||Math.abs(Math.sin(r.yaw-s.yaw))>.4)return false
+        const foot=project(at,r.a,r.b),hand=(at.x-foot.x)*Math.cos(travel)-(at.z-foot.z)*Math.sin(travel)
+        return foot.d<r.width/2+out+4&&hand>1&&!(r.oneway&&Math.cos(r.yaw-travel)*r.oneway<0)
+      })
+      if(left||blocked(world,at,2)||!clearOfRoads(world,at))continue
       const sign=make(at)
       if(sign)signs.push({...at,...sign})
       run=0

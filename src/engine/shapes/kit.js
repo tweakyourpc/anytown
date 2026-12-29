@@ -13,7 +13,7 @@ const times=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j
 const EYE=[[1,0,0],[0,1,0],[0,0,1]]
 const SQUARE=[[0,0],[1,0],[1,1],[0,1]]
 const PLACE='name to side sink m right up ahead height lean tip spin circle angle'.split(' ')
-const OWN={block:'wide tall deep soft',turned:'profile smooth steps',sheet:'outline thick facing',pipe:'path radius end smooth steps',leaf:'long wide rise droop fold shape curl',frame:'wide tall deep bar soft'}
+const OWN={block:'wide tall deep soft',turned:'profile smooth steps',sheet:'outline thick facing',pipe:'path radius end smooth steps',leaf:'long wide rise droop fold shape curl',frame:'wide tall deep bar soft',hull:'stations wall deck stripes smooth',storey:'hull from until inset tall nose',rail:'hull from until inset tall posts wires radius'}
 const STEPS=[1,.5,.3],SMALL=[0,.02,.07]
 
 function rotation(lean=0,tip=0,spin=0){
@@ -264,6 +264,113 @@ export class Kit{
     const last=sub(line.at(-1),line.at(-2)),main=[0,1,2].sort((a,b)=>Math.abs(last[b])-Math.abs(last[a]))[0]
     piece.tip.axis=main;piece.tip.sign=Math.sign(last[main]);piece.tip.end=this.endOf(piece.tip)
     return piece
+  }
+
+  // The body of a boat. The waterline lies at height 0, the bow points ahead.
+  // stations are cuts from stern to bow: [ahead, half width at the edge, height of the edge, half width at the water, height at which the cut begins].
+  // The last one lifts a raked bow off the water. wall is how far the sides stand above the deck.
+  hull(o){
+    const name=o.name||'hull',{stations,wall=0,stripes=[]}=o
+    if(!Array.isArray(stations)||stations.length<3)throw Error(`${name}: stations needs three or more [ahead, half width, height, half width at the water] from stern to bow`)
+    numbers(name,{wall})
+    let rows=stations.map((r,i)=>{
+      const [z,w,h,b=w*.92,low=0]=r;numbers(name,{ahead:z,'half width':w,height:h,'half width at the water':b,'lowest height':low})
+      if(i&&z<=stations[i-1][0])throw Error(`${name}: stations must run from the stern to the bow, ahead has to grow each time`)
+      if(w<0||b<0||h<=low)throw Error(`${name}: station ${i+1} needs widths of 0 or more and an edge above its lowest height`)
+      return [z,w,h,b,low]
+    })
+    const n=o.smooth===false?1:[4,2,1][this.level],bent=[]
+    for(let i=0;i<rows.length-1;i++)for(let j=0;j<n;j++){
+      const t=j/n,[p,q,r,s]=[-1,0,1,2].map(d=>rows[Math.max(0,Math.min(rows.length-1,i+d))]),long=r[0]-q[0]
+      // Tangents by distance, held back where a line would swing past its neighbours.
+      bent.push(q.map((v,a)=>{
+        if(!a)return v+long*t
+        const own=(r[a]-v)/long,held=(x,y)=>x*y<=0?0:2*x*y/(x+y),m=q===p?own:held((v-p[a])/(q[0]-p[0]),own),k=r===s?own:held(own,(s[a]-r[a])/(s[0]-r[0]))
+        return (2*t**3-3*t*t+1)*v+(t**3-2*t*t+t)*long*m+(3*t*t-2*t**3)*r[a]+(t**3-t*t)*long*k
+      }))
+    }
+    rows=[...bent,rows.at(-1)]
+    const most=i=>Math.max(...rows.map(r=>r[i])),z0=rows[0][0],z1=rows.at(-1)[0],top=most(2),mid=(z0+z1)/2,half=[Math.max(most(1),most(3)),top/2,(z1-z0)/2]
+    const piece=this.place('hull',{sink:0,...o,name},half),up=[4,3,2][this.level]
+    const lip=wall?Math.min(.12,half[0]*.06):0,flare=t=>t*(.55+.45*t)
+    const row=z=>{
+      const next=rows.findIndex(r=>r[0]>z),i=next<0?rows.length-2:Math.max(0,next-1),t=Math.max(0,Math.min(1,(z-rows[i][0])/(rows[i+1][0]-rows[i][0])))
+      return rows[i].map((v,a)=>v+(rows[i+1][a]-v)*t)
+    }
+    const width=(r,y)=>{const t=Math.max(0,Math.min(1,(y-r[4])/(r[2]-r[4])));return r[3]+(r[1]-r[3])*flare(t)}
+    piece.edge=(ahead,inset=0)=>{const r=row(ahead+mid);return Math.max(0,r[1]-inset)}
+    piece.rim=ahead=>row(ahead+mid)[2];piece.wall=wall;piece.ends=[z0-mid,z1-mid]
+    piece.reach=(a,s,at)=>{
+      const r=row(at[2]+mid)
+      return a===2?half[2]:a===1?s>0?r[2]-wall-top/2:top/2-r[4]:width(r,at[1]+top/2)
+    }
+    // Cuts of the side: the usual even ones and the borders of the stripes, all as parts of its height.
+    const cuts=[...new Set([...Array.from({length:up+1},(_,i)=>i/up),...stripes.flatMap(q=>[q[0],q[1]])])].filter(t=>t>=0&&t<=1).sort((a,b)=>a-b)
+    const paint=t=>stripes.findLast(q=>t>q[0]&&t<q[1])?.[2]||piece.m,dip=this.out.dip||0
+    const spot=(r,t)=>{const y=r[4]+(r[2]-r[4])*t;return [width(r,y),y-top/2,r[0]-mid]}
+    const steep=(i,j)=>{
+      const a=rows[Math.max(0,i-1)],b=rows[Math.min(rows.length-1,i+1)],t=cuts[j],l=sub(spot(b,t),spot(a,t)),u=sub(spot(rows[i],Math.min(1,t+.1)),spot(rows[i],Math.max(0,t-.1)))
+      const n=norm(cross(u,l));return n[0]<0?mul(n,-1):n
+    }
+    const flip=(v,s)=>[v[0]*s,v[1],v[2]],draw=(p,n,m)=>{const own=piece.m;piece.m=m;this.face(piece,p,n);piece.m=own}
+    const flat=(p,n,m)=>draw(p,p.map(()=>n),m),deck=o.deck||piece.m,floor=r=>r[2]-wall-top/2,inner=r=>Math.max(0,r[1]-lip)
+    for(let i=0;i<rows.length-1;i++){
+      const r=rows[i],q=rows[i+1],a=r[0]-mid,b=q[0]-mid
+      for(const s of [-1,1]){
+        for(let j=0;j<cuts.length-1;j++)draw([[r,i,j],[q,i+1,j],[q,i+1,j+1],[r,i,j+1]].map(([x,,k])=>flip(spot(x,cuts[k]),s)),[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([x,k])=>flip(steep(x,k),s)),paint((cuts[j]+cuts[j+1])/2))
+        // Below the water only as deep as waves may bare it.
+        if(dip)flat([[s*r[3],r[4]-top/2,a],[s*q[3],q[4]-top/2,b],[s*q[3]*.8,q[4]-top/2-dip,b],[s*r[3]*.8,r[4]-top/2-dip,a]],norm([s,-.5,0]),paint(.01))
+        if(wall){
+          flat([[s*r[1],r[2]-top/2,a],[s*q[1],q[2]-top/2,b],[s*inner(q),q[2]-top/2,b],[s*inner(r),r[2]-top/2,a]],[0,1,0],piece.m)
+          flat([[s*inner(r),r[2]-top/2,a],[s*inner(q),q[2]-top/2,b],[s*inner(q),floor(q),b],[s*inner(r),floor(r),a]],[-s,0,0],piece.m)
+        }
+      }
+      flat([[-inner(r),floor(r),a],[inner(r),floor(r),a],[inner(q),floor(q),b],[-inner(q),floor(q),b]],[0,1,0],deck)
+      if(!dip)flat([[-r[3],r[4]-top/2,a],[r[3],r[4]-top/2,a],[q[3],q[4]-top/2,b],[-q[3],q[4]-top/2,b]],[0,-1,0],piece.m)
+    }
+    for(const [r,s] of [[rows[0],-1],[rows.at(-1),1]]){
+      for(let j=0;j<cuts.length-1;j++){
+        const a=spot(r,cuts[j]),b=spot(r,cuts[j+1])
+        flat([flip(a,-1),a,b,flip(b,-1)],[0,0,s],paint((cuts[j]+cuts[j+1])/2))
+      }
+      if(wall)flat([[-inner(r),floor(r),r[0]-mid],[inner(r),floor(r),r[0]-mid],[inner(r),r[2]-top/2,r[0]-mid],[-inner(r),r[2]-top/2,r[0]-mid]],[0,0,-s],piece.m)
+    }
+    return piece
+  }
+  hullOf(o,kind){
+    const hull=typeof o.hull==='string'?this.pieces.findLast(p=>p.name===o.hull):o.hull
+    if(!hull?.edge)throw Error(`${o.name||kind}: "hull" must be a piece made with k.hull`)
+    const {from=hull.ends[0],until=hull.ends[1],inset=0}=o;numbers(o.name||kind,{from,until,inset})
+    if(until<=from)throw Error(`${o.name||kind}: until must lie ahead of from`)
+    return {hull,from:Math.max(from,hull.ends[0]),until:Math.min(until,hull.ends[1]),inset}
+  }
+  // One storey, deck slab or band of windows whose sides follow the hull. nose rounds its front by that many metres.
+  storey(o){
+    const {hull,from,until,inset}=this.hullOf(o,'storey'),{tall,nose=0}=o,name=o.name||'storey',n=[12,7,4][this.level],side=[]
+    numbers(name,{tall,nose})
+    for(let i=0;i<=n;i++){const z=from+(until-nose-from)*i/n;side.push([hull.edge(z,inset),z])}
+    const [w]=side.at(-1);if(nose)for(let i=1;i<=4;i++){const t=i/4*Math.PI/2;side.push([w*Math.cos(t),until-nose+nose*Math.sin(t)])}
+    const outline=[...side,...side.toReversed().map(([x,z])=>[-x,z])].filter(([x,z],i,l)=>!i||Math.hypot(x-l[i-1][0],z-l[i-1][1])>1e-4)
+    const rest=Object.fromEntries(Object.entries(o).filter(([k])=>PLACE.includes(k)))
+    const at=o.to&&o.to!==hull?(typeof o.to==='string'?this.pieces.findLast(p=>p.name===o.to):o.to):hull
+    if(!at)throw Error(`${name}: "to" must be a piece made earlier`)
+    return this.sheet({...rest,name,to:at,ahead:(from+until)/2-(at.c[2]-hull.c[2]),facing:'top',outline,thick:tall})
+  }
+  // A railing along both edges of the hull: posts, a top bar and wires.
+  rail(o){
+    const {hull,from,until,inset}=this.hullOf(o,'rail'),{tall=1,posts=8,wires=1,radius=.02,m}=o,name=o.name||'rail'
+    numbers(name,{tall,posts,wires,radius})
+    const zs=this.spread(Math.max(2,Math.round(posts)),from,until),tie=until>=hull.ends[1]-1e-6;let last
+    for(const s of [-1,1]){
+      const foot=zs.map(z=>[s*hull.edge(z,inset||radius*2),hull.rim(z),z])
+      const stand=foot.map(([x,,z])=>this.pipe({name,to:hull,m,right:x,ahead:z,radius,path:[[0,tall+hull.wall,0]]}));last=stand.at(-1)
+      for(let w=0;w<=wires;w++){
+        const h=tall*(1-w/(wires+1)),line=foot.map(([x,y,z])=>[x-foot[0][0],y-foot[0][1],z-foot[0][2]])
+        if(tie&&s>0)line.push([-foot[0][0],line.at(-1)[1],line.at(-1)[2]])
+        this.pipe({name,to:stand[0].at((hull.wall+h)/(hull.wall+tall)),m,sink:radius,radius:w?radius*.6:radius,smooth:false,path:line.slice(1)})
+      }
+    }
+    return last
   }
 
   // A leaf, petal or grass blade that grows from a stem and bends under its weight.

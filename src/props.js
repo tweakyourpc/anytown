@@ -108,6 +108,14 @@ function drawVent(f,o){
   f.cyl(0,.047,0,.38,.012,metal('#2b2927'),20)
   for(let j=0;j<8;j++)f.at(0,0,0,j*Math.PI/4).flat(.22,.055,0,.1,.05,dark)
 }
+// The light over a farmyard: a wooden pole, a short arm and one cool lamp.
+function yardlight(f){
+  f.cyl(0,3.9,0,.13,7.8,surface('#75614c',K.wood),8,.1)
+  f.tube([0,7.2,0],[0,7.55,1.1],.035,metal('#8b9294'))
+  f.cyl(0,7.45,1.15,.2,.26,metal('#9aa2a3'),10,.12)
+  f.ball(0,7.27,1.15,.15,.13,.15,lit('#e9f1ff',1.8),7,4)
+  f.glow(0,7.25,1.15,'#cfe0ff',4.6,.9);f.pool(0,1.15,10,'#d5e2f5',1.3)
+}
 function streetlamp(f,near){
   const bronze=metal('#39403d')
   f.cyl(0,2.91,0,.073,5.56,bronze,9,.048)
@@ -459,7 +467,9 @@ function drawDistanceSign(f,o,book,lod){
       c.textAlign='right';c.fillText(dist,w-34,y)
     })
   })
-  for(const dir of [0,Math.PI])f.at(0,4.9,0,dir).panel(0,0,.11,5.3,2.05,surface(0xffffff,K.sign,.85),uv)
+  // Bare metal behind: oncoming drivers have their own sign.
+  f.panel(0,4.9,.11,5.3,2.05,surface(0xffffff,K.sign,.85),uv)
+  f.box(0,4.9,-.1,5.6,2.2,.02,steel)
 }
 // Rockefeller Center Christmas Tree: a giant light-covered spruce over the
 // rink, up for the season only (roughly late November to mid-January).
@@ -632,6 +642,7 @@ export function drawProp(batch,o,book,lod){
     return
   }
   if(type==='lamp'){streetlamp(f,!lod);return}
+  if(type==='yardlight'){yardlight(f);return}
   if(type==='vent'){drawVent(f,o);return}
   if(type==='subwayEntry'){drawSubwayEntry(f,o,book,lod);return}
   if(type==='tower'){tower(f,book,lod);return}
@@ -834,6 +845,11 @@ function drawTrain(f){
     if(o.metric)f.box(0,2.15,0,.66,.66,.04,'#c3232b')
     else f.box(0,2.12,0,.64,.8,.04,'#16181a')
     book.limit(f,0,o.metric?2.15:2.12,.05,o.metric?.64:.6,o.metric?.64:.76,String(o.speed),o.metric)
+  }else if(type==='crossing'){
+    const r=.76*Math.SQRT1_2,grey=metal('#9aa09d')
+    f.box(0,1.3,0,.07,2.6,.07,grey)
+    f.face([[0,2.1-r,.036],[-r,2.1,.036],[0,2.1+r,.036],[r,2.1,.036]],grey)
+    book.warning(f,2.1,.045,.76,o.animal)
   }else if(type==='bench'){
     for(let i=0;i<5;i++)f.box(0,.585,i*.101-.201,1.84,.064,.079,wood)
     for(let i=0;i<3;i++)f.box(0,.739+i*.141,-.22,1.84,.111,.06,wood)

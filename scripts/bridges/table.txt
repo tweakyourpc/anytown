@@ -1,0 +1,79 @@
+# The famous bridges of the United States for the game. One line each, in the order in which they are worth building.
+# name on Wikipedia | name | state | kit | rank 1 to 3 | color in words | color | c = color documented, e = estimate | what makes it that bridge | lights at night | status
+Golden Gate Bridge|Golden Gate Bridge|California|suspension|1|International Orange|#b5432e|c|Art Deco towers that step in on the way up, truss below the road, arch over Fort Point|Warm road lamps, towers fade into the dark toward the top|built
+Sunshine Skyway Bridge|Sunshine Skyway Bridge|Florida|cable-stayed|1|Pale concrete, yellow cables|#f0b323|c|One slender mast between the roadways, 21 yellow stays over each, long climbing approach|Colored lights from below by the season, gold light on the cables|test copy
+Brooklyn Bridge|Brooklyn Bridge|New York|suspension|1|Tan steel, gray granite towers|#b9a68a|c|Stone towers with two pointed arches, straight stays crossing the hangers, raised wooden walk|String of white lamps on the cables|to do
+San Francisco–Oakland Bay Bridge|Bay Bridge, west spans|California|suspension|1|Silver gray|#9aa1a5|e|Two suspension bridges end to end, joined in the water by a concrete anchorage, two decks|25,000 white lights on the cables (now and then dark)|to do
+Eastern span replacement of the San Francisco–Oakland Bay Bridge|Bay Bridge, east span|California|suspension|1|White|#e9ebe8|e|A single mast of four legs, one cable looped below the road, side by side roadways|White light on mast and cables|to do
+Manhattan Bridge|Manhattan Bridge|New York|suspension|1|Blue gray|#6c8ba4|e|Slim steel towers with arched tops and ball finials, two decks with trains, stone arch at the Manhattan end|Lamps along the cables|to do
+George Washington Bridge|George Washington Bridge|New York and New Jersey|suspension|1|Silver gray|#a3a8aa|e|Bare steel lattice towers with rounded arches, two decks, 14 lanes|Towers lit from inside on holidays, LED lamps|to do
+Verrazzano–Narrows Bridge|Verrazzano-Narrows Bridge|New York|suspension|1|Gray|#8f9aa0|c|Longest main span in the country, plain portal towers with rounded openings, two decks|Lamps along the cables|to do
+Mackinac Bridge|Mackinac Bridge|Michigan|suspension|1|Ivory towers, green span|#e8e2cf|e|Cream towers with openwork cross pieces, green truss and cables, five miles long|Lamps in several colors along the cables|to do
+New River Gorge Bridge|New River Gorge Bridge|West Virginia|deck arch|1|Rust brown, never painted|#6e4634|c|One great steel arch below the road, 876 feet over the river|Dark|to do
+Mike O'Callaghan–Pat Tillman Memorial Bridge|Hoover Dam Bypass Bridge|Nevada and Arizona|deck arch|1|Pale concrete|#c9bfae|e|Twin concrete arches with slim columns, right beside Hoover Dam|Dark|to do
+Bixby Bridge|Bixby Creek Bridge|California|deck arch|1|Pale concrete|#cfc6b4|e|One slim concrete arch between sea cliffs on Highway 1|Dark|to do
+Tacoma Narrows Bridge|Tacoma Narrows Bridges|Washington|suspension|1|Green, and gray|#7f9a86|e|Two bridges side by side: steel towers of 1950, concrete towers of 2007|Road lamps|to do
+Queensboro Bridge|Queensboro Bridge|New York|cantilever truss|1|Brown and tan|#a08a6c|c|Heavy lace of steel with four spired towers, two decks, over Roosevelt Island|Lamps on the towers|to do
+Leonard P. Zakim Bunker Hill Memorial Bridge|Zakim Bridge|Massachusetts|cable-stayed|1|White cables, pale concrete|#eef0ee|e|Two upside-down Y towers with points like the Bunker Hill monument, fans of white stays|Blue light on towers and cables, other colors on special days|to do
+Arthur Ravenel Jr. Bridge|Arthur Ravenel Jr. Bridge|South Carolina|cable-stayed|1|Pale concrete, white cables|#e6e2d8|e|Two tall diamond towers, two fans of stays each|White light on the towers|to do
+Ambassador Bridge|Ambassador Bridge|Michigan and Ontario|suspension|1|Teal|#4f8c8a|c|Its name in red letters between the tower tops, steep road over the Detroit River|Red name sign, lamps on the cables|to do
+Gordie Howe International Bridge|Gordie Howe International Bridge|Michigan and Ontario|cable-stayed|1|Pale concrete, white cables|#e4e3dd|e|Two very tall curved A towers on the shores, longest stayed span of the continent|LED light on towers and stays|to do
+Astoria–Megler Bridge|Astoria-Megler Bridge|Oregon and Washington|cantilever truss|1|Green|#6b8f7b|e|High truss over the ship channel, spiral ramp at Astoria, then four miles just above the river|Dark|to do
+Eads Bridge|Eads Bridge|Missouri and Illinois|deck arch|1|Dark steel, sandstone piers|#5b5d5a|e|Three low steel arches on heavy stone piers, road above, trains below|Warm light on the arches|to do
+Chesapeake Bay Bridge–Tunnel|Chesapeake Bay Bridge-Tunnel|Virginia|trestle|1|Concrete|#c4bfb3|e|Miles of low trestle that dive into two tunnels at built islands|Road lamps at the islands|to do
+Seven Mile Bridge|Seven Mile Bridge|Florida|trestle|1|Pale concrete|#d2cbbb|e|Low over turquoise water, one hump, the old railroad bridge beside it|Dark|to do
+Lake Pontchartrain Causeway|Lake Pontchartrain Causeway|Louisiana|trestle|1|Concrete|#c2bcae|e|Two flat parallel trestles out of sight of land|Dark|to do
+St. Johns Bridge|St. Johns Bridge|Oregon|suspension|2|Pale green|#8fae93|c|Gothic steel towers with pointed arches and spires|Soft light in the towers|to do
+John A. Roebling Suspension Bridge|Roebling Suspension Bridge|Ohio and Kentucky|suspension|2|Blue, sandstone towers|#5b8fc0|c|Forerunner of the Brooklyn Bridge: stone towers with one arch, crosses on top|Lamps along the cables|to do
+Benjamin Franklin Bridge|Benjamin Franklin Bridge|Pennsylvania and New Jersey|suspension|2|Blue|#5f8fb8|e|Blue steel towers with big X braces, stone anchorages, trains at the edges|Colored lights on the cables that run with the trains|to do
+Bayonne Bridge|Bayonne Bridge|New York and New Jersey|through arch|2|Silver gray|#959c9e|e|Great steel arch through which the raised road passes|Dark|to do
+Hell Gate Bridge|Hell Gate Bridge|New York|through arch|2|Faded deep red|#8a4238|c|Railroad arch with a second curve above it, stone towers at both ends|Dark|to do
+Williamsburg Bridge|Williamsburg Bridge|New York|suspension|2|Gray, pink walkway|#8d8f8e|e|Plain lattice towers, deep truss, side spans without hangers|Lamps along the cables|to do
+Robert F. Kennedy Bridge|RFK Triborough Bridge|New York|suspension|2|Gray|#9a9fa1|e|Three bridges that meet on an island|Lamps along the cables|to do
+Bronx–Whitestone Bridge|Bronx-Whitestone Bridge|New York|suspension|2|Pale gray|#b1b6b7|e|Very plain towers with one arch, slim road|Lamps along the cables|to do
+Throgs Neck Bridge|Throgs Neck Bridge|New York|suspension|3|Pale gray|#b1b6b7|e|Plain towers, long curved approach|Lamps along the cables|to do
+Tappan Zee Bridge (2017–present)|Mario Cuomo Bridge|New York|cable-stayed|2|Pale concrete, white cables|#e2e0d8|e|Eight towers that lean outward, two roadways side by side|LED light in any color|to do
+Bear Mountain Bridge|Bear Mountain Bridge|New York|suspension|3|Gray green|#87918a|e|Steel towers against steep woods on the Hudson|Dark|to do
+Claiborne Pell Newport Bridge|Newport Pell Bridge|Rhode Island|suspension|2|Pale green|#9db5a4|e|Slim towers with pointed arches over Narragansett Bay|String of lamps on the cables|to do
+Delaware Memorial Bridge|Delaware Memorial Bridge|Delaware and New Jersey|suspension|2|Pale green gray|#93a79c|e|Two nearly equal suspension bridges side by side|Lamps along the cables|to do
+Chesapeake Bay Bridge|Chesapeake Bay Bridge|Maryland|suspension|2|Pale gray green|#a3aea6|e|Two different bridges side by side, in a long curve|Dark|to do
+Walt Whitman Bridge|Walt Whitman Bridge|Pennsylvania and New Jersey|suspension|3|Green|#6f9178|e|Plain portal towers|Lamps along the cables|to do
+Penobscot Narrows Bridge and Observatory|Penobscot Narrows Bridge|Maine|cable-stayed|2|Granite gray|#c7c4bb|e|Two obelisks in the median, a glass lookout in the top of one|Tower tops lit|to do
+Dames Point Bridge|Dames Point Bridge|Florida|cable-stayed|2|Pale concrete|#d6d0c2|e|Two H towers with parallel stays like a harp|Colored light on towers|to do
+Talmadge Memorial Bridge|Talmadge Memorial Bridge|Georgia|cable-stayed|2|Pale concrete, white cables|#dedace|e|Two H towers over the Savannah River|White light on the cables|to do
+Fred Hartman Bridge|Fred Hartman Bridge|Texas|cable-stayed|2|Pale concrete, yellow cables|#e0b43a|e|Double diamond towers, four planes of stays|Dark|to do
+Margaret Hunt Hill Bridge|Margaret Hunt Hill Bridge|Texas|cable-stayed|2|White|#f1f1ec|e|One tall arch across the road, stays that twist into a curved net|White light on the arch|to do
+Pennybacker Bridge|Pennybacker Bridge|Texas|through arch|2|Rust brown, never painted|#7a4a35|c|Low rusty arch with cables, no pier in the lake|Dark|to do
+Crescent City Connection|Crescent City Connection|Louisiana|cantilever truss|2|Gray|#8b9092|e|Twin truss bridges side by side over the Mississippi|String of lamps along the top edge|to do
+Huey P. Long Bridge (Jefferson Parish)|Huey P. Long Bridge|Louisiana|cantilever truss|3|Gray|#85898a|e|Railroad in the middle, road lanes outside the truss|Dark|to do
+Hernando de Soto Bridge|Hernando de Soto Bridge|Tennessee and Arkansas|through arch|2|Gray|#9aa0a2|e|Two arches side by side that make an M|LED shows along the arches|to do
+Stan Musial Veterans Memorial Bridge|Stan Musial Bridge|Missouri and Illinois|cable-stayed|2|White cables, pale concrete|#e8e8e2|e|Two A towers beside downtown St. Louis|White light on the stays|to do
+Clark Bridge|Clark Bridge|Illinois and Missouri|cable-stayed|2|Yellow cables|#e8b83a|c|Yellow stays draped over a single mast at each end|White light on the stays|to do
+Christopher S. Bond Bridge (Kansas City, Missouri)|Christopher S. Bond Bridge|Missouri|cable-stayed|3|White cables|#e8e8e2|e|One diamond tower|Colored light on the stays|to do
+Fremont Bridge (Portland, Oregon)|Fremont Bridge|Oregon|through arch|2|Pale gray|#a9aeae|e|Long flat tied arch with two decks, flags at the top|Dark|to do
+Yaquina Bay Bridge|Yaquina Bay Bridge|Oregon|through arch|2|Green steel, pale concrete|#6d9480|e|One steel arch above the road between concrete arches, obelisks at the ends|Dark|to do
+Tower Bridge (Sacramento, California)|Tower Bridge|California|lift|2|Gold|#c9a227|c|Two square Art Deco towers, the road between them lifts|Warm light on the towers|to do
+Vincent Thomas Bridge|Vincent Thomas Bridge|California|suspension|2|Green|#4f7f63|e|Green towers over the harbor of Los Angeles|Blue lamps along the cables|to do
+San Diego–Coronado Bridge|San Diego-Coronado Bridge|California|trestle|2|Blue|#5b86b5|e|Long high curve on slim concrete arches|Dark|to do
+Sundial Bridge at Turtle Bay|Sundial Bridge|California|cable-stayed|2|White|#f2f2ee|e|One leaning white mast that is a sundial, glass floor, only for people on foot|Glass lit from below|to do
+Foresthill Bridge|Foresthill Bridge|California|deck truss|3|Green|#6f8f78|e|730 feet over the American River on two concrete piers|Dark|to do
+Deception Pass Bridge|Deception Pass Bridge|Washington|deck arch|2|Evergreen green|#3f6b4c|c|Steel arch and cantilever from rock to rock over a tide race|Dark|to do
+Aerial Lift Bridge|Aerial Lift Bridge|Minnesota|lift|2|Silver|#a9b0b3|e|Tall steel frame, the whole road rises for ships|White light on the frame|to do
+Roberto Clemente Bridge|Three Sisters (Clemente, Warhol, Carson)|Pennsylvania|suspension|2|Aztec gold|#d9a520|e|Three equal yellow bridges in a row, hung from steel bars|Warm light|to do
+Smithfield Street Bridge|Smithfield Street Bridge|Pennsylvania|through truss|3|Blue and tan|#6a86a8|e|Lens-shaped trusses and castle-like portals|Warm light on the portals|to do
+Fort Pitt Bridge|Fort Pitt Bridge|Pennsylvania|through arch|2|Yellow|#e0ae2c|e|Yellow arch with two decks right out of a tunnel, with the skyline behind|Dark|to do
+Navajo Bridge|Navajo Bridge|Arizona|deck arch|2|Rust brown|#7b5240|e|Two slim steel arches side by side over Marble Canyon|Dark|to do
+Glen Canyon Dam Bridge|Glen Canyon Dam Bridge|Arizona|deck arch|2|Gray|#8f8f8a|e|Steel arch beside the dam, 700 feet over the river|Dark|to do
+Royal Gorge Bridge|Royal Gorge Bridge|Colorado|suspension|2|Red towers, wooden deck|#a4473a|e|Narrow bridge with a wooden floor 955 feet over the Arkansas River|Dark|to do
+Perrine Bridge|Perrine Bridge|Idaho|deck arch|2|Rust brown|#7d5341|e|Truss arch 486 feet over the Snake River, base jumpers|Dark|to do
+Rio Grande Gorge Bridge|Rio Grande Gorge Bridge|New Mexico|deck truss|3|Gray green|#7f8a80|e|Steel truss over a sudden canyon in the plain|Dark|to do
+London Bridge (Lake Havasu City)|London Bridge|Arizona|stone arch|2|Gray granite|#b5afa4|e|Five granite arches brought from London, old lamps|Warm lamps|to do
+Rainbow Bridge (Niagara Falls)|Rainbow Bridge|New York and Ontario|deck arch|2|Pale gray green|#a4aca2|e|Steel arch in front of Niagara Falls|Warm light|to do
+Natchez Trace Parkway Bridge|Natchez Trace Parkway Bridge|Tennessee|deck arch|2|Pale concrete|#d8d2c4|e|Two concrete arches without any columns on them|Dark|to do
+Bourne Bridge|Bourne and Sagamore Bridges|Massachusetts|through arch|2|Gray|#8e9496|e|Two sister arches over the Cape Cod Canal|Dark|to do
+Commodore Barry Bridge|Commodore Barry Bridge|Pennsylvania and New Jersey|cantilever truss|3|Gray green|#87938b|e|Longest truss span in the country|Dark|to do
+Big Four Bridge|Big Four Bridge|Kentucky and Indiana|through truss|3|Gray|#7f8486|e|Railroad truss turned into a walk with spiral ramps|LED colors in the truss|to do
+Key Bridge (Washington, D.C.)|Key Bridge|Washington, D.C.|stone arch|2|Pale concrete|#cbbfa8|e|Row of high concrete arches over the Potomac at Georgetown|Lamps|to do
+Arlington Memorial Bridge|Arlington Memorial Bridge|Washington, D.C.|stone arch|2|White granite|#dcd7ca|e|Low stone arches with golden horses, on the line to the Lincoln Memorial|Warm lamps|to do
+Longfellow Bridge|Longfellow Bridge|Massachusetts|deck arch|3|Dark steel, granite|#5f6462|e|Stone towers like salt and pepper shakers, trains in the middle|Old lamps|to do
+Tilikum Crossing|Tilikum Crossing|Oregon|cable-stayed|3|White|#eceeea|e|Two white masts in the shape of Mount Hood, no cars|Colors that follow the river's water|to do

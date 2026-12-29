@@ -76,6 +76,7 @@ const table=`
 7|park|V|U.S. Virgin Islands|Virgin Islands|18.3520,-64.7700||${np}|
 2|landmark|M|Utah|Delicate Arch|38.74373,-109.49963|*|=|You start on foot, where the trail ends. Your car waits on the nearest road.
 0|landmark|P|California|Golden Gate Bridge|37.8199,-122.4783|**|=|
+0|landmark|E|Florida|Sunshine Skyway Bridge|27.6352,-82.6672|**|=|Lit from below after dark, in the colors of the season.
 0|water|P|Oregon|Horsetail Falls|site:horsetail|*|=|
 0|water|P|Oregon|Stonefield Beach|site:stonefield|*||
 0|water|P|Oregon|Thor's Well|site:thors-well|*|=|

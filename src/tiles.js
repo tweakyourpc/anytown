@@ -1,3 +1,4 @@
+import {fieldPaint} from './farm.js'
 import {fitMesh} from './elevation.js'
 import {PlaneGeometry} from 'three'
 import {Batch,surface,K} from './mesh.js'
@@ -162,9 +163,9 @@ function meadow(x,z,y,up){
 // In town the map's woods, sands and rocks show through the lawn; open country is all theirs.
 function soil(world){
   if(!world.cover)return meadow
-  const paint=painter(world)
+  const paint=painter(world),field=fieldPaint(world)
   if(world.wild)return paint
-  return (x,z,y,up)=>[1,2,3,5,6].includes(coverAt(world.cover,x,z))?paint(x,z,y,up):meadow(x,z,y,up)
+  return (x,z,y,up)=>field?.(x,z)||([1,2,3,5,6].includes(coverAt(world.cover,x,z))?paint(x,z,y,up):meadow(x,z,y,up))
 }
 export function ground(world,mat){
   const b=new Batch(),f=b.at()

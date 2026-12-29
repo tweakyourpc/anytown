@@ -95,6 +95,16 @@ export const ANIMALS=[
     regions:'Farms everywhere',migration:'—',home:'Pasture and paddock',diet:'Grasses, hay, grain',status:'live',game:'Rideable in Anytown whose farm rows are full of them; zoo farm paddock residents.',where:'Farms & the zoo farm paddock'},
   {id:'cow',common:'Domestic Cattle',scientific:'Bos taurus',order:'Artiodactyla',family:'Bovidae',className:'Mammalia',conservation:'Domestic',
     regions:'Farms everywhere',migration:'—',home:'Pasture',diet:'Grasses, hay',status:'live',game:'Pasture herds around Anytown farm plots; zoo farm paddock residents.',where:'Farms & the zoo farm paddock'},
+  {id:'sheep',common:'Suffolk Sheep',scientific:'Ovis aries',order:'Artiodactyla',family:'Bovidae',className:'Mammalia',conservation:'Domestic',
+    regions:'Farms everywhere',migration:'—',home:'Pasture',diet:'Grasses, clover, hay',status:'live',game:'A small flock grazes the farm fields and wanders a few steps at a time.',where:'Farms & the zoo farm paddock'},
+  {id:'pig',common:'Domestic Pig',scientific:'Sus domesticus',order:'Artiodactyla',family:'Suidae',className:'Mammalia',conservation:'Domestic',
+    regions:'Farms everywhere',migration:'—',home:'Farmyard and mud wallow',diet:'Grain, roots, almost anything',status:'live',game:'Roots around the farmyard at a slow walk.',where:'Farms & the zoo farm paddock'},
+  {id:'goat',common:'Domestic Goat',scientific:'Capra hircus',order:'Artiodactyla',family:'Bovidae',className:'Mammalia',conservation:'Domestic',
+    regions:'Farms everywhere',migration:'—',home:'Pasture and rocky ground',diet:'Leaves, twigs, grasses',status:'live',game:'Shares the pasture with the sheep.',where:'Farms & the zoo farm paddock'},
+  {id:'deer',common:'White-tailed Deer',scientific:'Odocoileus virginianus',order:'Artiodactyla',family:'Cervidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'Most of North America, southern Canada to Bolivia',migration:'—',home:'Woodland edges, fields, suburbs',diet:'Leaves, twigs, acorns, grasses',status:'live',game:'A buck in the zoo paddock lifts his head to look around between bites.',where:'The zoo paddock'},
+  {id:'bison',common:'American Bison',scientific:'Bison bison',order:'Artiodactyla',family:'Bovidae',className:'Mammalia',conservation:'Near Threatened',
+    regions:'Great Plains and Yellowstone',migration:'—',home:'Open grassland',diet:'Grasses, sedges',status:'live',game:'The heavyweight of the zoo paddock. He swings his huge head low to graze.',where:'The zoo paddock'},
 ]
 ANIMALS.forEach((a,i)=>{a.sku='AT-Z-'+String(i+1).padStart(3,'0')})
 export const animalById=id=>ANIMALS.find(a=>a.id===id)

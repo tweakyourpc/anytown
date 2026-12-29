@@ -66,10 +66,10 @@ export function countryside(seed='Anytown'){
   for(let i=0;i<6;i++)
     building(92+i*21,-17.5,0,13,15,i%2?5.7:8.1,'house','',showcaseCols[i],2.25,{style:showcaseStyles[i]})
   building(228,-17.5,0,14,16,7.7,'bank','Chase','#d9d6d0',0,{floors:2})
-  prop('limit',221,-6.5,Math.PI,1,{speed:35})
-  prop('distancesign',224,8,Math.PI,1,{rows:[['Iowa City','55'],['Cedar Rapids','75'],['Des Moines','135']]})
+  prop('limit',221,-6.5,Math.PI/2,1,{speed:35})
+  prop('distancesign',224,9.4,-Math.PI/2,1,{rows:[['Iowa City','55'],['Cedar Rapids','75'],['Des Moines','135']]})
   prop('lotteryboard',208,9,Math.PI,1)
-  prop('gore',240,-6,0,1,{exit:'16'})
+  prop('gore',240,-6,Math.PI/2,1,{exit:'16'})
   prop('flockcam',214,-8,2.6,1)
   const showcaseCars=[['compact','#7a4a8c'],['sedan','#3f6fb5'],['pickup','#b43b25'],['wagon','#536844'],['van','#cebe98'],['taxi','#e8c832'],['roadster','#9c3b54']]
   showcaseCars.forEach(([type,color],i)=>ride(type,98+i*9,-4.1,-S,color))
@@ -154,6 +154,10 @@ export function countryside(seed='Anytown'){
   ride('cow',308,48,2,'#e8dfcb',true)
   zooSign('horse',296,54,Math.PI);zooSign('cow',308,54,Math.PI)
   prop('board',302,53.5,Math.PI,1,{text:'FARM ANIMALS'})
+  // A second paddock with the two that nobody keeps on a farm.
+  fenceRect(302,74,26,18)
+  ride('deer',296,76,1,'#8a6f55');ride('bison',307,72,2.4,'#5b4331')
+  zooSign('deer',296,63.6,0);zooSign('bison',308,63.6,0)
   building(37,21,Math.PI,19,14,5.6,'garage','Dale’s Motors','#b9956b')
   building(-42,22,Math.PI,15,11,5.1,'market','Vale Market','#a8704e')
   building(-87,-27,0,21,18,6.5,'mill','Hollow Grain Co.','#b49065',2)
@@ -268,6 +272,8 @@ export function countryside(seed='Anytown'){
   ride('cow',-32,272,1,'#e8dfcb',true)
   for(let i=0;i<10;i++)ride(i%3?'cow':'horse',-54+rng.range(-19,14),rng.range(236,269),rng()*6,
     rng.pick(['#e7dec3','#925939','#b77140']),true)
+  for(const [type,n,x,z] of [['sheep',5,-60,246],['goat',2,-46,243],['pig',3,-38,262]])for(let i=0;i<n;i++)
+    ride(type,x+rng.range(-5,5),z+rng.range(-5,5),rng()*6,'#d8cfbc',true)
   placeWorkshop(world)
   return world
 }

@@ -3,7 +3,8 @@ import {Batch,lit,metal,surface} from './mesh.js'
 import {rect} from './math.js'
 import {animalById} from './animals.js'
 import {drawBird} from './wildlife.js'
-import {stockMesh} from './people.js'
+import {beastMesh} from './beasts.js'
+import {species} from './species.js'
 import {vehicleMesh} from './vehicles.js'
 import {models} from './models.js'
 import {inflatable} from './inflatables.js'
@@ -80,7 +81,7 @@ export function designMesh(ex,material,book){
   const sp=ex.species&&animalById(ex.species)
   let obj
   if(ex.vehicle)obj=vehicleMesh({type:ex.vehicle,color:ex.color},material,book,true)
-  else if(sp&&!sp.size)obj=stockMesh({type:sp.id,id:sp.id,color:'#925939',phase:0},material,true)
+  else if(sp&&!sp.size)obj=beastMesh({type:sp.id,id:sp.id,phase:0},species[sp.id]||species.horse,material)
   else{
     const b=new Batch()
     if(sp)drawBird(b.at(),{...sp,size:sp.size*2.6},true)

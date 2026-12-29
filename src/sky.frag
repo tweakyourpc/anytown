@@ -24,7 +24,8 @@ void main(){
   if(moon>.999838){
     float z=sqrt(max(0.,1.-dot(radial,radial)));
     float light=smoothstep(-.054,.052,dot(normalize(radial-z*moonDir),sunDir));
-    sky=mix(sky,vec3(.074,.096,.154)+light*vec3(1.064,1.036,.954),1.-daylight*.69);
+    // By day the bright air hides the dark part of the moon.
+    sky=mix(sky,vec3(.074,.096,.154)+light*vec3(1.064,1.036,.954),(1.-daylight*.69)*mix(1.,light,daylight));
   }
   sky+=vec3(.31,.46,.59)*phase*pow(max(0.,moon),480.)*(1.-daylight);
   vec2 coord=d.xz/(h+.121)*.123+vec2(time*.00054,0.);

@@ -281,6 +281,59 @@ void main(){
     polish=.58;shine=.55;
   }else if(kind==16){
     A*=.987+speck*.099+soft*.113;
+  }else if(kind==56){
+    // A coat. coords.x tells where the second color begins, coords.y how much light gets there, param is that color
+    // plus the height of a shell of longer hair.
+    vec3 q=vec3(abs(mirrored.x),mirrored.yz);
+    float code=floor(param),shell=fract(param);
+    vec2 lie=vec2(q.y+q.x*.7-q.z*.24,q.z+q.y*.3);
+    float hair=.75*texture2D(grain,lie*vec2(2.9,.43)).r+.85*texture2D(grain,lie*vec2(6.1,.97)+.2).g-.8,tuft=texture2D(grain,lie*vec2(.23,.13)+.37).a-.5;
+    if(code>0.){
+      float soft=max(.012,fwidth(coords.x)*.7);
+      A=mix(A,vec3(floor(code/1024.),mod(floor(code/32.),32.),mod(code,32.))/31.,smoothstep(-soft,soft,coords.x+hair*.05));
+    }
+    if(shell>.01){
+      vec2 c=(lie+vec2(shell*.03,-shell*.02)+tuft*.012)*vec2(150.,95.);
+      float blur=smoothstep(.45,1.3,max(fwidth(c.x),fwidth(c.y)));
+      tuft*=1.-.75*blur;
+      float strand=fract(sin(dot(floor(c),vec2(41.3,17.9)))*2745.3)*(.8+tuft*.9)-.35*length(fract(c)-.5);
+      if(shell>mix(strand+.2,.42+tuft*1.1,blur))discard;
+      A*=.62+.72*shell+.3*tuft;
+    }else A*=1.+hair*.15+tuft*.14;
+    A*=coords.y;
+    // Hair catches the light at a flat angle.
+    A*=1.+.42*pow(1.-sat(dot(N,V)),2.4);
+    shine=.06;
+  }else if(kind==57){
+    if(param>0.){
+      // Small feathers lie over one another like shingles, their tips toward the tail.
+      vec2 p=vec2(coords.x,-coords.y*.8)/param,w=fwidth(p);
+      float far=smoothstep(.35,.95,max(w.x,w.y)),row=floor(p.y),best=9.,name=0.,mid=0.;
+      for(int i=0;i<2;i++){
+        float r=row-float(i),x=p.x+.5*mod(r,2.),c=floor(x);
+        vec2 f=vec2(x-c-.5,p.y-r);
+        float d=length(vec2(f.x*1.12,f.y-.62))/.62;
+        if(d<1.||i==1){if(best>8.){best=d;name=fract(sin(dot(vec2(c,r),vec2(41.3,17.9)))*2745.3);mid=abs(f.x);}}
+      }
+      float shape=.82+.3*smoothstep(.98,.55,best)+.1*(name-.5)-.09*(1.-smoothstep(.0,.05+w.x,mid));
+      shape+=.17*smoothstep(.72,.9,best)*(1.-smoothstep(.93,1.,best));
+      A*=mix(shape,1.,far);
+    }else{
+      // One long feather: a pale shaft and fine barbs that run out from it.
+      float w=fwidth(coords.x),side=abs(coords.x),far=smoothstep(.3,1.,fwidth(coords.y)*60.);
+      float barb=.5+.5*sin((coords.y*-param*9.-side*3.)*6.283);
+      A*=mix(.93+.12*barb,1.,far)*(1.-.22*smoothstep(.72,1.,side));
+      A=mix(A,A*1.35+.05,1.-smoothstep(.03,.07+w,side));
+    }
+    A*=1.+.3*pow(1.-sat(dot(N,V)),3.);
+    shine=.05;
+  }else if(kind==58){
+    // A lock of mane or tail, thin and open toward its end.
+    float strand=texture2D(grain,vec2(coords.x*.031+param,coords.y*.02)).r+.5*texture2D(grain,vec2(coords.x*.09+param,coords.y*.013)).r-.75;
+    if(coords.y+strand*1.1>1.02-.25*abs(coords.x*2.-1.))discard;
+    A*=1.+strand*.85;
+    A*=1.+.5*pow(1.-abs(dot(N,V)),2.);
+    shine=.12;
   }else if(kind==39){
     float phase=mod(time+param,20.);
     bool yellow=phase>=6.3&&phase<9.3;
@@ -300,6 +353,13 @@ void main(){
     emission=A*.36;
   }else if(kind==29){
     A*=.6+.4*coords.y+soft*.23;
+#ifdef LANDMARK
+  }else if(kind==59){
+    // Concrete of a bridge with colored lights below: param is how much of them reaches this spot.
+    A*=.95+soft*.2+speck*.1;
+    emission=bridgeGlow(coords.x)*param*(1.-smoothstep(.1,.5,daylight))*(.72+soft*.5);
+    shine=.03;
+#endif
   }else if(kind==38){
     // Hero monuments: stone shading, but the skyline stays readable at Mall
     // distances (see the fog exemption below). param > 0 is floodlighting:

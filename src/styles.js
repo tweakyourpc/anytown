@@ -2,6 +2,7 @@ import {K,lit,metal,surface,tint} from './mesh.js'
 import {clamp,random} from './math.js'
 import {entryPath,plantings,sidesOf} from './frontage.js'
 import {roof} from './homes.js'
+import {drawFarm} from './farm.js'
 import {palm,shrub} from './gulf.js'
 import {pine,tree} from './props.js'
 import {clearOfPavement} from './lanes.js'
@@ -702,6 +703,7 @@ function chapel(f,b,book,lod,look,spec,sides,r,h){
   }
 }
 export function drawLook(f,b,book,lod,world){
-  if(b.look.type==='house')dwelling(f,b,book,lod,world)
+  if(b.look.type==='farm')drawFarm(f,b,lod)
+  else if(b.look.type==='house')dwelling(f,b,book,lod,world)
   else block(f,b,book,lod)
 }

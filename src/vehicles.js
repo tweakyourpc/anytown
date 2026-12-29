@@ -2,7 +2,8 @@ import {plateUV,rearOnly} from './plates.js'
 import {Group} from 'three'
 import {Batch,K,lit,surface,pane,metal,tint} from './mesh.js'
 import {TAU} from './math.js'
-import {boatBody,strokes} from './hulls.js'
+import {aboard,boatBody,strokes} from './hulls.js'
+import {personMesh} from './people.js'
 import {larkspur,larkspurBody,knockOffWheel} from './larkspur.js'
 
 const silver=metal('#d0d0c8'),rubber='#17191c',black=metal('#27282a'),chrome=metal('#9ba3a6')
@@ -34,7 +35,12 @@ export const models={
   raft:{name:'Raft',boat:true,paddle:true,size:[2.1,4.3,1.4],top:2,push:.8},
   inflatable:{name:'Inflatable boat',boat:true,paddle:true,size:[1.5,2.9,1.2],top:1.9,push:.9},
   horse:{name:'Horse',animal:true,size:[.72,2.26,1.9]},
-  cow:{name:'Cow',animal:true,size:[.83,2.29,1.61]}
+  cow:{name:'Cow',animal:true,size:[.83,2.29,1.61]},
+  sheep:{name:'Sheep',animal:true,wild:true,size:[.62,1.4,1]},
+  pig:{name:'Pig',animal:true,wild:true,size:[.6,1.6,.95]},
+  goat:{name:'Goat',animal:true,wild:true,size:[.5,1.3,1.1]},
+  deer:{name:'Deer',animal:true,wild:true,size:[.55,1.8,1.7]},
+  bison:{name:'Bison',animal:true,wild:true,size:[1.1,3,1.9]}
 }
 
 function wheel(g,side,r,farm,detail){
@@ -353,7 +359,17 @@ export function vehicleMesh(v,mat,book,detail){
     const body=batch.mesh(mat);g.add(body)
     // Paddles and oars swing on their own; what they are fixed to rocks with the water.
     const arms=models[v.type].paddle?strokes(v).map(s=>{const b=new Batch();s.draw(b.at());const m=b.mesh(mat);m.position.set(...s.at);body.add(m);return [s,m]}):[]
-    g.userData.pose=()=>{body.rotation.z=v.roll||0;body.rotation.x=v.pitch||0;for(const [s,m] of arms)s.move(m,v.stroke||0,v.pull||0)}
+    // Everybody aboard is a person of their own, and sits, stands, steers or paddles.
+    const crew=detail?aboard(v).map((s,i)=>{
+      const p={id:v.id+' crew '+i,dress:v.dress,speed:0,phase:i*2.1+(v.shade||0)*6,vest:s.paddles||v.type==='inflatable'?i:null,drives:s.hands,sits:s.hip&&!s.paddles?s.hip-s.floor:0,paddles:s.paddles&&{type:v.type}}
+      const m=personMesh(p,mat,true);m.position.set(s.x,s.hip&&!s.paddles?s.floor:s.paddles?s.hip-.13:s.floor,s.z);m.rotation.y=s.yaw||0;body.add(m)
+      return [p,m]
+    }):[]
+    g.userData.pose=time=>{
+      body.rotation.z=v.roll||0;body.rotation.x=v.pitch||0
+      for(const [s,m] of arms)s.move(m,v.stroke||0,v.pull||0)
+      for(const [p,m] of crew){if(p.paddles){p.paddles.pull=v.pull||0;p.paddles.stroke=v.stroke||0}m.userData.pose(time||0)}
+    }
     return g
   }
   if(v.type==='train'){

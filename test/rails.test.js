@@ -46,7 +46,7 @@ test('a shove over the edge puts a car back where it stood',()=>{
 })
 test('people have no sidewalk on a bridge, and raised streets carry a rail',()=>{
   assert.ok(!span.sidewalk)
-  assert.ok(world.segments.some(s=>s.sidewalk))
+  assert.ok(world.segments.some(s=>s.sidewalk||s.open))
   for(const s of world.segments)for(const [a,b] of railSpans(world,s,1))assert.ok(s.bridge||deck(s,(a+b)/2/s.len)>1.5)
 })
 test('A building never reaches into the road above it, and a tower lets the road through',()=>{

@@ -1,4 +1,5 @@
 import {DEG,clamp,hash} from './math.js'
+import {airlineFor} from './airliner.js'
 
 // Made-up flights between real airports, on the shortest way across the globe, for a
 // sky that is never empty. Same place and moment, same planes. None of them is a real flight.
@@ -17,6 +18,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const chance=key=>(hash(key)%100003)/100003
 // Metres flown after t seconds: slow off the runway, then at cruising speed.
 const flown=t=>cruise*(t-slow*ramp*(1-Math.exp(-t/ramp)))
+const flysSmall=/^(american|delta|united|alaska|aircanada)$/
 let routes
 function network(){
   const list=[]
@@ -52,7 +54,9 @@ export function simulated(here,now=Date.now()){
       const c=Math.cos(s/earth),q=Math.sin(s/earth),u=drift/earth
       const p=[0,1,2].map(i=>r.p[i]*c+m[i]*q+r.n[i]*u),way=[0,1,2].map(i=>m[i]*c-r.p[i]*q)
       const left=Math.min(t,2*r.half-t)
-      add({name:r.name,type:r.type,alt,track:Math.atan2(dot(way,east),dot(way,north)),speed:cruise*(1-slow*Math.exp(-left/ramp))},dot(p,east)*earth,-dot(p,north)*earth)
+      // Colors of an airline that is at home at one of the airports, with a plane it could have.
+      const airline=airlineFor(r.name,hash(r.name+k),r.type)
+      add({name:r.name,type:r.type==='Regional jet'&&!flysSmall.test(airline)?'Airliner':r.type,airline,alt,pitch:alt<r.high?(t<r.half?.12:.03):.03,track:Math.atan2(dot(way,east),dot(way,north)),speed:cruise*(1-slow*Math.exp(-left/ramp))},dot(p,east)*earth,-dot(p,north)*earth)
     }
   }
   // Small planes go round and round over their own patch of country.
@@ -62,7 +66,7 @@ export function simulated(here,now=Date.now()){
     if(chance(key)>.55)continue
     const radius=2500+chance(key+'r')*5000,way=chance(key+'w')<.5?-1:1,a=(way*seconds*55/radius+chance(key+'a')*6.283)%(Math.PI*2)
     const lat=(i+.2+.6*chance(key+'y'))*size,lon=(j+.2+.6*chance(key+'x'))*size
-    add({name:'Small plane',type:'Single propeller',alt:450+chance(key+'h')*900,track:a+way*Math.PI/2,speed:55},
+    add({name:'Small plane',type:'Single propeller',alt:450+chance(key+'h')*900,bank:-way*55*55/9.8/radius,track:a+way*Math.PI/2,speed:55},
       (lon-here.lon)*degrees*Math.cos(here.lat*DEG)+Math.sin(a)*radius,-(lat-here.lat)*degrees-Math.cos(a)*radius)
   }
   return rows.sort((a,b)=>a.d-b.d).slice(0,24)

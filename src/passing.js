@@ -10,7 +10,13 @@ export function roadPace(seg,v){
   const zeal=v.zeal??.94
   if(seg.kind==='motorway')return 26*zeal
   if(seg.kind==='ramp')return 13*zeal
-  return seg.aadt?(seg.mph||35)*.39*zeal:v.local??8.5
+  return seg.aadt?(seg.mph||35)*.39*zeal:seg.brisk?seg.brisk*(zeal+.06):v.local??8.5
+}
+export const roadSpeed=seg=>seg.kind==='motorway'?26:seg.brisk||8.5
+// Out of town the main roads are driven at the limit on their signs, in meters per second.
+const limit={trunk:24.6,primary:20.1,secondary:17.9,tertiary:15.6}
+export function briskRoads(world,segments){
+  for(const s of segments)s.brisk=world.osm&&s.open&&!s.gravel&&limit[s.kind]?s.mph?Math.min(24.6,s.mph*.447):limit[s.kind]:0
 }
 
 export function lanesOf(seg){

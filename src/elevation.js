@@ -1,6 +1,7 @@
 import {descent} from './wall.js'
 import {bounds,clamp,distance,Grid,project,hash} from './math.js'
-import {roadway} from './golden-gate.js'
+import {goldenGate,roadway as gateRoad} from './golden-gate.js'
+import {skyRoad} from './skyway.js'
 import {mapPoint} from './geography.js'
 import {landscape} from './land.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
@@ -100,7 +101,8 @@ function hang(run,ends,ground,rest){
   const y=n=>rest.get(n)?.()??ground(n)
   for(const s of run){const a=y(s.a),b=y(s.b);rest.set(s,t=>a+(b-a)*t)}
 }
-// The Golden Gate Bridge keeps its own height and meets the ground at its true ends.
+// The Golden Gate Bridge and the Sunshine Skyway keep their own height and meet the ground at their true ends.
+const roadway=(world,p)=>(goldenGate(world)?gateRoad:skyRoad)(world,p)
 function crown(world,run,ends,ground,rest){
   const feet=[...ends].filter(([n,d])=>!d&&n.links.some(e=>e.seg.famous)).map(([n])=>({n,off:ground(n)-roadway(world,n)}))
   const y=p=>{

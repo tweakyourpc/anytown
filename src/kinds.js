@@ -6,6 +6,7 @@ import {brandOf} from './brands.js'
 //   name    names that mean it, when the map's type is missing or too broad
 //   window  what stands behind the glass, sign the lettering, awning how often there is one
 //   part    the object that marks it on the street
+//   inside  an object that belongs indoors: only ever seen through the glass, never put on the sidewalk
 // docs/places.md shows this table with counts; node scripts/places-tally.mjs --write makes it.
 const table=[
   // Public buildings. `whole` ones own their building even when a café rents a corner of it.
@@ -31,15 +32,15 @@ const table=[
   ['restaurant','Restaurant',{map:'restaurant food_court',name:/\b(grill|pizz(a|eria)|restaurant|kitchen|diner|tacos?|taqueria|bbq|barbecue|sushi|bistro|steakhouse|trattoria|cantina|noodles?|ramen)\b/i,window:'restaurant',sign:'serif',awning:.7,part:'menubox'}],
   ['fastfood','Fast food',{map:'fast_food',name:/\b(burgers?|wings?|subs|hot dogs?|chicken|sandwich(es)?|bagels?)\b/i,window:'fastfood',awning:.35,part:'menuboard'}],
   ['cafe','Café',{map:'cafe coffee tea coffee_shop internet_cafe',name:/\b(caf[eé]|coffee|espresso|tea ?house|teas?)\b/i,window:'coffee',sign:'italic',awning:.8,part:'cafetable'}],
-  ['bakery','Bakery or sweets',{map:'bakery ice_cream confectionery chocolate pastry',name:/\b(baker(y|s)|donuts?|doughnuts?|ice cream|gelato|cakes?|cupcakes?|creamery|candy|chocolates?)\b/i,window:'cakes',sign:'italic',awning:.85,part:'cakestand'}],
+  ['bakery','Bakery or sweets',{map:'bakery ice_cream confectionery chocolate pastry',name:/\b(baker(y|s)|donuts?|doughnuts?|ice cream|gelato|cakes?|cupcakes?|creamery|candy|chocolates?)\b/i,window:'cakes',sign:'italic',awning:.85,inside:'cakestand'}],
   ['bar','Bar or pub',{map:'bar pub biergarten nightclub brewery',name:/\b(bar|pub|tavern|saloon|brew(ery|ing|pub)|taproom|lounge|ale ?house)\b/i,window:'bar',sign:'serif',awning:.2,neon:'OPEN',part:'pubsign'}],
   // Shops
   ['clothes','Clothing and shoes',{map:'clothes shoes boutique bag fashion_accessories fabric tailor department_store',name:/\b(boutique|clothing|apparel|shoes?|fashions?|tailor|menswear)\b/i,window:'clothes',awning:.4,part:'shopwindow shopdoor awning'}],
   ['convenience','Corner store',{map:'convenience newsagent kiosk tobacco general variety_store e-cigarette',name:/\b(food mart|mini ?mart|corner store|smoke shop|vape|quick stop|deli mart|bodega|tobacco)\b/i,window:'market',awning:.45,neon:'OPEN',part:'icemachine'}],
   ['grocery','Grocery or market',{map:'supermarket grocery deli greengrocer butcher marketplace seafood health_food farm',name:/\b(supermarket|market|grocer(y|ies)?|foods?|deli|butcher|produce)\b/i,window:'market',awning:.75,part:'fruitcrate awning'}],
-  ['liquor','Liquor or wine',{map:'alcohol wine beverages',name:/\b(liquors?|wines?|spirits)\b/i,window:'bottles',awning:.35,neon:'LIQUOR',part:'winerack'}],
+  ['liquor','Liquor or wine',{map:'alcohol wine beverages',name:/\b(liquors?|wines?|spirits)\b/i,window:'bottles',awning:.35,neon:'LIQUOR',inside:'winerack'}],
   ['pharmacy','Pharmacy',{map:'pharmacy chemist',name:/\b(pharmacy|drug ?store|drugs|apothecary)\b/i,window:'drugstore',awning:.3,part:'mortarsign'}],
-  ['beauty','Beauty and nails',{map:'beauty cosmetics massage perfumery spa',name:/\b(nails?|spa|beauty|cosmetics?|lash(es)?|waxing|massage)\b/i,window:'salon',sign:'italic',awning:.4,part:'salonchair'}],
+  ['beauty','Beauty and nails',{map:'beauty cosmetics massage perfumery spa',name:/\b(nails?|spa|beauty|cosmetics?|lash(es)?|waxing|massage)\b/i,window:'salon',sign:'italic',awning:.4,inside:'salonchair'}],
   ['hair','Hairdresser or barber',{map:'hairdresser barber',name:/\b(hair|barber(s|shop)?|salon|cuts)\b/i,window:'salon',awning:.4,part:'barberpole'}],
   ['gift','Gifts and toys',{map:'gift toys stationery craft art_supplies party games video_games antiques second_hand charity ticket copyshop',name:/\b(gifts?|toys?|antiques?|thrift|crafts?|souvenirs?|goodwill|printing|games)\b/i,window:'shop',awning:.6,part:'displaytable'}],
   ['jewelry','Jewelry and watches',{map:'jewelry watches',name:/\b(jewel(ry|ers?)|diamonds?|watches)\b/i,window:'jewelry',sign:'serif',awning:.35,part:'streetclock'}],
@@ -52,7 +53,7 @@ const table=[
   ['sports','Sports and bicycles',{map:'sports outdoor bicycle golf fishing running yoga fitness_centre gym boxing dance',name:/\b(sports?|bikes?|bicycles?|cycles?|fitness|gym|yoga|pilates|karate|crossfit|surf|tackle)\b/i,window:'sports',awning:.2,part:'bikerack'}],
   ['pet','Pets and vets',{map:'pet pet_grooming veterinary animal_boarding',name:/\b(pets?|veterinar(y|ian)|animal|grooming|dogs?|cats?)\b/i,window:'shop',awning:.3}],
   ['tattoo','Tattoo studio',{map:'tattoo erotic',name:/\btattoo/i,window:'bar',awning:.05,neon:'TATTOO'}],
-  ['laundry','Laundry or dry cleaner',{map:'laundry dry_cleaning',name:/\b(laundr(y|omat)|cleaners?|wash ?house)\b/i,window:'laundry',awning:.3,neon:'OPEN',part:'washer'}],
+  ['laundry','Laundry or dry cleaner',{map:'laundry dry_cleaning',name:/\b(laundr(y|omat)|cleaners?|wash ?house)\b/i,window:'laundry',awning:.3,neon:'OPEN',inside:'washer'}],
   ['gallery','Gallery',{map:'gallery art frame',name:/\b(gallery|galleries|art studio|framing)\b/i,window:'gallery',sign:'serif',awning:.05}],
   // Services
   ['bank','Bank',{look:'bank',map:'bank bureau_de_change',name:/\b(bank|credit union|savings|trust company)\b/i,window:'office',sign:'serif',awning:0,part:'atm'}],

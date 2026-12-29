@@ -1,5 +1,5 @@
 title: Wine rack
-group: Storefront parts
+group: Indoors, behind the glass
 wide: 1.2
 tall: 1.8
 deep: .36

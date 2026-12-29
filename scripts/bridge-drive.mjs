@@ -12,14 +12,18 @@ const places={
   wagner:[40.70859,-73.99989,{climb:[[-27,-72],[0,-3],[3,10],[4,23],[4,31],[3,37],[-2,50]],over:[[47,10],[6,1],[-10,-3],[-25,-9],[-46,-20],[-57,-27]],beside:[[-15,-55],[17,6],[22,14],[38,33]]}],
   crosstown:[40.44475,-79.99013,null],
   northshore:[40.44856,-80.01202,null],
-  brooklynbridge:[40.70930,-74.00102,null]
+  brooklynbridge:[40.70930,-74.00102,null],
+  // Over the crest, and down the long ramp to where the road leaves the bridge.
+  skyway:[27.6205,-82.6556,null,{far:200,only:'over'}],
+  skywayramp:[27.5975,-82.6330,null,{far:200,only:'over'}],
+  skywaynorth:[27.6432,-82.6725,null,{far:200,only:'over'}]
 }
 const dir=process.env.SHOTS||'renders/bridge-drive'
 mkdirSync(dir,{recursive:true})
 const browser=await chromium.launch(process.env.ANYTOWN_GPU==='1'?{...(process.env.BROWSER?{executablePath:process.env.BROWSER}:{channel:'chromium'}),args:['--use-gl=angle','--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist','--disable-software-rasterizer']}:
   {args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 async function visit(place){
-  const [lat,lon,given]=places[place],errors=[]
+  const [lat,lon,given,{far:reach=100,only}={}]=places[place],errors=[]
   const page=await browser.newPage({viewport:{width:1280,height:720}})
   page.on('pageerror',e=>errors.push(String(e)))
   await page.addInitScript(()=>localStorage.setItem('anytown-v1',JSON.stringify({introSeen:true,liveClock:false,liveWeather:false,liveDefaults:1})))
@@ -32,15 +36,16 @@ async function visit(place){
   await page.getByRole('button',{name:'Search',exact:true}).click()
   await page.getByRole('button',{name:lat+', '+lon,exact:true}).click()
   await page.waitForFunction(a=>Math.abs(window.CountyQA.game.world.lat-a)<.002,lat,{timeout:60000})
-  const routes=given||await page.evaluate(()=>{
+  const routes=given||await page.evaluate(([reach,only])=>{
     const w=window.CountyQA.game.world,out={}
     const off=s=>{const l=s.len*s.len,t=Math.max(0,Math.min(1,-(s.a.x*(s.b.x-s.a.x)+s.a.z*(s.b.z-s.a.z))/l));return Math.hypot(s.a.x+t*(s.b.x-s.a.x),s.a.z+t*(s.b.z-s.a.z))}
     for(const [name,bridge] of [['under',false],['over',true]]){
+      if(only&&name!==only)continue
       const s=w.segments.filter(s=>!!s.bridge===bridge&&s.len>3).sort((a,b)=>off(a)-off(b))[0]
       // Carry straight on, about 100 m each way.
       const walk=(n,yaw)=>{
         const path=[[n.x,n.z]]
-        for(let far=0;far<100;){
+        for(let far=0;far<reach;){
           const e=n.links.map(e=>[Math.cos(e.yaw-yaw),e]).sort((a,b)=>b[0]-a[0])[0]
           if(!e||e[0]<.5)break
           n=e[1].to;yaw=e[1].yaw;far+=e[1].len;path.push([n.x,n.z])
@@ -51,9 +56,14 @@ async function visit(place){
       out[name]=s.oneway<0?path.reverse():path
     }
     return out
-  })
+  },[reach,only])
+  // A bridge can be mapped as one piece of a kilometre: begin 200 m before the place.
+  if(only)for(const [name,path] of Object.entries(routes)){
+    const fine=path.slice(1).flatMap(([x,z],i)=>{const [u,v]=path[i],n=Math.ceil(Math.hypot(x-u,z-v)/20);return Array.from({length:n},(_,k)=>[u+(x-u)*k/n,v+(z-v)*k/n])})
+    const near=fine.reduce((b,q,i)=>Math.hypot(...q)<Math.hypot(...fine[b])?i:b,0);routes[name]=fine.slice(Math.max(0,near-10),near+11)
+  }
   for(const [name,path] of Object.entries(routes)){
-    const r=await page.evaluate(([path,high])=>{
+    const r=await page.evaluate(([path,high,exact])=>{
       const q=window.CountyQA,g=q.game,w=g.world,press=(code,on)=>window.dispatchEvent(new window.KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true}))
       const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
       g.setDate('2026-06-12');g.setHour(15.5);g.changeWeather('Clear')
@@ -76,6 +86,7 @@ async function visit(place){
         const list=s.top||s.rise,at=t*((list?.length||1)-1),i=Math.min((list?.length||2)-2,Math.floor(at))
         return [(list?list[i]+(list[i+1]-list[i])*(at-i):6.9)+(s.top?0:base(x,z))]
       })
+      if(exact)g.player.deck=car.deck=Math.max(...roads(car.x,car.z,2))-base(car.x,car.z)
       const out={jump:0,through:0,blocked:0,top:0,steep:0,time:0,end:''},shots=[]
       let at=1,stuck=0
       for(let i=0;i<1500&&at<path.length;i++){
@@ -102,7 +113,7 @@ async function visit(place){
       for(const k of ['KeyW','KeyA','KeyD'])press(k,false)
       out.end||=at>=path.length?'arrived':'ran out of time'
       return {out,shots}
-    },[path,name==='over'?6.9:0])
+    },[path,name==='over'?6.9:0,!!only])
     r.shots.forEach((d,i)=>writeFileSync(`${dir}/${place}-${name}-${String(i).padStart(2,'0')}.jpg`,Buffer.from(d.split(',')[1],'base64')))
     const o=r.out
     console.log(JSON.stringify({place,route:name,end:o.end,seconds:+o.time.toFixed(1),biggestJump:+o.jump.toFixed(2),secondsThroughARoad:+(o.through/30).toFixed(1),secondsViewBlocked:+(o.blocked/30).toFixed(1),jumpAt:o.jumpAt,steepest:Math.round(o.steep*100)+'%',highest:+o.top.toFixed(1),shots:r.shots.length,errors}))

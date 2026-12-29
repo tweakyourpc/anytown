@@ -428,7 +428,7 @@ test('Civic buildings in American towns fly the flag',()=>{
 
 test('Traffic stops at stop signs, never drives through other cars, and crowds fit the place',()=>{
   for(const [file,few] of [['maps/tipton.osmcity',true],['maps/washington.osmcity',false]]){
-    const g=new Simulation(prepare(readPack(readFileSync(file).buffer,{id:file})))
+    const g=new Simulation(prepare(readPack(readFileSync(file).buffer,{id:file})),few?{traffic:'Busy'}:{})
     if(few)assert.ok(g.people.length<=8&&!g.cars.some(c=>c.type==='taxi'),'small town: '+g.people.length+' walkers')
     else assert.ok(g.world.buildings.length>1000,'capital: '+g.world.buildings.length+' buildings')
     const stopped=new Set()

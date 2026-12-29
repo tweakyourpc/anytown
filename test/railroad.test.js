@@ -4,18 +4,18 @@ import {readFileSync} from 'node:fs'
 import {Scene} from 'three'
 import {CROSSINGS,Railroad} from '../src/railroad.js'
 
-test('The crossing bell fades as you walk away and cannot be heard across town',()=>{
-  const heard=d=>{
+test('The crossing bell is heard only within two car lengths of the tracks',()=>{
+  const heard=(d,x=0,y=0)=>{
     let volume=null
     const line=new Railroad(new Scene(),null,v=>{volume=v})
-    line.update({world:{id:'country'},focus:{x:CROSSINGS[0].x,z:112-d},cars:[{type:'train',x:CROSSINGS[0].x,speed:0}]},.1)
+    line.update({world:{id:'country'},focus:{x:CROSSINGS[0].x+x,z:112-d,y},cars:[{type:'train',x:CROSSINGS[0].x,speed:0}]},.1)
     return volume
   }
-  const steps=[5,40,80,112,160,200,400].map(heard)
-  assert.equal(steps[0],1)
-  for(let i=1;i<steps.length;i++)assert.ok(steps[i]<steps[i-1]||steps[i]===0,steps.join(' '))
-  assert.ok(steps[3]<.25,'faint on Main Street')
-  assert.equal(steps[5],0)
+  assert.equal(heard(3),1)
+  assert.ok(heard(8)>0&&heard(8)<1)
+  for(const d of [11,20,40,112,400])assert.equal(heard(d),0,d+' m from the tracks')
+  assert.equal(heard(0,20),0,'along the rails')
+  assert.equal(heard(0,0,29),0,'up in a drone')
   // The game once dropped the volume on the way to the speaker.
   assert.match(readFileSync('src/main.js','utf8'),/new Railroad\(view\.scene,view\.mat,volume=>audio\.bell\(volume\)\)/)
 })

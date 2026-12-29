@@ -1,3 +1,4 @@
+import {silhouette} from './silhouettes.js'
 import {drawSign} from './signs.js'
 import {DataTexture,RepeatWrapping,LinearMipmapLinearFilter,LinearFilter} from 'three'
 import {random, mod, lerp} from './math.js'
@@ -288,6 +289,14 @@ export class FacadeBook {
       }
     })
     f.panel(x,y,z,w,h,surface(0xffffff,K.sign,.6),uv)
+  }
+  // A yellow warning sign with a black animal: a square on its corner, so the picture is turned back.
+  warning(f,y,z,size,animal){
+    const uv=this.tile('warning|'+animal,160,160,c=>{
+      c.fillStyle='#f3c013';c.fillRect(0,0,160,160);c.strokeStyle='#16181a';c.lineWidth=4;c.strokeRect(6,6,148,148)
+      c.save();c.translate(80,80);c.rotate(Math.PI/4);c.fillStyle='#16181a';silhouette(c,animal,-59,-57,114);c.restore()
+    }),r=size*Math.SQRT1_2
+    f.face([[0,y-r,z],[r,y,z],[0,y+r,z],[-r,y,z]],surface(0xffffff,K.sign,.6),uv)
   }
   brand(f,x,y,z,w,h,b,strength=.95){
     const uv=this.tile('brand|'+b.key,512,128,c=>drawSign(c,b))

@@ -4,7 +4,7 @@ import {blocked,greenLeft,setParking,stopSign} from './world.js'
 import {sidewalkPath} from './roads.js'
 import {models} from './vehicles.js'
 import {contact,drift,rejoin} from './collisions.js'
-import {keepGap,lanesOf,pass,roadPace,seen,steerOver} from './passing.js'
+import {briskRoads,keepGap,lanesOf,pass,roadPace,roadSpeed,seen,steerOver} from './passing.js'
 
 const coats=['#d2ac67','#4b6675','#276460','#494252','#e0d8c6','#762f2a','#28658e','#b34522','#8e8c88']
 const kinds=['compact','compact','pickup','sedan','sedan','sedan','van','wagon']
@@ -35,8 +35,23 @@ export function urbanity(world,origin){
   if(!count)return 0
   return clamp(tall/count*3.2+Math.max(0,floor/490000-.25)*.8)
 }
+// Vehicles a day on each class of road, in open country and in a big city. These are typical values, not counts.
+const daily={trunk:[4000,30000],primary:[2800,22000],secondary:[900,12000],tertiary:[700,5000],minor:[120,900],unclassified:[90,1500],residential:[90,800],living_street:[40,300],service:[15,250],ramp:[1200,9000]}
+const kindOf=s=>s.kind||(s.width>=12?'primary':s.width>=9?'secondary':s.width>=7.5?'tertiary':'residential')
+export function volumeOf(s,town=0){
+  if(s.gravel)return 40
+  const [open,city]=daily[kindOf(s)]||daily.residential
+  return open*(city/open)**town
+}
+// 0 in open country, about a half in a small town, 1 in a big city.
+function settled(world,origin,busy){
+  let count=0
+  for(const b of world.buildings)if(Math.abs((b.x0+b.x1)/2-origin.x)<350&&Math.abs((b.z0+b.z1)/2-origin.z)<350)count++
+  return clamp(clamp(count/160)*.55+busy*.6)
+}
+const around=290
 // Nothing moving is placed within `clear` metres of the origin.
-export function population(world,profile,origin=world.spawn,clear=0){
+export function population(world,profile,origin=world.spawn,clear=0,moment=0){
   const rng=random(world.seed+'-life'),busy=urbanity(world,origin)
   const walking=world.falls||profile.mode===walkingMode,level=trafficLevel(profile),light=level==='Light'
   setParking(world,level)
@@ -45,19 +60,21 @@ export function population(world,profile,origin=world.spawn,clear=0){
   const cars=walking?[]:[ride('compact',world.startCar,'mazda',profile.color||'#348a88',true)]
   const people=[]
   const player=pedestrian('traveler',profile.appearance?.name||'Traveler',start,start.yaw,rng,{player:true,scale:1.047,build:1,appearance:profile.appearance})
-  if(world.falls||world.id==='foundry-track')return {player,people,cars}
+  if(world.falls||world.id==='foundry-track')return {player,people,cars,expected:0}
   if(!walking&&profile.unlocked?.includes('roadster')){
     const p=forward(world.startCar,world.startCar.yaw,6.39)
     if(!blocked(world,p,1.07))cars.push(ride('roadster',{...p,yaw:world.startCar.yaw},'movie-roadster','#d72719',true))
   }
   for(const [i,v] of world.rides.entries()){
     if(walking||world.osm&&(level==='Off'||light&&i%3))continue
-    if(!v.animal && cars.some(other=>distance(other,v)<5))continue
-    if(blocked(world,v,v.animal?.5:1))continue
+    const {animal}=models[v.type]
+    if(cars.some(other=>distance(other,v)<(animal?1.6:5)))continue
+    if(blocked(world,v,animal?.5:1))continue
     cars.push(Object.assign(ride(v.type,v,'park'+i,v.color,v.owned),v.unlock?{unlock:v.unlock}:{},v.rental?{rental:true}:{}))
   }
-  const nearby=world.osm?[...world.streets.near(origin,290)]:[]
+  const nearby=world.osm?[...world.streets.near(origin,around)]:[]
   const segments=(nearby.length?nearby:[...world.segments]).sort((a,b)=>distance(a,origin)-distance(b,origin))
+  briskRoads(world,segments)
   if(!world.osm){
     people.push(pedestrian('marv','Marv',{x:-4.79,z:-7.63},.51,rng,{vendor:'shop'}))
     people.push(pedestrian('june','June',{x:3.26,z:-7.83},-.23,rng,{vendor:'diner'}))
@@ -101,7 +118,7 @@ export function population(world,profile,origin=world.spawn,clear=0){
       if(rng()<.38&&!median(seg,-1))addWalker(seg,-1,1-f)
     }
   }
-  if(level==='Off')return {player,people,cars}
+  if(level==='Off')return {player,people,cars,expected:0}
   let moving=0
   const extra=clear?waiting:0
   function addTraffic(seg,ahead,fraction,model,paint){
@@ -116,6 +133,7 @@ export function population(world,profile,origin=world.spawn,clear=0){
     Object.assign(car,{deck:deck(edge.seg,ahead?fraction:1-fraction,p),ai:true,edge,progress:seg.len*fraction,speed:rng.range(3.9,6.86),local:rng.range(6.8,10.2),rng:random(car.id)})
     car.zeal=.82+(car.local-6.8)*.065
     car.pace=roadPace(seg,car)
+    if(seg.brisk)car.speed=car.pace*.92
     cars.push(car)
     moving++
   }
@@ -150,12 +168,24 @@ export function population(world,profile,origin=world.spawn,clear=0){
   }
   const budget=Math.min(32,Math.round(6+31*busy+density*.72))
   const target=world.osm?(arterial.length?budget:Math.round(8+31*busy)):12
-  for(const seg of segments){
+  // On real maps a road gets the cars it would carry: some 7 % of the day's traffic in an hour.
+  let expected=density
+  if(world.osm){
+    const town=settled(world,origin,busy),most=(light?Math.ceil(target*.3):target)+extra,chance=random(world.seed+'-road-'+[Math.round(origin.x),Math.round(origin.z),moment].join())
+    for(const seg of segments){
+      if(seg.aadt||seg.kind==='motorway'||seg.len<15||seg.width<(world.wild?4:5.5))continue
+      const foot=project(origin,seg.a,seg.b),half=Math.sqrt(Math.max(0,around**2-foot.d**2)),at=foot.t*seg.len
+      const start=Math.max(seg.a.radius+7,at-half),stop=Math.min(seg.len-seg.b.radius-7,at+half)
+      if(stop<=start)continue
+      const cars=(stop-start)*volumeOf(seg,town)*.07/3600/roadSpeed(seg)*(light?1:2.5)
+      expected+=cars
+      for(let n=Math.floor(cars+chance());n>0&&moving<most;n--)addTraffic(seg,seg.oneway?seg.oneway>0:chance()<.5,(start+chance()*(stop-start))/seg.len)
+    }
+  }else for(const seg of segments){
     if(seg.aadt||seg.kind==='motorway')continue
     if(moving>=(light?Math.ceil(target*.3):target)+extra)break
     if(seg.len<15 ||seg.width<5.5)continue
-    if(/^(residential|living_street|unclassified|service)$/.test(seg.kind||'')&&rng()>.3+.7*busy)continue
-    if(!world.osm && seg.name==='Main Street' && seg.b.x===16){
+    if(seg.name==='Main Street' && seg.b.x===16){
       addTraffic(seg,true,.637,'sedan','#233654')
       addTraffic(seg,false,.111,'pickup','#ae3424')
       addTraffic(seg,false,.56,'van','#d3c5aa')
@@ -164,7 +194,7 @@ export function population(world,profile,origin=world.spawn,clear=0){
       if(seg.len>=37 && !seg.oneway)addTraffic(seg,rng()<.5,rng.range(.23,.82))
     }
   }
-  return {player,people,cars}
+  return {player,people,cars,expected}
 }
 
 // Put a moving car on the same street of a newly loaded map.
@@ -186,14 +216,17 @@ const inView=112
 // Most cars placed out of sight never meet the player, so it takes more of them.
 const waiting=20
 export function renew(game,world){
-  const here=game.body,{cars,people}=population(world,game.profile,here,inView)
+  const here=game.body,{cars,people,expected}=population(world,game.profile,here,inView,Math.floor(game.time))
   const keep=game.cars.filter(v=>v===game.vehicle||v.owned||v.id===game.job?.vehicle||
-    distance(v,here)<(v.ai?230:inView+20)&&(!v.ai||game.world===world||adopt(world,v)))
+    distance(v,here)<(v.ai?215:inView+20)&&(!v.ai||game.world===world||adopt(world,v)))
   for(const v of keep){
     if(!v.ai)v.edge=v.previous=null
     if(world!==game.world){v.route=[];v.refresh=0}
   }
-  let room=trafficCap(game.profile)+(trafficCap(game.profile)&&waiting)-keep.filter(v=>v.ai).length
+  // Never more on the road than it carries, however often the map moves on.
+  const most=trafficCap(game.profile)+(trafficCap(game.profile)&&waiting)
+  const dice=random([world.seed,Math.round(here.x/600),Math.round(here.z/600),Math.floor(game.time/60)].join())()
+  let room=(world.osm?Math.min(most,Math.floor(expected+dice)):most)-keep.filter(v=>v.ai).length
   const fresh=cars.filter(v=>!v.owned&&!keep.some(k=>distance(k,v)<5)&&distance(v,here)>=inView&&(!v.ai||room-->0))
   for(const car of fresh)car.id+='-'+Math.floor(game.time)
   game.cars=keep.concat(fresh)
@@ -210,7 +243,10 @@ function chooseEdge(car){
   const onward=ways.some(q=>q.seg.width>=5)?ways.filter(q=>q.seg.width>=5):ways
   if(!onward.length)return free[0]||exits[0]
   const straight=onward.find(q=>Math.abs(turn(car.edge.yaw,q.yaw))<.42)
-  return (straight && car.rng()<.72)?straight:car.rng.pick(onward)
+  if(!straight)return car.rng.pick(onward)
+  // Most stay on their road. Few leave a highway for a lane.
+  const others=onward.filter(q=>q!==straight),side=others.reduce((n,q)=>n+volumeOf(q.seg),0)
+  return !others.length||car.rng()<Math.max(.72,1-side/(volumeOf(straight.seg)+side))?straight:car.rng.pick(others)
 }
 
 // A car may enter a junction once nobody inside it, committed to it, or about to arrive would cross its path.
@@ -218,7 +254,7 @@ function clearAhead(game,v,node,through=false){
   for(const o of game.cars){
     if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5)continue
     const d=distance(o,node)
-    if(d>node.radius+45)continue
+    if(d>node.radius+45+Math.max(0,Math.abs(o.speed)-10)*4)continue
     const parallel=Math.abs(Math.sin(turn(v.yaw,o.yaw)))<.5
     if(through&&parallel)continue
     const moving=Math.abs(o.speed)>.2
@@ -271,7 +307,15 @@ function place(v){
 function cruise(game,v,dt){
   const {edge}=v,left=edge.len-v.progress,signal=edge.to
   let desired=v.pace
-  if(left<6&&edge.seg.kind!=='motorway'&&edge.to.links.length>2)desired=Math.min(desired,5.7)
+  // On a fast road the turn is chosen early and braked for. Straight on, nobody slows down.
+  if(edge.seg.brisk){
+    if(left<75){
+      if(v.next?.of!==edge)v.next={of:edge,to:chooseEdge(v)}
+      const bend=v.next.to?Math.abs(turn(edge.yaw,v.next.to.yaw)):0,slow=v.next.to?.seg.brisk?0:roadPace(v.next.to?.seg||edge.seg,v)
+      if(bend>.3)desired=Math.min(desired,Math.sqrt((bend>.8?5.7:13)**2+5*Math.max(0,left-4)))
+      else if(slow)desired=Math.min(desired,Math.sqrt(slow*slow+5*left))
+    }
+  }else if(left<6&&edge.seg.kind!=='motorway'&&edge.to.links.length>2)desired=Math.min(desired,5.7)
   desired=obey(game,v,signal,edge.seg,edge.yaw,left,desired,dt)
   const sight=14+Math.max(0,v.speed)*2.6
   let facing=null,blocker=null,lead=null
@@ -330,7 +374,8 @@ function cruise(game,v,dt){
   const sway=clamp(steerOver(v,dt),-.3,.3)
   v.odo+=v.speed*dt;v.progress+=v.speed*dt
   if(v.progress>=edge.len){
-    const next=chooseEdge(v)
+    const next=v.next?.of===edge?v.next.to:chooseEdge(v)
+    v.next=null
     if(!next){v.ai=false;v.speed=0;return}
     v.progress-=edge.len
     v.edge=next

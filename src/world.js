@@ -11,11 +11,14 @@ import {deck,deck as heightOf} from './elevation.js'
 import {grades,relief,groundY} from './elevation.js'
 import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
-import {aisleLots,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
+import {leaveTown} from './country.js'
+import {farmsteads,plantFields,yards} from './farm.js'
+import {aisleLots,animalSigns,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
 import {underBridge} from './clearance.js'
 import {bore} from './tunnels.js'
 import {clearSite,onGoldenGate,solids} from './golden-gate.js'
+import {onSkyway,skywaySolids} from './skyway.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {isOutdoors,kindOf,rank} from './kinds.js'
@@ -351,7 +354,7 @@ function osmDetails(world){
       const pad=feature==='tree'?sidewalkWidth(world,r)+.92:.32
       const p=forward(r.a,r.yaw,n,(r.width/2+pad)*side)
       if(blocked(world,p,.6) || onRoad(world,p,.6,r) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
-      if(surveyed(world,p)&&rng()<.7)continue
+      if(world.open?.(p)||surveyed(world,p)&&rng()<.7)continue
       if(feature==='tree'&&!clearOfPavement(world,p))continue
       const obj={...p,gulf:world.gulf,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
       reserved.add(obj);world.props.push(obj)
@@ -493,7 +496,7 @@ function nameShops(world){
   world.pois=world.pois.filter(p=>!p.building)
 }
 export function prepare(data){
-  if(data.land&&data.roads)for(const r of data.roads)if(!r.famous&&onGoldenGate(data,r))Object.assign(r,{famous:true,width:9})
+  if(data.land&&data.roads)for(const r of data.roads)if(!r.famous&&onGoldenGate(data,r))Object.assign(r,{famous:true,width:9});else if(!r.famous&&onSkyway(data,r))Object.assign(r,{famous:'skyway',width:12.2})
   if(data.land&&data.osm)clearSite(data)
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
@@ -521,6 +524,7 @@ export function prepare(data){
   const locale=world.osm?localeOf(world):null
   // Where every real building is known, an empty lot is really empty.
   if(world.osm&&!world.estimatedHomes&&!world.surveyedAll&&!world.park)infill(world,locale)
+  if(world.osm){leaveTown(world);farmsteads(world)}
   if(locale){
     nameShops(world)
     dress(world,locale)
@@ -545,25 +549,26 @@ export function prepare(data){
     world.terrain.add(b,box)
     return true
   })
-  if(world.land&&world.osm)for(const s of solids(world))world.solids.add(s,s)
+  if(world.land&&world.osm)for(const s of [...solids(world),...skywaySolids(world)])world.solids.add(s,s)
   if(!locale)nameShops(world)
   if(world.osm){
     passages(world)
     osmDetails(world)
     world.parkingSpots=parkedCars(world,blocked)
     setParking(world,'Busy')
-    world.props.push(...exitSigns(world,blocked),...speedSigns(world,blocked))
-    world.props.push(...mileSigns(world,blocked))
+    world.props.push(...exitSigns(world,blocked),...speedSigns(world,blocked),...animalSigns(world,blocked))
+    world.props.push(...mileSigns(world,blocked),...yards(world,blocked))
     world.props.push(...mailboxes(world,blocked,closestRoad),...flagpoles(world,blocked))
     world.vents=[...vents(world,blocked),...(world.plumes||[])]
     world.props.push(...world.vents.filter(v=>!v.always))
   }
-  if(world.bridges)world.props=world.props.filter(p=>/^(exit|gore|limit)$/.test(p.type)||!underBridge(world,p))
+  if(world.bridges)world.props=world.props.filter(p=>/^(exit|gore|limit|crossing)$/.test(p.type)||!underBridge(world,p))
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)
   if(world.wall)world.places.unshift(world.wall.destination)
   installSubway(world)
   if(locale)grow(world)
+  if(world.osm)plantFields(world)
   // Street trees would hide the screens; the real square has hardly any.
   const square=world.timesSquare
   // Roadside chain signs on poles belong to highways, not to New York corners.

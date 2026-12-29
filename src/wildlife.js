@@ -1,8 +1,10 @@
+import {draw,landsAround,weights} from './fauna-life.js'
 import {Group,Mesh} from 'three'
 import {Batch,lit,surface} from './mesh.js'
 import {groundY} from './elevation.js'
 import {clamp,distance,hash} from './math.js'
 import {standingBird} from './standing-bird.js'
+import {BirdCrowd,FlyingBird,flyingGeometry,formation,lookOf} from './flying-bird.js'
 import {ANIMALS} from './animals.js'
 import {hasSubway} from './subway.js'
 
@@ -15,6 +17,8 @@ const TAU=Math.PI*2
 // Species data lives in the animal registry (src/animals.js); the live
 // subset drives the simulation, prototypes are zoo displays only.
 export const SPECIES=ANIMALS.filter(a=>a.status==='live'&&a.wm)
+// Which bird comes next follows the numbers of src/fauna.js: many robins, few herons.
+const placeOf=w=>({lat:w.lat??40,lon:w.lon??-91.5})
 export function speciesFor(world,month){
   const lat=world.lat??40,gulf=!!world.gulf
   // New York's pigeons come in flocks of their own (src/pigeons.js).
@@ -22,56 +26,31 @@ export function speciesFor(world,month){
   return SPECIES.filter(s=>s.wm(lat,gulf)&&s.months.includes(month)&&!(flocks&&s.id==='pigeon'))
 }
 
-function wingGeometry(spec,side,mat){
-  const b=new Batch(),f=b.at(0,0,0,side>0?0:Math.PI),s=spec.size,span=spec.wing*s
-  const wm=surface(spec.wingCol||spec.body,34)
-  const lead=.17*s,trail=-.15*s
-  const P=(x,y,z)=>[x,y,side>0?z:-z]
-  const rootL=P(0,0,lead),rootT=P(0,0,trail),midL=P(span*.55,.02*s,lead*.5),midT=P(span*.55,.02*s,trail*.8),tip=P(span,0,-trail*.15)
-  for(const tri of [[rootL,midL,midT],[rootL,midT,rootT],[midL,tip,midT]]){
-    f.face(tri,wm)
-    f.face([tri[0],tri[2],tri[1]],wm)
-  }
-  const mesh=new Mesh(b.geometry(),mat)
-  mesh.userData.side=side
-  return mesh
-}
-export function drawBird(f,spec,folded=false){
-  if(folded&&!spec.lizard)return standingBird(f,spec)
-  const s=spec.size||1
-  const bodyM=surface(spec.body,34),dark=surface('#24221e',34)
-  const leg=spec.leg*s,neck=(spec.neck||0)*s,hy=leg+.1*s+neck
-  if(spec.lizard){
-    f.ball(0,.045*s,0,.05*s,.032*s,.13*s,bodyM,7,4)
-    f.ball(0,.05*s,.13*s,.042*s,.032*s,.05*s,bodyM,6,4)
-    f.tube([0,.045*s,-.11*s],[0,.03*s,-.34*s],.02*s,surface(spec.wingCol,34),6,.004)
-    return
-  }
-  f.ball(0,leg,0,.145*s,.125*s,.3*s,bodyM,9,6)
-  if(spec.breast)f.ball(0,leg-.01*s,.16*s,.11*s,.1*s,.17*s,surface(spec.breast,34),8,5)
-  if(neck>.08*s)f.tube([0,leg+.04*s,.17*s],[0,hy-.04*s,.26*s],.04*s,bodyM,7,.032*s)
-  f.ball(0,hy,.28*s,.082*s,.08*s,.095*s,surface(spec.head||spec.body,34),8,5)
-  if(spec.crest)f.box(0,hy+.09*s,.22*s,.02,.09*s,.08*s,bodyM)
-  const hz=.36*s
-  if(spec.spoon)f.box(0,hy-.015*s,hz+spec.beakLen*s*.4,.075*s,.012*s,spec.beakLen*s,surface(spec.beak,34))
-  else if(spec.beakLen)f.tube([0,hy-.01*s,hz],[0,hy-.035*s,hz+spec.beakLen*s],.02*s,surface(spec.beak,34),6,.002)
-  f.box(0,leg+.045*s,-.32*s,.17*s,.014*s,.24*s,surface(spec.wingCol||spec.body,34))
-  for(const k of [-1,1]){
-    f.cyl(k*.05*s,leg/2,.02*s,.008*s,leg,dark,5)
-    f.box(k*.05*s,.008*s,.05*s,.05*s,.012*s,.09*s,dark)
-    f.ball(k*.062*s,hy+.02*s,.325*s,.013*s,.013*s,.013*s,dark,5,3)
-  }
+// A bird standing, or a lizard. src/flying-bird.js has them in the air.
+export function drawBird(f,spec){
+  if(!spec.lizard)return standingBird(f,spec)
+  const s=spec.size||1,bodyM=surface(spec.body,34)
+  f.ball(0,.045*s,0,.05*s,.032*s,.13*s,bodyM,7,4)
+  f.ball(0,.05*s,.13*s,.042*s,.032*s,.05*s,bodyM,6,4)
+  f.tube([0,.045*s,-.11*s],[0,.03*s,-.34*s],.02*s,surface(spec.wingCol,34),6,.004)
 }
 function birdGeometries(spec,mat){
   const b=new Batch()
   drawBird(b.at(),spec)
-  return {
-    body:new Mesh(b.geometry(),mat),
-    wingR:wingGeometry(spec,1,mat),
-    wingL:wingGeometry(spec,-1,mat),
-  }
+  return {stand:new Mesh(b.geometry(),mat),air:spec.fly>0?flyingGeometry(spec):null}
 }
 
+// The highest roof or hilltop between a and b, in metres above the ground at a.
+function skyline(world,a,b,wide=5){
+  const long=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(long/14)),base=groundY(world,a)
+  let top=0
+  for(let i=0;i<=n;i++){
+    const p={x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n},hill=groundY(world,p)-base
+    top=Math.max(top,hill)
+    for(const q of world.solids?.near(p,wide+7)||[])top=Math.max(top,hill+(q.height||0))
+  }
+  return top
+}
 function mothGeometries(mat){
   const bodyM=surface('#cfc4a8',34),wingM=lit('#efe6c8',.55)
   const bb=new Batch(),bf=bb.at()
@@ -94,6 +73,7 @@ export class Wildlife{
   constructor(scene,mat){
     this.scene=scene;this.mat=mat;this.agents=[];this.geos=new Map();this.t=0;this.next=0
     this.moths=[];this.mothGeo=null
+    this.crossing=null;this.nextCrossing=6;this.crowds=new Map()
   }
   // Moths around lit streetlights on warm nights: lamps within cull range,
   // a deterministic minority of them, nearest first. Nowhere near every lamp.
@@ -169,23 +149,20 @@ export class Wildlife{
       // Arrive from out of view: start beyond the cull ring, fly to the spot.
       const back=Math.atan2(spot.x-focus.x,spot.z-focus.z)
       x=focus.x+Math.sin(back)*300;z=focus.z+Math.cos(back)*300
-      y=24+Math.random()*20;ty=y;tx=spot.x;tz=spot.z;mode='fly'
+      y=ty=this.cruise(game.world,spec,{x,z},spot);tx=spot.x;tz=spot.z;mode='fly'
       heading=Math.atan2(tx-x,tz-z)
     }
-    const geo=this.geometry(spec)
-    const group=new Group()
-    const body=geo.body.clone();group.add(body)
-    let wl=null,wr=null
-    if(geo.wingL){
-      wl=geo.wingL.clone();wr=geo.wingR.clone()
-      const sz=spec.size
-      wl.position.set(-.05*sz,(spec.leg+spec.neck)*sz+.1*sz,.02*sz)
-      wr.position.set(.05*sz,(spec.leg+spec.neck)*sz+.1*sz,.02*sz)
-      group.add(wl,wr)
+    const geo=this.geometry(spec),group=new Group(),stand=geo.stand.clone()
+    group.add(stand);group.rotation.order='YXZ'
+    let bird=null
+    if(geo.air){
+      bird=new FlyingBird(spec,geo.air,this.mat)
+      bird.position.y=(spec.leg+.112)*spec.size;bird.visible=false
+      group.add(bird)
     }
     group.position.set(x,y,z)
     this.scene.add(group)
-    return {spec,group,wl,wr,mode,x,y,z,heading,vy:0,timer:2+Math.random()*5,seed:Math.random()*100,
+    return {spec,group,stand,bird,mode,x,y,z,heading,pitch:0,roll:0,timer:2+Math.random()*5,seed:Math.random()*100,
       tx,tz,ty,spot,depart:false,phase:Math.random()*TAU}
   }
   remove(a){
@@ -209,9 +186,11 @@ export class Wildlife{
         let grounded=this.agents.filter(a=>a.mode!=='fly').length
         let flyers=this.agents.filter(a=>a.mode==='fly'||a.mode==='takeoff'||a.mode==='land').length
         const pool=speciesFor(game.world,month)
+        const shares=pool.length?weights(pool.map(s=>s.id),placeOf(game.world),landsAround(game.world,focus),{month,hour}):[]
         let tries=0
         while(grounded+flyers<12&&tries++<3&&pool.length){
-          const spec=pool[(Math.random()*pool.length)|0]
+          const spec=draw(pool,shares,Math.random())
+          if(!spec)break
           if(spec.habitat==='fly'&&flyers>=3)continue
           if(spec.habitat!=='fly'&&grounded>=9)continue
           const a=this.makeAgent(game,spec)
@@ -237,6 +216,7 @@ export class Wildlife{
     }
     const focusSpeed=Math.abs(focus.speed||0)
     for(const a of this.agents)this.step(game,a,dt,focusSpeed)
+    this.cross(game,month,dt,night)
     this.stepMoths()
   }
   step(game,a,dt,focusSpeed){
@@ -248,7 +228,7 @@ export class Wildlife{
       const spot=this.landingSpot(game,spec)
       a.spot=spot||{x:a.x+Math.sin(away)*150,z:a.z+Math.cos(away)*150,y:groundY(game.world,a),mode:'ground'}
       a.mode='takeoff';a.timer=0;a.depart=false
-      a.tx=a.spot.x;a.tz=a.spot.z;a.ty=26+((a.seed*37)%18);a.heading=away
+      a.tx=a.spot.x;a.tz=a.spot.z;a.ty=this.cruise(game.world,spec,a,a.spot);a.heading=away
     }
     if(spec.lizard){
       a.timer-=dt
@@ -275,57 +255,49 @@ export class Wildlife{
     }
     if(a.mode==='takeoff'||a.mode==='fly'||a.mode==='land'){
       a.timer+=dt
-      const steerTo=(tx,tz,maxTurn)=>{
-        const to=Math.atan2(tx-a.x,tz-a.z)
-        let turn=((to-a.heading+Math.PI)%TAU+TAU)%TAU-Math.PI
-        a.heading+=clamp(turn,-maxTurn*dt,maxTurn*dt)
+      let sp,climb,brake=0,bank=0
+      const steerTo=(tx,tz,most)=>{
+        const to=Math.atan2(tx-a.x,tz-a.z),off=((to-a.heading+Math.PI)%TAU+TAU)%TAU-Math.PI
+        const turned=clamp(off*2.2,-most,most)
+        a.heading+=clamp(turned*dt,-Math.abs(off),Math.abs(off));bank=-turned*.62
       }
       if(a.mode==='takeoff'){
-        a.y+=9*dt
+        climb=5.5;sp=spec.fly*.75;brake=clamp(1-a.timer*1.6,0,1)*.6
         steerTo(a.tx,a.tz,1.6)
-        const sp=spec.fly*.8
-        a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt
-        a.group.position.set(a.x,a.y,a.z)
-        a.group.rotation.y=a.heading;a.group.rotation.x=-.18
-        this.flap(a,true)
         if(a.y>=a.ty)a.mode='fly'
-        return
-      }
-      if(a.mode==='fly'){
+      }else if(a.mode==='fly'){
         const d=Math.hypot(a.tx-a.x,a.tz-a.z)
-        if(!a.depart&&d<16){a.mode='land';return}
         steerTo(a.tx,a.tz,1.1)
-        const sp=spec.fly*(.75+.25*Math.sin(this.t*.9+a.phase))
-        a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt
-        a.y+=clamp(a.ty-a.y,-2*dt,2*dt)+Math.sin(this.t*.7+a.phase)*.5*dt
-        a.group.position.set(a.x,a.y,a.z)
-        a.group.rotation.y=a.heading
-        a.group.rotation.x=clamp((a.tx-a.x)*Math.sin(a.heading)+(a.tz-a.z)*Math.cos(a.heading),-.05,.12)
-        this.flap(a,true)
-        return
+        sp=spec.fly*(.9+.1*Math.sin(this.t*.9+a.phase))
+        // Come down on a long slope instead of dropping onto the spot.
+        const down=a.depart||!a.spot?a.ty:Math.min(a.ty,a.spot.y+3+Math.max(0,d-12)*.34)
+        climb=clamp((down-a.y)*.8,-4.5,3)
+        if(!a.depart&&d<16)a.mode='land'
+      }else{
+        // Final approach: slow down, legs forward, body up, touch down.
+        const spot=a.spot||{x:a.tx,z:a.tz,y:a.ty,mode:'ground'},d=Math.hypot(spot.x-a.x,spot.z-a.z)
+        steerTo(spot.x,spot.z,2.6)
+        sp=clamp(d*.75,1.1,spec.fly*.6)
+        climb=clamp((spot.y+clamp(d*.32,0,9)-a.y)*3,-4.2,2.5);brake=clamp(1-d/9,0,1)
+        if(d<1.2&&Math.abs(a.y-spot.y)<.7){
+          a.mode=spot.mode;a.y=spot.y;a.timer=6+Math.random()*16;a.pitch=a.roll=0
+          a.group.position.set(a.x,a.y,a.z);a.group.rotation.set(0,a.heading,0)
+          this.show(a,false)
+          return
+        }
       }
-      // land: final approach to the spot, flare, touch down.
-      const spot=a.spot||{x:a.tx,z:a.tz,y:a.ty,mode:'ground'}
-      const d=Math.hypot(spot.x-a.x,spot.z-a.z)
-      steerTo(spot.x,spot.z,1.8)
-      const sp=clamp(d*.75,1.1,spec.fly*.55)
-      a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt
-      const targetY=spot.y+clamp(d*.32,0,9)
-      a.y+=clamp(targetY-a.y,-4.2*dt,2.5*dt)
-      a.group.position.set(a.x,a.y,a.z)
-      a.group.rotation.y=a.heading
-      a.group.rotation.x=.4*clamp(1-d/14,0,1)
-      this.flap(a,true,true)
-      if(d<1.2&&Math.abs(a.y-spot.y)<.7){
-        a.mode=spot.mode;a.y=spot.y;a.timer=6+Math.random()*16
-        a.group.rotation.x=0
-      }
+      a.x+=Math.sin(a.heading)*sp*dt;a.z+=Math.cos(a.heading)*sp*dt;a.y+=climb*dt
+      const soft=1-Math.exp(-dt*4)
+      a.pitch+=(clamp(-Math.atan2(climb,sp)*.7,-.6,.4)-a.pitch)*soft;a.roll+=(bank-a.roll)*soft
+      this.show(a,true)
+      const pose=a.bird.fly(this.t,a.phase,{hard:a.mode==='takeoff'||brake>.3,brake})
+      a.group.position.set(a.x,a.y+pose.lift,a.z);a.group.rotation.set(a.pitch+pose.pitch*.5,a.heading,a.roll)
       return
     }
     // Ground / wade / perch: folded wings, forage hops, occasional peck.
     // When the stay timer ends a flying bird relocates to a new spot nearby
     // or departs out of view entirely; grounded birds simply move on a bit.
-    this.flap(a,false)
+    this.show(a,false)
     a.timer-=dt
     if(a.timer<=0){
       if(spec.fly>0){
@@ -333,14 +305,14 @@ export class Wildlife{
         if(r<.35){
           const away=Math.atan2(a.x-focus.x,a.z-focus.z)
           a.depart=true;a.mode='takeoff';a.timer=0
-          a.tx=a.x+Math.sin(away)*430;a.tz=a.z+Math.cos(away)*430;a.ty=28+((a.seed*37)%18);a.heading=away
+          a.tx=a.x+Math.sin(away)*430;a.tz=a.z+Math.cos(away)*430;a.ty=this.cruise(game.world,spec,a,{x:a.tx,z:a.tz});a.heading=away
           return
         }
         if(r<.8){
           const spot=this.landingSpot(game,spec)
           if(spot){
             a.spot=spot;a.depart=false;a.mode='takeoff';a.timer=0
-            a.tx=spot.x;a.tz=spot.z;a.ty=26+((a.seed*37)%18)
+            a.tx=spot.x;a.tz=spot.z;a.ty=this.cruise(game.world,spec,a,spot)
             a.heading=Math.atan2(spot.x-a.x,spot.z-a.z)
             return
           }
@@ -366,19 +338,57 @@ export class Wildlife{
     a.group.rotation.x=a.mode==='perch'?0:.28*Math.max(0,Math.sin(this.t*1.7+a.phase))*(spec.leg>.2?0:1)
     a.group.rotation.z=Math.sin(this.t*7+a.phase)*.04
   }
-  flap(a,flying,force=false){
-    if(!a.wl)return
-    if(!flying){
-      a.wr.rotation.z=-.12;a.wl.rotation.z=.12
-      a.wr.rotation.y=.55;a.wl.rotation.y=-.55
+  show(a,flying){
+    if(a.bird)a.bird.visible=flying
+    a.stand.visible=!flying
+  }
+  // How high this kind of bird crosses from a to b, and always over the roofs between them.
+  cruise(world,spec,a,b){
+    const low=spec.size<.75?11:spec.size<1?16:22
+    return groundY(world,a)+Math.max(low+Math.random()*low*.6,skyline(world,a,b)+4)
+  }
+  // Every minute or so a flock of one kind crosses the sky.
+  cross(game,month,dt,night){
+    const focus=game.focus,world=game.world,c=this.crossing
+    if(c){
+      c.x+=Math.sin(c.heading)*c.speed*dt;c.z+=Math.cos(c.heading)*c.speed*dt;c.left-=c.speed*dt
+      const k=Math.cos(c.heading),n=Math.sin(c.heading)
+      for(const b of c.birds){
+        // Each bird drifts a little in its place, so the flock breathes.
+        const drift=c.wide*.22,x=b.at[0]+Math.sin(this.t*.5+b.phase*9)*drift,z=b.at[2]+Math.sin(this.t*.37+b.phase*5)*drift
+        Object.assign(b,{x:c.x+k*x+n*z,y:c.y+b.at[1]+Math.sin(this.t*.6+b.phase*7)*drift*.6,z:c.z-n*x+k*z,heading:c.heading,roll:Math.cos(this.t*.5+b.phase*9)*-.1})
+      }
+      c.crowd.draw(c.birds,this.t)
+      if(c.left<0||c.world!==world||Math.hypot(c.x-focus.x,c.z-focus.z)>420){
+        for(const m of c.crowd.meshes)this.scene.remove(m)
+        this.crossing=null;this.nextCrossing=this.t+25+Math.random()*50
+      }
       return
     }
-    a.wr.rotation.y=0;a.wl.rotation.y=0
-    let f
-    if(a.spec.glide&&!force){
-      const cyc=((this.t*.22+a.phase)%1+1)%1
-      f=cyc<.45?Math.sin(this.t*a.spec.flap*TAU+a.phase)*.75:.34
-    }else f=Math.sin(this.t*a.spec.flap*TAU+a.phase)*.85
-    a.wr.rotation.z=f;a.wl.rotation.z=-f
+    if(night||this.t<this.nextCrossing)return
+    this.nextCrossing=this.t+20
+    const pool=speciesFor(world,month).filter(s=>lookOf(s).group),lands=[...landsAround(world,game.focus),'lake']
+    const spec=draw(pool,weights(pool.map(s=>s.id),placeOf(world),lands,{month,hour:12}),Math.random())
+    if(spec)this.startCrossing(game,spec,month)
+  }
+  startCrossing(game,spec,month){
+    const [few,many,form,height]=lookOf(spec).group,{world,focus}=game,far=260
+    // Geese and ducks go south in fall and north in spring. Others go anywhere.
+    const way=form!=='V'?null:month>7?0:month>1&&month<5?Math.PI:null
+    for(let tries=0;tries<5;tries++){
+      const heading=way===null?Math.random()*TAU:way+(Math.random()-.5),side=(Math.random()-.5)*110
+      const mid={x:focus.x+Math.cos(heading)*side,z:focus.z-Math.sin(heading)*side}
+      const at=d=>({x:mid.x+Math.sin(heading)*d,z:mid.z+Math.cos(heading)*d}),a=at(-far),b=at(far)
+      const roofs=skyline(world,a,b,18)
+      if(roofs>70)continue
+      const wide=spec.size*lookOf(spec).half*2,n=few+Math.floor(Math.random()*(many-few+1))
+      if(!this.crowds.has(spec.id))this.crowds.set(spec.id,new BirdCrowd(spec,this.geometry(spec).air,this.mat,many))
+      const crowd=this.crowds.get(spec.id)
+      this.crossing={world,spec,crowd,heading,wide,...a,y:Math.max(groundY(world,a),groundY(world,mid),groundY(world,b))+Math.max(height*(.85+Math.random()*.3),roofs+8),
+        speed:spec.fly*1.05,left:far*2,birds:Array.from({length:n},(_,i)=>({at:formation(form,i,wide,Math.random),phase:Math.random()}))}
+      for(const m of crowd.meshes)this.scene.add(m)
+      return this.crossing
+    }
+    return null
   }
 }
