@@ -7,9 +7,19 @@ import {shapes} from '../src/engine/shapes/index.js'
 import {deckDesigns} from '../src/workshop.js'
 import {designMesh,BAY} from '../src/foundry.js'
 import {listShapes} from '../scripts/shapes-index.mjs'
+import {recipeSource} from '../scripts/shapes/recipe.mjs'
 import {unsafe} from '../scripts/shapes/safe.mjs'
 
 const index=new URL('../src/engine/shapes/index.js',import.meta.url)
+test('An inlined array in a kept recipe starts its own statement',async()=>{
+  const source=recipeSource(`function shape(k){
+    const m=k.stone('#998877')
+    const widths=[1,2]
+    widths.forEach(wide=>k.block({m,wide,tall:1,deep:1}))
+  }`)
+  const {default:recipe}=await import('data:text/javascript,'+encodeURIComponent('export default '+source))
+  assert.equal(build(recipe,new Batch().at()).pieces.length,2)
+})
 test('Every finished object is listed and shown in the Foundry',async()=>{
   const before=readFileSync(index,'utf8');await listShapes();assert.equal(readFileSync(index,'utf8'),before,'node scripts/shapes-index.mjs renews the list')
   assert.deepEqual(shapes.map(s=>s.id),readdirSync(new URL('.',index)).filter(f=>f.endsWith('.js')&&!/^(kit|index)\./.test(f)).map(f=>f.slice(0,-3)).sort())
