@@ -295,7 +295,7 @@ function cruise(game,v,dt){
   if(v.bypassSide&&v.bypassBlocker){
     const bk=v.bypassBlocker
     const rel=(bk.x-v.x)*Math.sin(v.edge.yaw)+(bk.z-v.z)*Math.cos(v.edge.yaw)
-    if(rel<-3||distance(bk,v)>16){v.bypassSide=0;v.bypassBlocker=null}
+    if(rel<-5.4||distance(bk,v)>16){v.bypassSide=0;v.bypassBlocker=null}
   }
   // Nose to nose with a stopped car: give way by backing up a little.
   v.faceoff=facing&&Math.abs(v.speed)<.3?(v.faceoff||0)+dt:0
@@ -330,14 +330,17 @@ function cruise(game,v,dt){
     return !now||next.depth>now.depth+.002
   })
   if(hits(p)){
-    if(v.bypassSide)v.bypassSide=0
+    const side=v.bypassSide
     v.progress=was;v.edge=from;v.previous=before;v.speed=0
+    // Back into the lane only where that is free, never into the car being passed.
+    if(side){v.bypassSide=0;if(hits(place(v,game)))v.bypassSide=side}
     v.stuck=(v.stuck||0)+dt
     if(v.stuck>4&&v.progress>.5){
       v.progress-=dt*1.4
       if(hits(place(v,game)))v.progress=was
     }
     p=place(v,game)
+    if(hits(p))p={x:v.x,z:v.z}
   }else v.stuck=0
   p=rejoin(v,p,dt)
   if(!v.stuck)v.yaw=yaw

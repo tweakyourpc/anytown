@@ -66,7 +66,8 @@ export function roof(f,b,walls,h,wall,color,lod,opt={}){
     const point=t=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t})
     for(let j=1;j<cuts.length;j++){
       const l=point(cuts[j-1]),r=point(cuts[j]),u=level(l),v=level(r)
-      if(Math.max(u,v)>h+.001)q.face([[l.x,h,l.z],[r.x,h,r.z],[r.x,v,r.z],[l.x,u,l.z]],wall)
+      // A gable that starts at the eaves is a triangle: a fourth corner on top of the first would leave it without a direction, and black.
+      if(Math.max(u,v)>h+.001)q.face([[l.x,h,l.z],[r.x,h,r.z],...v>h+.001?[[r.x,v,r.z]]:[],...u>h+.001?[[l.x,u,l.z]]:[]],wall)
       if(lod>1)continue
       const edge=walls[i].yaw-axis,ox=over*Math.sin(edge),oz=over*Math.cos(edge)
       const A=[l.x+ox,u-.054,l.z+oz],B=[r.x+ox,v-.054,r.z+oz]

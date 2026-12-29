@@ -5,6 +5,11 @@ import {roof} from './homes.js'
 import {palm,shrub} from './gulf.js'
 import {pine,tree} from './props.js'
 import {clearOfPavement} from './lanes.js'
+import {kindOf,kinds} from './kinds.js'
+import {crown,publicFront,shopfront} from './fronts.js'
+
+// What stands beside a shop when the map does not say.
+const usual=['restaurant','cafe','clothes','office','beauty','gift','grocery','books','furniture','bar','pharmacy','fastfood']
 
 // Regional buildings from a kit of parts. Three habits do most of the work:
 // openings are cut into the wall so they cast a real shadow, every front has a
@@ -17,7 +22,7 @@ const mat=(kind,color)=>surface(color,skin[kind])
 
 // ---- walls ----
 const pack=(kind,w,h,sill)=>walls[kind]*1e6+Math.round(clamp(sill,.01,.98)*100)*1e4+Math.round(clamp(w,.01,.98)*100)*100+Math.round(clamp(h,.01,.98)*100)
-function quad(q,l,r,b,t,m,z=0){if(r-l>.005&&t-b>.005)q.face([[l,b,z],[r,b,z],[r,t,z],[l,t,z]],m)}
+export function quad(q,l,r,b,t,m,z=0){if(r-l>.005&&t-b>.005)q.face([[l,b,z],[r,b,z],[r,t,z],[l,t,z]],m)}
 // Even bays across a wall, shared by every storey so windows line up.
 function bays(w,step){
   const n=w<1.5?0:Math.max(1,Math.round((w-.5)/step))
@@ -74,7 +79,7 @@ function storey(q,book,w,b,t,step,win,kind,color,r,lod,cut=[],seed=0){
   let xs=bays(w,step)
   if(win.none)xs=[]
   const ww=Math.min(win.w,w/Math.max(1,xs.length)-.35),wh=Math.min(win.h,H-.5),sill=win.sill??Math.max(.25,Math.min(.9,H-wh-.42))
-  if(!xs.length||ww<.4){pierced(q,w,b,t,lod?[]:cut,m);return}
+  if(!xs.length||ww<Math.min(.4,win.w*.9)){pierced(q,w,b,t,lod?[]:cut,m);return}
   if(lod){
     const n=xs.length,u=seed%97
     q.face([[-w/2,b,0],[w/2,b,0],[w/2,t,0],[-w/2,t,0]],surface(color,K.facade,pack(kind,ww/(w/n),wh/H,sill/H)),
@@ -193,7 +198,7 @@ function door(q,x,b,color,lod,wide=.96,tall=2.12,glass=null){
   else for(const y of [.27,.68])for(const s of [-1,1])q.panel(x+s*wide*.22,b+tall*y,z+.026,wide*.3,tall*.28,tint(color,.8))
   q.ball(x+wide*.38,b+1,z+.06,.04,.04,.04,metal('#cfab60'),5,3)
 }
-function steps(q,x,base,w,color,lod,rail=false,z=0){
+export function steps(q,x,base,w,color,lod,rail=false,z=0){
   if(base<.12)return 0
   const n=Math.max(1,Math.round(base/.185)),run=.29
   if(lod>1){q.box(x,base/2,z+n*run/2,w,base,n*run*.6,color,true);return n*run}
@@ -263,7 +268,7 @@ function porch(q,x,w,base,deep,top,opt,entry,lod,floors=1,fh=2.75){
   }
   if(base>.15)steps(q,entry,base,1.5,surface(tint(deck,1.05),K.stone),lod,false,deep-.84)
 }
-function garageDoor(q,h,color,lod){
+export function garageDoor(q,h,color,lod){
   const z=lod?.03:-.18,H=h.t-h.b
   if(lod>1)return
   q.panel(h.x,(h.b+h.t)/2,z,h.w,H,color)
@@ -472,10 +477,41 @@ function entrance(q,book,b,spec,look,x,w,h,r,lod,garage,tall,top){
 }
 
 // ---- everything that is not a house ----
-const shopRoles={restaurant:'diner',fast_food:'diner',cafe:'cafe',bakery:'cafe',ice_cream:'cafe',bar:'shop',beer:'shop',pub:'shop',grocery:'market',supermarket:'market',convenience:'market',
-  bank:'bank',lodging:'inn',hotel:'inn',pharmacy:'drugstore',laundry:'laundry',dry_cleaning:'laundry',library:'books',books:'books',clothing_store:'shop'}
-export const shopRole=b=>shopRoles[b.trade]||(/cafe|coffee|baker/i.test(b.name)?'cafe':/grill|pizza|restaurant|kitchen|diner|taco|bbq|sushi/i.test(b.name)?'diner':/bank|credit union/i.test(b.name)?'bank':/market|grocer|food/i.test(b.name)?'market':'mapped')
+// How each public building is built, on top of what its age and region give it.
+const concrete=['#b9b5aa','#c6c1b4','#aaa79d']
+function publicScheme(look,base,old,warm,o){
+  const place=look.place,towers=look.named&&look.area>260&&look.area<6500
+  const slim={w:1.1,h:2.6,head:'none',panes:[1,3],frame:'#3a4246',deep:.42}
+  const plain={...base,portal:false},masonry={wall:warm&&!old?'stucco':'brick',ground:old?'ashlar':null}
+  switch(place){
+    case 'courthouse':case 'capitol':return old||place==='capitol'||o()<.5?
+      {...base,...(look.region==='midwest'||look.region==='south')&&o()<.5?{wall:'brick',color:tint(o.pick(reds),1.02),ground:'ashlar'}:{},portico:true,columns:false,portal:false,cornice:1.1,trim:'#d9d3c2',redRoof:false,crown:towers?place==='capitol'?'gold':o.pick(['dome','dome','spire','gold']):null}:
+      {...base,wall:'stone',color:o.pick(concrete),step:2.2,fh:3.9,win:slim,ground:null,columns:false,cornice:.5,trim:'#d3cec1',portico:true,redRoof:false,flat:true}
+    case 'cityhall':return old||o()<.6?{...base,wall:o()<.6?'brick':'ashlar',color:o()<.6?tint(o.pick(reds),1.02):'#cdc6b2',ground:'ashlar',portico:true,columns:false,portal:false,trim:'#e4dfd0',cornice:.9,crown:towers?o.pick(['dome','spire','spire']):null}:
+      {...base,wall:'stone',color:o.pick(concrete),win:slim,step:2.4,portico:true,columns:false,portal:false,flat:true}
+    case 'government':return look.type==='federal'?{...base,redRoof:look.redRoof}:{...plain,wall:old?'ashlar':'stone',color:o.pick(concrete)}
+    case 'police':return {...plain,...masonry,band:'#23466a'}
+    case 'fire':return {...plain,wall:'brick',color:tint(o.pick(reds),1.04),ground:null,cornice:old?.8:.4}
+    case 'jail':return {...plain,wall:'stone',color:o.pick(concrete),step:2.4,fh:3.2,win:{w:.32,h:1.25,sill:1.3,head:'none',panes:[1,1],frame:'#2b2f31',deep:.3},ground:null,piers:0,cornice:.3,flat:true}
+    case 'library':return {...base,...old?{wall:'ashlar',color:'#c9c2ae'}:{},win:{w:1.9,h:2.7,head:old?'arch':'none',panes:[3,5],deep:.3},step:3.4,portico:old,portal:!old}
+    case 'museum':return {...base,portico:base.columns!==undefined&&look.region!=='capital'&&(old||o()<.6),columns:look.region==='capital'}
+    case 'post':return {...plain,wall:warm?'stucco':'brick',color:warm?'#ddd0b6':'#b58a6c',ground:null,band:'#dcd8cc'}
+    case 'school':return {...plain,...masonry,step:4,win:{w:3,h:1.9,head:old?'lintel':'none',panes:[5,3],frame:'#e6e2d6',deep:.2},band:old?null:o.pick(['#7a2f2a','#23466a','#2f5a3f'])}
+    case 'college':return {...base,portico:old&&look.named,portal:!old||!look.named,crown:old&&towers&&o()<.35?'dome':null}
+    case 'hospital':return {...plain,wall:'stone',color:o.pick(['#d8d5cb','#cfd3d2','#c9bda8']),step:4.2,fh:3.9,win:{w:3.5,h:1.6,head:'none',panes:[4,1],frame:'#4d5a60',deep:.16},ground:null,piers:0,flat:true}
+    case 'station':return {...base,win:{w:2.1,h:3,head:'arch',panes:[3,5],deep:.3},step:3.8,crown:old&&towers&&o()<.6?'spire':null}
+    case 'worship':return {...base,wall:warm?'stucco':o()<.5?'ashlar':'brick',color:warm?'#e2d6bd':'#c4b89f',win:{w:1.2,h:2.7,head:'arch',panes:[2,5],frame:'#3b2f2a',deep:.28},step:3,portal:true}
+    case 'community':return {...plain,...masonry,band:o.pick(['#4a6a5a','#8a5a2b','#3f5a6d'])}
+    case 'hotel':return {...base,balconies:false,portal:false,shops:false,escape:false}
+    case 'theatre':return {...base,wall:'brick',shops:false,strip:false,box:false,portal:false,cornice:1,tileRoof:false}
+  }
+  return base
+}
 function scheme(b,look){
+  const o=random('public'+look.seed),warm=/southwest|pueblo|socal|florida/.test(look.region)
+  return look.rustic||look.type==='church'?plainScheme(b,look):publicScheme(look,plainScheme(b,look),look.era<2,warm,o)
+}
+function plainScheme(b,look){
   const s=random('street'+look.street),o=random('own'+look.seed),old=look.era===0,{region,type}=look
   const warm=region==='southwest'||region==='pueblo'||region==='socal'||region==='florida'
   const brick=tint(o.pick([...reds,'#a9765a','#b08a6a']),o.range(.92,1.1)),coin=o()
@@ -495,29 +531,6 @@ function scheme(b,look){
   const strip=!old&&look.w>24&&b.height<9
   return old?{main:true,wall:region==='pueblo'?'stucco':'brick',color:region==='pueblo'?o.pick(earth):o()<.2?o.pick(['#d5cdbb','#a5aea6','#8b9aa0']):brick,step:2.2,fh:3.4,win:{w:1.05,h:1.85,head:o()<.5?'arch':'hood',trim:limestone,panes:[1,2]},cornice:region==='pueblo'?0:.85,trim:o.pick([limestone,'#5c4a3a','#3f5148',white]),shops:true,belt:true,piers:.18}
     :{strip,box:!strip,wall:warm?'stucco':'brick',color:warm?o.pick(stuccos):o.pick(['#b49a80','#a98a72','#c2b6a2','#9c6a54']),step:3.2,fh:3.6,win:{w:2.2,h:1.9,sill:.5,head:'none',panes:[2,1],frame:'#3b4245'},cornice:.28,trim:o.pick(['#d9d2c2','#8d8578','#5c6660']),shops:true,tileRoof:strip&&warm,flat:true}
-}
-const awnings=['#2f5a50','#7a2f2a','#27424f','#a8842f','#4a4038','#5a2f4a','#3b5a35']
-function shopfront(q,x,w,book,name,role,r,lod,modern,sign){
-  // One shop: a low bulkhead, tall glass, a recessed door, a sign band and an awning.
-  const color=r.pick(awnings),frame=modern?'#3b4245':tint(color,.8),glass=surface(0xffffff,K.window,.95),art=book.shop(role)
-  quad(q,x-w/2,x+w/2,0,3.75,frame,.02)
-  if(lod>1){q.panel(x,1.7,.04,w-.5,2.5,surface('#3d4a50',K.glass));q.panel(x,3.35,.05,w-.3,.62,color);return}
-  const n=Math.max(2,Math.round((w-1.3)/1.7)),each=(w-1.6)/n
-  for(let i=0;i<n;i++){
-    const left=x-w/2+.2+each*(i+.5)+(i>=n/2?1.2:0)
-    q.panel(left,1.72,.05,each-.09,2.2,glass,[0,1,2,3].map(k=>{const u=(k===1||k===2?i+1:i)/n;return [art[0][0]+(art[1][0]-art[0][0])*u,art[k][1]]}))
-    q.box(left,.32,.07,each,.6,.12,tint(frame,1.15));q.box(left+each/2,1.72,.08,.07,2.4,.1,frame)
-  }
-  const dx=x-w/2+.2+each*Math.ceil(n/2)+.6
-  q.panel(dx,1.2,.052,1,2.3,glass,art);q.box(dx,2.42,.08,1.15,.1,.12,frame)
-  q.box(x,3.38,.13,w-.06,.72,.22,modern?tint(color,1.05):frame)
-  if(name)book.write(q,x,3.38,.255,Math.min(w-.4,name.length*.38+1.6),.56,name.toUpperCase().slice(0,30),modern?'#'+tint(color,1.05).toString(16).padStart(6,'0'):'#'+tint(color,.8).toString(16).padStart(6,'0'),'#f6e8c8','bold','',.8)
-  if(sign!==false&&r()<.72){
-    const c=surface(color,K.cloth),l=x-w/2+.15,R=x+w/2-.15
-    q.face([[l,2.55,1.15],[R,2.55,1.15],[R,3.05,.2],[l,3.05,.2]],c);q.panel((l+R)/2,2.44,1.15,R-l,.24,c)
-    for(const s of [l,R])q.face([[s,2.55,1.15],[s,3.05,.2],[s,2.55,.2]],c)
-  }
-  if(!lod){q.pool(x,1.3,4.5,'#ffc678',.8);q.glow(x,2.3,.4,'#ffc678',2.4,.2)}
 }
 function portal(q,x,w,book,b,trim,r,lod,big){
   if(lod>1)return
@@ -575,20 +588,41 @@ export function block(f,b,book,lod){
   const shops=(spec.shops||look.arcade)&&h>3.7,first=shops?4.05:Math.min(h,spec.fh*(type==='federal'?1.05:1)+(h>12?.5:.15))
   const above=h-first,floors=Math.max(0,Math.round(above/spec.fh)),fh=floors?above/floors:0
   f.prism(b.points,h-.02,.02,surface(spec.color,K.stone),surface(region==='southwest'||region==='florida'?'#c9c5ba':'#6b655d',K.roof))
-  const role=shopRole(b)
+  const own=kinds[look.place]||kindOf(b.name,b.trade)
+  // Each tenant stands behind the wall its map point is closest to.
+  const rooms=new Map()
+  if(shops)for(const t of b.shops||[]){
+    let wall=look.face,near=Infinity
+    for(const [i,s] of sides.entries()){
+      if(s.w<4.2||party.includes(i))continue
+      const u=(t.x-s.x)*Math.cos(s.yaw)-(t.z-s.z)*Math.sin(s.yaw),out=Math.abs((t.x-s.x)*Math.sin(s.yaw)+(t.z-s.z)*Math.cos(s.yaw)),d=out+Math.max(0,Math.abs(u)-s.w/2)-(i===look.face?6:0)
+      if(d<near){near=d;wall=i}
+    }
+    const s=sides[wall];(rooms.get(wall)||rooms.set(wall,[]).get(wall)).push({...t,u:(t.x-s.x)*Math.cos(s.yaw)-(t.z-s.z)*Math.sin(s.yaw)})
+  }
   for(const [i,s] of sides.entries()){
     const q=f.at(s.x,0,s.z,s.yaw),w=s.w,isFront=i===look.face,joined=party.includes(i),wallOf=surface(spec.color,skin[spec.wall])
     const street=isFront||!joined&&w>9&&Math.cos(s.yaw-sides[look.face].yaw)>-.3
     const win={...spec.win,none:joined||w<1.8},detail=lod||w>95?Math.max(lod,1):0
     const seed=b.seed%1000+i*5
     // Base
-    const kind=spec.ground||spec.wall,tone=spec.ground?tint(limestone,.95):spec.color,arcade=!!look.arcade?.includes(i),count=isFront||arcade?Math.max(1,Math.round(w/(spec.strip?7.5:spec.box?14:8.5))):0
-    const shopped=shops&&w>4.2&&(arcade||isFront&&!(type==='office'&&w<7)||spec.main&&street&&w<20&&w>9&&r()<.4)
+    const kind=spec.ground||spec.wall,tone=spec.ground?tint(limestone,.95):spec.color,arcade=!!look.arcade?.includes(i),tenants=(rooms.get(i)||[]).sort((p,q)=>p.u-q.u)
+    const count=isFront||arcade||tenants.length?Math.max(1,Math.round(w/(spec.strip?7.5:spec.box?14:8.5)),Math.min(tenants.length,Math.floor(w/4.6))):0
+    const shopped=shops&&w>4.2&&(arcade||tenants.length>0||isFront&&!(type==='office'&&w<7)||spec.main&&street&&w<20&&w>9&&r()<.4)
     if(shopped){
       quad(q,-w/2,w/2,0,first,mat(spec.wall,spec.color))
-      const n=isFront||arcade?count:1,each=Math.min(w/n,18)
-      for(let k=0;k<Math.min(n,14);k++)shopfront(q,w*((k+.5)/n-.5),each-(spec.piers?.7:.35),book,k===Math.floor(n/2)&&!(spec.strip&&!lod)?b.name:'',k===Math.floor(n/2)?role:r.pick(['shop','diner','market','laundry','books','drugstore']),r,lod,!spec.main,!spec.strip)
+      const n=count||1,each=Math.min(w/n,18),slots=Array(Math.min(n,14)).fill(null)
+      for(const t of tenants){
+        const want=clamp(Math.floor((t.u/w+.5)*n),0,slots.length-1),k=slots.map((v,j)=>[v?99:Math.abs(j-want),j]).sort((p,q)=>p[0]-q[0])[0]
+        if(k[0]<99)slots[k[1]]={name:t.name,kind:kinds[t.kind]}
+      }
+      const middle=Math.floor(n/2)
+      if(isFront&&b.name&&own&&/shop|bank|garage/.test(own.look)&&!slots.some(t=>t?.name===b.name))slots[slots[middle]?Math.max(0,slots.indexOf(null)):middle]??={name:b.name,kind:own}
+      // Shops the map knows nothing about keep a blank sign.
+      slots.forEach((t,k)=>shopfront(q,w*((k+.5)/n-.5),each-(spec.piers?.7:.35),book,t&&!(spec.strip&&!lod&&n===1)?t.name:'',t?.kind||kinds[r.pick(usual)],r,lod,!spec.main,!spec.strip,n>1))
     }else storey(q,book,w,0,first,spec.step,{...win,h:Math.min(win.h*1.08,first-1.4),sill:spec.docks?win.sill:1},kind,tone,r,detail,[],seed)
+    // Too low for another floor: plain wall up to the roof.
+    if(!floors&&above>.02)quad(q,-w/2,w/2,first,h,wallOf)
     // Middle: the lower floors in full, the rest as drawn storeys.
     for(let j=0;j<floors;j++)storey(q,book,w,first+j*fh,first+(j+1)*fh,spec.step,win,spec.wall,spec.color,r,j<6?detail:Math.max(1,lod),[],seed+j*13)
     if(joined||lod>1){
@@ -614,9 +648,10 @@ export function block(f,b,book,lod){
     }
     if(spec.bays&&street&&floors>1)for(let k=0;k<xs.length;k++)if(k%3===1)bay(q,book,xs[k],Math.min(2.5,pitch-.2),.75,true,first+.2,h-.9,fh,spec.win,spec.wall,spec.color,r,detail,spec.trim)
     if(spec.escape&&isFront&&floors>1&&!detail)escape(q.at(xs[Math.floor(xs.length/2)]||0,first+.5,.02),Math.min(4.2,w*.5),Math.min(floors,6),fh)
-    if(!shopped&&isFront&&w>5&&(spec.portal||type==='federal'))portal(q,0,w,book,b,spec.trim||limestone,r,lod,type==='federal'||type==='civic'&&w>20)
+    const front=!shopped&&isFront&&publicFront(q,book,b,spec,w,h,look.room??9,r,lod)
+    if(!front&&!shopped&&isFront&&w>5&&(spec.portal||type==='federal'))portal(q,0,w,book,b,spec.trim||limestone,r,lod,type==='federal'||type==='civic'&&w>20)
     if(spec.docks&&isFront)for(let k=0;k<Math.min(8,Math.floor(w/7));k++)garageDoor(q,{x:-w/2+3.6+k*7,w:3.4,b:.05,t:Math.min(3.4,h-.6)},'#d9d7cc',Math.min(1,lod))
-    if(spec.band)q.box(0,h-.5,.05,w+.04,.9,.12,spec.band)
+    if(spec.band)q.box(0,h-.5,.05,w+.04,look.place?.45:.9,.12,spec.band)
     if(spec.clerestory&&w>8)q.box(0,h+.7,-.9,w-1.4,1.4,.3,surface('#8f9995',K.roof))
     if(spec.strip&&isFront){
       // Covered walk along the shops, with a taller section over the anchor.
@@ -629,9 +664,10 @@ export function block(f,b,book,lod){
     if(spec.cornice)cornice(q,w,h+.35,street?spec.trim||limestone:tint(spec.color,.9),street?spec.cornice:Math.min(.4,spec.cornice),type==='federal'&&lod?1:lod)
   }
   parapets(f,b,sides,h,spec.wall==='ashlar'?'ashlar':spec.wall,spec.color,lod,spec.main?.75:.6,spec.trim||limestone)
+  const crowned=spec.crown&&h<34&&crown(f,b,book,h+.2,spec.crown,spec.trim||limestone,lod)
   if(spec.redRoof)roof(f,b,sides,h+.35,mat('stone',spec.color),'#9a4f38',lod,{top:surface('#9a4f38',K.tiles),hip:true,over:.1,rise:clamp(Math.min(look.w,look.d)*.16,1.5,5),open:true})
   else if(spec.lodge)roof(f,b,sides,h+.35,mat('siding',spec.color),spec.lodge,lod,{top:surface(spec.lodge,K.shingle),hip:look.area>500,over:.9,rise:clamp(Math.min(look.w,look.d)*.3,1.8,6.5),open:true})
-  else clutter(f,b,look,h,r,lod)
+  else if(!crowned)clutter(f,b,look,h,r,lod)
 }
 function escape(f,w,floors,fh){
   for(let j=0;j<floors;j++){

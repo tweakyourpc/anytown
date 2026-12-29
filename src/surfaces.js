@@ -1,28 +1,10 @@
 import {drawSign} from './signs.js'
-import {CanvasTexture,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,LinearFilter} from 'three'
+import {DataTexture,RepeatWrapping,LinearMipmapLinearFilter,LinearFilter} from 'three'
 import {random, mod, lerp} from './math.js'
 import {surface,K} from './mesh.js'
+import {context,wrap,fade,box} from './canvas.js'
+import {drawRoom,hasRoom} from './displays.js'
 
-function context(width,height=width,options){
-  const el=document.createElement('canvas')
-  el.width=width;el.height=height
-  return el.getContext('2d',options)
-}
-function wrap(ctx){
-  const t=new CanvasTexture(ctx.canvas)
-  t.wrapS=t.wrapT=RepeatWrapping
-  t.anisotropy=4
-  return t
-}
-function fade(c,x,y,r,col){
-  const g=c.createRadialGradient(x,y,0,x,y,r)
-  g.addColorStop(0,col)
-  g.addColorStop(1,'transparent')
-  c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
-}
-function box(c,x,y,w,h,col){
-  c.fillStyle=col;c.fillRect(x,y,w,h)
-}
 function grain(c,strength,rng){
   const {width:w,height:h}=c.canvas
   const buffer=c.getImageData(0,0,w,h), pixels=buffer.data
@@ -104,13 +86,19 @@ export function foliage(){
 }
 function sign(c,w,h,label,bg,fg,font,sub){
   box(c,0,0,w,h,bg)
+  // Letters cut into stone: no board, no rim, no shadow.
+  if(font.startsWith('carved')){
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle=fg;c.font='bold '+Math.round(h*.62)+'px Georgia, serif'
+    c.fillText(label,w/2,h*.54,w*.96);return
+  }
+  const serif=/italic|serif/.test(font);font=font.replace('serif ','')
   box(c,0,0,w,h*.08,'#0003')
   const rim=h*.051
   c.lineWidth=2.1;c.strokeStyle=fg
   c.strokeRect(rim,rim,w-rim*2,h-rim*2)
   c.textAlign='center';c.textBaseline='middle'
   c.fillStyle=fg
-  c.font=font+' '+Math.round(h*(sub?.59:.66))+'px '+(font.includes('italic')?'Georgia, serif':'Arial, sans-serif')
+  c.font=font+' '+Math.round(h*(sub?.59:.66))+'px '+(serif?'Georgia, serif':'Arial, sans-serif')
   c.shadowColor='#120d0aaa';c.shadowOffsetY=3
   c.fillText(label,w/2,h*(sub?.413:.54),w*.9)
   if(sub){
@@ -227,7 +215,7 @@ function display(c,w,h,style,seed){
 // One run-time atlas, including imported street names. Tiny gutters keep mip levels apart.
 // Every sign in the loaded streets shares this sheet, so a busy district needs
 // room: tiles go on the shelf that fits them best.
-const sheetWidth=4096,sheetHeight=3072
+const sheetWidth=4096,sheetHeight=4096
 export class FacadeBook {
   constructor(){
     this.c=context(sheetWidth,sheetHeight,{willReadFrequently:true})
@@ -237,7 +225,7 @@ export class FacadeBook {
     this.shelves=[];this.used=0;this.dirty=[]
     this.tile('blank',128,64,()=>{})
     for(let i=0;i<12;i++)this.window(i)
-    for(const type of ['diner','shop','books','market','cinema','drugstore','inn','laundry'])this.shop(type)
+    for(const type of ['diner','shop','books','market','cinema','drugstore','inn'])this.shop(type)
   }
   repaint(key,lines,draw){
     const uv=this.items.get(key),stamp=JSON.stringify(lines)
@@ -260,7 +248,7 @@ export class FacadeBook {
     if((!shelf||shelf.h>h*1.3)&&this.used+h<=sheetHeight){
       this.shelves.push(shelf={x:0,y:this.used,h});this.used+=h
     }
-    if(!shelf)return this.items.get('blank')
+    if(!shelf){this.missed=(this.missed||0)+1;return this.items.get('blank')}
     const {c}=this,{x,y}=shelf
     c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip()
     draw(c,w,h)
@@ -273,6 +261,7 @@ export class FacadeBook {
   }
   window(id){return this.tile('room'+id,128,192,(c,w,h)=>upstairs(c,w,h,id))}
   shop(role){
+    if(hasRoom(role))return this.tile('room-'+role,512,256,(c,w,h)=>drawRoom(c,w,h,role))
     const key=({cafe:'diner',bank:'inn',garage:'shop',mapped:'shop'})[role]||role
     return this.tile('store'+key,512,256,(c,w,h)=>display(c,w,h,key,key))
   }

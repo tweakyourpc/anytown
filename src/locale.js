@@ -2,6 +2,7 @@ import {speciesAt} from './props.js'
 import {Grid,bounds,clamp,distance,hash,inside,polygonDistance,project,random} from './math.js'
 import {mapPoint} from './geography.js'
 import {brandOf} from './brands.js'
+import {kindOf,surveyedKind} from './kinds.js'
 import {facing,layout} from './frontage.js'
 import {closestRoad} from './world.js'
 
@@ -132,8 +133,21 @@ function survey(world){
 }
 const uncertain=new Set([4.2,5,5.2,6,7,9.6])
 
-export function sort(b,use,area,cell,region){
+// What the map says a place is decides first. Names and the building survey fill in the rest.
+const publicType={church:'church',courthouse:'federal',museum:'federal',hotel:'flats',theatre:'shop',garage:'shop',bank:'shop'}
+export function sort(b,use,area,cell,region,place=null){
   const name=b.name||'',tall=b.height>=13&&!b.guess
+  if(place){
+    if(area<42&&b.kind!==1)return 'shed'
+    const {look}=place,type=publicType[look]||'civic'
+    if(look==='hotel'&&area<330&&!tall)return 'shop'
+    if(type==='federal')return area>350?type:'civic'
+    if(look==='bureau'||look==='cityhall')return area>350&&(region==='capital'||cell.age[0]>2)?'federal':'civic'
+    if(look!=='shop')return tall&&type==='shop'&&look!=='theatre'?'office':type
+    if(b.kind===2||flatsName.test(name))return area<330?'house':'flats'
+    if(b.kind===4)return area<150?'shed':'industrial'
+    return tall?'office':'shop'
+  }
   if(religious.test(name)||/Religious/.test(use?.use||''))return 'church'
   if(name&&formal.test(name)&&area>350)return region==='capital'||cell.age[0]>2?'federal':'civic'
   if(area<42&&b.kind!==1)return 'shed'
@@ -162,7 +176,8 @@ export function dress(world,locale=localeOf(world)){
     if(!b.name&&!use&&wet(world,b)&&b.points.filter(p=>wet(world,p)).length>b.points.length/2){adrift.add(b);continue}
     b.guess=uncertain.has(Math.round(b.height*10)/10)
     if(b.guess&&use?.height>2.4&&use.height<250){b.height=use.height;b.guess=false}
-    let type=sort(b,use,area,cell,region)
+    const place=b.name&&kindOf(b.name,b.trade)||surveyedKind(use?.use)
+    let type=sort(b,use,area,cell,region,place)
     const face=facing(world,b)
     // Neighbors on one block share a builder; one house in five is an exception.
     const road=face.front?.road
@@ -182,6 +197,10 @@ export function dress(world,locale=localeOf(world)){
     // Small buildings with no street wall, or set well behind one, are back-lot garages.
     if(type==='house'&&!party.length&&area<72&&(!face.front||!face.door||face.front.d>24||size.w<5.5)||type==='house'&&area<34)type='shed'
     b.look={type,era,region,rustic:!!(world.park&&world.wild),party,face:face.walls.indexOf(door),area,...size,role:b.role}
+    if(place)Object.assign(b.look,{place:place.key,named:!!b.name})
+    b.look.yaw=door.yaw
+    // Open ground between the wall and the curb, for steps and canopies.
+    b.look.room=face.front?distance(door,face.front)-face.front.road.width/2:9
     if(type==='house'){
       const narrow=size.w<9.6,joined=party.length>0&&narrow
       let style
@@ -241,8 +260,8 @@ function settle(b,r){
     const n=look.type==='flats'?dense?r.int(5,8):old?r.int(3,4):3
       :look.type==='federal'?r.int(4,6):look.type==='office'?r.int(3,6)
       :look.type==='shop'?dense?r.int(4,8):old&&look.area<600?r.int(2,3):1
-      :look.type==='civic'?2:look.type==='industrial'?old?2:1:1
-    b.height=n*(look.type==='federal'?4.2:3.4)+(n===1?1.4:.9)
+      :look.place==='fire'||look.place==='post'?1:look.place==='hospital'?r.int(3,5):look.type==='civic'?2:look.type==='industrial'?old?2:1:1
+    b.height=look.place==='fire'?6.9:n*(look.type==='federal'?4.2:3.4)+(n===1?1.4:.9)
   }
   if(look.type==='shop'&&b.height>15)look.type='office'
   b.rise=0

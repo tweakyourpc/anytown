@@ -18,6 +18,7 @@ import {bore} from './tunnels.js'
 import {clearSite,onGoldenGate,solids} from './golden-gate.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
+import {isOutdoors,kindOf,rank} from './kinds.js'
 import {bounds,distance,direction,forward,Grid,hash,inside,polygonDistance,project,random,rect} from './math.js'
 
 export function closestRoad(world,p,radius=80) {
@@ -471,16 +472,23 @@ function nameShops(world){
   if(!world.pois?.length)return
   const blocks=new Grid(32)
   for(const b of world.buildings)blocks.add(b,bounds(b.points))
-  // A shop's name sits on a map point inside its building: give the building that name. Chains first.
-  const ranked=[...world.pois].sort((a,b)=>Number(!!brandOf(b.name))-Number(!!brandOf(a.name)))
-  for(const p of ranked){
-    let best=null,score=20
+  // A name sits on a map point inside its building. Courthouses, police and fire stations come before
+  // the café on their corner, then chains, then the rest. The others become tenants with their own shop window.
+  const ranked=world.pois.filter(p=>!isOutdoors(p.trade)).map(p=>({p,kind:kindOf(p.name,p.trade),n:rank(p)})).sort((a,b)=>b.n-a.n)
+  for(const {p,kind} of ranked){
+    let best=null,score=20,home=null
     for(const b of blocks.near(p,20)){
-      if(!b.points||b.kind===1||b.kind===2||b.estimated||b.parked||b.name)continue
+      if(!b.points||b.estimated||b.parked)continue
       const hit=polygonDistance(p,b.points),d=hit.inside?0:hit.d
+      // Small buildings count as homes until a shop turns out to be in one. An office may well be in a house.
+      if(b.kind===1||b.kind===2){if(!d&&b.kind===1&&b.plain&&kind&&kind.window!=='office'&&!b.name)home=b;continue}
       if(d<score){score=d;best=b}
     }
-    if(best){best.name=p.name;best.trade=p.trade;p.building=best}
+    if(home&&score){best=home;score=0;Object.assign(home,{kind:0,rise:0})}
+    if(!best)continue
+    const tall=best.height>40&&/police|fire|library|post|school|community|museum|church|worship|station/.test(kind?.key)
+    if(!best.name&&!tall){best.name=p.name;best.trade=p.trade;p.building=best}
+    if(score<4&&kind&&/shop|bank|garage/.test(kind.look)){const list=best.shops??=[];if(list.length<24&&!list.some(o=>o.name===p.name))list.push({name:p.name,kind:kind.key,x:p.x,z:p.z})}
   }
   world.pois=world.pois.filter(p=>!p.building)
 }
