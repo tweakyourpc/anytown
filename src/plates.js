@@ -7,7 +7,7 @@ const arcs=atlas.arcs.map(arc=>{
   let x=0,y=0
   return arc.map(([a,b])=>[(x+=a)*scale[0]+translate[0],(y+=b)*scale[1]+translate[1]])
 })
-const borders=atlas.objects.states.geometries.map(s=>{
+export const borders=atlas.objects.states.geometries.map(s=>{
   const paths=s.type==='Polygon'?[s.arcs]:s.arcs
   const rings=paths.map(poly=>poly[0].flatMap(i=>i<0?arcs[~i].slice().reverse():arcs[i]))
   return {name:s.properties.name,rings}

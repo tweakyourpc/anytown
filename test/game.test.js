@@ -869,7 +869,7 @@ import {personMesh,defaultAppearance} from '../src/people.js'
 import {Sound} from '../src/sound.js'
 test('Character builder defaults and player appearance build a person',()=>{
   const A=defaultAppearance()
-  assert.deepEqual(Object.keys(A).sort(),['beard','beardStyle','buildG','eye','hair','hairStyle','jacket','name','presentation','skin','trousers'])
+  assert.deepEqual(Object.keys(A).sort(),['beard','beardStyle','buildG','eye','hair','hairStyle','jacket','name','presentation','skin','top','trousers'])
   const g=new Simulation(prepare(countryside()))
   assert.equal(g.player.name,'Chris')
   const mesh=personMesh({id:'player',player:true,appearance:{...A,name:'Robin',presentation:'female',hairStyle:'bun',eye:'#2c4f7c',jacket:'#2c4f7c'},speed:0,stride:0,phase:1},undefined,true)

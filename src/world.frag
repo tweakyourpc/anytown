@@ -6,6 +6,7 @@ uniform sampler2D screenArt;
 uniform vec4 axes;
 uniform float localHour;
 uniform float displayTime;
+uniform vec4 draft;
 uniform float localFloor;
 uniform vec4 stairwell;
 uniform float wellHalf;
@@ -462,5 +463,19 @@ void main(){
   }else if(hills>.5&&fogAmount>.992)discard;
   #endif
   color=mix(color,haze,fogAmount);
+  if(draft.w>.5){
+    float ahead=length(pos.xz-draft.xy)-draft.z,plan=smoothstep(-1.5,.5,ahead);
+    if(plan>0.){
+      vec2 fine=max(fwidth(h),vec2(.0001)),g=abs(fract(h+.5)-.5),wideG=abs(fract(h/8.+.5)-.5);
+      vec2 thin=(1.-smoothstep(vec2(0.),fine*1.3,g))*(1.-smoothstep(.12,.45,max(fine.x,fine.y)));
+      vec2 bold=1.-smoothstep(vec2(0.),fine/8.*1.7,wideG);
+      float edges=min(1.,fwidth(dot(tint,vec3(.4)))*9.+fwidth(float(kind))*.5);
+      float ink=max(.22*max(thin.x,thin.y),.6*max(bold.x,bold.y)*(1.-smoothstep(.9,3.5,max(fine.x,fine.y))));
+      vec3 paper=vec3(.008,.035,.085)*(1.+.9*abs(N.x)+.45*abs(N.z))+vec3(.02,.07,.13)*dot(tint,vec3(.33));
+      vec3 sheet=paper+vec3(.16,.62,1.)*max(ink,edges*.7)*exp(-dist*.0055);
+      color=mix(color,sheet,plan);
+    }
+    color+=vec3(1.,.56,.17)*(1.6*exp(-abs(ahead)*1.5)+.32*exp(-abs(ahead)*.22))*step(.5,draft.z);
+  }
   gl_FragColor=vec4(max(vec3(.0),color),1.);
 }

@@ -5,6 +5,7 @@ import {vehicleMesh,models} from './vehicles.js'
 import {stockMesh,personMesh} from './people.js'
 import {walkHeight} from './roads.js'
 import {Batch} from './mesh.js'
+import {dressFor,warmth} from './climate.js'
 import {rotor} from './props.js'
 
 export function disposeObject(obj){
@@ -32,11 +33,14 @@ export class Actors {
       view.scene.add(this.rotor)
     }
   }
-  update(firstPerson=false){
+  // `stage` is for the opening: extra people, a car with its lights on, and who has to keep out of the picture.
+  update(firstPerson=false,focus=this.game.focus,stage=null){
     const {view,game,items}=this
-    const {focus,time,world,player,vehicle}=game
+    const {time,world,player,vehicle}=game
     const effects=game.effects={glows:[],pools:[],shades:[]}
     if(this.rotor)this.rotor.rotation.z=time*.961
+    // Clothes follow the weather, in steps, so that nobody changes back and forth.
+    const degrees=Math.round(warmth(game)/3)*3
     const seen=new Set()
     const figure=(p,car,visible=true)=>{
       if(!visible)return
@@ -45,7 +49,8 @@ export class Actors {
       const item=items.get(p)
       const high=d<(car?33:20)+(item?.high?4:0)
       if(car&&!p.animal&&!p.boat&&!p.plate)p.plate=plateFor(world,p)
-      const type=(p.type||'person')+(p.boat&&p.ai?' with crew':'')
+      if(!car)p.dress=dressFor(degrees,p.id||'traveler')
+      const type=(p.type||'person')+(p.dress||'')+(p.boat&&p.ai?' with crew':'')+(p.phones?' listening':'')+(p.flying?' flying':'')
       let obj=item?.obj
       if(!obj || item.high!==high||item.color!==p.color||item.type!==type){
         if(obj)disposeObject(obj)
@@ -70,9 +75,9 @@ export class Actors {
         return
       }
       effects.shades.push({pos:[p.x,0,p.z],yaw:p.yaw,w:w*(car?1.48:1.1),d:l*1.31,amount:p.lift?.24:.95})
-      if(car && !p.animal && (p.ai || p===vehicle)){
+      if(car && !p.animal && (p.ai || p===vehicle || p===stage?.lit)){
         const beams=forward(p,p.yaw,l*.47)
-        if(p===vehicle)effects.beams={...beams,y,yaw:p.yaw}
+        if(p===vehicle||p===stage?.lit)effects.beams={...beams,y,yaw:p.yaw}
         const front=forward(p,p.yaw,l*.5+1.47)
         effects.pools.push({...front,color:'#ffedb8',r:3.64,amount:.48})
         for(const s of [-1,1]){
@@ -87,11 +92,13 @@ export class Actors {
         }
       }
     }
-    for(const p of game.people)figure(p,false)
-    for(const v of game.cars)figure(v,true,v!==vehicle||!firstPerson)
+    for(const p of stage?.cast||[])figure(p,false)
+    for(const p of game.people)figure(p,false,!stage?.off(p))
+    for(const v of game.cars)figure(v,true,(v!==vehicle||!firstPerson)&&!stage?.off(v))
     for(const v of game.boats||[])figure(v,true,v!==vehicle||!firstPerson||v.boat)
     player.riding=vehicle?.animal?vehicle:null
     player.paddles=vehicle&&models[vehicle.type]?.paddle?vehicle:null
+    player.flying=game.drone&&!vehicle&&!game.transit?game.drone:null
     figure(player,false,!firstPerson&&showsPlayer(vehicle))
     for(const [p,{obj}] of items)if(!seen.has(p)){disposeObject(obj);items.delete(p)}
   }

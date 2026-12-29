@@ -7,6 +7,7 @@ uniform float snow;
 uniform vec2 gust;
 uniform vec2 lawnWind;
 uniform float displayTime;
+uniform vec4 draft;
 uniform mat4 shadeMatrix;
 uniform float shadeLift;
 uniform mat4 puddleMatrix;
@@ -55,6 +56,11 @@ void main(){
     if(kind==4||kind==14||kind==23)wp.y+=min(.032,snow*.25);
     if(kind==5||kind==28)wp.y+=snow*.32;
     if(kind==31)wp.y+=snow*uv.y;
+  }
+  // The opening: what the wave has not reached yet lies flat on the drawing board, then grows.
+  if(draft.w>.5&&draft.w<1.5&&wp.y>.13){
+    float up=clamp((draft.z-length(wp.xz-draft.xy))/(9.+draft.z*.22),0.,1.);
+    wp.y=.13+(wp.y-.13)*up*(1.+.7*(1.-up)*up);
   }
   pos=wp.xyz;
   norm=normalize(mat3(modelMatrix)*n);

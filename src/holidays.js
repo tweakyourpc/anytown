@@ -4,11 +4,13 @@ import {facade,lawn,legend} from './lawns.js'
 import {inflatable} from './inflatables.js'
 import {groundY} from './elevation.js'
 import {american} from './nation.js'
+import {shapes} from './engine/shapes/index.js'
+import {build} from './engine/shapes/kit.js'
 
 import {displayFor,lightsDay} from './season.js'
 export {seasonDay,displayFor} from './season.js'
 const colors=['#ff2839','#ffce42','#34ea85','#559aff','#ff7933']
-function decorate(f,b,w,state,show,far){
+function decorate(f,world,b,w,state,show,far){
   const {spooky,level,multicolor,off}=state
   const r=random(b.seed+'/lights'),x=b.plan?.entry||0
   const roof=b.height-b.rise-.18,porch=b.role==='house'
@@ -28,13 +30,10 @@ function decorate(f,b,w,state,show,far){
   }
   if(spooky){
     for(let i=0;i<level;i++){
-      const p=f.at(x+(i%2?1:-1)*(1.23+i*.25),porch?.39:0,porch?2.63:1.61+i*.22)
-      p.ball(0,.26,0,.31,.267,.29,'#ef731b',9,5,false)
-      p.cyl(0,.55,0,.045,.135,'#51703b',5)
-      if(level>1){
-        for(const s of [-1,1])p.face([[s*.16,.3,.265],[s*.055,.3,.296],[s*.087,.39,.261]],surface('#ffbe25',K.bulb,off))
-        p.panel(0,.18,.288,.19,.044,surface('#ffa623',K.bulb,off))
-      }
+      const p=f.at(x+(i%2?1:-1)*(1.23+i*.42),porch?.39:0,porch?2.63:1.61+i*.22)
+      // Without a porch they lie on the lawn, which is lower than the floor of the house.
+      if(!porch)p.y=groundY(world,p)
+      pumpkin(p,i%2?.8:1.1,i%2===0||level>1,off)
     }
     if(level>=3)line(-w/2,roof,.47,w,.1)
     return
@@ -107,6 +106,44 @@ function decorate(f,b,w,state,show,far){
   }
 }
 
+// A ribbed pumpkin, carved and lit from inside or plain.
+function pumpkin(f,size=1,carved=false,off=0,far=false){
+  f=f.at(0,-.03*size,0)
+  const n=far?6:10,p=(u,y,z)=>[u*size,y*size,z*size]
+  f.ball(0,.26*size,0,.27*size,.245*size,.25*size,'#c9580f',9,5,false)
+  for(let i=0;i<n;i++){
+    const a=(i+.5)*TAU/n
+    f.ball(Math.sin(a)*.165*size,.26*size,Math.cos(a)*.155*size,.145*size,.262*size,.14*size,i%2?'#ef731b':'#e5680f',7,5,false)
+  }
+  f.tube(p(0,.48,0),p(.03,.58,.01),.036*size,'#51703b',5,.028*size)
+  f.tube(p(.03,.58,.01),p(.085,.625,.02),.028*size,'#51703b',5,.022*size)
+  if(!carved||far)return
+  // Dark cut edges first, the light inside a little in front of them.
+  const cut=(points,mat,z,grow)=>{
+    const mx=points.reduce((n,q)=>n+q[0],0)/points.length,my=points.reduce((n,q)=>n+q[1],0)/points.length
+    f.face(points.map(([a,b])=>p(mx+(a-mx)*grow,my+(b-my)*grow,z-Math.abs(a)*.16)),mat)
+  }
+  const mouth=[[-.17,.225],[-.1,.15],[-.05,.17],[0,.12],[.05,.17],[.1,.15],[.17,.225]],parts=[[[-.17,.3],[-.05,.3],[-.1,.41]],[[.05,.3],[.17,.3],[.1,.41]],[[-.028,.235],[.028,.235],[0,.285]]]
+  for(let i=0;i<6;i++)parts.push([mouth[i],mouth[i+1],[mouth[i+1][0],.222],[mouth[i][0],.222]].filter((q,k,all)=>k<2||Math.abs(q[1]-all[3-k][1])>.004))
+  for(const q of parts){cut(q,'#5a2407',.338,1.32);cut(q,surface('#ffd23f',K.bulb,off),.343,1)}
+}
+// Halloween things for front yards. Finished shapes of the group Halloween join them on the lawns in October.
+export const spooks={
+  lantern:{title:'Jack-o\'-lantern',draw:(f,far,off=0)=>pumpkin(f,1.25,true,off,far)},
+  patch:{title:'Pumpkin patch',draw:(f,far,off=0)=>{
+    for(const [x,z,size,turn] of [[-.42,.05,1.1,.3],[.33,.22,.8,-.4],[.12,-.42,1.3,.1],[-.2,.55,.52,.9],[.66,-.15,.6,-.8]])pumpkin(f.at(x,0,z,turn),size,size>1,off,far)
+  }},
+}
+const eerie=[...Object.values(spooks).map(o=>o.draw),...shapes.filter(o=>o.group==='Halloween').map(o=>(f,far)=>build(o.recipe,f,far?2:1))]
+function haunt(batch,world,b,s,state,range){
+  if(state.level<2||range>74)return
+  const {slots}=lawn(world,b,s),r=random(b.seed+'/haunt'),list=[...eerie],far=range>43
+  for(const p of slots.slice(0,state.level-1)){
+    if(!list.length)break
+    list.splice(r.int(0,list.length-1),1)[0](batch.at(p.x,groundY(world,p),p.z,s.yaw+r.range(-.3,.3)),far,state.off)
+  }
+}
+
 export function lightTree(f,scale,off,far=false){
   for(let k=0;k<3;k++)f.cyl(0,(.72+k*.64)*scale,0,(.919-k*.224)*scale,1.26*scale,k===1?'#1b664a':'#0e533d',far?6:12,.036)
   for(let k=0;k<8;k++){
@@ -167,7 +204,8 @@ export function seasonalMesh(game,t,material,focus=game.focus){
         if(legend(world,b))Object.assign(state,{legend:true,personality:'Neighborhood Legend',level:4,off:30,multicolor:true,sync:true,always:false})
         if(state.count||state.level===4||show&&state.level>=2)garden(batch,world,b,s,state,show,range)
       }
-      decorate(batch.at(s.x,groundY(world,b),s.z,s.yaw),b,clamp(s.w,3,28),state,show,range>62)
+      else haunt(batch,world,b,s,state,range)
+      decorate(batch.at(s.x,groundY(world,b),s.z,s.yaw),world,b,clamp(s.w,3,28),state,show,range>62)
     }
   }
   for(const item of world.exhibits||[]){

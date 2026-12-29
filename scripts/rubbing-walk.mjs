@@ -1,3 +1,4 @@
+import {toWall} from './dc-travel.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 
@@ -5,10 +6,7 @@ import {readFile} from 'node:fs/promises'
 export async function rubbingWalk(page,shot,mobile,root){
   const frame=dt=>page.evaluate(dt=>window.CountyQA.frame(dt),dt)
   const press=locator=>mobile?locator.tap():locator.click()
-  await page.keyboard.press('F2')
-  await press(page.getByRole('button',{name:'Vietnam Veterans Memorial Wall',exact:true}))
-  await page.waitForFunction(()=>window.CountyQA.game.player.x < -1500)
-  await page.evaluate(()=>{const q=window.CountyQA;q.game.setHour(13);q.frame(.1)})
+  await toWall(page)
   await press(page.locator('#action'))
   await page.getByPlaceholder('Name or panel').fill('white')
   await press(page.getByRole('button',{name:/WHITE.*Row 6/}))

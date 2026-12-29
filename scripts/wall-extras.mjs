@@ -1,3 +1,4 @@
+import {toWall} from './dc-travel.mjs'
 import assert from 'node:assert/strict'
 
 // Search for a name, glide to it, climb the step ladder to rub it, then
@@ -8,6 +9,7 @@ export async function wallExtras(page,shot,mobile){
   const q=f=>page.evaluate(f)
   // Reduced motion skips the glide and the climb, so their controls never show.
   const motion=await q(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  await toWall(page)
   // Search opens from the toolbar or K; the index is built on first open.
   await press(page.locator('[data-act=search]'))
   const input=page.getByRole('searchbox',{name:'Search names on the Wall'})

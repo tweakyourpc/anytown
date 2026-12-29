@@ -4,11 +4,13 @@ import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
 import {drawProp} from './props.js'
 import {intersection,parking,roadStrip} from './roads.js'
+import {drawBay} from './bays.js'
 import {coverAt,painter} from './wild.js'
 import {bounds,clamp,distance,project,random,TAU} from './math.js'
 
+const tileSize=world=>world.osm?34:46
 function bucketize(world){
-  const tiles=new Map(),size=world.osm?34:46
+  const tiles=new Map(),size=tileSize(world)
   function add(type,p,at=p,r=0){
     const i=Math.floor((at.x+size/2)/size),j=Math.floor((at.z+size/2)/size)
     const id=i+','+j
@@ -27,6 +29,7 @@ function bucketize(world){
     if(p.type==='lincoln')tile.lincoln=true
   }
   for(const l of world.lots)add('lot',l,bounds(l.points))
+  for(const b of world.bays||[])add('bay',b)
   for(const r of world.segments)add('road',r,r,r.len*.5)
   for(const n of world.junctions)add('junction',n)
   return [...tiles.values()]
@@ -49,19 +52,23 @@ export class District {
     if(world.field&&lod<2)batch.step=3
     for(const {type,p} of tile.items){
       const start=batch.pos.length,glows=batch.glows.length
-      batch.conform=type==='road'&&(p.graded||world.relief)||type==='lot'&&!!world.field
+      batch.conform=type==='road'&&(p.graded||world.relief)||(type==='lot'||type==='bay')&&!!world.field
       if(type==='prop'){
         if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','train','crossinggate','crosspanel','bufferstop','hero','lincoln','obelisk','whitehouse','pool','distancesign','statue','portal','tunnel','workshop','foundry','footway','metroEntry','subwayEntry','plaza','redsteps','ballmast','bronze'].includes(p.type))continue
-        if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench','vent'].includes(p.type))continue
+        if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench','vent','access'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }
       if(type==='block')drawBuilding(batch,p,book,world,lod)
       if(type==='lot')parking(batch,p)
+      if(type==='bay'){
+        if(lod)continue
+        drawBay(batch.at(p.x,0,p.z,p.yaw),p,book)
+      }
       if(type==='road')roadStrip(batch,p,world,lod)
       if(type==='junction')intersection(batch,p,book,world,lod)
       fitMesh(batch,world,start,glows,type,p)
       // Keep the paint clear of paving that was cut in other places.
-      if(type==='junction'&&world.field)for(let i=start+1;i<batch.pos.length;i+=3)batch.pos[i]+=.03
+      if((type==='junction'||type==='bay')&&world.field)for(let i=start+1;i<batch.pos.length;i+=3)batch.pos[i]+=.03
     }
     if(!batch.indices.length)return null
     const obj=batch.mesh(this.material)
@@ -118,6 +125,18 @@ export class District {
       }
     }
     return used===0
+  }
+  // Things that arrive after the streets are up, such as cameras from a map service.
+  // Without this they would be in the world but never in the picture.
+  add(props){
+    const size=tileSize(this.world),late=new Set(props)
+    for(const p of props){
+      const i=Math.floor((p.x+size/2)/size),j=Math.floor((p.z+size/2)/size),id=i+','+j
+      let tile=this.tiles.find(t=>t.id===id)
+      if(!tile)this.tiles.push(tile={x:i*size,z:j*size,id,items:[],versions:new Map(),extra:0})
+      tile.items.push({p,type:'prop'})
+    }
+    this.refresh((type,p)=>late.has(p))
   }
   refresh(test){
     for(const t of this.tiles){

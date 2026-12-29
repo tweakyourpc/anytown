@@ -1,3 +1,4 @@
+import {toMetro} from './dc-travel.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the same keys as normal play. QA supplies the elapsed time, not
@@ -81,9 +82,7 @@ export async function metroWalk(page,shot){
   await advance(5.5,'w')
   assert.equal((await state()).station,undefined)
   await shot('street-exit')
-  await page.keyboard.press('F2')
-  await page.getByRole('button',{name:/Ride Metro/}).click()
-  await page.waitForFunction(()=>window.CountyQA.game.prompt()?.object?.metro?.name==='Smithsonian')
+  await toMetro(page)
   assert.equal(await page.evaluate(()=>window.CountyQA.cam.mode),'first')
   await page.evaluate(()=>{const q=window.CountyQA;q.game.setHour(13);q.frame(.05)})
   await shot('daytime')

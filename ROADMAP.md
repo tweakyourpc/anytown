@@ -1,9 +1,84 @@
 # What's next
 
 Plans for Anytown, USA, in the order we expect to do them. `FEATURES.md` lists
-what already works. Last updated December 26, 2026.
+what already works. Last updated December 28, 2026.
 
-## Next: a busier, brighter Times Square
+## Next: American railroads
+
+Hear a horn two miles off, get stuck at a crossing while a mile of freight rolls
+by, and know whose train it is and where the line goes. The rails should be the
+real ones, run by the railroads that really run them.
+
+What is there today: one local train on a made-up line in Anytown, crossing
+gates and a bell, the Washington Metro and the New York subway. Downloaded towns
+already read where open tracks are, but only so that bridges clear them. No real
+railroad is drawn and nothing runs on it.
+
+### What we need to find out first
+- **Where the lines run.** The Federal Railroad Administration's *North American
+  Rail Network Lines*: every main line, branch and yard track, a U.S. government
+  work that is free to use. OpenStreetMap has the exact position of each track in
+  a town. The first gives the network and its names, the second the rails you see.
+- **Who runs on them.** The same federal data names up to three owners per line,
+  the railroads with rights to run there, and passenger service. The six big ones
+  are BNSF, Union Pacific, CSX, Norfolk Southern, Canadian National and CPKC. Then
+  come Amtrak, the commuter railroads and several hundred regional and short lines.
+- **Where they meet the road.** The federal *Crossing Inventory* lists the
+  crossings. Check its data dictionary for trains per day, train speed, gates and
+  number of tracks. If they are there, each crossing can be as busy as the real one.
+- **When passenger trains come.** Amtrak's public timetable data. Check the terms
+  of use before any of it goes into the game.
+- **What changes.** Union Pacific and Norfolk Southern have asked to merge, and a
+  decision is expected in 2027. Owners belong in a small data file, never in code.
+- **Names and colors.** Railroad logos and paint schemes are trademarks. Decide
+  early: true names in the text, colors close to life, and our own lettering
+  instead of copied logos.
+
+### Build it in this order
+1. **The map of lines.** A script turns the federal data into one small file:
+   simplified lines, owner, passenger service. Show it as a layer on the map, one
+   color per railroad. Click a line to see who owns it, who else may use it, and a
+   link to read more.
+   *Done when ten lines picked across the country match the federal map, and the
+   file is under 1 MB or loads as an add-on.*
+2. **Real tracks in towns.** Rails, ties and ballast where OpenStreetMap has them,
+   on the real ground, over bridges and through cuts, with yards and sidings.
+   *Done when no track floats, sinks or runs through a house in twenty test towns.*
+3. **Crossings that work.** Gates, lights, crossbucks and a bell wherever a road
+   crosses. Traffic stops and waits, and so do you.
+   *Done when no car ever stands on the track as a train arrives.*
+4. **Freight trains.** Locomotives and cars built in code: boxcars, tank cars,
+   hoppers, containers, autoracks. Long trains that suit the line and its owner,
+   with weight in how they start, stop and sound. The horn follows the real
+   pattern: long, long, short, long.
+   *Done when a train of 100 cars passes and the game stays smooth on a laptop.*
+5. **Ride along.** Amtrak and commuter trains stop at real stations. Buy no ticket,
+   just step on, take a window seat and get off in the next town.
+   *Done when one real route can be ridden from end to end.*
+6. **The stories.** Plaques for the golden spike at Promontory Summit, Horseshoe
+   Curve, the great stations and the people who built the lines, linked to
+   Wikipedia like the other plaques.
+
+### Start here
+**Mount Pleasant, Iowa**, the real town that shares Anytown's spot on the map. The
+BNSF main line runs right through it, and Amtrak's California Zephyr stops there.
+Take one town and one railroad through steps 1 to 3 before going wider. After
+that: Horseshoe Curve in Pennsylvania for the hills, Chicago for the sheer number
+of railroads, and Tehachapi Loop in California, where a long train crosses over
+itself.
+
+### Keep in mind
+- Family friendly: trains always win, nobody gets hurt. Someone on the track gets a
+  loud horn and is moved aside. A plaque says why nobody should try it for real.
+- The core stays one small file. National rail data is a good first add-on pack.
+- Without a connection, Anytown keeps its own little line.
+
+Sources: [rail lines](https://catalog.data.gov/dataset/north-american-rail-network-lines),
+[what each field means](https://railroads.dot.gov/sites/fra.dot.gov/files/2025-03/North%20American%20Rail%20Network%20-%20Lines%20Attribute%20List.pdf),
+[crossings](https://catalog.data.gov/dataset/crossing-inventory-data-form-71-current),
+[merger review](https://www.stb.gov/news-communications/latest-news/pr-26-23/).
+
+## Then: a busier, brighter Times Square
 
 Seen from the air at night, the signs look right but the streets are too empty
 and the towers too dark. These three go together.
@@ -57,8 +132,71 @@ drone show in the sky, and "Happy New Year" in the local language.
 6. **Street life.** Costumed characters, a bucket drummer, people taking
    pictures together, and city sound that grows as you walk in.
 
+## Then: pictures to keep
+
+A camera in your pocket and one on the drone. Where the real parks ground every
+drone, this one may fly, so the view from above Half Dome is yours to take home.
+
+What is there today: museum rubbings and prints can already be saved as a PNG.
+The game view itself cannot.
+
+1. **The shutter.** One key and one button, on foot, from the car and in the air.
+   The screen clears itself of buttons, there is a click, and the picture slides in.
+2. **A viewfinder.** Zoom, level the horizon, choose wide, square or tall, and hold
+   the world still while you line it up. Click the clock for a better hour first.
+3. **The card.** A thin border with *Anytown, USA*, the place, the local date and
+   time and the weather. A plain picture without it is one click away. Where
+   the streets come from open maps, their credit is on the picture, as their
+   licenses ask.
+4. **Keep it or share it.** Save as a file, or use the phone's own share sheet.
+   Nothing is uploaded: pictures stay on the player's device.
+5. **An album.** The last pictures under *You*, each with a way back to the spot,
+   the hour and the angle it was taken from.
+6. **Reasons to look.** A quiet list of views worth finding: first light on the
+   Grand Canyon, a train on a trestle, all four seasons of one street.
+
+It works when a picture from a phone and one from a computer both come out sharp,
+level and credited, and taking one never costs more than a blink.
+
+## Then: a mirror for your character
+
+More hair and more clothes, and you see every change on yourself at once.
+
+What is there today: a list of menus under *Character*. You choose, press *Apply
+look*, close the page and only then see what you got.
+
+1. **Live preview.** The page opens with your character standing next to the
+   choices, in the light of the place you are in. Every click shows right away.
+   No *Apply* button and no trip back to the game to check.
+2. **Turn and zoom.** Drag to turn, scroll or pinch for the face. Choosing hair or
+   a beard moves in close, choosing shoes or trousers steps back.
+3. **Pictures, not words.** Small pictures of each hairstyle and garment, and color
+   swatches. Arrow keys step through them.
+4. **Easy to undo.** *Undo*, *Surprise me*, and *Put it back how it was*. What you see
+   when you close the page is what you wear.
+5. **More to wear.** New hairstyles, beards, hats, glasses, tops, trousers, skirts and
+   shoes, all made by code. Townspeople draw from the same wardrobe, by weather
+   and region.
+6. **Outfits.** Save a few and switch with one click, or leave it on *Dress for the
+   weather*.
+
+Build the mirror first. Every new style is then easier to make and to judge. It
+works on a phone too, with the character on top and the choices below.
+
 ## Later ideas
 
+- Alligators for Florida and the Gulf Coast. Sunning on banks in the warm hours,
+  only eyes and snout above water the rest of the day, slipping in when somebody
+  comes close. They keep their distance and never bite. Then more animals by
+  region the same way: manatees in warm springs, armadillos in Texas, elk and
+  bison in the West, moose in Maine.
+- More real local news on billboards, next to the lottery. All of these are free,
+  need no key and answer a web page directly (tried 2026-12-28): weather warnings
+  (weather.gov), high and low tide (NOAA), river levels and earthquakes nearby
+  (USGS), air quality and UV (Open-Meteo), animals seen here this month
+  (iNaturalist), bikes left at the dock (city bike shares), the next rocket launch
+  (Launch Library), northern lights (NOAA), public holidays (Nager.Date). Gas
+  prices need a free key from the EIA, so they would have to come from us.
 - A walkable inside for the Oculus.
 - Elevated subway stations. Trains pass them today, but they aren't built.
 - Add-on packs: the core stays one small file that works by itself, and

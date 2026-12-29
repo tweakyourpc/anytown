@@ -60,53 +60,97 @@ export function gait(stride,speed,crouch=0){
   }}
 }
 export function defaultAppearance(){
-  return {name:'Chris',presentation:'male',buildG:1.42,skin:'#d9a074',hair:'#43301f',hairStyle:'swept',beard:true,beardStyle:'stubble',eye:'#3b2314',jacket:'#1d1f24',trousers:'#23252e'}
+  return {name:'Chris',top:'tee',presentation:'male',buildG:1.42,skin:'#d9a074',hair:'#43301f',hairStyle:'swept',beard:true,beardStyle:'stubble',eye:'#3b2314',jacket:'#1d1f24',trousers:'#23252e'}
 }
 function blend(a,b,t){
   const n=c=>{const v=parseInt(c.slice(1),16);return [v>>16&255,v>>8&255,v&255]}
   const x=n(a),y=n(b)
   return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')
 }
-function head(f,s,hairColor,cap,hat,long,beard,detail,hero,look={}){
-  f.loft([[-.104,.123,.14,.042,.044],[-.053,.168,.183,.015,.051],
-    [.049,.191,.209,-.002,.074],[.121,.161,.185,-.006,.054],[.144,.107,.137,0,.044]],s,detail?3:1)
-  if(!look.bald){
-    f.ball(0,.093,-.022,.105,.078,.115,hairColor,detail?10:6,5)
-    f.ball(0,.03,-.075,.089,.105,.067,hairColor,7,5)
-    if(look.bun)f.ball(0,.2,-.07,.065,.065,.065,hairColor,7,5)
-    if(look.swept){
-      // Swept-back mass: higher and further back than the short crop, with
-      // length over the ears and grey showing at the temples.
-      f.ball(0,.125,-.05,.107,.08,.115,hairColor,detail?10:7,5)
-      const grey=blend(hairColor,'#aba08d',.38)
-      for(const k of [-1,1]){
-        f.ball(k*.096,.04,-.015,.034,.088,.095,hairColor,7,5)
-        f.ball(k*.098,.07,.045,.02,.032,.04,grey,7,4)
-      }
+// The skull as one smooth surface: height, half width, front, back.
+const skull=[[-.114,.03,.076,.02],[-.104,.053,.095,-.012],[-.074,.075,.104,-.05],[-.03,.087,.106,-.078],[.04,.0955,.1045,-.099],[.092,.0925,.096,-.099],[.124,.075,.073,-.081],[.142,.047,.044,-.052],[.151,.006,.008,-.012]]
+function skin3(y,angle,full){
+  let i=1
+  while(i<skull.length-1&&skull[i][0]<y)i++
+  const a=skull[i-1],b=skull[i],t=clamp((y-a[0])/(b[0]-a[0])),of=k=>a[k]+(b[k]-a[k])*t
+  // A heavier face is wider at the cheeks and the jaw.
+  const jowl=1+.17*full*Math.exp(-(((y+.06)/.045)**2))
+  const mid=.012,s=Math.sin(angle),c=Math.cos(angle),bend=v=>Math.sign(v)*Math.abs(v)**.84
+  return [bend(s)*of(1)*jowl,y,mid+bend(c)*(c>0?of(2)-mid:mid-of(3))*(1+(jowl-1)*.35)]
+}
+// A patch of that surface, lifted off it by `lift`. Hair and beards are patches, so their edges are lines and not lumps.
+function patch(f,m,{from=-Math.PI,to=Math.PI,low,high,lift,cols,rows,full=0}){
+  const at=(u,v)=>{
+    const angle=from+(to-from)*u,lo=low(angle),hi=high(angle),y=lo+(hi-lo)*v,p=skin3(y,angle,full),h=lift(angle,v)
+    if(!h)return p
+    const e=.004,q=skin3(y+e,angle,full),r=skin3(y-e,angle,full),out=Math.hypot(p[0],p[2]-.012)||1
+    const slope=(Math.hypot(r[0],r[2]-.012)-Math.hypot(q[0],q[2]-.012))/(2*e),n=Math.hypot(1,slope)
+    return [p[0]+p[0]/out*h/n,p[1]+slope*h/n,p[2]+(p[2]-.012)/out*h/n]
+  }
+  const grid=[],normal=[]
+  for(let j=0;j<=rows;j++){
+    const P=[],N=[]
+    for(let i=0;i<=cols;i++){
+      const u=i/cols,v=j/rows,d=.012,a=at(u+d,v),b=at(u-d,v),c=at(u,Math.min(1,v+d)),e=at(u,Math.max(0,v-d))
+      const x=a.map((k,n)=>k-b[n]),y=c.map((k,n)=>k-e[n])
+      const n=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]],l=Math.hypot(...n)
+      P.push(at(u,v));N.push(l>1e-9?n.map(k=>k/l):[0,1,0])
     }
+    grid.push(P);normal.push(N)
+  }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)f.face([grid[j][i],grid[j][i+1],grid[j+1][i+1],grid[j+1][i]],typeof m==='function'?m((i+.5)/cols*(to-from)+from,(j+.5)/rows):m,undefined,
+    [normal[j][i],normal[j][i+1],normal[j+1][i+1],normal[j+1][i]])
+}
+// A line round the head: height by angle from the nose, the same on both sides.
+const line=points=>angle=>{
+  const a=Math.abs(angle)*180/Math.PI
+  let i=1
+  while(i<points.length-1&&points[i][0]<a)i++
+  const [x,y]=points[i-1],[X,Y]=points[i],t=clamp((a-x)/(X-x))
+  return y+(Y-y)*t*t*(3-2*t)
+}
+const hairline=line([[0,.094],[30,.096],[54,.08],[70,.046],[80,.004],[92,.014],[110,.006],[130,-.046],[180,-.078]])
+const beardTop=line([[0,-.071],[13,-.071],[25,-.043],[42,-.05],[64,-.034],[84,.014],[180,.014]])
+const jawline=line([[0,-.113],[40,-.11],[70,-.094],[92,-.062],[180,-.062]])
+function head(f,s,hairColor,cap,hat,long,beard,detail,hero,look={}){
+  const full=Math.min(.6,look.full||0),grey=blend(hairColor,'#aba08d',.42),round=detail?20:12
+  patch(f,s,{low:()=>-.114,high:()=>.151,lift:()=>0,cols:round,rows:detail?14:7,full})
+  if(!look.bald){
+    const tall=look.swept?.03:.017,worn=!!cap
+    patch(f,(a,v)=>look.swept?blend(hairColor,'#aba08d',.5*clamp(1.15-v*2.1)*clamp(1-Math.abs(Math.abs(a)-1.5)/.95)):hairColor,{low:hairline,high:()=>.151,cols:round+4,rows:detail?7:4,full,
+      // Close at the edge, fuller toward the top. Swept hair rises off the forehead and lies back.
+      lift:(a,v)=>worn?.005*Math.min(1,v*4):-.002+Math.min(1,v*3.2)*(.011+(tall-.011)*Math.min(1,v*1.5)*(look.swept?.72+.28*Math.cos(a):1))})
+    if(look.bun)f.ball(0,.13,-.105,.052,.052,.052,hairColor,9,6)
   }
   if(long)f.loft([[-.215,.237,.117,-.089,.041],[-.066,.241,.187,-.072,.073],[.076,.203,.165,-.04,.058]],hairColor,2)
-  if(beard&&look.stubble){
-    // Short grizzled stubble: a thinner jaw shell, grey-mixed.
-    const grizzle=blend(hairColor,'#aba08d',.42)
-    f.loft([[-.112,.112,.115,.05,.04],[-.088,.155,.168,.028,.019],[-.044,.18,.176,.019,.037]],grizzle,2)
-    f.ball(0,-.062,.088,.052,.038,.042,grizzle,7,4)
-  }else if(beard)f.loft([[-.119,.106,.124,.052,.043],[-.093,.153,.177,.031,.021],[-.046,.178,.183,.021,.041]],tint(hairColor,1.34),2)
-  if(look.full>0)for(const k of [-1,1])f.ball(k*.052,-.042,.048,.05,.056,.062,s,7,5)
+  if(beard){
+    // Stubble is a shade on the skin. A full beard stands off it, most of all at the chin.
+    const stubble=look.stubble,tone=stubble?blend(s,grey,.62):tint(hairColor,1.12),deep=stubble?.0035:.013
+    const edge=v=>Math.min(1,Math.min(v,1-v)*5)
+    patch(f,tone,{from:-1.66,to:1.66,low:jawline,high:beardTop,cols:detail?26:10,rows:detail?6:3,full,
+      lift:(a,v)=>-.0015+edge(v)*(deep+(stubble?0:.012*Math.max(0,Math.cos(a))**3*(1-v)))})
+    if(detail)for(const k of [-1,1]){
+      const r=stubble?.0068:.0098,z=.1025
+      f.tube([-k*.001,-.0405,z+.002],[k*.027,-.0435,z-.003],r,tone,7,r)
+      f.tube([k*.027,-.0435,z-.003],[k*.0445,-.064,z-.015],r,tone,7,r*.7)
+    }
+  }
   if(detail){
     for(const k of [-1,1]){
-      f.ball(k*.093,-.009,.005,.017,.034,.021,s,7,5)
-      f.ball(k*.041,.014,.098,.016,.0065,.0065,'#e2d8c6',7,4)
-      f.ball(k*.041,.014,.104,.006,.006,.003,look.eye||'#301e15',6,4)
-      f.ball(k*.053,-.016,.081,.026,.019,.013,tint(s,.97),7,4)
-      f.box(k*.041,.036,.101,.041,.009,.012,hairColor)
-      f.box(k*.088,.038,-.023,.021,.081,.075,hairColor)
+      f.ball(k*(.095+.01*full),-.009,-.002,.015,.032,.02,s,8,6)
+      f.ball(k*.041,.014,.098,.016,.0075,.0075,'#e2d8c6',8,5)
+      f.ball(k*.041,.014,.1035,.0065,.0065,.004,look.eye||'#301e15',7,5)
+      f.tube([k*.022,.034,.105],[k*.058,.036,.094],.0048,hairColor,5,.0035)
     }
-    f.ball(0,-.008,.101,.015,.026,.022,tint(s,.927),6,5)
-    f.box(0,-.055,.11,.057,.006,.012,'#724537')
-    if(hero){
-      for(const k of [-1,1])f.ball(.046*k,.018,.109,.043,.024,.012,metal('#1b1f24'),8,4)
-      f.box(0,.021,.11,.022,.006,.008,buckle)
+    f.tube([0,.02,.103],[0,-.018,.113],.0085,tint(s,.965),7,.0125)
+    f.ball(0,-.019,.111,.0165,.0115,.0135,tint(s,.94),8,5)
+    for(const k of [-1,1])f.tube([0,-.0565,.1055],[k*.027,-.0555,.1005],.0042,'#8c5546',6,.0025)
+    if(hero&&look.glasses!=='none'){
+      for(const k of [-1,1]){
+        f.ball(.043*k,.013,.112,.033,.023,.009,metal('#1b1f24'),12,6)
+        f.tube([.073*k,.018,.1],[.098*k,.012,-.004],.004,metal('#1b1f24'),4)
+      }
+      f.tube([-.014,.018,.117],[.014,.018,.117],.0035,buckle,5)
     }
   }
   if(hat){
@@ -119,6 +163,42 @@ function head(f,s,hairColor,cap,hat,long,beard,detail,hero,look={}){
     f.box(0,.124,.116,.049,.041,.014,cream)
     f.ball(0,.183,0,.011,.011,.011,cap,5,4)
   }
+}
+// Listening on foot: light headphones with foam pads, and a cassette player on the belt.
+function headphones(f){
+  const shell='#25282c',foam='#f0802c',steel=metal('#aeb6bd')
+  for(const k of [-1,1]){
+    f.ball(k*.1,.002,.004,.014,.035,.035,foam,12,8)
+    f.ball(k*.111,.002,.004,.009,.026,.026,shell,12,8)
+  }
+  const arc=Array.from({length:13},(_,i)=>{const a=Math.PI*(i/12);return [Math.cos(a)*.112,.03+Math.sin(a)*.137,.004]})
+  for(let i=1;i<arc.length;i++)f.tube(arc[i-1],arc[i],.0055,steel,6)
+}
+// What a drone pilot holds: a controller with two sticks, and a phone on it that shows the picture.
+function controller(f){
+  const body='#e9ebec',dark='#1c2024'
+  f.box(0,0,0,.205,.036,.098,body)
+  for(const k of [-1,1]){
+    f.ball(k*.098,-.006,-.012,.026,.026,.058,body,10,6)
+    f.cyl(k*.055,.022,-.012,.017,.008,dark,12)
+    f.cyl(k*.055,.036,-.012,.005,.024,metal('#aeb6bd'),6)
+    f.ball(k*.055,.05,-.012,.009,.005,.009,dark,8,4)
+    f.tube([k*.07,.004,.045],[k*.082,.02,.125],.006,dark,6)
+  }
+  f.box(0,.024,.028,.03,.01,.012,'#ff8a2b')
+}
+function phone(f){
+  f.box(0,.052,0,.176,.09,.011,'#15181b')
+  f.box(0,.052,-.007,.164,.079,.002,surface('#7fc4e8',K.light,.85))
+  f.box(0,.034,-.0085,.164,.04,.001,surface('#7f9a62',K.light,.7))
+  f.box(0,.004,0,.05,.03,.02,'#1c2024')
+}
+function walkman(f){
+  f.box(.14,-.035,.128,.112,.158,.05,'#2f64b8')
+  f.box(.14,-.07,.155,.112,.085,.008,metal('#c9ced3'))
+  f.box(.14,-.02,.157,.07,.04,.008,'#1a1d22')
+  for(const k of [-1,1])f.ball(.14+k*.018,-.02,.162,.01,.01,.005,'#f3efe4',8,4)
+  for(const k of [-1,0,1])f.box(.14+k*.03,.05,.13,.021,.016,.03,k?metal('#c9ced3'):'#ff8a2b')
 }
 export function personMesh(p,mat,detail=true){
   const player=!!p.player,rand=random(p.id),rig=new Rig()
@@ -136,21 +216,25 @@ export function personMesh(p,mat,detail=true){
   const hat=A?false:!!cap && !player&&rand()<.25
   const beard=A?A.presentation==='male'&&A.beard:(player||(!feminine&&rand()<.33))
   const long=A?['long','bun'].includes(A.hairStyle):feminine&&rand()<.72,bag=!player&&rand()<.21
-  const coat=!!p.coat||shady||(!player&&rand()<.23), shorts=!player&&!shady&&rand()<.14
+  // `dress` comes from the weather: light when it is warm, heavy when it freezes.
+  const tee=player?A?.top==='tee'||A?.top!=='jacket'&&p.dress==='light':!shady&&p.dress==='light'
+  const coat=!tee&&(!!p.coat||shady||(!player&&rand()<(p.dress==='heavy'?.72:.23))), shorts=!player&&!shady&&p.dress!=='heavy'&&rand()<(tee?.5:.14)
   const fitted=feminine?.926:1
   const hip=rig.part(null,0,.921,0,f=>{
     f.loft([R([-.114,.29,.194,0,.061],.8,.9),R([-.026,.322,.222,-.011,.068],.85,1,.01),R([.091,.287,.196,0,.061],.9,1.2,.02)],trousers,2)
     f.loft([[.018,.326,.23,-.005,.06],[.066,.321,.222,-.004,.071]],shoe,2)
     f.box(0,.044,.114,.079,.044,.014,buckle)
+    if(p.phones)walkman(f)
   })
   const torso=rig.part(hip,0,.069,0,f=>{
     const w=fitted*.405
     f.loft([R([-.038,.323,.227,0,.064],.9,1.3,.03),R([.082,.309*fitted,.214,0,.055],1.05,1.9,.07),R([.302,w,.254,.012,.088],.75,1.1,.04),
       R([.402,w+.015,.221,.003,.069],.45,.55,.01),R([.455,.272,.188,0,.052],.25,.3),R([.487,.151,.152,0,.049],.3,.3)],jacketMat,detail?3:2)
     f.cyl(0,.512,0,.067*(1+.45*fat),.145,flesh,8)
-    f.face([[-.096,.443,.111],[0,.262,.146],[.096,.443,.111]],player?cream:cloth(tint(jacket,.77)))
+    if(tee)f.cyl(0,.478,.004,.088*(1+.35*fat),.022,cloth(tint(jacket,.8)),10)
+    else f.face([[-.096,.443,.111],[0,.262,.146],[.096,.443,.111]],player?cream:cloth(tint(jacket,.77)))
     if(coat)f.loft([[-.237,.439,.307,0,.087],[.061,.322,.222,0,.069]],jacketMat,2)
-    if(detail){
+    if(detail&&!tee){
       const edge=cloth(tint(jacket,.711))
       for(const k of [-1,1]){
         f.face([[k*.086,.476,.082],[k*.034,.346,.147],[k*.148,.381,.132]],edge)
@@ -164,22 +248,35 @@ export function personMesh(p,mat,detail=true){
       f.tube([0,-.018,.123],[0,.286,.149],.009,edge,4)
       for(let i=0;i<4;i++)f.ball(0,.028+i*.078,.136+i*.007,.009,.01,.009,buckle,5,3)
     }
+    // The wire, from the belt up to the left ear.
+    if(p.phones)for(const [a,b] of [[[.14,-.05,.15],[.115,.2,.175]],[[.115,.2,.175],[.13,.43,.13]],[[.13,.43,.13],[.155,.585,.035]]])f.tube(a,b,.008,'#17191d',4)
     if(bag){
       f.loft([[.047,.241,.116,-.164,.05],[.36,.279,.135,-.174,.054],[.417,.21,.124,-.166,.045]],cloth('#684030'),2)
       for(const k of [-1,1])f.tube([k*.131,.42,-.119],[k*.14,.169,.106],.028,shoe,5)
     }
   })
-  const neck=rig.part(torso,0,.618,.009,f=>head(f,flesh,hairColor,cap,hat,long,beard,detail,player,{bald:A?.hairStyle==='bald',bun:A?.hairStyle==='bun',eye:A?.eye,swept:A?.hairStyle==='swept',stubble:A?.beardStyle==='stubble',full:fat}))
-  const joints=[]
+  const neck=rig.part(torso,0,.618,.009,f=>{
+    head(f,flesh,hairColor,cap,hat,long,beard,detail,player,{bald:A?.hairStyle==='bald',bun:A?.hairStyle==='bun',eye:A?.eye,swept:A?.hairStyle==='swept',stubble:A?.beardStyle==='stubble',glasses:A?.glasses,full:fat})
+    if(p.phones)headphones(f)
+  })
+  const joints=[],shoulder=.207*fitted*thin*(1+.55*fat)
+  if(p.flying){
+    const held=rig.part(torso,0,.105,.4+.1*fat,controller),screen=rig.part(held,0,.02,.052,phone)
+    held.rotation.x=-.12;screen.rotation.x=.98
+  }
   for(const side of [-1,1]){
     const width=.074*fitted*thin*(1+.6*fat)
     const arm=rig.part(torso,side*.207*fitted*thin*(1+.55*fat),.369,.003,f=>{
       f.ball(0,0,0,width,.079,.089,jacketMat,detail?8:6,4)
-      f.tube([0,0,0],[0,-.311,0],width,jacketMat,detail?9:6,.056)
+      if(tee){
+        // A short sleeve, a little wider than the arm in it.
+        f.tube([0,0,0],[0,-.172,0],width*1.04,jacketMat,detail?9:6,width*1.02)
+        f.tube([0,-.15,0],[0,-.311,0],width*.78,flesh,detail?9:6,.049)
+      }else f.tube([0,0,0],[0,-.311,0],width,jacketMat,detail?9:6,.056)
     })
     const elbow=rig.part(arm,0,-.294,0,f=>{
-      f.tube([0,.021,0],[0,-.226,0],.059*thin*(1+.5*fat),jacketMat,detail?9:6,.043)
-      f.tube([0,-.211,0],[0,-.251,0],.047,cloth(tint(jacket,.744)),8,.046)
+      f.tube([0,.021,0],[0,-.226,0],(tee?.052:.059)*thin*(1+.5*fat),tee?flesh:jacketMat,detail?9:6,tee?.036:.043)
+      f.tube([0,-.211,0],[0,-.251,0],tee?.036:.047,tee?flesh:cloth(tint(jacket,.744)),8,tee?.035:.046)
       f.ball(0,-.294,0,.038,.079,.048,flesh,detail?8:5,5)
       if(detail)f.ball(-side*.026,-.271,.038,.019,.041,.02,flesh,6,4)
     })
@@ -244,6 +341,19 @@ export function personMesh(p,mat,detail=true){
         thigh.rotation.x=-1.36;thigh.rotation.z=side*.12;knee.rotation.x=.32;foot.rotation.x=-.1
         arm.rotation.x=-.82-swing*.28;elbow.rotation.x=-.62+swing*.2
       }
+      // Both hands on the controller in front of the chest.
+      if(p.flying&&!p.wave){
+        arm.rotation.x=-.33-.25*fat;arm.rotation.z=side*.05
+        elbow.rotation.x=-1.24+.25*fat;elbow.rotation.z=-side*Math.asin(clamp((shoulder-.108)/.3,0,.8))
+      }
+    }
+    // The eyes are on the phone, and every few seconds on the drone itself.
+    if(p.flying){
+      const {x,z,y=20}=p.flying,dx=x-p.x,dz=z-p.z,up=clamp((Math.sin(time*.6)-.62)*6)
+      const turn=Math.atan2(Math.sin(Math.atan2(dx,dz)-p.yaw),Math.cos(Math.atan2(dx,dz)-p.yaw)),near=Math.hypot(dx,dz)
+      neck.rotation.y=up*Math.max(-1.1,Math.min(1.1,near<2?0:turn))
+      neck.rotation.x=.4*(1-up)-up*Math.min(.75,Math.atan2(y,near+1))
+      torso.rotation.y=0
     }
   })
 }

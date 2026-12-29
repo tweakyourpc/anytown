@@ -35,7 +35,7 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Switching to a real town is a **portal** step between dimensions;
   search results are labelled "Portal to …" accordingly.
 - Downloaded real towns/cities from OSM tiles around any searched place
-  (named search, coordinates, place codes), streamed in tiles as you travel.
+  (named search, coordinates, links to a spot), streamed in tiles as you travel.
 - Homes and businesses fit the region: 29 house styles in 17 U.S. regions,
   chosen from Census housing age and type near each block, with use and height
   from FEMA where known (`src/locale.js`, `src/styles.js`). Street and yard
@@ -141,6 +141,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Street furniture: lamps with night glow/pools, benches, bins, hydrants,
   mailboxes, bike racks, notice boards, produce stands, power lines,
   fences, bus-stop and parking details.
+- Painted bays on parking lots. The ones closest to a building are accessible
+  bays, one for every 25, with a striped aisle and a sign on a post.
 
 ## Vehicles
 - Cars, pickups, wagons, vans, taxis, roadsters, tractors, combines,
@@ -290,9 +292,15 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
 - Diary/profile persistence (character, car, collections, recent towns).
 
 ## Interface
-- Grouped main menu (Explore / You / World / Sound & display / Help);
-  toolbar with search gated to the Wall; Choose-a-town with famous
-  destinations dropdown; maps and directions; Wikipedia landmarks list;
+- **Title and opening**. Play starts a 32-second trip from Main Street to
+  Union Depot on the first visit. Skip with Esc or the on-screen button.
+  Watch the opening replays it. Reduced motion uses still views. Continue
+  opens the latest town in recent places. Refresh returns to play and
+  direct links skip the title. Check with `node scripts/title-check.mjs`.
+- One menu with Go, You, World, Settings and Help. The shield goes to
+  town search, the clock opens weather, and pause reopens the last page.
+  Sections stay visible along the left or at the bottom on a phone.
+  Search names appears at the Wall. Maps, directions, Wikipedia landmarks,
   flights board; sky/weather controls; view filters (Normal, Pixel,
   ASCII, Cyber, Cinema, plus hidden 16-Bit), Konami code
   ↑↑↓↓←→←→BA unlocks 16-Bit; controllers, touch and keyboard.

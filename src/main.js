@@ -21,7 +21,10 @@ import {CameraRig} from './camera.js'
 import {addWater,prepare,stopSign,closestRoad,route,clearSpot,blocked,onRoad} from './world.js'
 import {nameSign} from './roads.js'
 import {countryside} from './county.js'
+import {titleScreen,firstHints} from './title.js'
+import {stations as ownStations} from './score.js'
 import {keep,note,recall,settle} from './resume.js'
+import {linkedSpot,spotLink} from './spot-link.js'
 import {builtins,embeddedMap,readPack,fromOverpass,coordinates,mapDates} from './maps.js'
 import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
@@ -51,7 +54,7 @@ import {distance,clamp,inside,direction,turn,forward} from './math.js'
 import {addressOf,recordedAddress} from './address.js'
 import {Limits,Voice,nextStreet,placeLine,placeName} from './gps.js'
 import {startSurvey,capture,rearView,guidance,nextTurn,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
-import {identifySky} from './sky.js'
+import {identifySky,utcOffset} from './sky.js'
 import {seasonDay} from './season.js'
 import {setClockSign} from './clocksign.js'
 import {autumn,leaves,setTreeSeason} from './props.js'
@@ -60,9 +63,9 @@ import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
-import {guideUrl,kinds as placeKinds,metaOf,places,regions,suggestUrl} from './places.js'
+import {guideUrl,kinds as placeKinds,metaOf,places,regions,repository,suggestUrl} from './places.js'
 import {installPlaques} from './plaques.js'
-import {search,scan,km,position,mapPoint,placeCode,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
+import {search,scan,km,position,mapPoint,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
 import {LiveWeather,defaultUnits,units} from './climate.js'
 import {community,features,workshopLink,STOP} from './community.js'
@@ -70,6 +73,7 @@ import {catalog,deckDesigns} from './workshop.js'
 import {BAY,inBay,monitor,welcome} from './foundry.js'
 import {deckComputer} from './deck-computer.js'
 import {showroom} from './showroom.js'
+import {createMenu} from './menu.js'
 const liveWeather=new LiveWeather()
 let trip,abort,loading,air,wake,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk,deck
 function cancelPanel(){
@@ -97,6 +101,7 @@ features.developer=qa&&params.has('unlock')
 const audio=new Sound(),keys=new Set(),touch={x:0,z:0}
 let profile=newProfile(),game,view,actors,cam,map,corn,last=0,radar=0,then=0,seq='',panelPage='',lastCam=null,lastFlyHud=0,downAt=null
 const held=key=>keys.has(key)
+let opening,tips,startTitle=false
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const storageKey='anytown-v1'
 try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{ /* Local file storage can be unavailable. */ }
@@ -116,6 +121,7 @@ function unitPicker(){
   },profile.units)
 }
 audio.music=profile.music??true
+audio.tune=profile.tune
 if(profile.volumes)Object.assign(audio.levels,profile.volumes)
 audio.cast=profile.cast||={}
 audio.tuning=profile.tuning||={}
@@ -247,16 +253,17 @@ function emit(key,value){
   if(key==='place')place(value)
 }
 // Memorial directory
-function visitWall(){
-  return embeddedMap('washington').then(data=>{
-    load(data)
-    const {approach,arms}=game.world.wall
-    const yaw=direction(approach,arms[0].point(2,1.7))
-    Object.assign(game.player,approach,{yaw,wantedYaw:yaw,speed:0,deck:0})
-    cam.switch(game,'first')
-    cam.heading=yaw;cam.alt=.13
-    frame(0)
-  })
+async function visitWall(){
+  // The Mall water loads before the new player and Wall are ready.
+  await load(await embeddedMap('washington'))
+  const {approach,arms}=game.world.wall
+  const yaw=direction(approach,arms[0].point(2,1.7))
+  Object.assign(game.player,approach,{yaw,wantedYaw:yaw,speed:0,deck:0})
+  cam.switch(game,'first')
+  cam.heading=yaw
+  cam.alt=.13
+  guide.nextContext=0
+  frame(0)
 }
 function trainInfoPage(v){
   show('Local train','traininfo')
@@ -564,6 +571,7 @@ function loadWorld(data,stream=null,metroStart=null){
   loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
   loadJackpots().then(ok=>{if(ok){view.district?.refresh((type,p)=>type==='prop'&&p.type==='lotteryboard');spectaculars?.bill(undefined,true)}})
   fetchFlock(world).then(pts=>{
+    const cameras=[]
     for(const pt of pts||[]){
       let yaw=pt.yaw
       if(yaw==null){
@@ -576,15 +584,17 @@ function loadWorld(data,stream=null,metroStart=null){
         }
         yaw=best?direction(pt,best):0
       }
-      world.props.push({type:'flockcam',x:pt.x,z:pt.z,yaw})
+      cameras.push({type:'flockcam',x:pt.x,z:pt.z,yaw})
     }
-    if(pts?.length)view.district?.refresh((type,p)=>type==='prop'&&p.type==='flockcam')
+    world.props.push(...cameras)
+    if(cameras.length&&view.district?.world===world)view.district.add(cameras)
   }).catch(()=>{})
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   guideSession=false
   const tourPacks=installTours(world,world.id==='washington'?tourData():[])
   const clips=tourAudio()
   guide.load(tourPacks,FILLER.map(f=>typeof f==='string'?f:{...f,clipData:clips[f.clip]||null}),world.wall?.origin||null)
+  if(!world.falls&&!returning&&(!qa||params.has('live')))realSky()
   const next=new Simulation(world,profile,emit)
   if(world.wall)next.names=wallNames()
   ladder=null;glide=null;raised=false
@@ -596,6 +606,8 @@ function loadWorld(data,stream=null,metroStart=null){
   trip=stream
   loading=null
   const firstLaunch=!game
+  opening?.leave()
+  tips=null
   features.demos.clear()
   $('trial').hidden=true
   game=next
@@ -892,7 +904,7 @@ function loadWorld(data,stream=null,metroStart=null){
     if(view){cam.heading=view.heading;cam.alt=clamp(.1-view.rise*.45,-.12,.16);cam.lookUntil=game.time+8}
   }
   if(metroStart!==null)cam.alt=.133
-  if(game.walking&&!world.falls&&metroStart===null)game.message('Walk & drone · WASD to move · F5 to fly · T to walk below',5)
+  if(game.walking&&!world.falls&&metroStart===null)game.message('Walk & drone · WASD to move · Y to fly · T to walk below',5)
   scenery()
   $('edge').hidden=true
   $('providers').hidden=!stream
@@ -904,7 +916,8 @@ function loadWorld(data,stream=null,metroStart=null){
   if(world.falls)standAtFalls(0)
   else if(firstLaunch&&directWarehouse&&world.foundry)enterWarehouse()
   else if(firstLaunch&&visit)kiosk.visit(visit)
-  else if(firstLaunch&&!visit&&!qa&&metroStart===null&&!profile.introSeen)introPlace()
+  else if(firstLaunch&&startTitle)openTitle()
+  else if(!firstLaunch)arrived(world)
   if(world.water&&world.falls)for(const f of world.water.falls.slice(0,2))
     game.message(`${f.name||'Falls'} · ${Math.round(f.H)} m drop · ${Math.round(f.Q)} m³/s (${f.source})`,7)
   waterOnArrival(world)
@@ -915,6 +928,44 @@ function loadWorld(data,stream=null,metroStart=null){
   document.body.dataset.ready='true'
   kiosk?.sync()
 }
+// The title screen. `back` is the place a refresh came back to.
+function openTitle(back=null){
+  opening=titleScreen({game,act,save,canvas,panel,hud:$('hud'),reduced,audio,sound,cam,view,actors,fireworks,back,
+    home(then){
+      opening.leave()
+      load(countryside(profile.seed))
+      tips=null
+      openTitle()
+      if(then==='watch')opening.watch(0)
+      else if(then==='play')opening.play()
+    },
+    finish({arrived:shown}){
+      opening=null
+      last=0
+      if(!shown)return
+      if(!profile.welcomed){
+        profile.welcomed=true;save()
+        welcomePage()
+      }
+      tips=firstHints(game)
+    }})
+}
+// Every place opens on its own real time and weather, whatever was simulated at the last one.
+const canLive=location.protocol!=='file:'
+function realSky(){
+  profile.liveClock=true
+  profile.liveWeather=canLive
+}
+function arrived(world){
+  if(world.falls||game.returnToDeck)return
+  const until=game.time+5
+  tips=()=>{
+    if(game.time<until||game.notice||game.subtitle)return true
+    game.message('It is '+game.timeText+' in '+world.name+', the real local time. '+(touchScreen()?'Tap':'Click')+' the clock to simulate another time or weather.',7)
+    return false
+  }
+}
+const touchScreen=()=>matchMedia('(pointer:coarse)').matches
 function sound(on){
   if(!on)guide.hush()
   audio.enable(on)
@@ -942,6 +993,7 @@ function close(){
   panelPage='';last=0
   canvas.focus({preventScroll:true})
 }
+let menuShell
 function show(title,id){
   clearSample()
   guide.hush()
@@ -950,13 +1002,14 @@ function show(title,id){
   clear()
   panelPage=id
   $('feedback').hidden=true
+  $('close').setAttribute('aria-label',opening?'Back to title':'Return to game')
   $('panelTitle').textContent=title
   $('back').hidden=id==='menu'
   panel.className=id
   box.replaceChildren()
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
-  $('close').focus({preventScroll:true})
+  if(!menuShell?.sync(id))$('close').focus({preventScroll:true})
 }
 function node(tag,text='',parent=box,cls=''){
   const el=document.createElement(tag)
@@ -981,6 +1034,14 @@ function options(parent,list,fn,value){
   s.value=value;s.onchange=()=>fn(s.value)
   return s
 }
+menuShell=createMenu({
+  panel,box,$,node,button,go,options,show,close,act,metroPanel,enterWarehouse,standAtFalls,walkingMode,
+  game:()=>game,profile:()=>profile,kiosk:()=>kiosk,atWall:()=>atWall(),shelf:()=>shelf,onTitle:()=>!!opening,
+  restoreSunset:()=>{
+    game.restoreSunset()
+    view.dirty=true
+  }
+})
 const hilly=()=>game.world.field?'Real hills':'USGS elevation'
 function display(){
   show('Display & controls','display')
@@ -1000,54 +1061,7 @@ function display(){
   go('Back',menu,true)
 }
 function menu(){
-  show('Game paused','menu')
-  node('p',game.world.name)
-  go('Resume',()=>{},true)
-  if(game.returnToDeck){
-    go('Exit test drive',()=>game.leave())
-    return
-  }
-  if(game.transit){
-    button('Metro map & trains',metroPanel)
-    button('Sound & radio',radio)
-    button('Display & controls',display)
-    button('Choose a town',towns)
-    button('Controls & credits',help)
-    go('Return to starting point',()=>game.recover('Back at street level'))
-    return
-  }
-  if(game.world.foundry)button('Procedural Asset Foundry',enterWarehouse)
-  if(kiosk)button('Anytown Workshop',kiosk.counter)
-  if(game.world.falls){
-    go(game.world.water?'Return to the first viewpoint':'Return to the footbridge',()=>standAtFalls(0))
-    go('Restore sunset',()=>{game.restoreSunset();view.dirty=true})
-  }else{
-    const mode=node('label','Play mode')
-    options(mode,[walkingMode,'Explore'],v=>{game.configurePlay(v);menu()},profile.mode||'Explore')
-  }
-  if(game.walking){
-    node('small','No cars. Walk with WASD, fly with F5 and press T to walk below the drone.')
-    go(game.drone?'Return to walker':'Launch drone',()=>act('drone'))
-  }else{
-    node('small','Explore a living town — drive, walk and fly. Choose Walk & drone for car-free streets.')
-    options(node('label','Traffic'),['Off','Light','Busy'],v=>game.configurePlay(profile.mode||'Explore',v),profile.traffic||'Light')
-  }
-  const groups=[
-    ['Explore',[['Places to explore','explore'],['Map & directions','map'],...(game.world.id==='country'?[['Playground tour','tour']]:[]),...(atWall()?[['Search names','search']]:[]),['Search a town or address','towns'],['Road trip','planner'],['Wikipedia landmarks','landmarks']]],
-    ['You',[['Character','builder'],['Souvenirs','souvenirs']]],
-    ['World',[['Sky & weather','sky'],['Flights','flights']]],
-    ['Sound & display',[['Sound & radio','radio'],['Display & controls','display']]],
-    ['Help',[['Controls & credits','help'],['Suggest or build a place','contribute']]],
-  ]
-  for(const [head,items] of groups){
-    node('h4',head)
-    for(const [label,action] of items){
-      if(game.walking&&action==='planner')continue
-      button(label,()=>act(action),action==='explore')
-    }
-  }
-  if(game.walking)go('Return to starting point',()=>game.recover('Back at the starting point',false))
-  else go('Return to starting car',()=>game.recover('Back at the car'))
+  menuShell.openLast()
 }
 function replies(choices){
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -1085,8 +1099,115 @@ const BUILDER={
   jacket:[['Black','#1d1f24'],['Rust','#c47834'],['Denim','#2c4f7c'],['Sage','#7d8264'],['Charcoal','#33363d'],['Burgundy','#70465a'],['Mustard','#cc9b46'],['Olive','#5a6142'],['Navy','#2c3a55']],
   trousers:[['Navy','#22354b'],['Charcoal','#33363d'],['Khaki','#a38b69'],['Black','#23252e'],['Stone','#b8b0a0'],['Denim','#394f68']],
 }
+// What this is and what one can do here. Shown once after the opening, and under Help.
+function welcomePage(){
+  show('Welcome','welcome')
+  node('p','Anytown is a whole country to wander in. There is no score, no timer and no way to lose. Go where you like, look at things, and see what is around the next corner.')
+  const list=node('div','',box,'doors')
+  const door=(title,text,fn)=>{
+    const b=button('',fn,false,list)
+    node('strong',title,b);node('span',text,b)
+  }
+  if(!game.walking&&game.world.id==='country')door('Take the car',touchScreen()?'It is parked right beside you. The stick on the screen drives it.':'It is parked right beside you. WASD drives, F gets in and out.',()=>{close();const v=game.cars.find(c=>c.id==='mazda');if(v&&!game.vehicle)game.enter(v)})
+  door('Visit a real place','Your own street, a national park, Times Square. Real streets load around you.',()=>act('explore'))
+  door('Fly',touchScreen()?'Send up a drone and climb until the whole town fits below you.':'Y sends up a drone. Climb with Space until the whole town fits below you. Yes, in national parks too.',()=>{close();act('drone')})
+  door('Put some music on','Country, rock, jazz, folk or ragtime, or a real station near you.',radio)
+  node('h3','Good to know')
+  const facts=node('ul')
+  for(const text of ['Every place opens on its own local time and live weather. '+(touchScreen()?'Tap':'Click')+' the clock to simulate any hour, season or storm.',
+    'Look things up as you go. Plaques, landmarks, birds, stars and planes all have a story, and most link to Wikipedia.',
+    'Made for the whole family, to explore together at your own pace.',
+    'A refresh keeps your place.'])node('li',text,facts)
+  const row=node('div','',box,'row')
+  button('Look around',close,true,row)
+  button('How it works inside',insidePage,false,row)
+}
+// For the curious: what draws all this.
+function insidePage(){
+  show('How it works','inside')
+  node('p','One web page draws all of this on your graphics card. There is no game engine to install and no folder full of 3D models.')
+  const {triangles,draws}=view.stats||{},n=v=>Math.round(v||0).toLocaleString()
+  node('p','Right now: '+n(triangles)+' triangles in '+n(draws)+' draw calls, with your '+(view.software?'processor doing the drawing.':'graphics card.'),box,'live')
+  for(const [title,text] of [
+    ['Buildings','Rules, not models. Region, year and size choose a style. Then code cuts the windows, lays the bricks and adds the porch. The same seed always gives the same house.'],
+    ['People','A number decides face, build, clothes and walk. Each figure is one small skeleton, and its feet are solved so that they do not slide.'],
+    ['Sky','The positions of the sun, the moon and the stars are calculated for the place and the minute. Clouds, fog, wet streets and snow follow the weather there.'],
+    ['Streets','OpenStreetMap, cut into tiles and turned into roads, curbs, signals and bridges in the background while you travel. Hills come from Mapterhorn, homes from Overture Maps, the Census Bureau and FEMA.'],
+    ['Water, trees and brick','Small programs called shaders work out every pixel. Nothing here is a photograph of a wall.'],
+    ['Music and sound','The game writes its own songs while you listen, and hands the notes to a band: thirteen instruments and a drum kit, each a few short recorded notes. Ragtime is the exception. Scott Joplin wrote that.'],
+    ['Built with','Three.js, WebGL 2, GLSL, esbuild and a lot of open data.']]){
+    node('h3',title);node('p',text)
+  }
+  node('p','The code is open under the MIT license. Read it, change it, or build your own town with it.')
+  const a=node('a','See the code on GitHub');a.href=repository;a.target='_blank';a.rel='noopener'
+}
+function playOpening(){
+  close()
+  if(game.vehicle)game.leave()
+  if(game.world.id!=='country'||game.walking||!game.cars.some(c=>c.id==='mazda')){
+    if(game.walking){game.message('The opening needs a car. Choose Explore under You first.',5);return}
+    load(countryside(profile.seed))
+  }
+  tips=null
+  openTitle()
+  opening.watch(0)
+}
+// The first screen again, over the place the player is in.
+function titleAgain(){
+  close()
+  if(opening||game.returnToDeck)return
+  tips=null
+  openTitle({name:game.world.name})
+}
+// A new game: the opening from the start, and a new traveler. Asks first, because the old one is gone after it.
+function freshPage(){
+  show('Start a new game','fresh')
+  node('p','You see the opening again and begin on Main Street as a new traveler.')
+  node('p','This clears your character, your places and what you have collected on this device. It cannot be undone. Sound, display and unit settings stay, and so do your museum rubbings.')
+  const row=node('div','',box,'row')
+  button('Start a new game',()=>{
+    const kept={}
+    for(const k of ['units','lighting','volumes','voice','music','tune','sound','flyovers','cast','tuning','liveDefaults','noAsk'])if(k in profile)kept[k]=profile[k]
+    close()
+    opening?.leave()
+    profile={...newProfile(),...kept}
+    audio.cast=profile.cast||={}
+    audio.tuning=profile.tuning||={}
+    save()
+    load(countryside(profile.seed))
+    tips=null
+    openTitle()
+    opening.watch(0)
+  },false,row).classList.add('danger')
+  button('Keep playing',close,true,row)
+}
+// Whether the player has something in their ears: a station, real or made here.
+const listening=()=>audio.enabled&&(!!station||audio.music&&!!ownStations[profile.tune])
+function tuneIn(id){
+  if(station)stopRadio()
+  profile.tune=audio.tune=id==='mood'?undefined:id
+  profile.music=audio.music=id!=='off'
+  if(id==='off')profile.tune=audio.tune=undefined
+  else{sound(true);profile.sound=true}
+  save()
+}
+// The first drive with nothing on: a friendly question, once in a while, never in the way.
+let asked=false
+function askRadio(){
+  if(asked||qa&&!params.has('ask')||opening||panel.open||!game.vehicle||game.vehicle.animal||game.vehicle.boat||game.returnToDeck||station||ownStations[profile.tune]||profile.noAsk)return
+  asked=true
+  const ask=$('ask'),done=()=>{ask.hidden=true;canvas.focus({preventScroll:true})}
+  ask.replaceChildren()
+  node('p',navigator.onLine?'Some music for the road? There may be a real station near '+game.world.name+'.':'Some music for the road?',ask)
+  const row=node('div','',ask,'row')
+  if(navigator.onLine)button('Find a local station',()=>{done();radio()},true,row)
+  for(const [id,{name}] of Object.entries(ownStations))button(name,()=>{done();tuneIn(id);game.message('Anytown '+name+' · made up as you listen. R changes the station.',5)},false,row)
+  button('Not now',done,false,row)
+  button('Don’t ask again',()=>{profile.noAsk=true;save();done()},false,row)
+  ask.hidden=false
+}
 function builder(){
-  show('Character','builder')
+  show('Your look','builder')
   const A=profile.appearance||(profile.appearance=defaultAppearance())
   node('p','You are the traveler who just stepped off the train into Anytown. Make them yours — this look travels with you to every town, and locals will use your name.')
   node('p',"Chris's own look from his photo — swept-back hair with grey temples, grizzled stubble, heavier build, black tee. One tap applies the lot:")
@@ -1107,7 +1228,9 @@ function builder(){
   pick('Hair style',BUILDER.hairStyle,'hairStyle',A.hairStyle)
   pick('Beard',[['Full beard','full'],['Stubble','stubble'],['Clean-shaven','none']],'beard',A.beard?(A.beardStyle||'full'):'none',v=>{A.beardStyle=v==='full'?'full':'stubble';return v!=='none'})
   pick('Eyes',BUILDER.eye,'eye',A.eye)
-  pick('Jacket',BUILDER.jacket,'jacket',A.jacket)
+  pick('Glasses',[['Sunglasses','sun'],['None','none']],'glasses',A.glasses||'sun')
+  pick('Top',[['Dress for the weather','auto'],['T-shirt','tee'],['Jacket','jacket']],'top',A.top||'auto')
+  pick('Color of the top',BUILDER.jacket,'jacket',A.jacket)
   pick('Trousers',BUILDER.trousers,'trousers',A.trousers)
   go('Apply look',()=>{
     A.name=nameInput.value.trim()||'Traveler'
@@ -1220,7 +1343,6 @@ function metroPanel(){
     }
     node('small','Walk around the base of the stairs to reach the other track.',area)
   }
-  go('Resume',()=>{},true,area)
   map.render(diagram,game,cam,false)
 }
 function place(o){
@@ -1411,6 +1533,7 @@ function tourPage(i){
   if(i>0)go('Free explore',()=>{close()},false)
 }
 function gotoTourStop(i){
+  opening?.leave()
   const stop=TOUR_STOPS[i]
   if(game.vehicle)game.leave()
   Object.assign(game.player,{x:stop.x,z:stop.z,yaw:stop.yaw,wantedYaw:stop.yaw,speed:0,deck:0})
@@ -1494,6 +1617,7 @@ function enterWarehouse(){
     return
   }
   if(game.drone)cam.switch(game,'first')
+  opening?.leave()
   close()
   standAtTerminal()
   frame(0)
@@ -1524,21 +1648,10 @@ function communityPage(){
   open('Roadmap and milestones','https://github.com/tweakyourpc/anytown/milestones')
   open('File an issue / propose a change','https://github.com/tweakyourpc/anytown/issues/new/choose')
   open('Feature canon (FEATURES.md)','https://github.com/tweakyourpc/anytown/blob/main/FEATURES.md')
+  mapFile()
   open("The maintainer's other GitHub projects",'https://github.com/tweakyourpc?tab=repositories')
   open('Follow the project','https://github.com/tweakyourpc')
   go('Back to the street',()=>{},false)
-}
-function introPlace(){
-  show('Welcome to Anytown, USA','intro')
-  node('p','This place is fictional — a parallel-dimension twin of Mount Pleasant, Iowa, sharing its spot on the map. Everything beyond it is the real country, remixed into a game you can drive, walk and fly. Choosing a real town steps through a portal.')
-  node('p','1 · Learn the ropes here: WASD moves, F talks and drives, M is the map, O rises to a top-down God’s-eye view.')
-  node('p','2 · Choose a real place: search any US town (or coordinates) and Anytown downloads it as a playable district.')
-  node('p','3 · Explore: in the drone, U toggles a locator HUD (where you are, nearest town, landmark, tower), and clicking a star, the Moon or a plane tells you what it is.')
-  const done=()=>{profile.introSeen=true;save()}
-  go('Guided playground tour',()=>{done();tourPage(0)},true)
-  go('Explore freely (open world)',()=>{done();close()},false)
-  go('Choose a real place…',()=>{done();towns()},false)
-  go('Rise to Orbit and look around',()=>{done();close();act('orbit')},false)
 }
 function mapPage(){
   if(game.transit)return metroPanel()
@@ -1774,7 +1887,7 @@ function plaquesOnArrival(world){
     view.dirty=true
   }).catch(()=>{})
 }
-function towns(){
+function towns(recent=false){
   show('Choose a town','towns')
   const {signal}=abort
   const form=node('form','',box,'search')
@@ -1805,6 +1918,9 @@ function towns(){
     results.replaceChildren()
     const q=query.value.trim(),id=++request
     if(/^(wall|the wall|vietnam( veterans)?( memorial)?( wall)?)$/i.test(q)){button(wallTitle,visitWall,false,results);status.textContent='Washington, DC · East approach';return}
+    // Place codes of earlier versions still work here.
+    const coded=/^\w{5}-\w{5}-\d$/.test(q)&&decodePlace(q)
+    if(coded){choose({name:formatLatLon(coded),lat:coded.lat,lon:coded.lon});status.textContent='Choose how to get there.';return}
     const named=q.length>3&&!coordinates(q)?places.filter(p=>p.name.toLowerCase().includes(q.toLowerCase().replace(/^the /,''))):[]
     if(/^tipton$/i.test(q))button('Tipton · Iowa · Offline',async()=>load(await embeddedMap('tipton')),false,results)
     for(const p of named.slice(0,4))p.open?button(p.name,()=>placePage(p),false,results):choose(metaOf(p))
@@ -1815,50 +1931,34 @@ function towns(){
       if(signal.aborted||id!==request)return
       places.forEach(place=>choose(place))
       status.textContent=places.length?'Choose a city to download its map.':'No matches. Try the city name alone.'
-    }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'Search unavailable. Enter coordinates or use an offline map.':e.message}
+    }catch(e){if(id===request)status.textContent=e.message==='Failed to fetch'?'The search does not answer. The towns at the bottom of this page open without internet.':e.message}
   }
   node('small','City search by Open-Meteo and GeoNames · Maps by OpenFreeMap · Buildings by Overture Maps · Heights by Mapterhorn')
-  button('Places to explore',explore)
   const dests=[...(profile.recent||[]),...(profile.savedPlaces||[])]
   if(dests.length){
     const pickOne=options(node('label','Recent and saved'),dests.map(p=>p.name),()=>{},dests[0].name)
     button('Go',()=>loadPlace(dests[pickOne.selectedIndex]),true)
   }
-  node('h3','Saved places & place codes')
-  const hereNow=position(game.world,game.body)
-  const myCode=placeCode(hereNow.lat,hereNow.lon)
-  node('small','You are at '+formatLatLon(hereNow)+' · code '+myCode,box)
-  button('Copy my place code',()=>{navigator.clipboard?.writeText(myCode).then(()=>status.textContent='Place code copied: '+myCode,()=>status.textContent='Your code: '+myCode)},false,box)
-  button('Save this place',()=>{
-    const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
-    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+hereNow.lat.toFixed(5),lon:+hereNow.lon.toFixed(5),country:game.world.country,nation:game.world.nation,region:game.world.region,zone:game.world.zone}
-    profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
-    save();status.textContent='Saved '+saved.name
-    choose(saved)
-  },false,box)
-  const codeRow=node('div','',box,'stack')
-  const codeInput=node('input','',codeRow);codeInput.placeholder='Paste a place code e.g. '+myCode;codeInput.setAttribute('aria-label','Place code')
-  button('Go to code',()=>{
-    const decoded=decodePlace(codeInput.value)
-    if(!decoded){status.textContent='That is not a valid place code. Format looks like 6ZEU0-5T35S-0.';return}
-    size.selectedIndex=[1600,2400,800].indexOf(decoded.half)
-    choose({name:'Place '+formatLatLon(decoded),lat:decoded.lat,lon:decoded.lon})
-  },false,codeRow)
-  const details=node('details')
-  node('summary','Offline & imported maps',details)
-  const extra=node('div','',details,'stack')
-  node('p','Bring your own district: an Anytown map pack (.osmcity — our compact offline format; the bundled Manhattan and Tipton maps use it) or an Overpass JSON export (.json) from overpass-turbo. Enter a center for large regions.',extra)
-  const center=node('input','',extra);center.placeholder='Optional latitude, longitude';center.setAttribute('aria-label',center.placeholder)
-  const file=node('input','',extra);file.type='file';file.accept='.osmcity,.json';file.setAttribute('aria-label','Map file')
-  button('Open local map',async()=>{
-    const f=file.files[0]
-    if(!f||f.size>32*1024*1024)throw Error('Choose a map up to 32 MB.')
-    const at=coordinates(center.value)
-    if(center.value.trim()&&!at)throw Error('Use latitude, longitude.')
-    const meta={id:f.name,name:f.name.replace(/\.[^.]+$/,'')}
-    const data=f.name.toLowerCase().endsWith('.json')?fromOverpass(JSON.parse(await f.text()),{...meta,...at}):readPack(await f.arrayBuffer(),meta,at)
-    if(!signal.aborted)load(data)
-  },false,extra)
+  if(recent&&profile.recent?.length)loadPlace(profile.recent[0])
+  // Anytown itself is made up, so only a spot in a real place can be saved or sent.
+  if(trip){
+    const at=position(game.world,game.body)
+    node('h3','This spot')
+    button('Save this spot',()=>{
+      const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
+      const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+at.lat.toFixed(5),lon:+at.lon.toFixed(5),country:game.world.country,nation:game.world.nation,region:game.world.region,zone:game.world.zone}
+      profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
+      save();told.textContent='Saved. You find it here under Recent and saved.'
+    })
+    button('Copy a link to this spot',()=>{
+      const link=spotLink(location.href,at,game.world.name),shown=()=>{told.textContent='Copy this link: '+link}
+      navigator.clipboard?navigator.clipboard.writeText(link).then(()=>{told.textContent='Link copied. Whoever opens it starts right here.'},shown):shown()
+    })
+    const told=node('p');told.setAttribute('role','status')
+  }
+  node('h3','Without internet')
+  node('p','These towns are built into the game and open with no connection.')
+  for(const [id,{name}] of Object.entries(builtins))button(name,async()=>load(await embeddedMap(id)))
   node('small','Map data © OpenStreetMap contributors · ODbL')
 }
 function flights(){
@@ -1927,18 +2027,30 @@ function flights(){
 function sky(){
   show('Sky & weather','sky')
   const {signal}=abort
-  node('p',game.timeText+(game.liveClock?' · Real time':'')+' · '+(game.conditions.label||game.weather)+' · '+game.rate+'× clock')
+  const where=game.world.name,liveWeatherOn=profile.liveWeather&&(!game.world.falls||game.fallsLiveWeather),allLive=game.liveClock&&liveWeatherOn
+  const now=Date.now(),realTime=new Date(now+utcOffset(now,game.world)).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'})
+  node('p',allLive?'You see '+where+' as it is right now: '+game.timeText+', '+(game.conditions.label||game.weather).toLowerCase()+'.'
+    :'You are simulating '+[!game.liveClock&&'the time',!liveWeatherOn&&'the weather'].filter(Boolean).join(' and ')+' in '+where+'. It is really '+realTime+' there.',box,'mode')
+  if(!allLive&&!game.world.falls)button('Back to the real time and weather',async()=>{
+    realSky();game.setHour('live');save()
+    const request=profile.liveWeather?liveWeather.update(game,true):null
+    sky();await request
+    if(panelPage==='sky')sky()
+  },true)
+  node('small','Whatever you choose here stays with this place. The next one opens on its own local time and weather again.')
+  node('h3','Time')
+  node('p',game.timeText+(game.liveClock?' · Real local time':' · Simulated')+' · '+game.rate+'× clock')
   const date=node('input','',node('label','Local date',box))
   date.type='date';date.value=game.dateText
   date.onchange=()=>{
     if(!date.validity.valid||!game.setDate(date.value)){date.value=game.dateText;return}
     profile.liveClock=false;save()
-    dateStatus.textContent='Game date set. Live sky restores today’s date.'
+    dateStatus.textContent='Game date set. Real local time brings back today.'
   }
   const dateStatus=node('small','Seasonal decorations follow the local date.')
   dateStatus.setAttribute('role','status')
   const row=node('div','',box,'row')
-  for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Evening',20],['Night',23],['Live sky','live']]){
+  for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Evening',20],['Night',23],['Real local time','live']]){
     go(label,()=>{game.setHour(t);profile.liveClock=t==='live';save()},false,row)
   }
   if(game.world.water?.tiles&&!game.drone&&!game.transit)for(const [label,dawn] of [['Sunrise on the water',true],['Sunset on the water',false]])button(label,()=>{
@@ -1965,6 +2077,7 @@ function sky(){
   }
   report()
   const useLive=profile.liveWeather&&(!game.world.falls||game.fallsLiveWeather)
+  node('h3','Weather')
   const mode=node('label','Weather source')
   options(mode,['Manual','Live at game location'],async v=>{
     liveWeather.stop()
@@ -2005,9 +2118,6 @@ function sky(){
     const check=button('Check local alerts',()=>{check.remove();return checkAlerts()},false,alertsBox)
   }
   button('Clock speed · '+game.rate+'×',()=>{game.changeSpeed();profile.liveClock=false;save();sky()})
-  go('Resume',()=>{},true)
-  if(game.world.foundry)button('Procedural Asset Foundry',enterWarehouse)
-  if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 let station,stationList=[]
 function stopRadio(){
@@ -2061,30 +2171,21 @@ function radio(){
     node('small','Start at Smithsonian on foot. Local voices follow dialogue settings. Captions work without sound.')
   }
   button('Dialogue voices',voices,false,row)
-  for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Procedural music'],['radio','Radio']]){
-    const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
-    const input=node('input','',row)
-    input.type='range';input.min=0;input.max=100;input.value=Math.round(audio.levels[key]*100)
-    input.setAttribute('aria-label',label+' volume')
-    input.oninput=()=>{
-      audio.setLevel(key,input.value/100)
-      if(key==='radio'&&station)reception()
-      profile.volumes={...audio.levels};save()
-      row.firstChild.textContent=label+' · '+input.value+'%'
-    }
+  node('h3','Anytown’s own stations')
+  node('small','Made up by the game while you listen, so they are always on the air, even without internet.')
+  const own=node('div','',box,'stations'),current=station?'':!audio.music?'off':profile.tune||'mood'
+  for(const [id,name,about] of [...Object.entries(ownStations).map(([id,o])=>[id,o.name,o.about]),['mood','Mood','Follows the hour and the weather'],['off','No music','Only the sounds of the place']]){
+    const b=button('',()=>{tuneIn(id);radio()},false,own)
+    node('strong',name,b);node('span',about,b)
+    b.setAttribute('aria-pressed',String(current===id))
   }
-  button(audio.music?'Mood music · On':'Mood music · Off',()=>{
-    profile.music=audio.music=!audio.music
-    if(audio.music)sound(true)
-    save();radio()
-  },false,row)
-  node('small','Music follows the time of day and the weather. Tuning a station fades it out, and static creeps in as you drive away from the tower.')
+  node('h3','Real stations near '+game.world.name)
   const radius=node('label','Station radius from '+game.world.name)
   const ranges=[25,50,100,150,300],labels=ranges.map(r=>lengthText(1000*r))
   options(radius,labels,value=>{
     profile.radius=ranges[labels.indexOf(value)];save();reception();radio()
   },lengthText(range*1000))
-  node('small','Radio Browser uses your in-game position. Stations fade as you drive out of range.')
+  node('small','Live broadcasts from the Radio Browser directory, found by where you are in the game. They fade into static as you drive away.')
   const info=node('p','Scanning within '+lengthText(range*1000)+'…')
   info.setAttribute('role','status')
   const list=node('div','',box,'stack')
@@ -2105,6 +2206,23 @@ function radio(){
       stopRadio()
       info.textContent='Station unavailable. Try another frequency.'
       if(signal.aborted)game.message(info.textContent)
+    }
+  }
+  const primer=node('details');node('summary','New to the radio? The short version',primer)
+  const steps=node('ol','',primer)
+  for(const text of ['Press R anywhere, in the car or on foot, to open this page.','Pick one of Anytown’s own stations, or a real one from the list. Nearest come first.',
+    'Drive far enough and a real station fades. The next one in reach takes over by itself.','On foot you wear headphones.','N turns all sound off and on.'])node('li',text,steps)
+  node('h3','Volume')
+  for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Music made by the game'],['radio','Real radio']]){
+    const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
+    const input=node('input','',row)
+    input.type='range';input.min=0;input.max=100;input.value=Math.round(audio.levels[key]*100)
+    input.setAttribute('aria-label',label+' volume')
+    input.oninput=()=>{
+      audio.setLevel(key,input.value/100)
+      if(key==='radio'&&station)reception()
+      profile.volumes={...audio.levels};save()
+      row.firstChild.textContent=label+' · '+input.value+'%'
     }
   }
   const saved=profile.lastStation
@@ -2154,6 +2272,25 @@ function voices(){
   },true)
   button('Back to radio',radio)
 }
+// For people who make maps. Players choose a town and never need a file.
+function mapFile(){
+  const {signal}=abort,details=node('details')
+  node('summary','For map makers: open your own map file',details)
+  const extra=node('div','',details,'stack')
+  node('p','Export an area from overpass-turbo.eu as raw JSON and open it here. Files ending in .osmcity work too. That is the small format of the built-in towns. For a large area, say where its middle is.',extra)
+  const center=node('input','',extra);center.placeholder='Middle as latitude, longitude (optional)';center.setAttribute('aria-label',center.placeholder)
+  const file=node('input','',extra);file.type='file';file.accept='.osmcity,.json';file.setAttribute('aria-label','Map file')
+  button('Open map file',async()=>{
+    const f=file.files[0]
+    if(!f)throw Error('Choose a file first.')
+    if(f.size>32*1024*1024)throw Error('Choose a map up to 32 MB.')
+    const at=coordinates(center.value)
+    if(center.value.trim()&&!at)throw Error('Use latitude, longitude.')
+    const meta={id:f.name,name:f.name.replace(/\.[^.]+$/,'')}
+    const data=f.name.toLowerCase().endsWith('.json')?fromOverpass(JSON.parse(await f.text()),{...meta,...at}):readPack(await f.arrayBuffer(),meta,at)
+    if(!signal.aborted)load(data)
+  },false,extra)
+}
 function contributePage(){
   show('Suggest or build a place','contribute')
   makeBetter()
@@ -2171,20 +2308,20 @@ function help(){
   show('Controls','help')
   for(const text of [
     'Welcome to Anytown, USA. There is no score to chase and no clock running out — learn the ropes here, then open the map and explore the real country. Talk to Marv outside the hardware store, or open Work for a first gig.',
-    'Choose Walk & drone in the pause menu for car-free streets. F5 launches the drone. T starts walking below it.',
+    'Choose Walk & drone under You for car-free streets. Y launches the drone. T starts walking below it.',
     'WASD moves or drives. Shift runs. Space brakes. F enters a car, talks or uses the nearest shop. H sounds the horn.',
     'F talks to people. Neighbors may ask a small favor and drone surveys record sites along the way — nobody pays anybody in Anytown, and nothing is required.',
-    'Drag to look around, scroll to zoom, V changes camera. F5 flies a drone. Space climbs and C descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/C change height.',
+    'Drag to look around, scroll to zoom, V changes camera. Y flies a drone. Space climbs and C descends. O rises to Orbit — a top-down God’s-eye view; WASD pans, Space/C change height.',
     'M opens the map. Choose a stop and start driverless in your car. Steer to take over. R opens radio. N toggles sound.',
-    'Ride the DC Metro from F2. Walk down the stairs, then through open doors. M shows lines and stops. E takes a window seat or stands up. V looks down the car or toward the doors. Press F while moving to get off at the next stop.',
+    'Press F2, search for Washington Metro and choose Go there. Walk down the stairs, then through open doors. M shows lines and stops. E takes a window seat or stands up. V looks down the car or toward the doors. Press F while moving to get off at the next stop.',
     'In the Mazda, the rear camera appears on the navigation screen in reverse. B pins it there. Select Driver to look over the dashboard.',
     'X hides all buttons and the map for a clear view, and brings them back. Every key keeps working.',
-    'Launch the drone with F5. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
+    'Launch the drone with Y. V switches between the phone and the first-person feed. G starts a survey and records each site. Follow the distance and altitude prompts.',
     'Click a star, the Moon, a plane — or any building — to identify it. P opens flyovers; R opens radio, music and voices.',
     'On a downloaded map use M for multi-town trips. Press L for nearby Wikipedia articles. Read the preview, open the source or get directions.',
     'On a downloaded map the drone has no limits: the higher it climbs, the faster it flies. O looks down from higher and higher. T opens a portal on the nearest road below and brings you and your car through.',
-    'F3 changes weather, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
-    'Anytown, USA · Christopher Davis. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
+    'I changes weather, Z changes the view filter, F4 changes clock speed, [ and ] shift the hour. Esc pauses. F2 chooses another town.',
+    'Anytown, USA · Christopher Davis. Instruments from MuseScore General by S. Christian Collins, FluidR3 by Frank Wen and FluidR3Mono by Michael Cowgill. Rags by Scott Joplin from the Mutopia Project. Built with Three.js, Mapbox Vector Tile and Point Geometry, pbf and esbuild. Vertex City and open-source license notices are included in this file.',
     'Radio Browser · Open-Meteo · GeoNames · Nominatim · Flagpedia · OpenFreeMap · Overture Maps Foundation · Mapterhorn · OpenMapTiles · U.S. Census Bureau · FEMA USA Structures · Wikipedia contributors · Wikidata']){
     node('p',text)
   }
@@ -2200,9 +2337,6 @@ function help(){
   node('p','Shows, news outlets and tools named on the Times Square screens belong to their owners, who have not endorsed this game. The posters are the game’s own designs.')
   node('p','New York subway stations, entrances and routes: MTA open data. Not affiliated with or endorsed by the MTA.')
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
-  go('Resume',()=>{},true)
-  if(game.world.foundry)button('Procedural Asset Foundry',enterWarehouse)
-  if(kiosk)button('Anytown Workshop',kiosk.counter)
 }
 function act(k){
   if(game.returnToDeck&&!['interact','menu','cycle','street','block','first','horn','sound','full','clean'].includes(k))return
@@ -2246,7 +2380,8 @@ function act(k){
     else startSurvey(game)
     return
   }
-  const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>sound(!audio.enabled),
+  if(k==='continue')return towns(true)
+  const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>{sound(!audio.enabled);profile.sound=audio.enabled;save()},welcome:welcomePage,inside:insidePage,opening:playOpening,front:titleAgain,fresh:freshPage,
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -2317,10 +2452,12 @@ function controls(){
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act))
   document.querySelector('[data-act=full]').hidden=!document.fullscreenEnabled
   let ctrlTold=false
+  // Never a key the browser needs: F1, F3, F5, F6, F7, F11, F12 and everything with Ctrl stay with it.
   const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',KeyX:'clean',Slash:'help',
-    KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',F3:'weather',F4:'time',F5:'drone',F6:'filter',BracketLeft:'prev',BracketRight:'next'}
+    KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',KeyI:'weather',F4:'time',KeyY:'drone',KeyZ:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
+    if(e.ctrlKey&&e.key!=='Control')return
     if(game.atComputer)return deck.key(e)
     if(e.code==='Space'&&e.target.tagName==='BUTTON')return
     keys.add(e.code)
@@ -2333,7 +2470,7 @@ function controls(){
       if(!styles.includes('16-Bit'))styles.push('16-Bit')
       profile.flags={...profile.flags,konami16:true};save()
       game.styleIndex=styles.indexOf('16-Bit')
-      game.message('16-BIT MODE UNLOCKED! (F6 cycles filters)',6)
+      game.message('16-BIT MODE UNLOCKED! (Z cycles filters)',6)
       audio.play('horn')
     }
     if(hotkeys[e.code])act(hotkeys[e.code])
@@ -2504,6 +2641,12 @@ function hud(){
     [nearbyMetro?.name||g.street||(g.world.osm?'Local streets':'Countryside'),townOf(g.focus)].filter(Boolean).join(' · ')
   metroHud(g.transit)
   $('clock').textContent=g.lightTour?'Tour · 8 PM':g.timeText
+  const real=g.liveClock&&profile.liveWeather
+  if($('skyMode').dataset.real!==String(real)){
+    $('skyMode').dataset.real=real
+    $('skyMode').textContent=real?'Live':'Simulated'
+    document.querySelector('.vitals').title=real?'Real local time and weather. Click to simulate others.':'Simulated time or weather. Click to change it.'
+  }
   $('firstLabel').textContent=v?'Driver':'First person'
   $('move').textContent=d?'Fly':v?.boat?'Steer':v?'Drive':'Move'
   $('brake').textContent=d?'Up':'Stop'
@@ -2521,7 +2664,7 @@ function hud(){
     msg('objective',cue+' '+label+' · '+lengthText(distance(g.body,path[1])))
   }else msg('objective',g.objective?g.objective+(g.target?'  ·  '+lengthText(distance(g.target,g.focus)):''):'')
   $('hazard').hidden=!v?.hazards
-  $('filterBtn').title='View filter: '+styles[g.styleIndex]+' (F6)'
+  $('filterBtn').title='View filter: '+styles[g.styleIndex]+' (Z)'
   msg('meter',d?fmt.altitude(d.y):v?fmt.speed(Math.abs(v.speed)):'')
   $('dialogue').hidden=!g.subtitle
   if(g.subtitle){
@@ -2557,6 +2700,9 @@ function follow(){
 }
 let shade=0
 function frame(dt,elapsed=dt){
+  if(opening&&!opening.live&&(game.portal||game.drone||game.exhibit||game.lightTour||game.autopilot))opening.leave()
+  opening?.update(elapsed)
+  if(opening&&reduced)dt=0
   if(game.atComputer){
     const camera=deck.update(dt)
     if(camera){
@@ -2589,10 +2735,17 @@ function frame(dt,elapsed=dt){
     if(navigator.onLine)liveWeather.update(game)
     game.weatherCheck=game.time+4
   }
+  askRadio()
   follow()
   if(!game.returnToDeck)kiosk?.update(elapsed,!!visit)
   else $('trial').hidden=true
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
+  if(opening&&!opening.live){
+    audio.update(game)
+    railroad.update(game,dt)
+    return opening.draw(camera)
+  }
+  game.player.phones=!game.vehicle&&listening()
   if(!game.transit||game.transit.stairs&&game.transit.d<=12){
     actors.update(camera.hide);corn.update(game.focus)
     air.draw(game,camera,view.uniforms.daylight.value)
@@ -2606,6 +2759,7 @@ function frame(dt,elapsed=dt){
     railroad.update(game,dt||.016)
     wake.update(game,view.uniforms.daylight.value)
   }
+  if(tips&&!tips())tips=null
   const mode=!game.returnToDeck&&(profile.guide||guideSession)&&!game.transit&&!game.drone&&!game.subtitle&&!document.hidden
     ?game.riding?'trolley':game.vehicle?'drive':'walk':null
   if(game.time>=(guide.nextContext||0)){
@@ -2666,8 +2820,10 @@ function loop(now){
 // Where the player is, for a refresh. A guest visit is not remembered, nor a world that stands in for a town that would not load.
 const tab=()=>window.sessionStorage
 let standIn=null
+// True while a refresh brings a place back, with the time and weather it had.
+let returning=false
 function remember(){
-  if(visit||directWarehouse||!game||standIn===game.world)return
+  if(visit||directWarehouse||!game||standIn===game.world||opening&&!opening.live)return
   keep(note(game,cam,trip,Object.keys(builtins)),tab)
 }
 function reopen(here){
@@ -2676,13 +2832,14 @@ function reopen(here){
   if(here.how==='falls')return siteById(here.id)?siteWorld(siteById(here.id),()=>{}).then(data=>load(data)):load(fallsPark())
   return new Promise((done,fail)=>{
     const worker=loading=new Districts(here.place,here.half),late=setTimeout(()=>{worker.stop();fail(Error('The map took too long.'))},60000)
-    worker.request(here.center,n=>{status.textContent='Back to '+here.name+' · '+n},world=>{
+    worker.request(here.center,n=>{status.textContent=(here.linked?'Opening ':'Back to ')+here.name+' · '+n},world=>{
       clearTimeout(late);world.name=here.name
       Promise.resolve(load(world,worker)).then(done,fail)
     },message=>{clearTimeout(late);worker.stop();fail(Error(message))})
   })
 }
 async function resume(here){
+  returning=true
   status.textContent='Back to '+here.name+'…'
   try{
     await reopen(here)
@@ -2694,10 +2851,18 @@ async function resume(here){
     game.message('Back where you were · '+here.name,4)
     frame(0)
   }catch(e){
+    returning=false
     loading=null
     load(countryside(profile.seed));standIn=game.world
     game.message('Could not open '+here.name+' again. Refresh to try once more. '+e.message,9)
   }
+  returning=false
+}
+// Opens the spot of a link. Without a connection it is Anytown instead, with a word about why.
+async function openSpot(spot){
+  status.textContent='Opening '+spot.name+'…'
+  try{await reopen(spot)}
+  catch(e){loading=null;load(countryside(profile.seed));game.message('Could not open '+spot.name+'. '+e.message,9)}
 }
 async function boot(){
   await loadHomes().catch(()=>{})
@@ -2712,14 +2877,19 @@ async function boot(){
   crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})
   controls();sound(false)
   // A link to a certain place opens that place; only a refresh of it goes on where the player was.
-  const linked=['falls','water','metro'].some(k=>params.has(k)),again=window.performance.getEntriesByType('navigation')[0]?.type==='reload'
+  const spot=linkedSpot(params),linked=!!spot||['falls','water','metro'].some(k=>params.has(k)),again=window.performance.getEntriesByType('navigation')[0]?.type==='reload'
   const here=!visit&&!directWarehouse&&(!linked||again)&&recall(tab)
-  if(here)await resume(here)
+  startTitle=!visit&&!directWarehouse&&!linked&&!params.has('walk')&&!here&&(!qa||params.has('title'))
+  if(here){
+    await resume(here)
+    if(standIn!==game.world&&(!qa||params.has('title')))openTitle({name:here.name})
+  }
+  else if(!visit&&spot)await openSpot(spot)
   else if(!visit&&params.has('falls'))load(fallsPark())
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={designs:deckDesigns,view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={designs:deckDesigns,get actors(){return actors},view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

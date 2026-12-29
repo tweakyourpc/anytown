@@ -7,7 +7,7 @@ import {encore,newYear} from './new-year.js'
 // and a storm of confetti. Every spark is worked out on the graphics card from
 // the time since midnight, so the show is the same each year and can be paused.
 const slots=30,sparks=320,life=4.6,rise=1.05
-const colors=[[1,.06,.1],[.1,.3,1],[1,.62,.14],[.5,.1,1],[.06,1,.4],[1,.25,.03],[.9,.95,1],[1,.1,.5]]
+export const colors=[[1,.06,.1],[.1,.3,1],[1,.62,.14],[.5,.1,1],[.06,1,.4],[1,.25,.03],[.9,.95,1],[1,.1,.5]]
 // Kinds: 0 a round burst, 1 a ring, 2 a gold willow, 3 a crackling burst.
 export function program(calm=false){
   const r=random('new year'),list=[]
@@ -111,6 +111,19 @@ export class Fireworks{
       }`,
       fragmentShader:'uniform float daylight;varying vec3 tint;void main(){gl_FragColor=vec4(tint*mix(.8,1.05,daylight),1.);}'}))
     for(const m of [this.mesh,this.confetti]){m.frustumCulled=false;m.renderOrder=6;m.visible=false;this.scene.add(m)}
+  }
+  // Shells over any place, for the opening. Each one has its own spot in the world.
+  salute(list,t){
+    if(!this.mesh)this.build()
+    const up=aloft(list,t),{shell,tone,more}=this.own
+    this.confetti.visible=false
+    this.mesh.visible=up.length>0
+    for(let i=0;i<slots;i++){
+      const s=up[i]
+      if(!s){shell.value[i].w=-1;continue}
+      shell.value[i].set(s.x,s.y,s.z,t-s.at);tone.value[i].set(...s.color,s.kind);more.value[i].set(s.power,s.seed,0,0)
+      if(!s.heard&&t-s.at>=rise){s.heard=true;this.sound?.boom(.42,.2,s.kind===3)}
+    }
   }
   update(game,camera=null,reduced=false){
     const {world,focus}=game,square=world.timesSquare,{since}=newYear(game),near=square&&distance(focus,square.centre)<1500

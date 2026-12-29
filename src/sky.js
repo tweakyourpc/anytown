@@ -26,6 +26,8 @@ function position(jd,lat,lon,ra,dec,parallax=0){
   alt-=parallax*cos(alt)
   return {alt:alt/DEG,az:mod(az/DEG,360),dir:direction(alt,az)}
 }
+// Where a star stands, as a direction. Right ascension in hours, declination in degrees.
+export const starAt=(ms,lat,lon,ra,dec)=>position(julian(ms),lat,lon,ra*15*DEG,dec*DEG).dir
 export const julian = ms=>ms/86400000+2440587.5
 
 export function sunAt(ms,lat,lon){

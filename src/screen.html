@@ -11,7 +11,7 @@
     </button>
     <div class="bar">
       <button class="pill vitals" data-act="sky" title="Sky, time and weather" aria-label="Sky, time and weather">
-        <span data-i="weather"></span><span id="clock"></span>
+        <span data-i="weather"></span><span id="clock"></span><small id="skyMode"></small>
       </button>
       <button class="circle" data-act="sound" title="Turn on sound (N)" aria-label="Turn on sound"></button>
       <button class="circle" data-act="menu" data-i="pause" title="Pause and open menu (Esc)" aria-label="Pause and open menu"></button>
@@ -89,6 +89,7 @@
   </div>
   <div id="meter" hidden></div>
   <div class="task"><button data-act="map" id="objective" hidden></button><p id="notice" hidden></p></div>
+  <div id="ask" role="group" aria-label="Radio" hidden></div>
   <aside id="law">
     <div id="hazard" hidden>▲ HAZARDS</div>
   </aside>
@@ -138,7 +139,7 @@
     <button id="hint" data-act="help"><kbd>WASD</kbd> <span id="move">Move</span><span data-i="mouse"></span> Look</button>
     <div class="pill">
       <button data-act="search" data-i="search" aria-label="Search names on the Wall" title="Search names on the Wall (K)"></button>
-      <button data-act="filter" data-i="filter" id="filterBtn" aria-label="View filter" title="View filter (F6)"></button>
+      <button data-act="filter" data-i="filter" id="filterBtn" aria-label="View filter" title="View filter (Z)"></button>
       <button data-act="radio" data-i="radio" aria-label="Radio and dialogue" title="Radio and dialogue (R)"></button>
       <button data-act="clean" data-i="clean" aria-label="Hide buttons" title="Hide buttons (X)"></button>
       <button data-act="help" data-i="help" aria-label="Controls and help" title="Controls and help (?)"></button>

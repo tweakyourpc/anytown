@@ -1,3 +1,4 @@
+import {toMetro,toWall} from './dc-travel.mjs'
 import assert from 'node:assert/strict'
 
 // QA controls the clock and heading. Travel uses the normal walking simulation.
@@ -55,10 +56,7 @@ export async function wallWalk(page,shot,mobile){
       if(t.x===-640)await shot('mall')
     }
   }else{
-    await key('F2')
-    await page.getByRole('button',{name:'Vietnam Veterans Memorial Wall',exact:true}).tap()
-    await page.waitForFunction(()=>window.CountyQA.game.player.x < -1500)
-    await page.evaluate(()=>{const q=window.CountyQA;q.game.setHour(13);q.frame(.1)})
+    await toWall(page)
   }
   assert.equal(await page.evaluate(()=>window.CountyQA.game.prompt()?.kind),'directory')
   await shot('east')
@@ -84,7 +82,7 @@ export async function wallWalk(page,shot,mobile){
   await step([1,76,1.7]);await shot('west-exit')
   assert.equal(await page.evaluate(()=>window.CountyQA.game.prompt()?.kind),'directory')
   await step([1,20,1.7]);await shot('west-descent')
-  await key('F2');await page.getByRole('button',{name:/Ride Metro/}).click()
+  await toMetro(page)
   await page.waitForFunction(()=>!window.CountyQA.view.wallView)
   console.log('Wall walk, directory, row and district unload passed')
 }

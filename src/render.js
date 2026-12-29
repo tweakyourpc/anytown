@@ -159,7 +159,7 @@ export class Renderer {
     this.aerial=new Aerial(this)
     this.uniforms=uniforms({
       waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
-      cut:new Vector4(),axes:new Vector4(),
+      cut:new Vector4(),axes:new Vector4(),draft:new Vector4(0,0,0,0),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),

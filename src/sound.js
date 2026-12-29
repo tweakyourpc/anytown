@@ -1,6 +1,7 @@
 import {hash,clamp} from './math.js'
 import {railCenter} from './metro.js'
 import {models} from './vehicles.js'
+import {Score,stations} from './score.js'
 
 // Outside a train, use the nearest moving car rather than the station centre.
 // A point alongside a stopped train should be quiet again.
@@ -56,7 +57,7 @@ export class Sound {
       this.musicGain=a.createGain();this.musicGain.gain.value=this.levels.music;this.musicGain.connect(node)
       this.volume=a.createGain();this.engine.connect(this.volume);this.volume.connect(this.ambGain)
       this.volume.gain.value=0;this.engine.start()
-      this.chirp=1;this.beat=0;this.nextNote=0
+      this.chirp=1
       this.score=a.createGain();this.score.gain.value=0;this.score.connect(this.musicGain)
       this.siren=a.createOscillator()
       this.alert=a.createGain();this.alert.gain.value=0
@@ -200,7 +201,7 @@ export class Sound {
   }
   speak({name,line},preview=false){
     this.beforeSpeech?.()
-    if(this.enabled && (preview||this.voice) && window.speechSynthesis){
+    if(this.enabled && !this.cinema && (preview||this.voice) && window.speechSynthesis){
       const u=new SpeechSynthesisUtterance(line)
       const voices=window.speechSynthesis.getVoices()
       const {voice,pitch,rate}=voiceSettings(name,voices,this.tuning[name]||1)
@@ -210,46 +211,23 @@ export class Sound {
       window.speechSynthesis.cancel();window.speechSynthesis.speak(u)
     }
   }
-  note(midi,start,length,volume,attack=.021,wave='sine'){
-    const a=this.ctx,o=a.createOscillator(),env=a.createGain()
-    o.type=wave
-    o.frequency.value=440*2**((midi-69)/12)
-    env.gain.setValueAtTime(.00001,start)
-    env.gain.linearRampToValueAtTime(volume,start+attack)
-    env.gain.exponentialRampToValueAtTime(.0001,start+length)
-    o.connect(env);env.connect(this.score)
-    o.start(start);o.stop(start+length+.05)
-  }
+  // The opening sets `cinema` to its own clock. In town the hour and the rain choose the piece.
   musicStep(g,t){
-    const playing=this.music&&this.stream.paused
-    this.score.gain.setTargetAtTime(playing?g.transit?.23:.8:0,t,.24)
-    if(!playing){this.nextNote=t;return}
-    const hour=new Date(g.ms+g.zoneOffset).getUTCHours()
-    const mood=g.rain>.45||hour>=19||hour<6?'night':'day'
-    if(this.mood!==mood){this.mood=mood;this.beat=0;this.nextNote=t+.025}
-    // Americana progression (G-C-D-Em by day, Em-C-G-Am after dark): folk
-    // bones under the triangle pluck, the procedural equivalent of a roots
-    // soundtrack — real local streams stay on the radio dial where they belong.
-    const chords={
-      day:[[55,59,62,67],[48,52,55,60],[50,54,57,62],[52,55,59,64]],
-      night:[[52,55,59,62],[48,52,55,59],[55,59,62,67],[45,52,57,60]]
-    }[mood]
-    const step=mood==='night'?.478:.394
-    this.nextNote=Math.max(t+.012,this.nextNote)
-    while(this.nextNote<t+.22){
-      const beat=this.beat++,bar=Math.floor(beat/8),n=beat%8,chord=chords[bar%4],start=this.nextNote
-      if(!n){
-        for(const key of chord)this.note(key,start,step*11,.052,.44)
-        this.note(chord[0]-12,start,step*7,.13,.06)
-      }
-      if(n===0||n===3||n===5||n===7&&bar%2){
-        const ix=hash(g.world.seed+'-score-'+beat)%4
-        const key=chord[ix]+12
-        this.note(key,start,step*2.84,.081,.014,'triangle')
-        this.note(key,start+step*1.5,step*2,.032)
-      }
-      this.nextNote+=step
+    const film=this.cinema,playing=film||this.music&&this.stream.paused
+    // The town keeps quiet during the opening: no train bell, no horns, no engines.
+    this.ambGain.gain.setTargetAtTime(film?0:this.levels.ambience,t,film?.05:.6)
+    this.score.gain.setTargetAtTime(playing?film?film.voice?.5:1:g.transit?.14:this.tune?.66:.46:0,t,.24)
+    if(!playing){this.tunes?.stop();return}
+    const tunes=this.tunes??=new Score(this.ctx,this.score)
+    if(film?.quiet)tunes.stop()
+    else if(film){
+      if(tunes.name!==film.piece||Math.abs(tunes.at-film.at)>.2)tunes.cue(film.piece,film.at)
+    }else{
+      const hour=new Date(g.ms+g.zoneOffset).getUTCHours()
+      const mood=stations[this.tune]?this.tune:hour>=21||hour<6?'night':g.rain>.45||hour>=17?'evening':'day'
+      if(tunes.name!==mood)tunes.cue(mood,0,g.world.seed||g.world.name)
     }
+    tunes.step()
   }
   update(g){
     if(!this.enabled)return

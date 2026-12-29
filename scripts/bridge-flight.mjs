@@ -32,7 +32,7 @@ if(how==='pin'){
 }
 let s=await state();await shot('1-arrived')
 check('arrives on the bridge',s.gate&&s.deck>5&&s.street==='Golden Gate Bridge',s.deck+' m up, '+s.street);check('no boat is offered up there',!/boat/i.test(s.prompt||''),s.prompt)
-await page.keyboard.press('F5');await page.waitForTimeout(1200);s=await state();await shot('2-launched')
+await page.keyboard.press('y');await page.waitForTimeout(1200);s=await state();await shot('2-launched')
 check('the drone starts above the road',s.drone>=s.deck+20&&s.up===1,s.drone+' m')
 await page.keyboard.press('KeyX');await page.waitForTimeout(3600);s=await state();await shot('3-clear')
 check('X leaves one button',s.shown.filter(b=>!['brake','run','lower'].includes(b)).join()==='show'&&!s.phone&&s.credits,s.shown.join())

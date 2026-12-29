@@ -1,3 +1,4 @@
+import {accessSign} from './bays.js'
 import {drawCircuit} from './circuit.js'
 import {Batch,K,lit,metal,surface,tint,pane} from './mesh.js'
 import {whiteHouse} from './whitehouse.js'
@@ -654,6 +655,7 @@ export function drawProp(batch,o,book,lod){
   if(type==='statue'){drawStatue(f,o);return}
   if(type==='parked'){parkedCar(f,o,lod);return}
   if(type==='exit'){exitSign(f,o,book,lod);return}
+  if(type==='access'){accessSign(f,o,book);return}
   if(type==='mile'){mileSign(f,o.mile,book);return}
 function drawBufferStop(f){
   const timber=surface('#6e5136',K.wood),red=surface('#b33324',K.paint),cream=surface('#e8e4da',K.paint)

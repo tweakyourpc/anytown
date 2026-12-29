@@ -1,5 +1,5 @@
 import {politeFetch} from './polite.js'
-import {clamp,DEG} from './math.js'
+import {clamp,DEG,hash} from './math.js'
 import {km,position,weatherAlerts} from './geography.js'
 
 export function defaultUnits(locale){
@@ -28,6 +28,19 @@ export function manual(kind,depth=.3048){
   const winter=kind==='Snow'||kind==='Snow cover'
   return {kind,values:weather[kind],depth:winter?depth:0,flakes:kind==='Snow'?.94:0,
     ice:kind==='Ice'?1:winter?.36:0,wind:kind==='Windy'?17:kind==='Tornado'?27:winter?6:2,angle:DEG*245}
+}
+// About how warm it is, in °C: the report if there is one, else what the latitude, the month and the hour suggest.
+export function warmth({conditions:c={},world,ms,zoneOffset=0}){
+  if(Number.isFinite(c.temp))return c.temp
+  const lat=Math.abs(world.lat??40),d=new Date(ms+zoneOffset),month=d.getUTCMonth()+d.getUTCDate()/31+((world.lat??40)<0?6:0)
+  const swing=clamp((lat-18)*.62,1,18),mean=Math.min(26,24.5-(lat-26)*.97)
+  const t=mean-swing*Math.cos((month-.65)/6*Math.PI)-4*Math.cos((d.getUTCHours()-3)/12*Math.PI)
+  return c.flakes||c.depth||c.ice===1?Math.min(t,-2):t
+}
+// What somebody wears then. Everybody feels the cold a little differently.
+export function dressFor(t,id){
+  const own=(hash(id)%100)/100
+  return own<(t-13)/11?'light':own<(6-t)/9?'heavy':'plain'
 }
 const drizzle={51:.12,53:.2,55:.3,56:.16,57:.3,61:.34,63:.6,65:.9,66:.36,67:.72,80:.4,81:.66,82:.96,95:.82,96:.9,99:1}
 const snowfall={71:.34,73:.64,75:1,77:.24,85:.52,86:.92}

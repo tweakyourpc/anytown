@@ -7,7 +7,8 @@ import {handmade} from './handmade.js'
 import {rect} from './math.js'
 import {community, TIERS, unlocked, votesFor, LIGHTS, STOP} from './community.js'
 import {collection} from './inflatables.js'
-import {lightTree,candyCane} from './holidays.js'
+import {accessSign,drawBay} from './bays.js'
+import {lightTree,candyCane,spooks} from './holidays.js'
 
 export const WORKSHOP = {x: 158, z: 112, w: 80, d: 40, h: 8}
 const brand = '#245d7a', accent = '#f2a81d', steel = '#3c4a52', ink = '#1d2a31'
@@ -20,7 +21,8 @@ const departments = [
     [{type: 'model', model: 'crossbuck'}, 'Crossbuck', 'Sculta prototype'],
     [{type: 'limit', speed: 25}, 'Speed limit', 'In game'],
     [{type: 'gore', exit: 12}, 'Exit gore sign', 'In game'],
-    [{type: 'mile', mile: 42}, 'Mile marker', 'In game']]},
+    [{type: 'mile', mile: 42}, 'Mile marker', 'In game'],
+    [{type: 'access'}, 'Accessible parking sign', 'In game']]},
   {name: 'STREET FURNITURE', code: 'SF', x: -22, z: -1, from: -35, to: -9, tint: '#d3d9cf', items: [
     [{type: 'lamp'}, 'Street lamp', 'In game'],
     [{type: 'hydrant'}, 'Hydrant', 'In game'],
@@ -50,7 +52,7 @@ const departments = [
     [{type: 'model', model: 'school-speed'}, 'School speed limit', 'Sculta prototype'],
     [{type: 'limit', speed: 20}, 'Speed limit 20', 'In game']]},
   {name: 'RAILROAD', code: 'RR', x: 22, z: -11, tint: '', items: []},
-  ...['SEASONAL LIVING','OUTDOOR DECORATIONS'].map((name,i)=>({
+  ...['SEASONAL','SEASONAL'].map((name,i)=>({
     name,code:i?'OD':'SL',x:-30+i*15,z:-7,from:-35.25+i*15,to:-24.75+i*15,tint:'#285644',
     items:collection.slice(i*4,i*4+4).map((label,j)=>[{figure:i*4+j},label,'In game'])
   })),
@@ -92,13 +94,18 @@ const trialVehicles=[
 // Every finished object of src/engine/shapes. One that props.js draws is already listed as that prop.
 const made=shapes.filter(o=>!o.prop&&!o.sight).map(o=>({sku:'AT-SK-'+o.id.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.title,group:o.group,shape:o.id,prototype:false}))
 const standing=handmade.map(o=>({sku:'AT-LM-'+o.name.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.name,group:o.park?'National parks':'Landmarks',landmark:o.name,note:'A scale model. The real size stands in its park.',prototype:false}))
+// Christmas, Halloween and whatever else goes up in a front yard is one group. Lights that work all year are another.
+const seasonal='Seasonal'
+const lights=new Set(['Street lamp','School speed limit'])
 export const deckDesigns=[
+  ...Object.entries(spooks).map(([id,o])=>({sku:'AT-HW-'+id.toUpperCase(),label:o.title,group:seasonal,spook:id,prototype:false})),
+  {sku:'AT-SF-SIGNAL',label:'Traffic light',group:'Lighting',lamp:'signal',prototype:false},
   ...trialVehicles,
   ...made,
   ...standing,
   ...catalog.filter(i=>i.vehicle||i.model||i.prop||i.lamp||i.figure!=null).map(item=>({
-    ...item,group:item.vehicle?'Vehicles':({
-      'HOLIDAY LIGHTING':'Lighting','OUTDOOR DECORATIONS':'Outdoor décor','SEASONAL LIVING':'Seasonal',
+    ...item,label:item.label==='School speed limit'?'School zone sign with flashing lights':item.label,group:item.vehicle?'Vehicles':lights.has(item.label)?'Lighting':({
+      'HOLIDAY LIGHTING':seasonal,'SEASONAL':seasonal,'SCHOOL ZONE':'Road Signs',
       'STREET FURNITURE':'Street props'
     })[item.department]||item.department.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),
     prototype:item.status==='Sculta prototype'
@@ -112,7 +119,7 @@ export function findDesigns(status,group,query){
   return deckDesigns.filter(d=>{
     if(status!=='All'&&d.prototype!==(status==='Prototypes'))return false
     if(group&&d.group!==group)return false
-    const text=[d.label,d.sku,d.group,d.department,d.shape,d.species,d.vehicle,d.prop?.type].join(' ').toLowerCase()
+    const text=[d.label,d.sku,d.group,d.department,d.shape,d.spook&&'halloween pumpkin',d.species,d.vehicle,d.prop?.type].join(' ').toLowerCase()
     return words.every(word=>text.includes(word))
   })
 }
@@ -264,9 +271,15 @@ function counter(f, book) {
   book.write(f, 0, 1.42, .23, 2.1, .46, 'FREE DEMONSTRATIONS', ink, accent, 'bold', 'PRESS F TO BROWSE THE CATALOG', .7, true)
 }
 
-function lot(f) {
+function lot(f, book) {
   f.flat(0, .012, 0, 80, 20, surface('#5f5e5d', K.road))
-  for (const z of [-6, 6]) for (let x = -38; x <= 38; x += 3) if (Math.abs(x) > 7) f.flat(x, .02, z, .1, 5, '#e8e6df')
+  for (const z of [-6, 6]) for (let x = -38; x <= 38; x += 3) if (Math.abs(x) > 7 && !(z < 0 && (x >= -17 && x <= -8 || x >= 10 && x <= 19))) f.flat(x, .02, z, .1, 5, '#e8e6df')
+  // The bays next to the door are the accessible ones.
+  for (const [x, kind] of [[-9.5, 'access'], [-12.5, 'aisle'], [-15.5, 'access'], [11.5, 'access'], [14.5, 'aisle'], [17.5, 'access']]) {
+    const bay = f.at(x, .002, -6, Math.PI)
+    drawBay(bay, {kind}, book, 3)
+    if (kind === 'access') accessSign(bay.at(0, 0, 2.7, Math.PI), {}, book)
+  }
   for (let i = 0; i < 6; i++) f.flat(-3.75 + i * 1.5, .02, -8.5, .7, 3, '#e8e6df')
 }
 
@@ -283,7 +296,7 @@ function pylon(f, book) {
 
 export function drawWorkshop(f, o, book, lod) {
   if (o.part === 'shell') shell(f, book, lod)
-  else if (o.part === 'lot') lot(f)
+  else if (o.part === 'lot') lot(f, book)
   else if (o.part === 'pylon') pylon(f, book)
   else if (o.part === 'stand' && !lod) stand(f, o, book)
   else if (o.part === 'counter' && !lod) counter(f, book)

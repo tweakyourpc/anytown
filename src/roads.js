@@ -99,7 +99,7 @@ export function roadStrip(batch,r,world,lod){
   }
 }
 
-function signal(f,side,axis,phase,near){
+export function signal(f,side,axis,phase,near){
   const pole=f.at(side*-.76,0,0)
   pole.cyl(0,1.88,0,.059,3.76,iron,8,.054)
   pole.cyl(0,.29,0,.139,.54,iron)

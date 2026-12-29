@@ -7,7 +7,8 @@ import {stockMesh} from './people.js'
 import {vehicleMesh} from './vehicles.js'
 import {models} from './models.js'
 import {inflatable} from './inflatables.js'
-import {lightTree,candyCane} from './holidays.js'
+import {lightTree,candyCane,spooks} from './holidays.js'
+import {signal} from './roads.js'
 import {drawProp} from './props.js'
 import {build} from './engine/shapes/kit.js'
 import {shapes} from './engine/shapes/index.js'
@@ -84,9 +85,11 @@ export function designMesh(ex,material,book){
     const b=new Batch()
     if(sp)drawBird(b.at(),{...sp,size:sp.size*2.6},true)
     else if(ex.landmark){const f=b.at();handmade.find(o=>o.name===ex.landmark).build(f,f)}
+    else if(ex.spook)spooks[ex.spook].draw(b.at())
     else if(ex.shape)build(shapes.find(o=>o.id===ex.shape).recipe,b.at(),0)
     else if(ex.prop)drawProp(b,{x:0,z:0,...ex.prop},book,0)
     else if(ex.figure!=null)inflatable(b,{x:0,y:0,z:0,yaw:0,scale:1.14,sku:ex.sku},ex.figure,null,ex.sku)
+    else if(ex.lamp==='signal')signal(b.at(.4),-1,0,0,true)
     else if(ex.lamp==='tree')lightTree(b.at(),1.18,0)
     else if(ex.lamp==='canes'){
       for(const side of [-1,1])for(let i=-1;i<2;i++)candyCane(b.at(side*.659,0,i*.77),0)

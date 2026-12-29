@@ -137,7 +137,7 @@ moment.
 - **F2** opens **Choose a town**. Search a town and pick a result to download it.
   **M** opens directions; **Road trip** queues several towns.
 - **X** hides all buttons and the map for a clear view, and brings them back.
-- **F5** launches the drone. **G** starts a survey and records a site within
+- **Y** launches the drone. **G** starts a survey and records a site within
   32 m, at 20 to 170 m altitude. On a downloaded map the drone has no limits:
   **Space** climbs, height adds speed, and **T** opens a portal to the nearest
   road below for you and your car. Over open water it leads onto a boat.

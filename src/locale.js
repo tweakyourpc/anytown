@@ -271,7 +271,7 @@ export function tanks(b){
   return out.length?out:null
 }
 
-const wetKinds=new Set(['tree','lamp','mailbox','pole','sign','bench','bin','mail','hydrant','exit','limit'])
+const wetKinds=new Set(['tree','lamp','mailbox','pole','sign','bench','bin','mail','hydrant','exit','limit','access'])
 export function wet(world,p){
   if(world.water?.wetAt)return world.water.wetAt(p.x,p.z)
   for(const a of world.water?.areas||[])

@@ -1,4 +1,5 @@
 import {position} from './geography.js'
+import {BAY,clearBays,reserve} from './bays.js'
 import {clearOfRoads} from './clearance.js'
 import {deck} from './elevation.js'
 import {american,flagOf} from './nation.js'
@@ -26,7 +27,13 @@ function onStreet(world,p,margin){
 
 export function parkedCars(world,blocked){
   const rng=random(world.id+'-parked')
-  const cars=[],max=1400
+  const cars=[],max=1400,rows=[],taken=new Grid(12)
+  let count=0
+  // Every bay that fits is painted, whether a car stands in it or not.
+  const bay=(row,p,yaw)=>{
+    if(count>=6000||blocked(world,p,1.3)||onStreet(world,p,2.2)||[...taken.near(p,3)].some(q=>distance(p,q)<2.4))return
+    const b={x:p.x,z:p.z,yaw};row.push(b);taken.add(b);count++
+  }
   const park=(p,yaw)=>{
     if(cars.length>=max || blocked(world,p,1.3) || onStreet(world,p,2.2))return
     const shape=rect(p.x,p.z,1.9,4.6,yaw)
@@ -34,14 +41,17 @@ export function parkedCars(world,blocked){
     cars.push({...p,yaw:yaw+(rng()-.5)*.06,type:'parked',body:rng.pick(bodies),color:rng.pick(paints),shape})
   }
   for(const lot of world.lots){
-    if(cars.length>=max)break
     const fill=rng.range(.42,.86)
     if(lot.aisle){
       const [,p1,p2]=lot.points
       const yaw=direction(p1,p2),len=distance(p1,p2),c={x:(lot.points[0].x+p2.x)/2,z:(lot.points[0].z+p2.z)/2}
-      for(let t=-len/2+2;t<len/2-1.4;t+=2.75)for(const side of [-1,1]){
+      const sides={'-1':[],1:[]}
+      rows.push(sides[-1],sides[1])
+      for(let t=-len/2+2;t<len/2-1.4;t+=BAY)for(const side of [-1,1]){
+        const p=forward(c,yaw,t,side*5.95)
+        bay(sides[side],p,yaw+side*Math.PI/2)
         if(rng()>fill)continue
-        park(forward(c,yaw,t,side*5.95),yaw+side*Math.PI/2)
+        park(p,yaw+side*Math.PI/2)
       }
       continue
     }
@@ -56,16 +66,21 @@ export function parkedCars(world,blocked){
     if(r<6)continue
     let v=-r+2.75,step=0
     while(v<r){
-      const face=step%2?-1:1
-      for(let u=-r;u<r;u+=2.75){
+      const face=step%2?-1:1,row=[]
+      rows.push(row)
+      for(let u=-r;u<r;u+=BAY){
         const p=forward(c,yaw,u,v)
-        if(!inside(p,pts) || polygonDistance(p,pts).d<2.5 || rng()>fill)continue
+        if(!inside(p,pts)||polygonDistance(p,pts).d<2.5)continue
+        bay(row,p,yaw-face*Math.PI/2)
+        if(rng()>fill)continue
         park(p,yaw+face*Math.PI/2)
       }
       v+=step%2?5.5:11.9;step++
     }
   }
-  return cars
+  world.props.push(...reserve(world,rows,p=>!blocked(world,p,.25)&&!onStreet(world,p,.4)))
+  world.bays=rows.flat()
+  return clearBays(cars,rows)
 }
 
 function motorwayAt(world,p,yaw,radius=6){
