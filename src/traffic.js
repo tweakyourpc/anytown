@@ -279,7 +279,7 @@ function cruise(game,v,dt){
     }
   }
   // Blocked by a stopped car (often the player): steer around it if a side is clear.
-  if(!blocker&&!game.vehicle&&distance(v,game.player)<6&&Math.abs(turn(v.yaw,direction(v,game.player)))<.44)blocker=game.player
+  if(!blocker&&!game.vehicle&&!(game.player.lift>2)&&distance(v,game.player)<6&&Math.abs(turn(v.yaw,direction(v,game.player)))<.44)blocker=game.player
   if(blocker&&(Math.abs(v.speed)<1.2||(blocker.hazards&&Math.abs(v.speed)<7))&&v.progress>1){
     if(!v.bypassSide){
       const clear=side=>{
@@ -308,7 +308,7 @@ function cruise(game,v,dt){
     if(v.faceoff>6)v.faceoff=0
     return
   }
-  if(!game.vehicle && distance(v,game.player)<6 && Math.abs(turn(v.yaw,direction(v,game.player)))<.44)desired=0
+  if(!game.vehicle&&!(game.player.lift>2)&&distance(v,game.player)<6 && Math.abs(turn(v.yaw,direction(v,game.player)))<.44)desired=0
   v.speed+=clamp(desired-v.speed,-7.6*dt,2.23*dt)
   const was=v.progress,from=v.edge,before=v.previous
   v.odo+=v.speed*dt;v.progress+=v.speed*dt

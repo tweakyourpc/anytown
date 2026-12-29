@@ -59,6 +59,9 @@ export class Sound {
       this.volume.gain.value=0;this.engine.start()
       this.chirp=1
       this.score=a.createGain();this.score.gain.value=0;this.score.connect(this.musicGain)
+      // The jetpack: the same noise, low and wide.
+      const roar=a.createBiquadFilter();roar.type='lowpass';roar.frequency.value=520
+      this.jet=a.createGain();this.jet.gain.value=0;loop.connect(roar);roar.connect(this.jet);this.jet.connect(this.ambGain)
       this.siren=a.createOscillator()
       this.alert=a.createGain();this.alert.gain.value=0
       this.siren.connect(this.alert);this.alert.connect(this.ambGain);this.siren.start()
@@ -164,6 +167,19 @@ export class Sound {
       o.connect(gn);gn.connect(this.ambGain||this.master);o.start(t);o.stop(t+l+.02)
     }
   }
+  // A siren on a roof, heard across town: two notes wind up, hold and run down.
+  wail(vol=1){
+    if(!this.enabled||!this.ctx||vol<.02)return
+    const a=this.ctx,t=a.currentTime,g=a.createGain(),lp=a.createBiquadFilter()
+    lp.type='lowpass';lp.frequency.value=700+1500*vol;lp.connect(g);g.connect(this.ambGain||this.master)
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.13*vol,t+3.5);g.gain.setValueAtTime(.13*vol,t+10);g.gain.linearRampToValueAtTime(0,t+21)
+    for(const [ratio,level] of [[1,.6],[1.2,.45]]){
+      const o=a.createOscillator(),part=a.createGain()
+      o.type='sawtooth';part.gain.value=level
+      o.frequency.setValueAtTime(70*ratio,t);o.frequency.setTargetAtTime(465*ratio,t,1.5);o.frequency.setTargetAtTime(90*ratio,t+10,4.5)
+      o.connect(part);part.connect(lp);o.start(t);o.stop(t+21.1)
+    }
+  }
   // Train horn: a low sawtooth chord through a lowpass, ~1.2 s blast.
   horn(vol=1){
     if(!this.enabled||!this.ctx||vol<.02)return
@@ -251,6 +267,7 @@ export class Sound {
       this.tone(84,43,.14,level*.109,Math.min(.24,2.02/speed))
     }
     this.joint=joint
+    this.jet.gain.setTargetAtTime(g.player.jet?(g.jet?.fire||0)*1.5:0,t,.07)
     if(g.time>this.chirp){
       this.chirp=g.time+3.3+Math.random()*6.3
       if(!v&&!g.transit)this.tone(1700,2600,.184,.044)

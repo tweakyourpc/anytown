@@ -1,3 +1,4 @@
+import {aloft,soar} from './jetpack.js'
 import {fly} from './drone.js'
 import {sail} from './boats.js'
 import {deck,roadAtHeight,sameLevel,groundY} from './elevation.js'
@@ -19,7 +20,7 @@ export function touchesVehicle(p,v,r=.28){
 // nearer side. Without this, a head comes through the roof.
 export function stepClear(game){
   const p=game.player,level=p.deck||0
-  if(game.vehicle||game.drone||game.transit||game.climbing||game.riding)return
+  if(game.vehicle||game.drone||game.transit||game.climbing||game.riding||aloft(game))return
   const inside=(at,r)=>game.cars.find(c=>!c.animal&&!c.boat&&!((c.lift||0)>1.45)&&Math.abs((c.deck||0)-level)<2&&touchesVehicle(at,c,r))
   const car=inside(p,.1)
   if(!car)return
@@ -347,7 +348,7 @@ export function updateMovement(game,input,dt){
   else if(game.drone)fly(game,input,dt)
   else if(game.vehicle?.boat)sail(game,input,dt)
   else if(game.vehicle)drive(game,input,dt)
-  else walk(game,input,dt)
+  else if(!soar(game,input,dt))walk(game,input,dt)
   stepClear(game)
   if(game.vehicle?.boat){
     // At sea there are no lanes, rails or kerbs.
@@ -355,7 +356,7 @@ export function updateMovement(game,input,dt){
     return
   }
   let layer=game.drone?null:roadAtHeight(game.world,game.focus)
-  if(!game.drone&&!game.climbing&&!game.riding&&!game.transit){
+  if(!game.drone&&!game.climbing&&!game.riding&&!game.transit&&!aloft(game)){
     const p=game.focus,level=p.deck||0
     if(game.world.bridges){
       if(perch(game,p,layer))layer=roadAtHeight(game.world,p)
@@ -365,7 +366,7 @@ export function updateMovement(game,input,dt){
     const wedged=inWall(game,p),fell=wedged&&(level>p.deck+1||afloat(game.world,p,standing(game.world,p)))
     game.wedged=wedged&&(input.x||input.z)?(game.wedged||0)+dt:0
     if((fell||game.wedged>.8)&&backToRoad(game,p,level)){game.wedged=0;layer=roadAtHeight(game.world,p)}
-  }else if(game.world.bridges&&!game.drone&&!game.climbing)game.focus.deck=layer?.y||0
+  }else if(game.world.bridges&&!game.drone&&!game.climbing&&!aloft(game))game.focus.deck=layer?.y||0
   if(game.vehicle)Object.assign(game.player,{x:game.vehicle.x,z:game.vehicle.z,yaw:game.vehicle.yaw})
   const road=layer||closestRoad(game.world,game.focus,24)
   game.onRoad=road && road.d<road.road.width/2+.458

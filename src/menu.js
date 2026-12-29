@@ -130,6 +130,7 @@ export function createMenu(deps){
       return
     }
     deps.go('Change your look',()=>deps.act('builder'))
+    if(p.flags?.jetpack)deps.go(p.jet?'Take off the jetpack':'Put on the jetpack',()=>{deps.act('jetpack');youPage()})
     if(g.world.falls){
       deps.go(g.world.water?'Return to the first viewpoint':'Return to the footbridge',()=>deps.standAtFalls(0))
       deps.go('Restore sunset',()=>deps.restoreSunset())

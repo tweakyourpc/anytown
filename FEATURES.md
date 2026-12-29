@@ -278,7 +278,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   in every town and at the Anytown station.
 - Lottery jackpots (Powerball, Mega Millions) on roadside billboards in
   participating states; build-time snapshot fallback.
-- Flock/ALPR cameras from OSM Overpass per district.
+- License plate cameras at the places volunteers mapped, on every piece of map you drive into
+  (`src/flock.js`). A pilot of the drone stands there with a controller and a phone.
+- Noon whistle: at twelve the firehouse siren sounds in Anytown and in half of the small towns
+  (`src/whistle.js`). High airplanes draw trails, short in dry air and long in damp air.
 - Wikipedia news and on-this-day lines for the trolley driver.
 - Live clock/weather where enabled.
 
@@ -302,8 +305,8 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Sections stay visible along the left or at the bottom on a phone.
   Search names appears at the Wall. Maps, directions, Wikipedia landmarks,
   flights board; sky/weather controls; view filters (Normal, Pixel,
-  ASCII, Cyber, Cinema, plus hidden 16-Bit), Konami code
-  ↑↑↓↓←→←→BA unlocks 16-Bit; controllers, touch and keyboard.
+  ASCII, Cyber, Cinema, 16-Bit), Konami code
+  ↑↑↓↓←→←→BA unlocks a jetpack that never runs out of fuel (`src/jetpack.js`); controllers, touch and keyboard.
 - View filters apply to the whole scene incl. DC and Metro.
 
 ## The Anytown showcase street (prototype canon)

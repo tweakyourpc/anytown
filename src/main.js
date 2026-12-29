@@ -25,6 +25,8 @@ import {titleScreen,firstHints} from './title.js'
 import {stations as ownStations} from './score.js'
 import {keep,note,recall,settle} from './resume.js'
 import {linkedSpot,spotLink} from './spot-link.js'
+import {NoonWhistle} from './whistle.js'
+import {howTo,wear,wears} from './jetpack.js'
 import {builtins,embeddedMap,readPack,fromOverpass,coordinates,mapDates} from './maps.js'
 import {Simulation,newProfile,weather,styles,rentalPrice} from './simulation.js'
 import {walkingMode,ride} from './traffic.js'
@@ -105,7 +107,6 @@ let opening,tips,startTitle=false
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const storageKey='anytown-v1'
 try{profile={...profile,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{ /* Local file storage can be unavailable. */ }
-if(profile.flags?.konami16&&!styles.includes('16-Bit'))styles.push('16-Bit')
 if(params.get('walk')==='1')profile.mode=walkingMode
 profile.units??=defaultUnits(navigator.language)
 if(!profile.liveDefaults)Object.assign(profile,{liveWeather:location.protocol!=='file:',liveClock:true,liveDefaults:1})
@@ -565,30 +566,20 @@ function waterOnArrival(world){
     else view.setWater(world)
   }).catch(()=>{})
 }
+// License plate cameras, on the first map and on every piece that rolls in while driving.
+function plateCameras(world){
+  fetchFlock(world).then(list=>{
+    if(!list.length)return
+    world.props.push(...list)
+    if(view.district?.world===world)view.district.add(list)
+  }).catch(()=>{})
+}
 function loadWorld(data,stream=null,metroStart=null){
   const world=prepare(data)
   gasPrices.stateCode=stateCodeAt(world.lat,world.lon)
   loadGasPrices().then(ok=>{if(ok)view.district?.refresh((type,p)=>type==='block'||(type==='prop'&&p.type==='gas'))})
   loadJackpots().then(ok=>{if(ok){view.district?.refresh((type,p)=>type==='prop'&&p.type==='lotteryboard');spectaculars?.bill(undefined,true)}})
-  fetchFlock(world).then(pts=>{
-    const cameras=[]
-    for(const pt of pts||[]){
-      let yaw=pt.yaw
-      if(yaw==null){
-        let best=null,bd=Infinity
-        for(const s of world.streets.near(pt,30)){
-          const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,l2=dx*dx+dz*dz||1
-          const t=Math.min(1,Math.max(0,((pt.x-s.a.x)*dx+(pt.z-s.a.z)*dz)/l2))
-          const qx=s.a.x+dx*t,qz=s.a.z+dz*t,d=Math.hypot(pt.x-qx,pt.z-qz)
-          if(d<bd){bd=d;best={x:qx,z:qz}}
-        }
-        yaw=best?direction(pt,best):0
-      }
-      cameras.push({type:'flockcam',x:pt.x,z:pt.z,yaw})
-    }
-    world.props.push(...cameras)
-    if(cameras.length&&view.district?.world===world)view.district.add(cameras)
-  }).catch(()=>{})
+  plateCameras(world)
   if(world.id==='washington')installMetro(world,JSON.parse(__DCMETRO__))
   guideSession=false
   const tourPacks=installTours(world,world.id==='washington'?tourData():[])
@@ -1210,8 +1201,8 @@ function builder(){
   show('Your look','builder')
   const A=profile.appearance||(profile.appearance=defaultAppearance())
   node('p','You are the traveler who just stepped off the train into Anytown. Make them yours — this look travels with you to every town, and locals will use your name.')
-  node('p',"Chris's own look from his photo — swept-back hair with grey temples, grizzled stubble, heavier build, black tee. One tap applies the lot:")
-  go("Use Chris's look (photo preset)",()=>{Object.assign(A,defaultAppearance());save();builder()},true)
+  node('p',"Chris's own look: short brown hair, stubble, blue eyes and a black T-shirt. One tap applies the lot:")
+  go("Use Chris's look",()=>{Object.assign(A,defaultAppearance());save();builder()},true)
   const nameRow=node('label','Name')
   const nameInput=node('input','',nameRow);nameInput.value=A.name||'';nameInput.maxLength=24
   nameInput.setAttribute('aria-label','Character name')
@@ -1242,6 +1233,7 @@ function builder(){
   go('Back',menu,false)
 }
 // The real town where the city limits are known, else the name the district was opened with.
+const whistle=new NoonWhistle()
 const limits=new Limits(),spoken=new Voice(),gps={next:null,turning:null,time:-1}
 function townOf(p){
   const w=game.world,place=w.osm?limits.at(position(w,p)):null
@@ -2384,7 +2376,7 @@ function act(k){
   const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>{sound(!audio.enabled);profile.sound=audio.enabled;save()},welcome:welcomePage,inside:insidePage,opening:playOpening,front:titleAgain,fresh:freshPage,
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
-    cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
+    jetpack:()=>{wear(game);save()},cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
   actions[k]?.()
 }
 
@@ -2454,7 +2446,7 @@ function controls(){
   let ctrlTold=false
   // Never a key the browser needs: F1, F3, F5, F6, F7, F11, F12 and everything with Ctrl stay with it.
   const hotkeys={Escape:'menu',KeyF:'interact',KeyE:'seat',KeyM:'map',KeyB:'rear',KeyG:'survey',KeyL:'landmarks',KeyP:'flights',KeyU:'flyhud',KeyJ:'guide',KeyR:'radio',KeyV:'cycle',KeyN:'sound',KeyH:'horn',KeyX:'clean',Slash:'help',
-    KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',KeyI:'weather',F4:'time',KeyY:'drone',KeyZ:'filter',BracketLeft:'prev',BracketRight:'next'}
+    KeyT:'land',KeyK:'search',KeyO:'orbit',F2:'towns',KeyI:'weather',F4:'time',KeyY:'drone',KeyQ:'jetpack',KeyZ:'filter',BracketLeft:'prev',BracketRight:'next'}
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.altKey||panel.open||!game)return
     if(e.ctrlKey&&e.key!=='Control')return
@@ -2467,10 +2459,8 @@ function controls(){
     seq=(seq+({ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[e.code]||e.key.toLowerCase())).slice(-10)
     if(seq==='uuddlrlrba'){
       seq=''
-      if(!styles.includes('16-Bit'))styles.push('16-Bit')
-      profile.flags={...profile.flags,konami16:true};save()
-      game.styleIndex=styles.indexOf('16-Bit')
-      game.message('16-BIT MODE UNLOCKED! (Z cycles filters)',6)
+      profile.flags={...profile.flags,jetpack:true};profile.jet=true;save()
+      game.message('Unlocked! '+howTo,9)
       audio.play('horn')
     }
     if(hotkeys[e.code])act(hotkeys[e.code])
@@ -2649,9 +2639,9 @@ function hud(){
   }
   $('firstLabel').textContent=v?'Driver':'First person'
   $('move').textContent=d?'Fly':v?.boat?'Steer':v?'Drive':'Move'
-  $('brake').textContent=d?'Up':'Stop'
-  $('lower').textContent=d?'Down':'Duck'
-  $('run').textContent=v||d?'Boost':'Run'
+  $('brake').textContent=d||wears(g)?'Up':'Stop'
+  $('lower').textContent=d||g.player.lift>0?'Down':'Duck'
+  $('run').textContent=v||d||g.player.lift>0?'Boost':'Run'
   for(const el of document.querySelectorAll('#views button'))el.setAttribute('aria-pressed',String(cam.mode===el.dataset.act))
   const msg=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''}
   msg('notice',g.notice?.text)
@@ -2696,7 +2686,7 @@ function wallExtras(){
 function follow(){
   const dark=game.bore?game.dark:0
   if(dark!==shade)$('dark').style.opacity=shade=dark
-  trip?.follow(game,()=>{scenery();plaquesOnArrival(game.world)},text=>{$('edge').hidden=!text;$('edge').textContent=text})
+  trip?.follow(game,()=>{scenery();plaquesOnArrival(game.world);plateCameras(game.world)},text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
 let shade=0
 function frame(dt,elapsed=dt){
@@ -2800,6 +2790,7 @@ function frame(dt,elapsed=dt){
   }
   if(profile.guide||guideSession||guide.active)guide.update(game.body,mode,game.time,game.riding?false:profile.ordered)
   if(previewPoint)previewPoint.textContent='x '+Math.round(game.body.x)+' · z '+Math.round(game.body.z)
+  whistle.update(game,audio)
   audio.update(game)
   view.render(game,camera,instruments())
   deck?.mount()

@@ -7,6 +7,7 @@ import {deck,groundY,levelOf,roadAtHeight} from './elevation.js'
 import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
 import {settle,within} from './drone.js'
+import {aloft} from './jetpack.js'
 import {allowed,boatFor} from './boat-rules.js'
 import {launchSpot,lookout,freeWater,moveBoats,open,sail} from './boats.js'
 import {reach} from './rails.js'
@@ -25,7 +26,7 @@ import {severe} from './season.js'
 import {weather,manual} from './climate.js'
 export {weather}
 export const clockRates=[0,1,12,60,600,6000]
-export const styles=['Normal','Pixel','ASCII','Cyber','Cinema']
+export const styles=['Normal','Pixel','ASCII','Cyber','Cinema','16-Bit']
 export const sayings=[
   'The county put in a stoplight. Now our rush hour lasts a full minute.',
   'They’re showing a western at the Rialto. Stay through the credits.',
@@ -555,6 +556,7 @@ export class Simulation{
     if(this.vehicle?.boat)return {label:'Go ashore',kind:'ashore'}
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
+    if(aloft(this))return null
     if(this.world.wall){
       if(this.reading&&distance(p,this.reading)<1.3)return {label:"Read "+this.reading.name,kind:"inscription",object:this.reading.entry}
       if(this.world.wall.arms.some(a=>distance(p,a.stand)<4))return {label:"Find a Name",kind:"directory"}
@@ -952,7 +954,7 @@ export class Simulation{
       this.cut(t,8.5,false)
     }
     for(const v of [...this.cars,this.player]){
-      if(v===this.player&&this.vehicle)continue
+      if(v===this.player&&(this.vehicle||aloft(this)))continue
       const d=t?distance(t,v):Infinity
       if(d<14){
         v.ai=false

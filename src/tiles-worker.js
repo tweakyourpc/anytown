@@ -200,7 +200,7 @@ function decode(buffer,x,y,world){
     if(number&&p&&world.addresses.length<40000&&p.x>=tile.x0&&p.x<tile.x1&&p.z>=tile.z0&&p.z<tile.z1)world.addresses.push({...p,number})
   })
   visit('place',(pts,t)=>{
-    if(t.name&&['city','town','village','hamlet'].includes(t.class))world.towns.push({...pts[0],name:t.name})
+    if(t.name&&['city','town','village','hamlet'].includes(t.class))world.towns.push({...pts[0],name:t.name,size:t.class})
   })
   visit('poi',(pts,t)=>{
     const p=pts[0]

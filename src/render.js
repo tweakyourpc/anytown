@@ -518,7 +518,7 @@ export class Renderer {
     this.uniforms.aloft.value=far?1:0
     if(this.hills)this.hills.visible=!this.aerial.wide
     eye.far=Math.max(far,this.hills?16000:1600)
-    const up=game.drone?game.drone.y:game.world.field&&!game.transit?pos.y-groundY(game.world,pos):pos.y
+    const up=game.drone?game.drone.y:game.player.lift>0&&!game.vehicle&&!game.transit?Math.max(game.player.lift,pos.y-groundY(game.world,pos)):game.world.field&&!game.transit?pos.y-groundY(game.world,pos):pos.y
     eye.fov=fov; eye.near=up>7?.38:up>3?.17:.055
     // Seen from well above the roofs nothing is close, and a farther near
     // plane keeps road paint from shimmering against the road.

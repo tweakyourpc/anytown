@@ -60,7 +60,7 @@ export function gait(stride,speed,crouch=0){
   }}
 }
 export function defaultAppearance(){
-  return {name:'Chris',top:'tee',presentation:'male',buildG:1.42,skin:'#d9a074',hair:'#43301f',hairStyle:'swept',beard:true,beardStyle:'stubble',eye:'#3b2314',jacket:'#1d1f24',trousers:'#23252e'}
+  return {name:'Chris',top:'tee',glasses:'none',presentation:'male',buildG:1,skin:'#d9a074',hair:'#725137',hairStyle:'short',beard:true,beardStyle:'stubble',eye:'#2c4f7c',jacket:'#1d1f24',trousers:'#23252e'}
 }
 function blend(a,b,t){
   const n=c=>{const v=parseInt(c.slice(1),16);return [v>>16&255,v>>8&255,v&255]}
@@ -193,6 +193,25 @@ function phone(f){
   f.box(0,.034,-.0085,.164,.04,.001,surface('#7f9a62',K.light,.7))
   f.box(0,.004,0,.05,.03,.02,'#1c2024')
 }
+// Two tanks on the back, with a nozzle under each and a bar for the hands on either side.
+function pack(f){
+  const tank=metal('#c9ced3'),dark='#22272c',red='#c8372d'
+  f.box(0,.24,-.165,.2,.34,.05,dark)
+  for(const k of [-1,1]){
+    f.cyl(k*.092,.25,-.235,.078,.36,tank,14)
+    f.ball(k*.092,.43,-.235,.078,.062,.078,red,14,6)
+    f.cyl(k*.092,.13,-.235,.08,.03,red,14)
+    f.tube([k*.092,.075,-.235],[k*.092,-.03,-.235],.034,dark,12,.062)
+    f.tube([k*.15,.4,-.13],[k*.13,.475,.03],.018,dark,6);f.tube([k*.13,.475,.03],[k*.13,.2,.165],.018,dark,6);f.tube([k*.13,.2,.165],[k*.17,.1,-.13],.018,dark,6)
+    f.tube([k*.2,.12,-.17],[k*.265,.09,.23],.013,dark,7);f.tube([k*.265,.09,.23],[k*.265,.155,.25],.018,'#111417',8)
+  }
+}
+function flame(f){
+  for(const k of [-1,1]){
+    f.tube([k*.092,0,0],[k*.092,-.62,0],.055,surface('#ff8a1e',K.light,2.2),10,.004)
+    f.tube([k*.092,0,.0],[k*.092,-.34,0],.034,surface('#fff1c0',K.light,3.4),8,.003)
+  }
+}
 function walkman(f){
   f.box(.14,-.035,.128,.112,.158,.05,'#2f64b8')
   f.box(.14,-.07,.155,.112,.085,.008,metal('#c9ced3'))
@@ -259,6 +278,8 @@ export function personMesh(p,mat,detail=true){
     head(f,flesh,hairColor,cap,hat,long,beard,detail,player,{bald:A?.hairStyle==='bald',bun:A?.hairStyle==='bun',eye:A?.eye,swept:A?.hairStyle==='swept',stubble:A?.beardStyle==='stubble',glasses:A?.glasses,full:fat})
     if(p.phones)headphones(f)
   })
+  if(p.jet)rig.part(torso,0,0,-.04*fat,pack)
+  const fire=p.jet?rig.part(torso,0,-.03,-.235-.04*fat,flame):null
   const joints=[],shoulder=.207*fitted*thin*(1+.55*fat)
   if(p.flying){
     const held=rig.part(torso,0,.105,.4+.1*fat,controller),screen=rig.part(held,0,.02,.052,phone)
@@ -341,11 +362,20 @@ export function personMesh(p,mat,detail=true){
         thigh.rotation.x=-1.36;thigh.rotation.z=side*.12;knee.rotation.x=.32;foot.rotation.x=-.1
         arm.rotation.x=-.82-swing*.28;elbow.rotation.x=-.62+swing*.2
       }
+      // Off the ground the legs hang and both hands hold the bars of the jetpack.
+      if(p.jet&&p.lift>0&&!p.jet.stands){
+        thigh.rotation.x=-.16-side*.09+Math.sin(time*2.3+side)*.04;knee.rotation.x=.42+side*.1;foot.rotation.x=.35
+        arm.rotation.x=.12;arm.rotation.z=side*.1;elbow.rotation.x=-1.02;elbow.rotation.z=0
+      }
       // Both hands on the controller in front of the chest.
       if(p.flying&&!p.wave){
         arm.rotation.x=-.33-.25*fat;arm.rotation.z=side*.05
         elbow.rotation.x=-1.24+.25*fat;elbow.rotation.z=-side*Math.asin(clamp((shoulder-.108)/.3,0,.8))
       }
+    }
+    if(fire){
+      const size=p.jet.fire||0
+      fire.scale.set(size>.03?1:.001,size>.03?size*(1+.16*Math.sin(time*61)+.1*Math.sin(time*37)):.001,size>.03?1:.001)
     }
     // The eyes are on the phone, and every few seconds on the drone itself.
     if(p.flying){

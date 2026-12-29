@@ -2,7 +2,7 @@ import {politeFetch} from './polite.js'
 // Based on Vertex City's observed aircraft fields (Christopher Davis, MIT).
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,BoxGeometry} from 'three'
 import {km,mapPoint,position} from './geography.js'
-import {DEG,clamp} from './math.js'
+import {DEG,clamp,hash} from './math.js'
 import {simulated} from './flights.js'
 
 export function observations(data,here,now=Date.now()){
@@ -37,6 +37,10 @@ function model(){
   body.setAttribute('position',new Float32BufferAttribute(points,3))
   return new Mesh(body,new MeshBasicMaterial({color:0xeef2f8,side:DoubleSide}))
 }
+// In dry air a trail is gone after a moment. In damp air, the kind that brings clouds, it
+// stays and reaches across the sky. In plane lengths, and it changes from day to day.
+export const trailLength=(cloud=0,now=Date.now())=>5+38*clamp(.1+(cloud||0)*.9+(hash('air'+Math.floor(now/216e5))%100)/160)
+
 export class Airspace{
   // mode: 'simulated' (made-up flights, anywhere, the default) | 'off' | 'live' (relay, 45 s refresh) | 'projected' (typical-day pack replay)
   async loadPack(){
@@ -81,10 +85,17 @@ export class Airspace{
     this.light=new Mesh(new BoxGeometry(.09,.09,.09),new MeshBasicMaterial({color:0xfff7cb}))
     this.light.position.z=-.39
     // High flights draw a trail across the sky.
-    const trail=new BufferGeometry(),w=.05
-    trail.setAttribute('position',new Float32BufferAttribute([-w,0,.7,w,0,.7,-w*1.6,0,6.5,w,0,.7,w*1.6,0,6.5,-w*1.6,0,6.5],3))
-    trail.setAttribute('color',new Float32BufferAttribute([1,1,1,.6,1,1,1,.6,1,1,1,0,1,1,1,.6,1,1,1,0,1,1,1,0],4))
+    // One streak behind each wing. They grow wider, run into each other and fade.
+    const trail=new BufferGeometry(),at=[],tone=[]
+    const steps=[[0,.17,.012,0],[.03,.17,.03,.8],[.25,.15,.06,.7],[.6,.1,.11,.4],[1,.08,.17,0]]
+    for(const side of [-1,1])for(let i=1;i<steps.length;i++){
+      const [a,b]=[steps[i-1],steps[i]],corner=([z,x,w,o],e)=>{at.push(side*x+e*w,0,z);tone.push(1,1,1,o)}
+      corner(a,-1);corner(a,1);corner(b,-1);corner(a,1);corner(b,1);corner(b,-1)
+    }
+    trail.setAttribute('position',new Float32BufferAttribute(at,3))
+    trail.setAttribute('color',new Float32BufferAttribute(tone,4))
     this.trail=new Mesh(trail,new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:DoubleSide}))
+    this.trail.position.z=.45
     scene.add(this.root)
     this.stop()
     this.mode='simulated'
@@ -129,7 +140,8 @@ export class Airspace{
     const now=Date.now()
     if(!projected&&now>=this.next)this.refresh(game)
     const rows=this.current(game)
-    this.trail.material.opacity=day
+    const long=trailLength(game.cloud,now)
+    this.trail.material.opacity=day*(1-clamp(((game.cloud||0)-.6)/.3))
     this.root.visible=rows.length>0
     while(this.root.children.length<rows.length){
       const mesh=this.base.clone()
@@ -146,6 +158,7 @@ export class Airspace{
       mesh.scale.setScalar(clamp(58*scale,13,44))
       mesh.children[0].visible=(now+i*127)%1430<235
       mesh.children[1].visible=a.alt>8000
+      mesh.children[1].scale.z=long
     })
   }
 }

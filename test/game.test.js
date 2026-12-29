@@ -855,7 +855,7 @@ test('Same-city portal snaps an in-building destination to walkable ground and d
 import {models} from '../src/vehicles.js'
 import {styles} from '../src/simulation.js'
 test('View filter is plain styles with no Auto or intoxication legacy, and dead vehicles are gone',()=>{
-  assert.deepEqual(styles,['Normal','Pixel','ASCII','Cyber','Cinema'])
+  assert.deepEqual(styles,['Normal','Pixel','ASCII','Cyber','Cinema','16-Bit'])
   const g=new Simulation(prepare(countryside()))
   assert.equal(g.style,0)
   assert.equal(g.buzz,undefined)
@@ -869,7 +869,7 @@ import {personMesh,defaultAppearance} from '../src/people.js'
 import {Sound} from '../src/sound.js'
 test('Character builder defaults and player appearance build a person',()=>{
   const A=defaultAppearance()
-  assert.deepEqual(Object.keys(A).sort(),['beard','beardStyle','buildG','eye','hair','hairStyle','jacket','name','presentation','skin','top','trousers'])
+  assert.deepEqual(Object.keys(A).sort(),['beard','beardStyle','buildG','eye','glasses','hair','hairStyle','jacket','name','presentation','skin','top','trousers'])
   const g=new Simulation(prepare(countryside()))
   assert.equal(g.player.name,'Chris')
   const mesh=personMesh({id:'player',player:true,appearance:{...A,name:'Robin',presentation:'female',hairStyle:'bun',eye:'#2c4f7c',jacket:'#2c4f7c'},speed:0,stride:0,phase:1},undefined,true)

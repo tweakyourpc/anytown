@@ -1,3 +1,4 @@
+import {nozzles,wears} from './jetpack.js'
 import {groundY,levelOf,roadAtHeight} from './elevation.js'
 import {plateFor} from './plates.js'
 import {distance,forward} from './math.js'
@@ -50,7 +51,7 @@ export class Actors {
       const high=d<(car?33:20)+(item?.high?4:0)
       if(car&&!p.animal&&!p.boat&&!p.plate)p.plate=plateFor(world,p)
       if(!car)p.dress=dressFor(degrees,p.id||'traveler')
-      const type=(p.type||'person')+(p.dress||'')+(p.boat&&p.ai?' with crew':'')+(p.phones?' listening':'')+(p.flying?' flying':'')
+      const type=(p.type||'person')+(p.dress||'')+(p.boat&&p.ai?' with crew':'')+(p.phones?' listening':'')+(p.flying?' flying':'')+(p.jet?' jetpack':'')
       let obj=item?.obj
       if(!obj || item.high!==high||item.color!==p.color||item.type!==type){
         if(obj)disposeObject(obj)
@@ -99,7 +100,9 @@ export class Actors {
     player.riding=vehicle?.animal?vehicle:null
     player.paddles=vehicle&&models[vehicle.type]?.paddle?vehicle:null
     player.flying=game.drone&&!vehicle&&!game.transit?game.drone:null
+    player.jet=wears(game)?game.jet||{fire:0}:null
     figure(player,false,!firstPerson&&showsPlayer(vehicle))
+    if(player.jet?.fire>.05)for(const q of nozzles(player))effects.glows.push({pos:[q.x,levelOf(world,player)+(player.lift||0)+.62,q.z],color:'#ffb347',size:1.1+player.jet.fire,intensity:.5+player.jet.fire*.5})
     for(const [p,{obj}] of items)if(!seen.has(p)){disposeObject(obj);items.delete(p)}
   }
   dispose(){
