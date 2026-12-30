@@ -115,6 +115,8 @@ export class Sound {
     if(key==='shutter'){this.tone(925,83,.075,.27);this.tone(461,78,.15)}
     else if(key==='pulse'){this.tone(1200,94,.23,.34);this.tone(703,66,.19)}
     else if(key==='bump'){this.tone(136,26,.45,.54);this.tone(490,36,.14,.28)}
+    else if(key==='blip')this.tone(1180,1560,.045,.05)
+    else if(key==='scan'){this.tone(210,940,.5,.08);this.tone(1320,1760,.09,.05,.42)}
     else if(key==='door'){this.tone(158,41,.23,.35);this.tone(710,260,.06)}
     else if(key==='doorsOpen'||key==='doorsClose'){
       const [a,b]=key==='doorsOpen'?[554,740]:[784,523]

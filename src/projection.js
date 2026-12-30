@@ -2,7 +2,7 @@ import {DataTexture,DoubleSide,OrthographicCamera,Scene,ShaderMaterial,WebGLRend
 import {millCreek,paintCreek,width,height} from './mill-creek.js'
 import {animateFans} from './inflatables.js'
 import {disposeObject} from './actors.js'
-import {BAY,designMesh,monitor} from './foundry.js'
+import {BAY,designMesh} from './foundry.js'
 import {clamp,distance} from './math.js'
 import vertexShader from './world.vert'
 import fragmentShader from './design.frag'
@@ -90,30 +90,20 @@ export class Projection{
     post.blockSize.value=t>=1.8&&t<3?Math.round(4+8*clamp((2.85-t)*1.9)):0
     return x<BAY.w/2&&Math.abs(z)<BAY.d/2
   }
-  // Solve for a single eye and an off-axis lens. Both the screen and the
-  // exhibit have fixed world coordinates and known projected centres.
-  vantage(ex,w,h){
-    const size=ex?this.display(ex).userData.dimensions:{x:2,y:1.7,z:4}
-    const narrow=w/h<1.14
-    const screenWidth=Math.min(narrow?w*.87:w*.42,narrow?h*.56:h*.81,730)
-    const sx=narrow?w/2:w-screenWidth*.575,sy=narrow?h*.708:h*.49
-    const spaceX=narrow?w:sx-screenWidth*.57,spaceY=narrow?sy-screenWidth*.46:h
-    const tx=spaceX*.5,ty=spaceY*(narrow?.52:.53)
-    const a=screenWidth/monitor.w
-    const b=Math.min(.39*a,.72*spaceX/Math.hypot(size.x,size.z),.61*spaceY/(size.y+.55))
-    const depth=monitor.z*b/(a-b),focal=a*depth
-    const x=(a*monitor.x-(sx-tx))/(a-b)
-    const y=(a*monitor.y+sy-ty-b*(size.y*.5+.036))/(a-b)
-    const pos={x:BAY.x+x,y,z:BAY.z+monitor.z+depth}
-    return {pos,target:{...pos,z:pos.z-1},focus:BAY,hide:true,
-      fov:2*Math.atan2(h*.5,focal)*180/Math.PI,deck:{x:w/2-tx-b*x,y:h/2-sy+a*(y-monitor.y)}}
+  // Stands the eye so that a design of [diagonal, height] fits between the edges `free` (left, top, right, bottom).
+  vantage([wide,tall],w,h,[left,top,right,bottom]){
+    const tx=(left+right)/2,ty=(top+bottom)/2+(bottom-top)*.03
+    const scale=Math.min((right-left)*.8/(wide*1.27),(bottom-top)*.8/(tall+wide*.22)),depth=clamp(2.3*Math.max(wide,tall),3.4,15.2)
+    const y=clamp(tall*.55+depth*.2,.7,BAY.h-.8),pos={x:BAY.x,y,z:BAY.z+depth}
+    return {pos,target:{...pos,z:pos.z-1},focus:BAY,hide:true,fov:2*Math.atan2(h*.5,scale*depth)*180/Math.PI,
+      deck:{x:w/2-tx,y:h/2-ty+scale*(y-tall*.5-.036)}}
   }
-  preview(canvas,ex,angle){
+  // A small picture on `canvas`, or the one on the screen of the pedestal.
+  preview(ex,angle,canvas=null){
     const {r,book}=this.view
     const obj=designMesh(ex,this.mat,book)
     const {x,y,z}=obj.userData.dimensions
-    const w=canvas.width,h=canvas.height
-    this.target??=new WebGLRenderTarget(w,h)
+    const w=canvas?.width||480,h=canvas?.height||300,name=canvas?'small':'target',goal=this[name]??=new WebGLRenderTarget(w,h)
     const half=Math.max(y*.65+Math.hypot(x,z)*.15,Math.hypot(x,z)*.63*h/w)
     const eye=new OrthographicCamera(-half*w/h,half*w/h,half,-half,.01,100)
     eye.position.set(20*Math.sin(angle),y/2+5,20*Math.cos(angle))
@@ -125,14 +115,15 @@ export class Projection{
       this.uniforms.projection.value=4
       book.flush(r)
       r.setClearAlpha(0)
-      r.setRenderTarget(this.target)
+      r.setRenderTarget(goal)
+      r.clear()
       r.render(scene,eye)
+      if(!canvas){this.previewSku=ex.sku;return}
       const data=new Uint8Array(w*h*4)
-      r.readRenderTargetPixels(this.target,0,0,w,h,data)
+      r.readRenderTargetPixels(goal,0,0,w,h,data)
       const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h)
       for(let i=0;i<h;i++)image.data.set(data.subarray(i*w*4,(i+1)*w*4),(h-i-1)*w*4)
       ctx.putImageData(image,0,0)
-      this.previewSku=ex.sku
     }finally{
       r.setClearAlpha(alpha)
       r.setRenderTarget(target)

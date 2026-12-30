@@ -11,17 +11,17 @@ function index(world){
   let data=districts.get(world)
   if(data)return data
   const occupied=new Grid(16)
-  for(const p of world.props){
+  for(const p of world.props||[]){
     if(p.type==='drive'||p.type==='fence'){
       const drive=p.type==='drive'
       const q={...p,width:p.size,length:drive?p.length:.2}
       occupied.add(q,p,Math.max(q.width,q.length))
     }else if(['tree','pole','mailbox','mail','lamp','hydrant','flag','sign','bin'].includes(p.type)){
-      occupied.add({...p,r:p.type==='tree'?.55:p.type==='sign'?2.2:.24},p,2.3)
+      occupied.add({...p,source:p,r:p.type==='tree'?.55:p.type==='sign'?2.2:.24},p,2.3)
     }
   }
   for(const p of world.parkingSpots||[])occupied.add(p,p,4)
-  for(const l of world.lots)if(l.points)occupied.add(l,bounds(l.points))
+  for(const l of world.lots||[])if(l.points)occupied.add(l,bounds(l.points))
   data={occupied,yards:new WeakMap(),plans:new WeakMap()}
   districts.set(world,data)
   return data
@@ -36,9 +36,13 @@ export function facade(world,b){
   if(road)return sides.filter(p=>p.w>3).sort((a,b)=>distance(a,road)-distance(b,road))[0]
 }
 
-function nearRect(p,r,q){
+export function nearRect(p,r,q){
   const dx=p.x-q.x,dz=p.z-q.z,c=Math.cos(q.yaw),s=Math.sin(q.yaw)
   return Math.abs(c*dx-s*dz)<q.width/2+r&&Math.abs(s*dx+c*dz)<q.length/2+r
+}
+
+export function yardObstacles(world){
+  return index(world).occupied
 }
 
 // Use the porch, door path, garage, pavement and actual planting positions.

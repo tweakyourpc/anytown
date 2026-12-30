@@ -1,3 +1,4 @@
+import {snag} from './eagle.js'
 import {accessSign} from './bays.js'
 import {drawCircuit} from './circuit.js'
 import {Batch,K,lit,metal,surface,tint,pane} from './mesh.js'
@@ -740,6 +741,7 @@ function drawTrain(f){
   car(-9.6,7.4,coachM);car(-17.8,7.4,coachM);car(-26,7.4,surface('#274435',K.paint))
 }
   if(type==='train'){drawTrain(f);return}
+  if(type==='birdmodel'&&o.species==='eagle'){snag(f);return}
   if(type==='birdmodel'){const sp=animalById(o.species);if(sp)drawBird(f,sp,true);return}
   if(type==='crossinggate'){drawCrossingGate(f,o);return}
   if(type==='crosspanel'){drawCrossPanel(f,o);return}

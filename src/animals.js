@@ -87,9 +87,9 @@ export const ANIMALS=[
     game:'Zoo prototype (Prototype Aviary): the fish-hawk planned for Florida and large-lake districts.',where:'Coasts & big lakes (planned)',
     size:1.25,wing:1,body:'#e8e4da',wingCol:'#4a4238',beak:'#2c2c30',beakLen:.09,neck:.06,leg:.09,habitat:'water',flush:34,fly:16,flap:3,glide:true,wm:(lat,gulf)=>gulf||lat>38,months:[2,3,4,5,6,7,8,9]},
   {id:'eagle',common:'Bald Eagle',scientific:'Haliaeetus leucocephalus',order:'Accipitriformes',family:'Accipitridae',className:'Aves',conservation:'Least Concern (recovered)',
-    regions:'North America near large water bodies',migration:'Northern birds move to open water/coasts for winter',home:'Lakes, rivers, coasts',diet:'Fish, waterbirds, carrion',status:'prototype',
-    game:'Zoo prototype (Prototype Aviary): a rare soaring visitor planned for big-water districts, not a yard bird.',where:'Large waters, Alaska to the Gulf (planned)',
-    size:1.6,wing:1.35,body:'#6b4e33',wingCol:'#54392a',head:'#f2f0e6',beak:'#e8b64c',beakLen:.12,neck:.05,leg:.1,habitat:'fly',flush:40,fly:17,flap:2.2,glide:true,wm:()=>true,months:ALL},
+    regions:'North America near large water bodies',migration:'Northern birds move to open water/coasts for winter',home:'Lakes, rivers, coasts',diet:'Fish, waterbirds, carrion',status:'live',
+    game:'Circles over lakes, rivers and coasts on flat wings, then settles on top of the tallest tree. One lives on a dead tree in the zoo.',where:'Large waters, Alaska to the Gulf',
+    size:1.6,wing:1.35,body:'#6b4e33',wingCol:'#54392a',head:'#f2f0e6',beak:'#e8b64c',beakLen:.12,neck:.05,leg:.1,habitat:'perch',soars:true,flush:26,fly:12.5,flap:2.2,glide:true,wm:()=>true,months:ALL},
   // Farm & domestic (long-standing in-game animals, zoo paddock residents)
   {id:'horse',common:'Domestic Horse',scientific:'Equus ferus caballus',order:'Perissodactyla',family:'Equidae',className:'Mammalia',conservation:'Domestic',
     regions:'Farms everywhere',migration:'—',home:'Pasture and paddock',diet:'Grasses, hay, grain',status:'live',game:'Rideable in Anytown whose farm rows are full of them; zoo farm paddock residents.',where:'Farms & the zoo farm paddock'},
@@ -111,7 +111,7 @@ export const animalById=id=>ANIMALS.find(a=>a.id===id)
 export const REGIONS=[
   {id:'florida',name:'Florida & Gulf Coast',blurb:'Wetlands, lagoons and subtropical towns: herons, spoonbills, parakeets and anoles.'},
   {id:'interior',name:'North American Interior',blurb:'Towns, farms and parkland across the temperate US: robins, cardinals, crows, geese and the farm herd.'},
-  {id:'prototype',name:'Prototype Aviary',blurb:'Species being modelled before they earn wild behaviour: wood stork, flamingo, osprey, bald eagle.'},
+  {id:'prototype',name:'Prototype Aviary',blurb:'Species being modelled before they earn wild behaviour: wood stork, flamingo and osprey, next to the bald eagle.'},
 ]
 const FLORIDA=new Set(['egret','heron','spoonbill','parakeet','grackle','anole'])
 export function regionOf(a){

@@ -94,6 +94,16 @@ const trialVehicles=[
 // Every finished object of src/engine/shapes. One that props.js draws is already listed as that prop.
 const made=shapes.filter(o=>!o.prop&&!o.sight).map(o=>({sku:'AT-SK-'+o.id.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.title,group:o.group,shape:o.id,prototype:false}))
 const standing=handmade.map(o=>({sku:'AT-LM-'+o.name.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.name,group:o.park?'National parks':'Landmarks',landmark:o.name,note:'A scale model. The real size stands in its park.',prototype:false}))
+// Animals that are sculpted but do not walk through the world yet.
+const sculpted=[
+  ['labrador','Yellow Labrador','Canis familiaris','Broad head, square muzzle, folded ears and a tail like an otter.',0],
+  ['labrador','Black Labrador','Canis familiaris','The same friendly face in black.',1],
+  ['labrador','Chocolate Labrador','Canis familiaris','The same friendly face in brown.',2],
+  ['shepherd','German Shepherd','Canis familiaris','Upright ears and a dark saddle.'],['beagle','Beagle','Canis familiaris','A small hound with long ears.'],['cat','House cat','Felis catus','At home in yards, barns and on porches.'],
+  ['graysquirrel','Gray squirrel','Sciurus carolinensis','Eastern woods, parks and yards.'],['chipmunk','Eastern chipmunk','Tamias striatus','Woods of the East. Sleeps through the winter.'],['raccoon','Raccoon','Procyon lotor','Near water and garbage cans, mostly at night.'],
+  ['opossum','Virginia opossum','Didelphis virginiana','The only marsupial north of Mexico.'],['redfox','Red fox','Vulpes vulpes','Farmland, wood edges and yards at dusk.'],['coyote','Coyote','Canis latrans','Nearly every state, from desert to suburb.'],
+  ['wolf','Gray wolf','Canis lupus','Alaska, the Great Lakes and the northern Rockies.'],['bobcat','Bobcat','Lynx rufus','Woods, swamps and rocky country.']
+].map(([beast,label,latin,note,breed=0])=>({sku:'AT-ZB-'+beast.toUpperCase()+(breed?'-'+(breed+1):''),label,group:'Wildlife',beast,breed,latin,note,prototype:true}))
 // Christmas, Halloween and whatever else goes up in a front yard is one group. Lights that work all year are another.
 const seasonal='Seasonal'
 const lights=new Set(['Street lamp','School speed limit'])
@@ -110,6 +120,7 @@ export const deckDesigns=[
     })[item.department]||item.department.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),
     prototype:item.status==='Sculta prototype'
   })),
+  ...sculpted,
   ...ANIMALS.map(a=>({sku:a.sku,label:a.common,group:'Wildlife',species:a.id,prototype:a.status==='prototype'}))
 ].sort((a,b)=>Number(b.sku==='AT-GA-007')-Number(a.sku==='AT-GA-007')||
   Number(!!b.vehicle)-Number(!!a.vehicle)||a.group.localeCompare(b.group)||a.label.localeCompare(b.label))
@@ -119,7 +130,7 @@ export function findDesigns(status,group,query){
   return deckDesigns.filter(d=>{
     if(status!=='All'&&d.prototype!==(status==='Prototypes'))return false
     if(group&&d.group!==group)return false
-    const text=[d.label,d.sku,d.group,d.department,d.shape,d.spook&&'halloween pumpkin',d.species,d.vehicle,d.prop?.type].join(' ').toLowerCase()
+    const text=[d.label,d.sku,d.group,d.department,d.shape,d.spook&&'halloween pumpkin',d.species,d.beast,d.latin,d.vehicle,d.prop?.type].join(' ').toLowerCase()
     return words.every(word=>text.includes(word))
   })
 }

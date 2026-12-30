@@ -147,6 +147,12 @@ void main(){
   vec4 grit=texture2D(grain,h*.156);
   float speck=(grit.r-.5);
   float soft=grit.b-.5;
+  #ifdef FOREST
+  if(kind==0){
+    A*=.99+soft*.42+speck*.31;
+    N=normalize(N+vec3(speck*.25,.38,soft*.35));
+  }
+  #endif
   if(wild>.5&&open(param)){
     // Rock faces: layers that run level through a whole canyon, streaks where water ran down.
     float cliff=1.-smoothstep(.68,.95,N.y);
@@ -224,6 +230,30 @@ void main(){
     float line=fract((kind==28?pos.x+pos.z*.18:h.x)*4.);
     A*=.92+soft*.36+speck*.108+.11*smoothstep(.12,.16,line);
     shine=.06;
+  }else if(kind==26&&param>3.5){
+    // Spanish moss: threads that part toward the bottom, each lock with its own length.
+    float side=pos.x+pos.z;
+    float lock=texture2D(grain,vec2(side*.23,.13)).r,thread=texture2D(grain,vec2(side*1.1,pos.y*.045)).g;
+    float down=1.-coords.y,edge=abs(coords.x-.5)*2.;
+    if(thread*1.1+lock*.7<.62+.5*down+.4*edge*edge)discard;
+    A*=.62+.75*thread;
+  }else if(kind==26&&param>2.5){
+    // Pine straw: fallen needles in every direction, thin at the edge.
+    float strewn=texture2D(grain,pos.xz*vec2(2.3,.31)).r+texture2D(grain,pos.zx*vec2(2.1,.27)+.4).g;
+    float out2=length(coords-.5)*2.;
+    if(strewn+speck*1.3<.62+.75*out2*out2)discard;
+    A*=.5+.55*strewn;
+  }else if(kind==26&&param>1.5){
+    // Pine bark: long plates, rust and gray, with black furrows between them.
+    float turn=atan(N.z,N.x)*1.2732+.55*(texture2D(grain,vec2(.7,pos.y*.17)).r-.5),row=floor(turn+.5);
+    float up=pos.y*2.7+fract(row*.618)*1.7+.5*(texture2D(grain,vec2(turn*.13,pos.y*.21)).b-.5);
+    vec2 cell=vec2(abs(fract(turn+.5)-.5),abs(fract(up)-.5));
+    // Plates have round shoulders and ragged sides, so it never looks laid like brick.
+    float rim=.5-pow(pow(cell.x,3.4)+pow(cell.y,3.4)*.92,.294)+speck*.17+soft*.12;
+    float own=fract(sin(row*17.3+floor(up)*41.7)*91.7);
+    A=mix(vec3(.47,.30,.215),vec3(.60,.475,.40),own)*(.86+soft*.5+speck*.4);
+    A*=.9+.16*step(.5,fract(rim*13.+soft));
+    A=mix(vec3(.115,.085,.075),A,smoothstep(.018,.095,rim));
   }else if(kind==6 ||kind==26){
     float u=kind==26||param>.5?h.x:h.y;
     float cut=fract(u*5.);
@@ -321,9 +351,16 @@ void main(){
     }else{
       // One long feather: a pale shaft and fine barbs that run out from it.
       float w=fwidth(coords.x),side=abs(coords.x),far=smoothstep(.3,1.,fwidth(coords.y)*60.);
-      float barb=.5+.5*sin((coords.y*-param*9.-side*3.)*6.283);
-      A*=mix(.93+.12*barb,1.,far)*(1.-.22*smoothstep(.72,1.,side));
-      A=mix(A,A*1.35+.05,1.-smoothstep(.03,.07+w,side));
+      bool rim=param<-30.;
+      float barb=.5+.5*sin((coords.y*(rim?-param-30.:-param)*9.-side*3.)*6.283);
+      A*=mix(.93+.12*barb,1.,far);
+      if(rim){
+        // Body feathers: dark at the root where the next row lies over them, a pale worn rim at the end.
+        float worn=max(smoothstep(.6,.95,side)*smoothstep(.3,.7,coords.y),smoothstep(.84,.98,coords.y));
+        A*=mix(.62,1.08,smoothstep(.15,.7,coords.y));
+        A=mix(A,A*1.55+vec3(.035,.026,.016),worn*.7);
+      }else A*=1.-.22*smoothstep(.72,1.,side);
+      A=mix(A,A*(1.+.35*(1.-A.g))+.04*(1.-A.g),1.-smoothstep(.03,.07+w,side));
     }
     A*=1.+.3*pow(1.-sat(dot(N,V)),3.);
     shine=.05;
@@ -360,6 +397,32 @@ void main(){
     emission=bridgeGlow(coords.x)*param*(1.-smoothstep(.1,.5,daylight))*(.72+soft*.5);
     shine=.03;
 #endif
+  }else if(kind==60){
+    if(param<-1.5){
+      // The windows of the crown: dark by day, lit at night.
+      shine=.6;polish=.2;emission=vec3(1.,.78,.42)*(night*1.1+dusk*.25);
+    }else if(param<0.){
+      // Gold leaf on the flame. After dark it is lit from within.
+      shine=.8;polish=.3;A*=.9+.2*soft;
+      emission=A*vec3(1.,.86,.62)*(.1+1.05*night);
+    }else{
+      // Copper after a century of sea air: pale green, streaked by the rain, brown and dark where the folds keep it dry.
+      // Rain runs down in soft streaks and leaves clouds of lighter and darker green.
+      float open2=coords.y,streak=texture2D(grain,vec2(h.x*.09,pos.y*.006)).r,cloud2=texture2D(grain,vec2(h.x*.011,pos.y*.009)).g;
+      A*=.9+.13*streak+.14*(cloud2-.3);
+      A=mix(A,vec3(.62,.76,.68),.22*sat((cloud2-.5)*3.)*open2);
+      A=mix(vec3(.075,.105,.09),A,smoothstep(.05,.86,open2));
+      // Floodlights stand below: what faces down and out gets most.
+      // Two banks of lamps from the front corners, so the folds keep their shadows.
+      vec3 lampA=normalize(vec3(.95,-.55,.55)),lampB=normalize(vec3(-.1,-.5,1.)),lampC=normalize(vec3(-.8,-.6,-.6));
+      float wash=.10+.62*pow(sat(dot(N,lampA)*.75+.25),1.4)+.34*pow(sat(dot(N,lampB)*.75+.25),1.4)+.3*sat(dot(N,lampC));
+      emission=A*vec3(1.,.97,.84)*param*(night*.95+dusk*.1)*(.12+.88*open2*open2)*wash;
+      shine=.12;polish=.03;
+    }
+  }else if(kind==61){
+    // Granite blocks with floodlight on them.
+    float rough2=step(1.,param);A*=mix(1.,blocks(h*.74),.35+.45*rough2)*(.93+soft*.3+speck*.12);
+    emission=A*vec3(1.,.9,.72)*fract(param)*(night*.62+dusk*.08)*(.55+.45*sat(N.x*.6+N.z*.6+.2));
   }else if(kind==38){
     // Hero monuments: stone shading, but the skyline stays readable at Mall
     // distances (see the fog exemption below). param > 0 is floodlighting:
@@ -383,6 +446,9 @@ void main(){
   if(snow>0.){
     bool bank=kind==31;
     bool terrain=kind==4||kind==14||kind==23||kind==13||kind==29;
+    #ifdef FOREST
+    terrain=terrain||kind==0;
+    #endif
     bool roof=kind==5||kind==28||kind==55;
     float cover=smoothstep(.0,.06,snow+soft*.029)*smoothstep(.25,.87,N.y);
     if(terrain||roof||bank||road||(kind==3&&pos.y<1.2)){
@@ -489,7 +555,7 @@ void main(){
   #endif
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
-  if(kind==38)fogAmount*=.15;
+  if(kind==38||kind==60||kind==61)fogAmount*=mix(.6,.15,night);
   vec3 haze=horizon+towardSun(-V,lightDir,cloud)*daylight;
   // With real hills around, streets seen from above fade into the land beyond
   // them and not into a white bank. Seen level, the sky is what lies behind.

@@ -349,7 +349,7 @@ function planting(f,world,b,spec,look,sides,lod){
     else if(kind==='desert'){if(lod<2)saguaro(p,r.range(2.2,3.8),r)}
     else tree(p,kind==='oak'?r.range(7.5,10):r.range(5,8.6),r,lod,kind==='oak'?'elm':'shade')
   }
-  plantings(b,r,(x,z)=>plant(x,z,spec.tree))
+  if(!world.osm)plantings(b,r,(x,z)=>plant(x,z,spec.tree))
   if(lod>1)return
   const paving=surface('#bcb3a2',K.stone)
   walk.flat(0,.021,0,d.width,len,paving)
@@ -358,7 +358,7 @@ function planting(f,world,b,spec,look,sides,lod){
     const path=plan.garage===plan.door&&entryPath(front,plan.entry,d)
     if(path)f.at(path.x,0,path.z,path.yaw).flat(0,.03,0,path.width,path.length,paving)
   }
-  if(row||spec.porch?.wide||spec.yard==='gravel')return
+  if(world.osm||row||spec.porch?.wide||spec.yard==='gravel')return
   for(const s of [-1,1]){
     const x=s*front.w*.32
     if(plan.width&&plan.garage===plan.door&&Math.abs(x-plan.offset)<plan.width/2+1.1||Math.abs(x-plan.entry)<front.w*.16+1)continue

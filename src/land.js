@@ -122,12 +122,10 @@ export function horizon(world,material){
   const g=new BufferGeometry()
   g.setAttribute('position',new BufferAttribute(pos,3))
   g.setIndex(index);g.computeVertexNormals()
-  const up=g.attributes.normal,wild=world.wild&&painter(world,world.land.far.cover)
+  const up=g.attributes.normal,paintLand=painter(world,world.land.far.cover)
   for(let k=0;k<n*n;k++){
     if(world.land.far.wet?.[k]){paint.set(world.wild?[46,92,112,K.water]:[38,84,98,K.plain],k*4);continue}
-    if(wild){paint.set([...wild(pos[k*3],pos[k*3+2],pos[k*3+1],up.getY(k)).slice(0,3),K.plain],k*4);continue}
-    const rock=clamp((.93-up.getY(k))*7)
-    paint.set([86+46*rock,103+17*rock,66+42*rock,K.plain],k*4)
+    paint.set(paintLand(pos[k*3],pos[k*3+2],pos[k*3+1]+4,up.getY(k)),k*4)
   }
   g.setAttribute('pigment',new BufferAttribute(paint,4,true))
   g.setAttribute('uv',new BufferAttribute(new Float32Array(n*n*2),2))

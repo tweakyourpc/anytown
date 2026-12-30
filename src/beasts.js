@@ -3,6 +3,7 @@ import {K} from './mesh.js'
 import {TAU,clamp,hash,lerp,random} from './math.js'
 import {boneset,moment,strideAt} from './gait.js'
 import {Skin,blend,denser,field,rgb,smooth} from './skin.js'
+import {hangingEar,muzzle} from './muzzle.js'
 import {along,bite,cast,egg,join,limb,lines,trunk} from './clay.js'
 
 // Four-legged animals: sculpted in one piece, with hair, over a skeleton that walks, trots and gallops.
@@ -51,7 +52,7 @@ function sculpture(spec){
   const start=spec.crest?0:Math.max(0,spec.body.findIndex(r=>r[0]>=nz-.001)-1),slim=[[.6,.62,.5],[.8,.82,.66],[.95,.97,.86]]
   const body=trunk(rows),neck=along(spec.crest||spec.body.slice(start).map(([z,y,w,up,down],i)=>{const [a,b,c]=slim[i]||[1,1,1];return [z,y,w*a,up*b,down*c]}),22),head=along(spec.head,24)
   const fore=limb(spec.fore.rows,spec.fore.x),hind=limb(spec.hind.rows,spec.hind.x),f=spec.fore,h=spec.hind
-  const [ex,ey,ez,er]=spec.eye
+  const [ex,ey,ez,er]=spec.eye,[bx,by,bk]=spec.brow||[-.55,.75,1]
   // Shoulder blade, upper arm, thigh and buttock lie between the joints. A species adds its own forms.
   const {fore:F,hind:H}=rigOf(spec),fw=f.rows[2][2],hw=h.rows[2][2],m=tall/1.5,strong=spec.strong||1
   const add=[
@@ -60,7 +61,7 @@ function sculpture(spec){
     muscle(h.x*.92,H.hip,H.stifle,hw*1.05,.13*m*strong,.05*m,-.02*m,.1),muscle(h.x*.92,[H.hip[0]-.14*m,H.hip[1]-.03*m],[lerp(H.stifle[0],H.hock[0],.55),lerp(H.stifle[1],H.hock[1],.4)],hw*.9,.11*m*strong,.02*m,0,.1),
     muscle(h.x,H.stifle,[lerp(H.stifle[0],H.hock[0],.6),lerp(H.stifle[1],H.hock[1],.6)],hw*.62,.075*m*strong,.02*m,-.01*m,.06),
     ...(spec.add||[])].map(e=>[egg(e),(e[7]||.05)*tall/1.5])
-  const cut=[...(spec.cut||[])].map(e=>[egg(e),(e[7]||.05)*tall/1.5]),brow=[egg([ex-er*.55,ey+er*.75,ez,er*1.25,er*.95,er*1.9]),egg([ex+er*.35,ey,ez+er*.1,er*1.15,er*.95,er*1.35])]
+  const cut=[...(spec.cut||[])].map(e=>[egg(e),(e[7]||.05)*tall/1.5]),brow=[egg([ex+er*bx,ey+er*by,ez,er*1.25,er*.95,er*1.9*bk]),egg([ex+er*.35,ey,ez+er*.1,er*1.15,er*.95,er*1.35*bk])]
   const s=m
   const form=(x,y,z)=>{
     const legs=Math.min(fore(x,y,z),hind(x,y,z))
@@ -92,11 +93,14 @@ function eased({points,faces,hold},times){
     return all.map(([b,w])=>[b,w/sum])
   })
 }
+// The box around it has to hold strong thighs, too: what reaches its wall is cut open.
 // Made once for a species and shared: the shape, which bones hold each point, and how much light reaches it.
 export function shapeOf(spec,detail){
   const known=casts.get(spec)||{};casts.set(spec,known)
   if(known[detail])return known[detail]
-  const m=sculpture(spec),t=spec.tall,s=t/1.5,c=(detail?.039:.066)*s,{fore:f,hind:h}=spec,wide=Math.max(...m.rows.map(r=>r[3]))*1.12+.05*s
+  const m=sculpture(spec),t=spec.tall,s=t/1.5,rows=spec.trunk||spec.body,
+    // Low and long ones get coarser cells close by: as many for an opossum as for a horse. The far shape has few already.
+    c=detail?.039*s*clamp((spec.head.at(-1)[0]-rows[0][0])/t/1.5,1,spec.fur?3:1.05):.066*s,{fore:f,hind:h}=spec,wide=Math.max(...m.rows.map(r=>r[3]*1.12),...[f,h].flatMap(l=>l.rows.map(r=>l.x+r[2]*1.25)),...(spec.add||[]).map(q=>Math.abs(q[0])+q[3]*1.1))+.07*s
   const legs=r=>[Math.min(...r.rows.map(q=>q[1]-q[3])),Math.max(...r.rows.slice(4).map(q=>q[1]+q[3]))]
   const tips=spec.head,faceZ=[spec.poll[0],tips.at(-1)[0]+.03*s],xs=lines(.009*s,wide,c,[[.0,Math.max(f.x,h.x)+.05*s,c*.62]])
   const ys=lines(-.07*s,Math.max(...m.rows.map(r=>r[1]),...(spec.crest||spec.body).map(r=>r[1]+r[3]),...tips.map(r=>r[1]+r[3]))+.06*s,c,[[-.02,f.foot[1]*1.3,c*.55],[Math.min(...tips.map(r=>r[1]-r[4])),Math.max(...tips.map(r=>r[1]+r[3])),c*(detail?.6:.8)]])
@@ -182,6 +186,8 @@ export function beastMesh(v,kind,material,detail=true){
     if(patch)spot=spots(p)-(c.clean??.35)*l*smooth((spec.hind.top[1]*.62-p[1])/(.12*t))
     if(wool)col=blend(col,wool,smooth((p[2]+.12*mottle(p[0]*7,p[1]*7,3)*t-c.front[1])/(.16*t)+.5))
     if(c.saddle)col=blend(col,rgb(c.saddle),smooth((p[1]/t-(c.high??.72)+.1*(mottle(p[2]*5,p[1]*5,1)-.5))/.16+.5)*(f<0?1:.8))
+    // A tabby: dark bands around body and legs that waver and break off.
+    if(c.stripes&&f<0){const w=(l>.4?p[1]:p[2])*c.stripes[0]/t+1.6*mottle(p[0]*9,p[1]*9,p[2]*4+3);col=blend(col,rgb(c.stripes[1]),smooth((Math.sin(TAU*w)-.15)/.5+.5)*(c.stripes[2]||.6)*smooth((p[1]/t-.12)/.2))}
     if(c.dapple)col=blend(col,rgb(c.dapple),.6*smooth((mottle(p[0]*17,p[1]*17,p[2]*17)-.5)/.16+.5)*(1-l))
     col=blend(col,under,smooth((-n[1]-(c.belly??.45))/.3)*(1-l*.6))
     if(c.legs)col=blend(col,low,l*smooth(((c.black??spec.fore.knee[1]*1.12)-p[1])/(.1*t)+.5))
@@ -190,7 +196,7 @@ export function beastMesh(v,kind,material,detail=true){
       if(c.blaze&&f>.14&&n[1]>.05){const edge=smooth((.02*t*(c.wide||1)*(1.15-.5*Math.abs(f-.5))-ax)/(.006*t)+.5);col=blend(col,rgb(c.blaze),edge);if(edge>.5)spot=-1}
       const soft=smooth((f-(c.nose??.72))/.12);col=blend(col,nose,soft);if(soft>.3)spot=-1
       // The mouth is a line, the eye has a dark rim.
-      const my2=(Math.hypot(ax-ex,p[1]-ey,p[2]-ez)-er)/er;if(my2<1.1)col=blend(col,rgb('#1d1613'),(1-my2/1.1)*.8)
+      const my2=(Math.hypot(ax-ex,p[1]-ey,p[2]-ez)-er)/er;const rim=spec.rim||1.1;if(my2<rim)col=blend(col,rgb('#1d1613'),(1-my2/rim)*.8)
     }
     if(p[1]<hoofTop){col=rgb(c.hoof||'#2f2822');spot=-1}
     else if(c.sock){const at=(p[2]>0?2:0)+(p[0]>0?1:0),high=(c.sock[at]||0)*t;if(p[1]<high&&l>.5)col=blend(col,rgb('#ebe6da'),smooth((high-p[1])/(.02*t)))}
@@ -209,15 +215,18 @@ export function beastMesh(v,kind,material,detail=true){
   s.cast(shape,look,{kind:K.fur,code,hair,shells:detail?fur.shells||4:0})
   // Eyes and nostrils sit in the skin, wherever the skin is.
   const sunk=([x,y,z],deep)=>{let q=[x,y,z];for(let k=0;k<4;k++){const g=shape.slope(...q),l=Math.hypot(...g)||1,d=shape.form(Math.abs(q[0]),q[1],q[2])/l;q=q.map((v,i)=>v-g[i]/l*(d+deep)*.8)}return q}
-  const eyeAt=sunk([ex,ey,ez],er*.62),nose2=spec.nostril&&sunk(spec.nostril,spec.nostril[3]*.72)
+  const eyeAt=sunk([ex,ey,ez],er*(spec.deep??.62)),nose2=spec.nostril&&sunk(spec.nostril,spec.nostril[3]*.72)
   for(const side of [-1,1]){
     s.ball(side*eyeAt[0],eyeAt[1],eyeAt[2],er,c.eye||'#17120e',head,K.paint)
     if(c.pupil)s.ball(side*(eyeAt[0]+er*.34),eyeAt[1],eyeAt[2]+er*.12,er*.74,'#0b0908',head,K.paint)
+    if(spec.glint)s.ball(side*(eyeAt[0]+er*.52),eyeAt[1]+er*.42,eyeAt[2]+er*.72,er*.17,'#ffffff',head,K.paint,6)
     if(nose2)s.ball(side*nose2[0],nose2[1],nose2[2],spec.nostril[3],'#1c1513',head,0,6)
   }
+  if(spec.face)muzzle(s,spec.face,c,head)
   // Ears turn by themselves: a leaf shape with a hollow inside.
   const ears=[-1,1].map(side=>{
-    const [x,y,z]=spec.ear.at,bone=s.bone(head,side*x,y,z),{long,wide:w,out,ahead=0}=spec.ear
+    const [x,y,z]=spec.ear.at,bone=s.bone(head,side*x,y,z),{long,wide:w,out,ahead=0,hang}=spec.ear
+    if(hang){hangingEar(s,hang,bone,side,rgb(c.earBack||c.main),rgb(c.ear||c.main));return {bone,side}}
     const up=new Vector3(side*Math.sin(out),Math.cos(out)*Math.cos(ahead),Math.sin(ahead)*Math.cos(out)),across=new Vector3(0,0,1).cross(up).normalize(),deep=up.clone().cross(across)
     const leaf=Array.from({length:7},(_,i)=>{
       const q=i/6,open=w*Math.sin(Math.PI*Math.min(1,.2+q*.8))**.8*(1-q*.25)+.001
@@ -256,9 +265,14 @@ export function beastMesh(v,kind,material,detail=true){
     const path=Array.from({length:5},(_,j)=>{const e=j/4;return [q[0]*(1-.35*e),q[1]-k*e,q[2]-.12*k*e*e]})
     s.lock(path,path.map(()=>[Math.cos(yaw),0,Math.sin(yaw)]),(detail?.06:.1)*t/1.5,shade(),()=>[[bone,1]],Math.floor(r()*40)/7)
   }
-  // The tail hangs from two bones.
-  const [tz,ty]=spec.tail.at,tl=spec.tail.long,t1=s.bone(pelvis,0,ty,tz),t2=s.bone(t1,0,ty-tl*.4,tz-tl*.12),a1=t1.userData.id,a2=t2.userData.id
-  const tailHold=q=>{const k=smooth((q-.3)/.25);return [[a1,1-k],[a2,k]].filter(w=>w[1]>.004)},course=q=>[ty-tl*q,tz-tl*(.02+.16*Math.sin(Math.min(1,q*1.6)*1.5))]
+  // The tail hangs from two bones, or goes its own `way`: angles above straight back, in degrees, evenly spread along it.
+  const [tz,ty]=spec.tail.at,tl=spec.tail.long,ways=spec.tail.way,way=[[ty,tz]]
+  if(ways)for(let i=0;i<40;i++){const u=i/39*(ways.length-1),k=Math.min(ways.length-2,Math.floor(u)),a=lerp(ways[k],ways[k+1],smooth(u-k))*Math.PI/180;way.push([way[i][0]+tl/40*Math.sin(a),way[i][1]-tl/40*Math.cos(a)])}
+  const [jy,jz]=ways?way[16]:[ty-tl*.4,tz-tl*.12],t1=s.bone(pelvis,0,ty,tz),t2=s.bone(t1,0,jy,jz),a1=t1.userData.id,a2=t2.userData.id
+  const tailHold=q=>{const k=smooth((q-.3)/.25);return [[a1,1-k],[a2,k]].filter(w=>w[1]>.004)},course=q=>{
+    if(!ways)return [ty-tl*q,tz-tl*(.02+.16*Math.sin(Math.min(1,q*1.6)*1.5))]
+    const u=clamp(q)*40,k=Math.min(39,Math.floor(u));return [lerp(way[k][0],way[k+1][0],u-k),lerp(way[k][1],way[k+1][1],u-k)]
+  }
   if(spec.tail.hair||spec.tail.tuft){
     const flow=spec.tail.hair,start=flow?0:.7,rows=spec.tail.rows.filter(q=>!flow||q[0]<.35),n=Math.round((flow?34:12)*(detail?1:.5)),hue=flow?maneColor:rgb(c.tuft||c.patch||c.main)
     s.tube(rows.map(([q,w],i)=>{const [y,z]=course(q),k=flow?w*.6*(i===rows.length-1?.2:1):q>.8?.004:w;return [z,y,k,k,k]}),10,8,(p,q)=>flow?hue.map(o=>o*.8):blend(main,hue,smooth((q-.7)/.1)),(p,q)=>tailHold(q*rows.at(-1)[0]).map(([b,w])=>[s.bones[b],w]),0,.92,{kind:K.fur,param:0,plain:true})
@@ -267,7 +281,16 @@ export function beastMesh(v,kind,material,detail=true){
       const path=Array.from({length:7},(_,j)=>{const e=j/6,q=from+l*e,[y,z]=course(q),b=out*Math.sin(Math.PI*(.12+e*.72));return [Math.cos(yaw)*b,y,z+Math.sin(yaw)*b]})
       s.lock(path,path.map(()=>[-Math.sin(yaw+.4),0,Math.cos(yaw+.4)]),(flow?.085:.05)*t/1.6,hue.map(o=>o*k),e=>tailHold(from+l*e),Math.floor(r()*40)/7)
     }
-  }else s.tube(spec.tail.rows.map(([q,w])=>{const [y,z]=course(q);return [z,y,w,w,w]}),14,8,(p,q,j,n)=>blend(main,under,n[2]>0||n[1]<-60?.8:0),(p,q)=>tailHold(q).map(([b,w])=>[s.bones[b],w]))
+  }else{
+    // Rings, a tip in its own color, and fur that stands off all around.
+    const rings=c.rings,end=c.end,hue=c.tail?rgb(c.tail):main,fluff=spec.tail.fur||0
+    const paint=(p,q,j,n)=>{
+      let col=ways||fluff?blend(hue,under,c.tailUnder?smooth((-n[1]-20)/60)*c.tailUnder:0):blend(hue,under,n[2]>0||n[1]<-60?.8:0)
+      if(rings)col=blend(col,rgb(rings[1]),smooth((Math.sin(TAU*(q*rings[0]-.1))-.1)/.3+.5))
+      return end?blend(col,rgb(end[1]),smooth((q-end[0])/.05+.5)):col
+    }
+    s.tube(spec.tail.rows.map(([q,w])=>{const [y,z]=course(q);return [z,y,w,w,w]}),detail?26:14,detail?12:8,paint,(p,q)=>tailHold(q).map(([b,w])=>[s.bones[b],w]),0,1,fluff?{kind:K.fur,plain:true,hair:(p,q)=>fluff*Math.sin(Math.PI*clamp(q*.9+.1))**.6,shells:detail?4:0}:{})
+  }
   if(spec.udder){const [z,y,q]=spec.udder;for(const a of [-1,1])for(const b of [-1,1])s.ball(a*q*.42,y-q*.72,z+b*q*.42,q*.19,'#cf9a8e',pelvis,0,6)}
 
   const leg=rig.leg,g=grazing(spec),wild=(v.phase||0)*9.7+r()*40

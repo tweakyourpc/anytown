@@ -1,9 +1,140 @@
 # What's next
 
 Plans for Anytown, USA, in the order we expect to do them. `FEATURES.md` lists
-what already works. Last updated December 28, 2026.
+what already works. Last updated December 29, 2026.
 
-## Next: American railroads
+The aim: open the game anywhere in the country and know roughly where you are
+without looking at the map. The way there is to follow the rules of the real
+world instead of decorating each place by hand. If the soil, the climate, the
+season and the age of a street are known, the trees, the yards and the animals
+follow from them.
+
+## In time for New Year's Eve: midnight around the world
+
+A show in one city for each hour as the new year moves west: fireworks and a
+drone show in the sky, and "Happy New Year" in the local language.
+
+- Start with four: the Sydney Opera House and Harbour Bridge, the Eiffel Tower,
+  the Gateway Arch and the Golden Gate Bridge. Times Square already has
+  its midnight, and the bridge has its first version. It still needs its show.
+- Build one show that takes a list (place, local midnight, greeting, colors,
+  drone shapes), so a new city is mostly data plus its landmark.
+- Add a tour that flies from city to city without waiting an hour for each.
+- Done when each city celebrates at its own midnight and the tour plays through.
+
+## 1. The land outside looks like the real one
+
+Measured on December 29 in eight places: 0.4 to 1.1 % of the ground is under
+trees. In American cities it is about 39 % on average, from 10 % in North Dakota
+to 68 % in Maine. Yards in Tucson are as green as yards in Ohio, and a Florida
+marsh is an empty lawn.
+
+- **Trees and shrubs by region.** Live oaks and palms in Tampa, maples and oaks in
+  Ohio, a tall pine canopy over Atlanta, palo verde and saguaro in Tucson, spruce
+  and birch in Anchorage. Yards, streets, parks and empty land each have their own rule.
+- **Ground by climate and season.** Gravel yards in the desert, tan grass in a
+  Wyoming October, pine straw in Georgia.
+- **Wetlands and mangroves.** Sawgrass, cattails, cypress, and red mangroves on
+  Florida's warm, quiet shores.
+- *Done when tree cover is within the range of the real place in all eight, no
+  trunk stands in a road or a building, and a frame takes at most 1.5 ms longer.*
+
+`node scripts/realism-check.mjs` takes these numbers.
+
+### A busier, brighter Times Square
+
+Seen from the air at night, the signs look right but the streets are too empty
+and the towers too dark. These three go together.
+
+#### 1. Fill the streets
+- A steady stream of yellow cabs, city buses and pedicabs on Seventh Avenue and
+  the cross streets.
+- Food carts with umbrellas, lights and steam on the corners.
+- More people on the sidewalks and plaza, and some sitting on the red steps.
+- Done when the drone view looks busy from 80 feet up, and the avenue still
+  closes to cars on New Year's Eve.
+
+#### 2. Light the towers
+- Lit windows on the tall buildings that are blank dark walls today, fewer of
+  them as the night goes on.
+- Colored light on some rooftops and crowns, and red aircraft beacons on the
+  tallest.
+- Useful in every big city, so build it for all of them, not only New York.
+- Done when no large tower near the square is a plain dark wall at 9 PM.
+
+#### 3. Let the signs light the buildings
+- Glow from the screens on the walls across the street, changing with the
+  picture. Today only the pavement gets it.
+- Done when you can tell a red sign from a blue one by looking at the wall
+  opposite.
+
+Limits for all three: the frame time in Times Square stays under 10 ms on an
+RTX 4070 laptop, nothing flickers when the camera moves, and the built game
+stays under its size limit.
+
+### More for city streets
+
+1. **Wet streets at night.** Stronger reflections of the signs in the pavement
+   after rain, using the puddles the game already has.
+2. **Real shows at their real theaters.** Lit marquees on 44th, 45th and 46th
+   Streets, each with the show now playing there. The listings are already
+   loaded for the billboards.
+3. **Street life.** Costumed characters, a bucket drummer, people taking
+   pictures together, and city sound that grows as you walk in.
+
+## 2. Animals that live by rules
+
+The game knows 125 kinds of animals: where they live, in which season, at what
+hour and in what numbers. It can draw 45 % of those you should be seeing, almost
+all of them by day.
+
+- **One population layer.** The same place, day and hour has the same animals. They
+  come and go out of sight and are never copied down from national totals.
+- **Families of behavior.** Herds, foragers, climbers, hunters, waders, soaring
+  birds, flocks and pets. A new kind needs one line in a table.
+- **Day and night, season and migration.** Raccoons and fireflies in Atlanta at
+  11 PM, deer at dawn, cranes when they really pass through.
+- **They notice you.** Each kind looks up, freezes or leaves at its own distance.
+  Hunters chase and their prey gets away. Nobody is ever hurt.
+- **The missing ones,** most needed first: gulls, turkey vultures, starlings, dogs,
+  ravens, caribou, mule deer, squirrels, elk. Alligators sun on the bank and slip
+  in when somebody comes close.
+- *Done when Tampa in January, a Florida marsh in summer, a Wyoming ranch in fall,
+  Alaska in July, the Arizona desert at dusk, an Ohio suburb and Atlanta at night
+  each show the right animals.*
+
+`node scripts/realism-fauna.mjs` counts what is missing. Numbers from a source and
+our own estimates are kept apart. Later the same tables can hold other countries.
+
+## 3. Everything stands where it belongs
+
+- Shop fronts face their street and doors open onto the sidewalk.
+- Awnings, shop windows, cafe tables, barber poles, parking meters and pub signs
+  at the businesses that have them.
+- Street clocks in historic downtowns only, such as Sebring and Lake Placid in
+  Florida, at most one each.
+- Fences along property lines, with a gap for the path and the driveway.
+- Building materials and colors by region and age.
+- *Done when no tree, lamp, fence or table stands in a road, a doorway or a
+  building in the test towns. Today it is 16 lamps in eight places.*
+
+## 4. Bridges from kits, and the landmarks everybody knows
+
+- **Kits.** One each for suspension, cable-stayed, arch, truss and long low bridges.
+  Real span, tower height, deck and color go in, the bridge comes out.
+- **First:** the Statue of Liberty, which is missing altogether, and the Brooklyn
+  Bridge as the first one from the suspension kit.
+- **Then:** a better Gateway Arch, the Space Needle, the faces of Mount Rushmore,
+  the Hollywood Sign, Hoover Dam with its bypass bridge, and the Seven Mile Bridge.
+- *Done when the published sizes are met within 2 %, the roads connect at both
+  ends, and each is recognized at a glance from three sides, by day and by night.*
+
+## 5. Getting around and being outdoors
+
+Boats that fit their waters, parasailing off warm coasts, tides, fly fishing, and
+the railroads.
+
+### American railroads
 
 Hear a horn two miles off, get stuck at a crossing while a mile of freight rolls
 by, and know whose train it is and where the line goes. The rails should be the
@@ -14,7 +145,7 @@ gates and a bell, the Washington Metro and the New York subway. Downloaded towns
 already read where open tracks are, but only so that bridges clear them. No real
 railroad is drawn and nothing runs on it.
 
-### What we need to find out first
+#### What we need to find out first
 - **Where the lines run.** The Federal Railroad Administration's *North American
   Rail Network Lines*: every main line, branch and yard track, a U.S. government
   work that is free to use. OpenStreetMap has the exact position of each track in
@@ -34,7 +165,7 @@ railroad is drawn and nothing runs on it.
   early: true names in the text, colors close to life, and our own lettering
   instead of copied logos.
 
-### Build it in this order
+#### Build it in this order
 1. **The map of lines.** A script turns the federal data into one small file:
    simplified lines, owner, passenger service. Show it as a layer on the map, one
    color per railroad. Click a line to see who owns it, who else may use it, and a
@@ -59,7 +190,7 @@ railroad is drawn and nothing runs on it.
    Curve, the great stations and the people who built the lines, linked to
    Wikipedia like the other plaques.
 
-### Start here
+#### Start here
 **Mount Pleasant, Iowa**, the real town that shares Anytown's spot on the map. The
 BNSF main line runs right through it, and Amtrak's California Zephyr stops there.
 Take one town and one railroad through steps 1 to 3 before going wider. After
@@ -67,7 +198,7 @@ that: Horseshoe Curve in Pennsylvania for the hills, Chicago for the sheer numbe
 of railroads, and Tehachapi Loop in California, where a long train crosses over
 itself.
 
-### Keep in mind
+#### Keep in mind
 - Family friendly: trains always win, nobody gets hurt. Someone on the track gets a
   loud horn and is moved aside. A plaque says why nobody should try it for real.
 - The core stays one small file. National rail data is a good first add-on pack.
@@ -78,61 +209,19 @@ Sources: [rail lines](https://catalog.data.gov/dataset/north-american-rail-netwo
 [crossings](https://catalog.data.gov/dataset/crossing-inventory-data-form-71-current),
 [merger review](https://www.stb.gov/news-communications/latest-news/pr-26-23/).
 
-## Then: a busier, brighter Times Square
+## 6. Fast and small
 
-Seen from the air at night, the signs look right but the streets are too empty
-and the towers too dark. These three go together.
+- A download of about 10 MB at most and a smooth picture on a laptop.
+- Only what can be seen is drawn. Animals and plants are pooled and simplified with distance.
+- Every larger change is measured in the same eight places before and after.
+- Add-on packs, described below.
 
-### 1. Fill the streets
-- A steady stream of yellow cabs, city buses and pedicabs on Seventh Avenue and
-  the cross streets.
-- Food carts with umbrellas, lights and steam on the corners.
-- More people on the sidewalks and plaza, and some sitting on the red steps.
-- Done when the drone view looks busy from 80 feet up, and the avenue still
-  closes to cars on New Year's Eve.
+## 7. Interiors, last
 
-### 2. Light the towers
-- Lit windows on the tall buildings that are blank dark walls today, fewer of
-  them as the night goes on.
-- Colored light on some rooftops and crowns, and red aircraft beacons on the
-  tallest.
-- Useful in every big city, so build it for all of them, not only New York.
-- Done when no large tower near the square is a plain dark wall at 9 PM.
+What can be entered today stays. New rooms wait until the outside is much further:
+the Oculus, elevated stations, shops and houses.
 
-### 3. Let the signs light the buildings
-- Glow from the screens on the walls across the street, changing with the
-  picture. Today only the pavement gets it.
-- Done when you can tell a red sign from a blue one by looking at the wall
-  opposite.
-
-Limits for all three: the frame time in Times Square stays under 10 ms on an
-RTX 4070 laptop, nothing flickers when the camera moves, and the built game
-stays under its size limit.
-
-## In time for New Year's Eve: midnight around the world
-
-A show in one city for each hour as the new year moves west: fireworks and a
-drone show in the sky, and "Happy New Year" in the local language.
-
-- Start with four: the Sydney Opera House and Harbour Bridge, the Eiffel Tower,
-  the Gateway Arch and the Golden Gate Bridge. Times Square already has
-  its midnight, and the bridge has its first version. It still needs its show.
-- Build one show that takes a list (place, local midnight, greeting, colors,
-  drone shapes), so a new city is mostly data plus its landmark.
-- Add a tour that flies from city to city without waiting an hour for each.
-- Done when each city celebrates at its own midnight and the tour plays through.
-
-## After that
-
-4. **Wet streets at night.** Stronger reflections of the signs in the pavement
-   after rain, using the puddles the game already has.
-5. **Real shows at their real theaters.** Lit marquees on 44th, 45th and 46th
-   Streets, each with the show now playing there. The listings are already
-   loaded for the billboards.
-6. **Street life.** Costumed characters, a bucket drummer, people taking
-   pictures together, and city sound that grows as you walk in.
-
-## Then: pictures to keep
+## Alongside: pictures to keep
 
 A camera in your pocket and one on the drone. Where the real parks ground every
 drone, this one may fly, so the view from above Half Dome is yours to take home.
@@ -158,7 +247,7 @@ The game view itself cannot.
 It works when a picture from a phone and one from a computer both come out sharp,
 level and credited, and taking one never costs more than a blink.
 
-## Then: a mirror for your character
+## Alongside: a mirror for your character
 
 More hair and more clothes, and you see every change on yourself at once.
 
@@ -185,11 +274,6 @@ works on a phone too, with the character on top and the choices below.
 
 ## Later ideas
 
-- Alligators for Florida and the Gulf Coast. Sunning on banks in the warm hours,
-  only eyes and snout above water the rest of the day, slipping in when somebody
-  comes close. They keep their distance and never bite. Then more animals by
-  region the same way: manatees in warm springs, armadillos in Texas, elk and
-  bison in the West, moose in Maine.
 - More real local news on billboards, next to the lottery. All of these are free,
   need no key and answer a web page directly (tried 2026-12-28): weather warnings
   (weather.gov), high and low tide (NOAA), river levels and earthquakes nearby
@@ -197,15 +281,14 @@ works on a phone too, with the character on top and the choices below.
   (iNaturalist), bikes left at the dock (city bike shares), the next rocket launch
   (Launch Library), northern lights (NOAA), public holidays (Nager.Date). Gas
   prices need a free key from the EIA, so they would have to come from us.
-- A walkable inside for the Oculus.
 - Elevated subway stations. Trains pass them today, but they aren't built.
 - Add-on packs: the core stays one small file that works by itself, and
   everything else is an optional file with a format version. Washington comes
   first: its map is about 1 MB of the 6.6 MB compressed. Then the waterfall and
   coast sites and the tour voices. Packs hold data, never code.
   The plan is in [issue #1](https://github.com/tweakyourpc/anytown/issues/1).
-- Parks: geysers at Yellowstone, the other arches at Arches, the four faces of
-  Mount Rushmore. [PLACES.md](PLACES.md) shows how to build one.
+- Parks: geysers at Yellowstone and the other arches at Arches. [PLACES.md](PLACES.md)
+  shows how to build one.
 - A contributor guide for sounds and music written as code.
 
 ## Known problems

@@ -6,6 +6,7 @@ import {clamp,distance,hash} from './math.js'
 import {standingBird} from './standing-bird.js'
 import {BirdCrowd,FlyingBird,flyingGeometry,formation,lookOf} from './flying-bird.js'
 import {ANIMALS} from './animals.js'
+import {FlyingEagle,PerchedEagle} from './eagle.js'
 import {hasSubway} from './subway.js'
 
 // Ambient wildlife, kept deliberately slight: a small pool of birds lives
@@ -110,8 +111,25 @@ export class Wildlife{
     if(!this.geos.has(spec.id))this.geos.set(spec.id,birdGeometries(spec,this.mat))
     return this.geos.get(spec.id)
   }
+  // Trees from the map, and the woods that grow around the player.
+  trees(game){return [...(game.world.props||[]),...this.view?.woods?.survey(game.focus,240)||[]].filter(p=>p.type==='tree')}
+  // The eagle of the zoo lives on its dead tree.
+  residents(game){
+    for(const p of game.world.props||[]){
+      if(p.type!=='birdmodel'||p.species!=='eagle'||distance(p,game.focus)>200||this.agents.some(a=>a.home===p))continue
+      const spec=SPECIES.find(s=>s.id==='eagle'),group=new Group(),stand=new PerchedEagle(this.mat),y=groundY(game.world,p)+1.6
+      group.add(stand);group.position.set(p.x,y,p.z);group.rotation.y=p.yaw||0;this.scene.add(group)
+      this.agents.push({spec,group,stand,bird:null,mode:'perch',home:p,x:p.x,y,z:p.z,heading:p.yaw||0,seed:3.7,phase:0,timer:1e9})
+    }
+  }
   landingSpot(game,spec){
     const focus=game.focus
+    if(spec.soars){
+      // An eagle takes the tallest tree around and sits on top of it.
+      const tall=this.trees(game).filter(p=>distance(p,focus)>28&&distance(p,focus)<230&&p.size>7).sort((a,b)=>b.size-a.size).slice(0,6)
+      const t=tall[(Math.random()*tall.length)|0]
+      return t?{x:t.x,z:t.z,y:(t.y??groundY(game.world,t))+t.size*.955,mode:'perch'}:null
+    }
     if(spec.habitat==='perch'){
       const trees=(game.world.props||[]).filter(p=>p.type==='tree'&&distance(p,focus)>25&&distance(p,focus)<260)
       if(trees.length){
@@ -144,6 +162,7 @@ export class Wildlife{
     const focus=game.focus
     const spot=this.landingSpot(game,spec)
     if(!spot)return null
+    if(spec.soars)return this.makeEagle(game,spec,spot)
     let {x,z,y,mode}=spot,tx=x,tz=z,ty=y,heading=Math.random()*TAU
     if(spec.fly>0&&Math.random()<.45){
       // Arrive from out of view: start beyond the cull ring, fly to the spot.
@@ -165,6 +184,22 @@ export class Wildlife{
     return {spec,group,stand,bird,mode,x,y,z,heading,pitch:0,roll:0,timer:2+Math.random()*5,seed:Math.random()*100,
       tx,tz,ty,spot,depart:false,phase:Math.random()*TAU}
   }
+  makeEagle(game,spec,spot){
+    const focus=game.focus,group=new Group(),stand=new PerchedEagle(this.mat),bird=new FlyingEagle(this.mat),flying=Math.random()<.7,way=Math.random()*TAU
+    bird.position.y=.4;group.add(stand,bird);group.rotation.order='YXZ';this.scene.add(group)
+    const a={spec,group,stand,bird,mode:'perch',...spot,heading:way,pitch:0,roll:0,timer:12+Math.random()*25,seed:Math.random()*100,tx:spot.x,tz:spot.z,ty:spot.y,spot,depart:false,phase:Math.random()*TAU}
+    if(flying){
+      a.x=focus.x+Math.sin(way)*200;a.z=focus.z+Math.cos(way)*200;a.mode='fly';this.circle(game,a);a.y=a.ty;a.heading=way+Math.PI
+    }
+    group.position.set(a.x,a.y,a.z);group.rotation.y=a.heading;this.show(a,flying)
+    return a
+  }
+  // Wide turns on still wings, close enough to be watched.
+  circle(game,a){
+    const f=game.focus,way=Math.random()*TAU
+    a.soar=35+Math.random()*45;a.ring={x:f.x+Math.sin(way)*45,z:f.z+Math.cos(way)*45,r:32+Math.random()*22}
+    a.ty=Math.max(groundY(game.world,f)+30+Math.random()*24,skyline(game.world,a.ring,{x:a.ring.x+1,z:a.ring.z},a.ring.r)+groundY(game.world,a.ring)+10)
+  }
   remove(a){
     this.scene.remove(a.group)
   }
@@ -177,6 +212,7 @@ export class Wildlife{
     const night=hour<6||hour>20
     if(this.t>=this.next){
       this.next=this.t+1
+      this.residents(game)
       this.agents=this.agents.filter(a=>{
         const keep=Math.hypot(a.x-fx,a.z-fz)<340
         if(!keep)this.remove(a)
@@ -191,6 +227,7 @@ export class Wildlife{
         while(grounded+flyers<12&&tries++<3&&pool.length){
           const spec=draw(pool,shares,Math.random())
           if(!spec)break
+          if(spec.soars&&this.agents.some(a=>a.spec===spec&&!a.home))continue
           if(spec.habitat==='fly'&&flyers>=3)continue
           if(spec.habitat!=='fly'&&grounded>=9)continue
           const a=this.makeAgent(game,spec)
@@ -221,10 +258,12 @@ export class Wildlife{
   }
   step(game,a,dt,focusSpeed){
     const focus=game.focus,spec=a.spec
+    if(a.home){a.stand.watch(this.t,a.seed);return}
     const distF=Math.hypot(a.x-focus.x,a.z-focus.z)
     const flushR=spec.flush*(1+clamp(focusSpeed/8,0,1.2))
     if(a.mode!=='fly'&&a.mode!=='takeoff'&&a.mode!=='land'&&distF<flushR&&!spec.lizard){
       const away=Math.atan2(a.x-focus.x,a.z-focus.z)
+      if(spec.soars){a.mode='takeoff';a.timer=0;a.depart=false;a.heading=away;this.circle(game,a);a.tx=a.ring.x;a.tz=a.ring.z;return}
       const spot=this.landingSpot(game,spec)
       a.spot=spot||{x:a.x+Math.sin(away)*150,z:a.z+Math.cos(away)*150,y:groundY(game.world,a),mode:'ground'}
       a.mode='takeoff';a.timer=0;a.depart=false
@@ -266,11 +305,20 @@ export class Wildlife{
         steerTo(a.tx,a.tz,1.6)
         if(a.y>=a.ty)a.mode='fly'
       }else if(a.mode==='fly'){
-        const d=Math.hypot(a.tx-a.x,a.tz-a.z)
-        steerTo(a.tx,a.tz,1.1)
+        if(a.soar>0){
+          a.soar-=dt
+          const on=Math.atan2(a.x-a.ring.x,a.z-a.ring.z)+.6
+          a.tx=a.ring.x+Math.sin(on)*a.ring.r;a.tz=a.ring.z+Math.cos(on)*a.ring.r
+          if(a.soar<=0){
+            const spot=this.landingSpot(game,spec)
+            a.depart=!spot;a.spot=spot;a.tx=spot?spot.x:a.x+Math.sin(a.heading)*430;a.tz=spot?spot.z:a.z+Math.cos(a.heading)*430
+          }
+        }
+        const d=a.soar>0?1e3:Math.hypot(a.tx-a.x,a.tz-a.z)
+        steerTo(a.tx,a.tz,spec.soars?.6:1.1)
         sp=spec.fly*(.9+.1*Math.sin(this.t*.9+a.phase))
         // Come down on a long slope instead of dropping onto the spot.
-        const down=a.depart||!a.spot?a.ty:Math.min(a.ty,a.spot.y+3+Math.max(0,d-12)*.34)
+        const down=a.depart||!a.spot||a.soar>0?a.ty:Math.min(a.ty,a.spot.y+3+Math.max(0,d-12)*.34)
         climb=clamp((down-a.y)*.8,-4.5,3)
         if(!a.depart&&d<16)a.mode='land'
       }else{
@@ -290,7 +338,7 @@ export class Wildlife{
       const soft=1-Math.exp(-dt*4)
       a.pitch+=(clamp(-Math.atan2(climb,sp)*.7,-.6,.4)-a.pitch)*soft;a.roll+=(bank-a.roll)*soft
       this.show(a,true)
-      const pose=a.bird.fly(this.t,a.phase,{hard:a.mode==='takeoff'||brake>.3,brake})
+      const pose=a.bird.fly(this.t,a.phase,{hard:a.mode==='takeoff'||brake>.3,brake,soar:a.soar>0})
       a.group.position.set(a.x,a.y+pose.lift,a.z);a.group.rotation.set(a.pitch+pose.pitch*.5,a.heading,a.roll)
       return
     }
@@ -299,6 +347,11 @@ export class Wildlife{
     // or departs out of view entirely; grounded birds simply move on a bit.
     this.show(a,false)
     a.timer-=dt
+    if(spec.soars){
+      a.stand.watch(this.t,a.seed,clamp(1.6-distF/(spec.flush*1.5)))
+      if(a.timer<=0){a.mode='takeoff';a.timer=0;a.depart=false;this.circle(game,a);a.tx=a.ring.x;a.tz=a.ring.z}
+      return
+    }
     if(a.timer<=0){
       if(spec.fly>0){
         const r=Math.random()

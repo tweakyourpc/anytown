@@ -59,6 +59,7 @@ import {addressOf,recordedAddress} from './address.js'
 import {Limits,Voice,nextStreet,placeLine,placeName} from './gps.js'
 import {startSurvey,capture,rearView,guidance,nextTurn,parkingGuides,locatorLines,buildingAlongRay} from './instruments.js'
 import {identifySky,utcOffset} from './sky.js'
+import {moments,nextEclipse,wayTo} from './moments.js'
 import {seasonDay} from './season.js'
 import {setClockSign} from './clocksign.js'
 import {autumn,leaves,setTreeSeason} from './props.js'
@@ -877,7 +878,7 @@ function loadWorld(data,stream=null,metroStart=null){
   if(world.freeway||game.walking||metroStart!==null)cam.switch(game,'first')
   // A landmark far from any road: one starts on foot, right in front of it.
   // The map may know a park sight a little beside the listed spot.
-  else if(world.handmade?.some(o=>o.stand&&distance(o.stand,world.center)<(o.of.park?350:60))){
+  else if(world.handmade?.some(o=>o.stand&&distance(o.stand,world.center)<(o.of.near||(o.of.park?350:60)))){
     const o=world.handmade.filter(o=>o.stand).sort((a,b)=>distance(a.stand,world.center)-distance(b.stand,world.center))[0]
     Object.assign(game.player,{...o.stand,yaw:direction(o.stand,o),deck:0,speed:0})
     cam.switch(game,'first');cam.heading=game.player.yaw
@@ -950,14 +951,26 @@ function realSky(){
   profile.liveClock=true
   profile.liveWeather=canLive
 }
+let ahead=null
 function arrived(world){
   if(world.falls||game.returnToDeck)return
+  const m=ahead;ahead=null
+  if(m&&Math.abs(m.lat-world.lat)+Math.abs(m.lon-world.lon)<.3){watch(m);return}
   const until=game.time+5
   tips=()=>{
     if(game.time<until||game.notice||game.subtitle)return true
     game.message('It is '+game.timeText+' in '+world.name+', the real local time. '+(touchScreen()?'Tap':'Click')+' the clock to simulate another time or weather.',7)
     return false
   }
+}
+// Set the clock to a moment, clear the sky and look up at it.
+function watch({ms,look,name,note}){
+  game.setMoment(ms);profile.liveClock=false;profile.liveWeather=false;liveWeather.stop();game.changeWeather('Clear')
+  const at=wayTo(look,ms,game.world.lat,game.world.lon)
+  if(at&&!game.transit&&!game.drone){
+    cam.switch(game,'first');cam.heading=Math.atan2(at[0],at[2]);cam.alt=-Math.asin(Math.min(.98,at[1]))+(look==='sun'?.16:.1);cam.lookUntil=game.time+900;cam.cut=true
+  }
+  save();game.say(name,note)
 }
 const touchScreen=()=>matchMedia('(pointer:coarse)').matches
 function sound(on){
@@ -1632,15 +1645,15 @@ function enterWarehouse(){
 }
 function standAtTerminal(){
   const narrow=window.innerWidth<window.innerHeight
-  const x=BAY.x+(narrow?1.28:.32),z=BAY.z+monitor.z+(narrow?3.95:3.12)
-  const yaw=Math.PI+.07
+  const x=BAY.x+(narrow?6:4.8),z=BAY.z+monitor.z+(narrow?3.95:3.7)
+  const yaw=Math.PI+.19
   Object.assign(game.player,{x,z,yaw,wantedYaw:yaw,speed:0,lift:0,crouch:false,deck:0})
   cam.switch(game,'first')
   Object.assign(cam,{heading:yaw,aim:null,alt:.06,cut:true})
   view.dirty=true
 }
 function terminal(){
-  deck??=deckComputer(game,view,{node,button,options,canvas,clear,reduced,startSigns:kiosk.startSigns})
+  deck??=deckComputer(game,view,{node,button,canvas,clear,reduced,startSigns:kiosk.startSigns})
   return deck
 }
 function useTerminal(){
@@ -2055,7 +2068,20 @@ function sky(){
     profile.liveClock=false;save()
     dateStatus.textContent='Game date set. Real local time brings back today.'
   }
-  const dateStatus=node('small','Seasonal decorations follow the local date.')
+  const clock=node('input','',node('label','Local time',box))
+  clock.type='time';clock.step=1;clock.value=game.clockText
+  clock.onchange=()=>{
+    const [h,m,sec=0]=clock.value.split(':').map(Number)
+    if(!clock.value){clock.value=game.clockText;return}
+    game.setHour(h+m/60+sec/3600);profile.liveClock=false;save()
+    dateStatus.textContent='Clock set to '+game.timeText+', '+game.dateText+'.'
+  }
+  const steps=node('div','',box,'row')
+  for(const [label,by] of [['−1 day',-86400000],['−1 hour',-3600000],['−1 min',-60000],['+1 min',60000],['+1 hour',3600000],['+1 day',86400000]])button(label,()=>{
+    game.setMoment(game.ms+by);profile.liveClock=false;save();date.value=game.dateText;clock.value=game.clockText
+    dateStatus.textContent='It is '+game.timeText+', '+game.dateText+'.'
+  },false,steps)
+  const dateStatus=node('small','Any year works. Sun, moon, planets, eclipses, seasons and holidays follow the date.')
   dateStatus.setAttribute('role','status')
   const row=node('div','',box,'row')
   for(const [label,t] of [['Dawn','dawn'],['Noon',12],['Dusk','dusk'],['Evening',20],['Night',23],['Real local time','live']]){
@@ -2069,6 +2095,26 @@ function sky(){
     game.setDate(new Date(game.ms+game.zoneOffset).getUTCFullYear()+'-12-31');game.setHour(23+58/60);profile.liveClock=false;save()
     date.value=game.dateText;game.message('Two minutes to midnight. Watch the ball on One Times Square.',6)
   })
+  if(!game.world.falls){
+    node('h3','Moments worth seeing')
+    const day=ms=>new Date(ms).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'})
+    const about=m=>m.where+', '+day(m.ms+utcOffset(m.ms,m))+'. '+m.note
+    let pick=moments[0]
+    options(node('label','Moment'),moments.map(m=>m.name),v=>{pick=moments.find(m=>m.name===v);told.textContent=about(pick)},pick.name)
+    const told=node('small',about(pick)),pair=node('div','',box,'row'),status=node('small');status.setAttribute('role','status')
+    button('Go there',()=>{
+      if(!navigator.onLine){status.textContent='Going there needs the internet.';return}
+      ahead=pick;travelTo({name:pick.where,lat:pick.lat,lon:pick.lon,zone:pick.zone},status)
+    },true,pair)
+    go('Watch from here',()=>watch(pick),false,pair)
+    const own=node('div','',box,'row')
+    for(const [label,kind] of [['Next solar eclipse here','sun'],['Next lunar eclipse here','moon']])button(label,()=>{
+      const e=nextEclipse(kind,game.ms+7200000,game.world.lat,game.world.lon)
+      if(!e){status.textContent='None in the next hundred years.';return}
+      const part=e.cover>=1?'total':Math.round(e.cover*100)+' percent covered',when=new Date(e.best+utcOffset(e.best,game.world)).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'})
+      close();watch({ms:e.ms,look:kind,name:kind==='sun'?'Solar eclipse':'Lunar eclipse',note:day(e.best+utcOffset(e.best,game.world))+', '+part+' at '+when+'.'})
+    },false,own)
+  }
   button('Live flyovers',flights)
   const current=game.conditions
   unitPicker()
@@ -2887,7 +2933,7 @@ async function boot(){
   if(profile.flyovers==='off')air.stop()
   flags=new Flags(view.scene,view.mat)
   railroad=new Railroad(view.scene,view.mat,volume=>audio.bell(volume))
-  wildlife=new Wildlife(view.scene,view.mat)
+  wildlife=new Wildlife(view.scene,view.mat);wildlife.view=view
   pigeons=new Pigeons(view.scene,view.mat,audio)
   partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound)
   crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})

@@ -25,8 +25,8 @@ void main(){
     vec3 edges=smoothstep(vec3(.12),vec3(1.12),corner/max(fwidth(corner),vec3(.00001)));
     float trace=1.-min(min(edges.x,edges.y),edges.z);
     float scan=1.-smoothstep(.0,.042,abs(height-projection*1.8));
-    vec3 ink=vec3(.068,.029,.012)+vec3(.125,.052,.012)*(key+rim);
-    gl_FragColor=vec4(ink+vec3(1.,.73,.28)*(trace*(.58+.33*key)+.22*rim+.88*scan),1.);
+    vec3 ink=vec3(.006,.034,.05)+vec3(.012,.075,.105)*(key+rim);
+    gl_FragColor=vec4(ink+vec3(.36,.86,1.)*(trace*(.5+.42*key)+.34*rim)+vec3(1.,.73,.28)*.9*scan,1.);
   }else if(t<2.){
     vec2 cell=gl_FragCoord.xy/vec2(8.,12.);
     float seed=fract(sin(dot(floor(cell),vec2(5.37,71.24)))*3874.8);

@@ -389,6 +389,7 @@ export class Simulation{
     this.emit('camera','return')
   }
   get style(){return this.styleIndex}
+  get clockText(){return new Date(this.ms+this.zoneOffset).toISOString().slice(11,19)}
   get timeText(){
     const t=new Date(this.ms+this.zoneOffset),h=t.getUTCHours()
     return (h%12||12)+':'+String(t.getUTCMinutes()).padStart(2,'0')+(h<12?' AM':' PM')
@@ -515,6 +516,11 @@ export class Simulation{
     this.liveClock=false
     this.rate=0
     this.zoneOffset=utcOffset(this.ms,this.world)
+  }
+  // Any moment in any year, by the clock of this place.
+  setMoment(ms){
+    this.ms=ms;this.liveClock=false;this.zoneOffset=utcOffset(ms,this.world)
+    if(this.rate>12||!this.rate)this.rate=1
   }
   setHour(hour){
     this.liveClock=hour==='live'

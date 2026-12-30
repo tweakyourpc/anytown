@@ -4,6 +4,7 @@ attribute float parameter;
 uniform float time;
 uniform float wind;
 uniform float snow;
+uniform float straw;
 uniform vec2 gust;
 uniform vec2 lawnWind;
 uniform float displayTime;
@@ -68,6 +69,12 @@ void main(){
   pos=wp.xyz;
   norm=normalize(mat3(modelMatrix)*n);
   tint=pigment.rgb;
+  if(kind==4)tint=mix(tint,vec3(.75,.65,.41)*(.6+.8*tint.g),straw);
+  #ifdef USE_INSTANCING_COLOR
+    #ifdef FOREST
+      if(kind!=26)tint*=instanceColor;
+    #endif
+  #endif
   coords=uv;
   param=parameter;
   shaded=shadeMatrix*vec4(pos+norm*shadeLift,1.);

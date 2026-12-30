@@ -1,4 +1,5 @@
 import {BufferAttribute,BufferGeometry,CanvasTexture,DoubleSide,Group,LinearFilter,LinearMipmapLinearFilter,Mesh,ShaderMaterial,ShapeUtils,Texture,Vector2,Vector4} from 'three'
+import {groundColor} from './vegetation.js'
 import {within} from './drone.js'
 import {clamp} from './math.js'
 import {url} from './travel.js'
@@ -35,7 +36,7 @@ const roofs=['#8d8478','#7c7670','#9a9084','#6f6a66','#a39a8d','#84796f'],greens
 function plan(world){
   const {x0,z0,x1,z1}=world.limit,n=2048,c=Object.assign(document.createElement('canvas'),{width:n,height:n}),q=c.getContext('2d'),k=n/(x1-x0)
   q.scale(k,k);q.translate(-x0,-z0);q.lineCap=q.lineJoin='round'
-  q.fillStyle='#6c7a4d';q.fillRect(x0,z0,x1-x0,z1-z0)
+  q.fillStyle=groundColor(world);q.fillRect(x0,z0,x1-x0,z1-z0)
   for(const f of world.fields||[]){q.fillStyle=greens[f.crop]||'#74844f';q.fillRect(f.x-f.w/2,f.z-f.d/2,f.w,f.d)}
   const area=(rings,color)=>{q.beginPath();for(const r of rings){r.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.closePath()}q.fillStyle=color;q.fill('evenodd')}
   for(const l of world.lots||[])area([l.points],'#77756f')
@@ -133,7 +134,7 @@ export class Aerial{
     }
     const L=levels[level],snap=L.half/16
     this.asked={trip:this.trip,datum:world.land?.datum||0}
-    this.worker.postMessage({aerial:{level,projection:world.projection,center:{x:Math.round(at.x/snap)*snap,z:Math.round(at.z/snap)*snap},half:L.half,zoom:L.zoom,heights:L.heights,n:L.n,template:world.template}})
+    this.worker.postMessage({aerial:{level,soil:groundColor(world),projection:world.projection,center:{x:Math.round(at.x/snap)*snap,z:Math.round(at.z/snap)*snap},half:L.half,zoom:L.zoom,heights:L.heights,n:L.n,template:world.template}})
   }
   // Returns how far the eye should see, or 0 while the country is not needed.
   update(game){

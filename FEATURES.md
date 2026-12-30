@@ -69,6 +69,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Sky & weather has a button that jumps to 11:58 PM (`src/new-year.js`,
   `src/throng.js`, `src/fireworks.js`, `src/party-sound.js`; pictures:
   `scripts/landmark-shots.mjs eve`).
+- The Statue of Liberty on Liberty Island, sculpted in code from the
+  measurements of the National Park Service: 93 m from the ground to the torch.
+  Two layers of folded cloth, a crown with 25 windows, the tablet, the gilded
+  flame, her granite pedestal and the star of Fort Wood. Floodlit at night.
 - The Oculus at the World Trade Center: white steel ribs, two wings and a
   skylight, on a stone plaza among glass towers (`src/oculus.js`).
 - New York City Subway: 242 underground stations on 23 lines, with stairs at the
@@ -192,17 +196,17 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   The heights, footprints, paths and stream divisions are artistic approximations.
 - **Procedural Asset Foundry** (Mill Road warehouse east of Bell Road). On foot
   choose Procedural Asset Foundry from the pause menu or open `?foundry`. Walk up to
-  F / DESIGNS and press F. The design terminal shows a finished preview
-  on its screen while the corresponding wireframe stands on the amber
-  grid. Filter current designs or prototypes, search names and SKUs,
-  and select a category. Moving the mouse over the grid, dragging or
-  pressing Rotate turns just the design. Use Materialize to make it
+  F / DESIGNS and press F. The design floats in front of you as a hologram and
+  the controls float around it (`src/deck-computer.js`, `src/deck-hud.js`):
+  categories on a wheel at the left, small models along the bottom, measures and
+  facts at the right. Typing searches everything. Arrow keys left and right change
+  the design, up and down the category, See them all opens a wall of pictures.
+  Dragging turns the design, Shift and the arrow keys do, too. Materialize makes it
   solid. For any of the eight inflatables, select Unlit, Lit, Wind or
   Deflated, or watch it inflate in eight seconds and deflate in twelve.
   Switch between day and night on the terminal without changing town time.
   Test drive puts you on a separate Mill Road circuit. F ends
-  the drive and restores the same car. Browse more reverses the scan
-  and resumes cycling. Step away or Esc returns to walking.
+  the drive and restores the same car. Back to the designs reverses the scan. Step away or Esc returns to walking.
   GitHub feedback opens a linked issue or a draft tagged with the SKU.
   The reviewed board can record a contributor handle and PR number
   alongside the issue. Submit a design PR opens GitHub's comparison view.
@@ -418,6 +422,21 @@ work is prototyped and verified against references before it spreads.
 - The Golden Gate Bridge (`src/golden-gate.js`) and the Sunshine Skyway (`src/skyway.js`) stand at their real place, height and length. Other bridges are drawn from the map alone.
 - Skyway: 4.1 miles, spans of 540, 1,200 and 540 feet, masts 431 feet above the bay, 21 yellow stays over each mast, piers every 135 feet on the approaches. The shape of the piers and the places of the ship guards follow photographs, not plans.
 - After dark colored lights shine from below its high part. `src/bridge-lights.js` picks them by the day of the year: blue in winter, red, white and blue on national holidays, pink in October, red and green in December and ten more. This calendar is the game's own, not the schedule of the state.
+
+## Sky and time
+
+- Sky & weather sets any date in any year and the local time to the second, with steps of a day, an hour or a minute.
+- Sun, moon and planets stand where they stood (`src/heavens.js`). Solar eclipses darken the land and show the corona, lunar eclipses turn the moon red, and meteor showers fall on their nights (`src/meteors.js`). `test/heavens.test.js` compares the eclipses with published times.
+- Moments worth seeing travels to a place and time (`src/moments.js`). Next solar or lunar eclipse here searches a hundred years ahead.
+
+## Plants of the South
+
+- Pines have plated bark, brushes of needles, cones, and straw on the ground. Spanish moss hangs from live oaks near the coast from the Carolinas to Texas, and kudzu covers wood edges in the Southeast: green in summer, brown after frost (`src/plant-shapes.js`, `src/vegetation.js`).
+
+## Bald eagle
+
+- The design terminal also shows the sculpted animals that do not walk through the world yet, among them Labradors in three colors.
+- Built feather by feather in its real size: 31 inches tall, 7 feet 3 inches across the wings (`src/eagle.js`). It circles on flat wings and lands on the tallest tree around. One lives on a dead tree in the zoo.
 
 ## Open country
 

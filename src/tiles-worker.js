@@ -180,7 +180,17 @@ function decode(buffer,x,y,world){
     const c=coverOf(t)
     if(c)for(const a of readArea(rings,t,tile))fill(world.cover,a,k=>{world.cover.data[k]=c})
   })
+  // Public lawns, work yards and ground that must stay clear, in priority order.
+  function use(rings,t){
+    const code=/^(pitch|parking|track|stadium|runway)$/.test(t.class)?3:
+      /^(industrial|railway|quarry)$/.test(t.class)?2:/^(park|school|college|university|cemetery|garden)$/.test(t.class)?1:0
+    if(!code)return
+    const map=world.landuse
+    for(const a of readArea(rings,t,tile))fill(map,a,k=>{map.data[k]=Math.max(map.data[k],code)})
+  }
+  visitFeatures('landuse',use)
   visitFeatures('park',(rings,t)=>{
+    use(rings,t)
     if(t.class!=='national_park'||!t.name||/National/.test(world.park||''))return
     if(readArea(rings,t,tile).some(a=>inside(world.center,a.ring)&&!a.holes.some(h=>inside(world.center,h))))world.park=t.name
   })
@@ -252,7 +262,7 @@ async function distant(world){
       for(let j=Math.floor((oy+far.z0/scale)/k);j<=Math.floor((oy+(far.z0+side)/scale)/k);j++){
         const url=world.template.replace('{z}',zoom).replace('{x}',i).replace('{y}',j)
         jobs.push(resource(url,url).then(buffer=>{
-          const layers=buffer.byteLength?new VectorTile(new Pbf(new Uint8Array(buffer))).layers:{},layer=layers.water,land=world.wild&&layers.landcover
+          const layers=buffer.byteLength?new VectorTile(new Pbf(new Uint8Array(buffer))).layers:{},layer=layers.water,land=layers.landcover
           const tile={x0:(i*k-ox)*scale,x1:((i+1)*k-ox)*scale,z0:(j*k-oy)*scale,z1:((j+1)*k-oy)*scale}
           for(let n=0;n<(layer?.length||0);n++){
             const f=layer.feature(n),rings=f.loadGeometry().map(r=>r.map(p=>({x:((i+p.x/f.extent)*k-ox)*scale,z:((j+p.y/f.extent)*k-oy)*scale})))
@@ -265,8 +275,9 @@ async function distant(world){
         }))
       }
     await Promise.all(jobs)
-    far.wet=wet;if(world.wild)far.cover=grid
-  }catch{ /* The far country stays green. */ }
+    far.wet=wet
+    far.cover=grid
+  }catch{ /* Keep the regional ground colour. */ }
 }
 // One zero level per trip, so the ground meets itself when more streets load.
 const datums=new Map()
@@ -305,6 +316,7 @@ async function stream(meta,center,half){
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
   const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]},park:null}
   world.cover={x0:limit.x0,z0:limit.z0,cell:8,w:Math.ceil(2*half/8)+1,h:Math.ceil(2*half/8)+1};world.cover.data=new Uint8Array(world.cover.w*world.cover.h)
+  world.landuse={...world.cover,data:new Uint8Array(world.cover.data.length)}
   const source=await newest()
   const template=source.tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
@@ -352,7 +364,7 @@ async function around({scale,ox,oy},box,zoom,template){
   return (await Promise.all(jobs)).filter(Boolean)
 }
 // The country from the air: heights and a painted map of one square, from coarse tiles.
-async function country({projection,center,half,zoom,heights,n,level,template:known}){
+async function country({projection,center,half,zoom,heights,n,level,soil,template:known}){
   const {scale,ox,oy}=projection,k=2**(14-zoom),count=2**zoom,box={x0:center.x-half,z0:center.z-half,side:half*2},jobs=[]
   const template=known||(await newest()).tiles[0]
   if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unknown map source')
@@ -363,7 +375,7 @@ async function country({projection,center,half,zoom,heights,n,level,template:kno
     }
   const [tiles,ground]=await Promise.all([Promise.all(jobs),patch(projection,box,n,heights,url=>resource(url,url)).catch(()=>null)])
   if(!tiles.some(Boolean))throw Error('No map of the country here.')
-  return {level,center,half,n,ground,...picture(tiles.filter(Boolean),box,zoom,([lat,lon])=>({x:((lon+180)/360*16384-ox)*scale,z:((1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192-oy)*scale}))}
+  return {level,center,half,n,ground,...picture(tiles.filter(Boolean),box,zoom,([lat,lon])=>({x:((lon+180)/360*16384-ox)*scale,z:((1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192-oy)*scale}),soil)}
 }
 globalThis.onmessage=async({data})=>{
   if(data.guide){

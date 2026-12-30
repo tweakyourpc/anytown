@@ -7,6 +7,7 @@ uniform vec3 zenith;
 uniform vec3 lightDir;
 uniform vec3 sunDir;
 uniform float daylight;
+uniform float straw;
 uniform float dusk;
 uniform float cloud;
 uniform float fog;
@@ -30,6 +31,8 @@ void main(){
   if(all(lessThan(abs(pos.xz-hole.xy),hole.zz))||dist<clearing)discard;
   vec3 V=to/dist,N=normalize(norm);
   vec3 A=texture2D(paint,spot).rgb;
+  float lawn=smoothstep(.015,.08,A.g-A.r)*smoothstep(.38,.5,A.g);
+  A=mix(A,vec3(.75,.65,.41)*(.6+.8*A.g),straw*lawn);
   float sea=smoothstep(.07,.17,A.b-A.r);
   float wide=smoothstep(3.,.2,fwidth(pos.x)/60.);
   float grain=noise(pos.xz/47.)*.5+noise(pos.xz/190.)*.5;

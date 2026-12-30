@@ -5,9 +5,10 @@ import {mapPoint} from './geography.js'
 import {bounds,clamp,direction,distance,forward,inside} from './math.js'
 import {Batch} from './mesh.js'
 import {delicateArch} from './delicate-arch.js'
+import {liberty} from './liberty.js'
 import {progress,sights,shoreOf,slopeNear} from './sights.js'
 
-export const handmade=[delicateArch,...sights]
+export const handmade=[delicateArch,liberty,...sights]
 
 // Metres across and in front of a landmark, as a spot in the world.
 const spot=(o,[x,z])=>({x:o.x+Math.cos(o.yaw)*x+Math.sin(o.yaw)*z,z:o.z+Math.cos(o.yaw)*z-Math.sin(o.yaw)*x})
@@ -46,6 +47,7 @@ export function installHandmade(world,list=handmade){
       const to=direction(o.stand,o),p=forward(o.stand,to,Math.min(6.5,of.stand[1]*.6),3)
       world.props.push({type:'progress',x:p.x,z:p.z,yaw:direction(p,o.stand),title:note.sign,name:of.name,text:note.text,far:of.far})
     }
+    if(of.outline){const points=of.outline[0].map(p=>spot(o,[p.x,p.z])),box=bounds(points);world.solids.add({points,...box,height:of.outline[1]},box)}
     for(const [x,z,w,d,height] of note?.wire?[]:of.solids||[]){
       const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>spot(o,[x+a*w/2,z+b*d/2])),box=bounds(points)
       world.solids.add({points,...box,height},box)

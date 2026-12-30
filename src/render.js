@@ -30,13 +30,16 @@ import {District, ground} from './tiles.js'
 import {horizon} from './land.js'
 import {Woods} from './woods.js'
 import {landOf} from './wild.js'
+import {growingSeason} from './vegetation.js'
 import {handmadeMeshes} from './handmade.js'
 import {plaqueMesh} from './plaques.js'
 import {beside,goldenGateMesh} from './golden-gate.js'
 import {besideSkyway,skywayMesh} from './skyway.js'
 import {glowParts,glowUniforms,setGlow} from './bridge-lights.js'
 import {FacadeBook, noise, masonry, foliage} from './surfaces.js'
-import {skyAt} from './sky.js'
+import {moonAt,skyAt} from './sky.js'
+import {lunarEclipse} from './heavens.js'
+import {Meteors} from './meteors.js'
 import worldVert from './world.vert'
 import worldFrag from './world.frag'
 import skyFrag from './sky.frag'
@@ -161,11 +164,11 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.aerial=new Aerial(this);this.counties=new CountyLines(this.scene)
     this.uniforms=uniforms({...glowUniforms(),
-      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
+      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,straw:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),draft:new Vector4(0,0,0,0),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
-      horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),
+      horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),moonSize:.018,hidden:0,glasses:0,umbra:new Vector4(),
       center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
       reflection:0,shadowTex:null,shadowStep:0,shadeBias:.00025,shadeLift:.044,sunlit:0,sunGate:1,golden:0,looks:null,motion:lookMotion({})
@@ -180,7 +183,7 @@ export class Renderer {
       fragmentShader:hazeFrag+skyFrag,depthWrite:false}))
     this.atmosphere.frustumCulled=false;this.atmosphere.renderOrder=100
     this.fx=halos();this.stars=starfield()
-    this.scene.add(this.atmosphere,this.stars,this.fx)
+    this.scene.add(this.atmosphere,this.stars,this.fx);this.meteors=new Meteors(this.scene)
     const atlas=glyphAtlas()
     this.projection=new Projection(this,atlas)
     this.output=quad(postFrag,uniforms({image:null,depthImage:null,blur:null,px:new Vector2(),nearPlane:0,farPlane:0,
@@ -291,7 +294,7 @@ export class Renderer {
     this.uniforms.wild.value=this.hills&&world.wild?1:0
     if(world.land){const land=landOf(world);this.uniforms.strata.value.set(land.step,world.land.datum,land.layers)}
     this.woods?.dispose();this.woods=null
-    if(world.cover&&world.relief){
+    if(world.cover||world.osm){
       this.woodMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+worldFrag,side:DoubleSide,defines:{FOREST:''}})
       this.woods=new Woods(this,world,this.woodMat)
     }
@@ -321,7 +324,7 @@ export class Renderer {
   sky(game){
     const u=this.uniforms
     const {world,ms,wet,time,cloud,fog}=game
-    if(!this.lighting || Math.abs(ms-this.lighting.ms)>4000){
+    if(!this.lighting || Math.abs(ms-this.lighting.ms)>(this.lighting.eclipse.apart<.02?600:4000)){
       this.lighting={...skyAt(ms,world.lat,world.lon),ms}
       const stars=this.stars.geometry.attributes
       for(const [i,s] of this.lighting.stars.entries()){
@@ -331,7 +334,9 @@ export class Renderer {
       stars.position.needsUpdate=stars.mag.needsUpdate=true
     }
     const {sun,moon}=this.lighting
-    const day=clamp((sun.alt+6)/15),dusk=clamp(1-Math.abs(sun.alt+2)/12)
+    // An eye hardly notices half a sun. The last sliver makes the difference.
+    const {cover}=this.lighting.eclipse,left=cover>=1?0:(1-cover)**.21,total=this.hidden=sun.alt>-1?clamp((cover-.988)/.012)**3:0
+    const day=clamp((sun.alt+6)/15)*(.085+.915*left),dusk=clamp(1-Math.abs(sun.alt+2)/12)
     const pale=clamp(fog*.96+cloud*.38)
     u.daylight.value=day;u.dusk.value=dusk
     u.time.value=time;u.wet.value=wet;u.cloud.value=cloud
@@ -344,10 +349,11 @@ export class Renderer {
     u.horizon.value.lerp(haze,pale)
     u.zenith.value.lerp(haze,pale)
     u.sunDir.value.fromArray(sun.dir)
-    u.moonDir.value.fromArray(moon.dir)
     u.phase.value=moon.phase
+    this.moonlight(u,sun,moon,ms,world,total)
     this.stars.visible=day<.19&&cloud<.48
-    const key=day>.05?sun:moon
+    this.meteors.update(game,world,day<.1&&!total&&cloud<.48)
+    const key=day>.05||total?sun:moon
     u.lightDir.value.fromArray(key.dir)
     const {sun:direct,gate,golden}=sunCharacter(sun.alt)
     if(this.sunlit&&direct)lowerSun(u.lightDir.value)
@@ -376,6 +382,25 @@ export class Renderer {
     u.horizon.value.multiply(new Vector3(1.02,.965,.875).lerp(new Vector3(1,1,1),1-u.golden.value*(1-pale)))
     this.haze=this.sunlit&&direct?beam(sun.alt,golden,day,gate,game,this.output.material.uniforms.beamTint.value):0
     return day
+  }
+  // Sun and moon are drawn nearly four times as large as they are. Close together their distance grows with them, or they would touch too early.
+  moonlight(u,sun,moon,ms,world,total){
+    const d=u.moonDir.value.fromArray(moon.dir),{apart,ratio,cover}=this.lighting.eclipse,near=.0096,grow=.01844/sun.size
+    u.hidden.value=total;u.glasses.value=cover>.004&&!total&&sun.alt>0?clamp((40-this.eye.fov)/8):0;u.moonSize.value=.018
+    if(apart<.07&&sun.alt>-2){
+      const s=new Vector3().fromArray(sun.dir),shown=apart<near?apart*grow:near*grow+(apart-near)*(.07-near*grow)/(.07-near)
+      d.sub(s).addScaledVector(s,-d.dot(s)).normalize().multiplyScalar(Math.sin(shown)).addScaledVector(s,Math.cos(shown)).normalize()
+      u.moonSize.value=.01844*ratio
+    }
+    u.umbra.value.set(0,0,0,0)
+    if(moon.phase<.985)return
+    const e=lunarEclipse(ms)
+    u.phase.value*=1-.94*e.cover
+    if(Math.hypot(...e.off)>e.shade+1.2)return
+    // Which way the shadow lies: from the moon to the point opposite the sun, both seen from the middle of the Earth.
+    const m=new Vector3().fromArray(moonAt(ms,world.lat,world.lon,false).dir),far=new Vector3().fromArray(sun.dir).negate()
+    far.addScaledVector(m,-far.dot(m)).normalize().multiplyScalar(Math.hypot(...e.off))
+    u.umbra.value.set(far.x,far.y,far.z,e.shade)
   }
   lightingPass(game,focus,day){
     const {tex,context:c}=this.lamps,u=this.uniforms
@@ -440,7 +465,7 @@ export class Renderer {
     u.shadeMatrix.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
     this.atmosphere.visible=this.fx.visible=this.land.visible=false
     const stars=this.stars.visible
-    this.stars.visible=false
+    this.stars.visible=false;const falling=this.meteors.mesh.visible;this.meteors.mesh.visible=false
     this.woods?.shade(true)
     if(this.hills)this.hills.visible=false
     this.aerial.root.visible=false
@@ -449,7 +474,7 @@ export class Renderer {
     r.render(scene,light)
     scene.overrideMaterial=null
     this.atmosphere.visible=this.fx.visible=this.land.visible=true
-    this.stars.visible=stars
+    this.stars.visible=stars;this.meteors.mesh.visible=falling
     this.woods?.shade(false)
     if(this.hills)this.hills.visible=!this.aerial.wide
     this.aerial.root.visible=true
@@ -558,6 +583,11 @@ export class Renderer {
       this.uniforms.localFloor.value=levelOf(game.world,focus)
       this.land.userData.follow?.(focus)
       const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
+      if(date!==this.season){
+        const growth=growingSeason(game.world,date)
+        this.leaves=growth.leaves
+        this.uniforms.straw.value=growth.straw
+      }
       this.uniforms.lawnWind.value.fromArray(lawnWind(game.conditions,this.reduced))
       this.uniforms.displayTime.value=this.reduced?0:game.time+(game.exhibit?.elapsed||demo?.elapsed||0)
       this.uniforms.localHour.value=((game.ms+game.zoneOffset)/3600000%24+24)%24
@@ -577,8 +607,8 @@ export class Renderer {
       }
       if(this.woods){
         const reach=this.uniforms.reach.value=this.uniforms.wild.value?s.range*1.45:s.range
-        if(far)this.woods.show(false)
-        else this.woods.update(focus,reach,this.dirty)
+        if(far&&up>=s.range)this.woods.show(false)
+        else this.woods.update(focus,reach,this.dirty,this.leaves)
       }
       const {plaques}=game.world
       if(this.plaques&&(this.plaques.userData.of!==plaques||this.plaques.userData.book!==this.book)){scene.remove(this.plaques);this.plaques.geometry.dispose();this.plaques=null}

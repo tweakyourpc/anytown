@@ -6,7 +6,8 @@ import {drawBuilding} from './buildings.js'
 import {drawProp} from './props.js'
 import {intersection,parking,roadStrip} from './roads.js'
 import {drawBay} from './bays.js'
-import {coverAt,painter} from './wild.js'
+import {painter} from './wild.js'
+import {groundColor} from './vegetation.js'
 import {bounds,clamp,distance,project,random,TAU} from './math.js'
 
 const tileSize=world=>world.osm?34:46
@@ -23,6 +24,7 @@ function bucketize(world){
   }
   for(const b of world.buildings)add('block',b,b,Math.max(b.z1-b.z0,b.x1-b.x0)*.5)
   for(const p of world.props){
+    if(p.verge)continue
     const tile=add('prop',p,p,p.reach||0)
     // Hero monuments stay resident at far LOD across the district so the Mall
     // sightline (Lincoln steps -> Reflecting Pool -> Washington Monument) holds.
@@ -155,22 +157,14 @@ export class District {
   }
 }
 
-// Grass on gentle ground, bare earth and rock where it is steep.
-function meadow(x,z,y,up){
-  const k=(Math.sin(x*.043+1.7*Math.sin(z*.031))+Math.sin(z*.057+1.3*Math.sin(x*.023)))*.25+.5,s=clamp((.9-up)*6)
-  return [108+16*k+20*s,114+8*k-6*s,82+10*k+10*s,K.grass]
-}
-// In town the map's woods, sands and rocks show through the lawn; open country is all theirs.
 function soil(world){
-  if(!world.cover)return meadow
   const paint=painter(world),field=fieldPaint(world)
-  if(world.wild)return paint
-  return (x,z,y,up)=>field?.(x,z)||([1,2,3,5,6].includes(coverAt(world.cover,x,z))?paint(x,z,y,up):meadow(x,z,y,up))
+  return field?(x,z,y,up)=>field(x,z)||paint(x,z,y,up):paint
 }
 export function ground(world,mat){
   const b=new Batch(),f=b.at()
   const {x0,x1,z0,z1}=world.limit
-  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(world.survey?'#81984e':world.osm?'#928c75':'#8e954d',K.grass,-99))
+  f.flat((x0+x1)/2,-.019,(z0+z1)/2,x1-x0+1200,z1-z0+1200,surface(groundColor(world),K.grass,-99))
   for(const field of world.fields){
     const {x,z,w,d,crop}=field
     const color={wheat:'#c4a251',corn:'#737d31',pasture:'#91a357',tilled:'#825639'}[crop]
@@ -220,7 +214,7 @@ export function ground(world,mat){
       }
       p.needsUpdate=true
       plane.computeVertexNormals()
-      const tint=field?soil(world):world.water?.tint
+      const tint=field?soil(world):world.water?.tint||soil(world)
       if(tint){
         const n=plane.attributes.normal,c=plane.attributes.pigment
         for(let i=0;i<p.count;i++)c.array.set(tint(x+p.getX(i),z+p.getZ(i),p.getY(i),n.getY(i)),i*4)

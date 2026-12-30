@@ -11,9 +11,9 @@ const canvas=n=>new globalThis.OffscreenCanvas(n,n)
 
 // The Golden Gate Bridge stands above its map. Its road is not painted on the waves.
 const strait=[[37.8112,-122.47756],[37.8283,-122.47956]]
-export function picture(tiles,{x0,z0,side},zoom,at){
+export function picture(tiles,{x0,z0,side},zoom,at,soil=ground){
   const day=canvas(size),night=canvas(dark),c=day.getContext('2d'),l=night.getContext('2d'),k=size/side,m=dark/side
-  c.fillStyle=ground;c.fillRect(0,0,size,size)
+  c.fillStyle=soil;c.fillRect(0,0,size,size)
   l.fillStyle='#000';l.fillRect(0,0,dark,dark)
   // Each tile paints inside its own square; what tiles share would else be painted twice.
   function each(id,fn){
@@ -36,7 +36,7 @@ export function picture(tiles,{x0,z0,side},zoom,at){
       c.restore()
     }
   }
-  each('landcover',(t,shape)=>{const color=covers[t.class];if(color){c.fillStyle=color;c.fill(shape().path,'evenodd')}})
+  each('landcover',(t,shape)=>{const color=t.class==='grass'?soil:covers[t.class];if(color){c.fillStyle=color;c.fill(shape().path,'evenodd')}})
   each('landuse',(t,shape,type)=>{
     const color=uses[t.class]
     if(!color||type!==3)return

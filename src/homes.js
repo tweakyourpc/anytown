@@ -154,7 +154,7 @@ export function home(f,b,book,lod,world){
   const wall=surface(color,b.style[2]==='w'?K.wood:b.style[2]==='b'?K.brick:K.stone)
   roof(f,b,walls,h,b.design==='carport'?surface(color,K.stone):wall,tiles,lod)
   if(b.kind===1&&b.plan?.drive)yard(f,b,walls,lod,world)
-  if(b.kind===2&&lod<2){
+  if(!world.osm&&b.kind===2&&lod<2){
     const s=walls.reduce((a,s)=>a.w>s.w?a:s)
     const face=f.at(s.x,0,s.z,s.yaw)
     for(const side of [-1,1])shrub(face,side*s.w*.32,2.42,Math.min(5,s.w*.19),.86,lod)
@@ -249,7 +249,7 @@ function yard(f,b,walls,lod,world){
     if(oak)liveOak(p,h,r,lod)
     else palm(p,h,r,lod)
   }
-  plantings(b,r,tree)
+  if(!world.osm)plantings(b,r,tree)
   if(lod>1)return
   const path=entryPath(wall,x,d)
   if(path)f.at(path.x,0,path.z,path.yaw).flat(0,.032,0,path.width,path.length,concrete)
@@ -258,8 +258,9 @@ function yard(f,b,walls,lod,world){
     const h=walk.at(0,0,-len/2)
     h.box(-half-.35,.21,2,.18,.42,4,'#325795')
     h.box(-half-2.17,.21,1.12,3.75,.42,.18,'#325795')
-    shrub(h,-half-1.93,.72,2.8,.71,lod)
+    if(!world.osm)shrub(h,-half-1.93,.72,2.8,.71,lod)
   }
+  if(world.osm)return
   if(garden==='ranch'||garden==='court'){
     for(const s of [-1,1]){
       const center=s*(wall.w*.34)

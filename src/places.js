@@ -93,6 +93,7 @@ const table=`
 5|landmark|E|Washington, DC|Vietnam Veterans Memorial|wall|**|=|
 5|landmark|E|Washington, DC|Washington Metro|metro|*|=|
 5|landmark|E|New York|Times Square|40.7580,-73.9855|**|=|
+5|landmark|E|New York|Statue of Liberty|40.6892,-74.0445|**|=|
 5|landmark|E|New York|The Oculus|40.7113,-74.0110|*|World Trade Center station (PATH)|
 5|water|E|New York|Niagara Falls|site:niagara||=|The falling water does not look right yet. It is being rebuilt, with mist and boat tours.
 `

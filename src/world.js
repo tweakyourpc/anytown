@@ -1,3 +1,4 @@
+import {planting} from './planting.js'
 import {installWall} from './wall.js'
 import {dress,dry,localeOf,grow} from './locale.js'
 import {vents} from './steam.js'
@@ -344,7 +345,7 @@ function osmDetails(world){
       for(let t=5;t<r.len;t+=trees.range(6,11)){
         const p=forward(r.a,r.yaw,t,(r.oneway<0?1:-1)*trees.range(20,34))
         if(blocked(world,p,3)||onRoad(world,p,6))continue
-        world.props.push({...p,type:'tree',gulf:true,size:trees.range(5,10)})
+        world.props.push({...p,type:'tree',verge:true,gulf:true,size:trees.range(5,10)})
       }
     }
     if(r.graded||r.kind==='motorway'||r.kind==='ramp'||r.len<16 || world.wild || world.props.length>=2600) continue
@@ -356,7 +357,7 @@ function osmDetails(world){
       if(blocked(world,p,.6) || onRoad(world,p,.6,r) || distance(world.spawn,p)<4 || [...reserved.near(p,4)].some(q=>distance(p,q)<4))continue
       if(world.open?.(p)||surveyed(world,p)&&rng()<.7)continue
       if(feature==='tree'&&!clearOfPavement(world,p))continue
-      const obj={...p,gulf:world.gulf,type:feature,yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
+      const obj={...p,gulf:world.gulf,type:feature,verge:feature==='tree',yaw:r.yaw+Math.PI/2,size:feature==='lamp'?1:rng.range(4,7)}
       reserved.add(obj);world.props.push(obj)
     }
   }
@@ -584,6 +585,12 @@ export function prepare(data){
     f.id=i
     f.cut=new Set()
     world.terrain.add(f,{x0:f.x-f.w/2,x1:f.x+f.w/2,z0:f.z-f.d/2,z1:f.z+f.d/2})
+  }
+  // A driveway or parking bay can claim a verge after the street was laid out.
+  if(world.props.some(p=>p.verge)){
+    const {verge}=planting(world)
+    world.props=world.props.filter(p=>!p.verge||verge(p))
+    for(const p of world.props)if(p.verge&&/^(elm|cherry|dogwood|redbud)$/.test(p.species))p.verge=false
   }
   if(inside(world.spawn,world.buildings[0]?.points||[]))throw Error('The starting point is inside a building.')
   return world

@@ -93,22 +93,32 @@ export function lines(a,b,step,fine=[]){
   }
   return out
 }
-// The surface of a form that is the same on both sides, as points, normals and triangles.
-export function cast(form,xs,ys,zs){
+// The surface of a form as points, normals and triangles. Both sides are the same, unless it is `whole`: then xs runs from side to side.
+export function cast(form,xs,ys,zs,whole=false){
   // No line runs through the middle, so the two halves meet without a seam.
-  const half=xs.length,X=[...xs.slice().reverse().map(v=>-v),...xs],nx=X.length,ny=ys.length,nz=zs.length
+  const half=xs.length,X=whole?xs:[...xs.slice().reverse().map(v=>-v),...xs],side=whole?v=>v:Math.abs,at=whole?0:half,nx=X.length,ny=ys.length,nz=zs.length
   const d=new Float32Array(nx*ny*nz),id=(i,j,k)=>i+nx*(j+ny*k)
+  // Large figures: blocks of cells far from the surface are settled with one look at their middle.
+  const done=whole&&new Uint8Array(nx*ny*nz),B=4
+  if(whole)for(let k=0;k<nz;k+=B)for(let j=0;j<ny;j+=B)for(let i=0;i<nx;i+=B){
+    const i1=Math.min(nx-1,i+B-1),j1=Math.min(ny-1,j+B-1),k1=Math.min(nz-1,k+B-1),v=form((X[i]+X[i1])/2,(ys[j]+ys[j1])/2,(zs[k]+zs[k1])/2)
+    if(Math.abs(v)<Math.hypot(X[i1]-X[i],ys[j1]-ys[j],zs[k1]-zs[k])*1.35)continue
+    for(let c=k;c<=k1;c++)for(let b=j;b<=j1;b++)for(let a=i;a<=i1;a++){const q=id(a,b,c);d[q]=v;done[q]=1}
+  }
   for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<half;i++){
-    const v=form(xs[i],ys[j],zs[k]);d[id(half+i,j,k)]=v;d[id(half-1-i,j,k)]=v
+    if(whole&&done[id(i,j,k)])continue
+    const v=form(xs[i],ys[j],zs[k]);d[id(at+i,j,k)]=v;if(!whole)d[id(half-1-i,j,k)]=v
     // Far outside or deep inside nothing changes over the next cells.
-    const wide=xs[Math.min(half-1,i+1)]-xs[i],skip=Math.min(half-1-i,Math.floor((Math.abs(v)*.45-wide)/(wide||1)))
-    for(let s=1;s<=skip;s++){d[id(half+i+s,j,k)]=v;d[id(half-1-i-s,j,k)]=v}
+    const wide=xs[Math.min(half-1,i+1)]-xs[i],skip=whole?0:Math.min(half-1-i,Math.floor((Math.abs(v)*.45-wide)/(wide||1)))
+    for(let s=1;s<=skip;s++){d[id(at+i+s,j,k)]=v;if(!whole)d[id(half-1-i-s,j,k)]=v}
     if(skip>0)i+=skip
   }
   const slope=(x,y,z,e=.004)=>{
-    const f=(a,b,c)=>form(Math.abs(a),b,c),g=[f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)].map(v=>v/2/e)
+    const f=(a,b,c)=>form(side(a),b,c),g=[f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)].map(v=>v/2/e)
     return g
   }
+  // Four looks instead of six are enough for a normal.
+  const quick=(x,y,z,e=.012)=>{const a=form(x+e,y-e,z-e),b=form(x-e,y-e,z+e),c=form(x-e,y+e,z-e),f=form(x+e,y+e,z+e);return [a-b-c+f,-a-b+c+f,-a+b-c+f]}
   const points=[],normals=[],faces=[],cell=new Int32Array(nx*ny*nz).fill(-1)
   const corners=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]
   for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
@@ -122,10 +132,12 @@ export function cast(form,xs,ys,zs){
     }
     p=p.map(q=>q/n)
     // A step onto the true surface, and its true slope for the light.
-    let g=slope(...p),l=g.reduce((s,q)=>s+q*q,0)||1
-    const size=Math.min(X[i+1]-X[i],ys[j+1]-ys[j],zs[k+1]-zs[k])*.5,off=clamp(form(Math.abs(p[0]),p[1],p[2])/Math.sqrt(l),-size,size)/Math.sqrt(l)
+    // Large figures take the first slope from the grid itself, which saves half the work.
+    const [hx,hy,hz]=[X[i+1]-X[i],ys[j+1]-ys[j],zs[k+1]-zs[k]].map(q=>q*4)
+    let g=whole?[(v[1]+v[3]+v[5]+v[7]-v[0]-v[2]-v[4]-v[6])/hx,(v[2]+v[3]+v[6]+v[7]-v[0]-v[1]-v[4]-v[5])/hy,(v[4]+v[5]+v[6]+v[7]-v[0]-v[1]-v[2]-v[3])/hz]:slope(...p),l=g.reduce((s,q)=>s+q*q,0)||1
+    const size=Math.min(X[i+1]-X[i],ys[j+1]-ys[j],zs[k+1]-zs[k])*.5,off=clamp(form(side(p[0]),p[1],p[2])/Math.sqrt(l),-size,size)/Math.sqrt(l)
     p=p.map((q,c)=>q-g[c]*off)
-    g=slope(...p);l=Math.hypot(...g)||1
+    g=whole?quick(...p):slope(...p);l=Math.hypot(...g)||1
     cell[id(i,j,k)]=points.length;points.push(p);normals.push(g.map(q=>q/l))
   }
   const quad=(a,b,c,e,flip)=>{if(a<0||b<0||c<0||e<0)return;if(flip)faces.push(a,c,b,b,c,e);else faces.push(a,b,c,b,e,c)}
