@@ -1,5 +1,5 @@
 title: Washing machine
-group: Indoors, behind the glass
+group: Storefront parts
 wide: .69
 tall: 1.05
 deep: .75

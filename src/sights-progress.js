@@ -2,5 +2,6 @@
 export const building=[]
 export const waiting=[]
 export const good=[
-  "Balcony House"
+  "Balcony House",
+  "New River Gorge Bridge"
 ]

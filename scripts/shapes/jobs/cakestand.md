@@ -1,5 +1,5 @@
 title: Cake stand
-group: Indoors, behind the glass
+group: Storefront parts
 wide: .36
 tall: .42
 deep: .36

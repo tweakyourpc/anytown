@@ -16,6 +16,7 @@ import * as harborferry from './harborferry.js'
 import * as hoop from './hoop.js'
 import * as hydrant from './hydrant.js'
 import * as midcruise from './midcruise.js'
+import * as newriverbridge from './newriverbridge.js'
 import * as parasail from './parasail.js'
 import * as parasailboat from './parasailboat.js'
 import * as pubsign from './pubsign.js'
@@ -45,6 +46,7 @@ export const shapes=[
   {id:'hoop',title:hoop.title,group:'Yards and porches',recipe:hoop.default},
   {id:'hydrant',title:hydrant.title,group:'Street props',prop:'hydrant',recipe:hydrant.default},
   {id:'midcruise',title:midcruise.title,group:'Boats',recipe:midcruise.default},
+  {id:'newriverbridge',title:newriverbridge.title,group:'National parks',sight:"New River Gorge Bridge",scale:150,recipe:newriverbridge.default},
   {id:'parasail',title:parasail.title,group:'Boats',recipe:parasail.default},
   {id:'parasailboat',title:parasailboat.title,group:'Boats',recipe:parasailboat.default},
   {id:'pubsign',title:pubsign.title,group:'Storefront parts',recipe:pubsign.default},
