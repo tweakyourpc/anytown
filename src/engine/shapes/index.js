@@ -4,6 +4,7 @@ import * as aircon from './aircon.js'
 import * as awning from './awning.js'
 import * as balconyhouse from './balconyhouse.js'
 import * as barberpole from './barberpole.js'
+import * as barricade from './barricade.js'
 import * as bassharborlight from './bassharborlight.js'
 import * as baydoor from './baydoor.js'
 import * as bench from './bench.js'
@@ -56,6 +57,7 @@ export const shapes=[
   {id:'awning',title:awning.title,group:'Storefront parts',recipe:awning.default},
   {id:'balconyhouse',title:balconyhouse.title,group:'National parks',sight:"Balcony House",scale:10,recipe:balconyhouse.default},
   {id:'barberpole',title:barberpole.title,group:'Storefront parts',recipe:barberpole.default},
+  {id:'barricade',title:barricade.title,group:'Road equipment',recipe:barricade.default},
   {id:'bassharborlight',title:bassharborlight.title,group:'National parks',sight:"Bass Harbor Head Light",scale:5,recipe:bassharborlight.default},
   {id:'baydoor',title:baydoor.title,group:'Storefront parts',recipe:baydoor.default},
   {id:'bench',title:bench.title,group:'Street props',recipe:bench.default},
