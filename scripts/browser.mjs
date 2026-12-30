@@ -22,6 +22,7 @@ try{
   page.on('pageerror',err=>{console.error(err);errors.push(String(err))})
   // The camera files of this version, which the public site may not have yet.
   await page.route('**/anytown/cameras/*.json',r=>r.fulfill({path:'docs/cameras/'+r.request().url().split('/').pop(),headers:{'Access-Control-Allow-Origin':'*'}}))
+  await page.route('**/anytown/energy/*.json',r=>r.fulfill({path:'docs/energy/'+r.request().url().split('/').pop(),headers:{'Access-Control-Allow-Origin':'*'}}))
   // The game is one file, so every request goes to somebody else's server. When one is down or busy that is logged, but it is no fault of the game.
   page.on('console',msg=>{if(msg.type()!=='error')return;const text=msg.text();console.error(text.slice(0,2200));if(!/CORS policy|net::ERR_|status of (429|5\d\d)/.test(text))errors.push(text)})
   const now=performance.now()

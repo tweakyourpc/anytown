@@ -62,7 +62,7 @@ export function planting(world){
     return planned.get(b)
   }
   const free=(p,r,source)=>{
-    if(coverAt(world.landuse,p.x,p.z)===3)return false
+    if(coverAt(world.landuse,p.x,p.z)===3||world.solarAt?.(p.x,p.z))return false
     if(!clearOfPavement(world,p,r)||blocked(world,p,r)||fieldAt(world,p.x,p.z))return false
     if(Number.isFinite(world.water?.maskAt?.(p.x,p.z)))return false
     if(world.clearings?.some(c=>distance(c,p)<c.r+r)||world.wall&&distance(world.wall.origin,p)<98||world.timesSquare?.street(p)<32)return false

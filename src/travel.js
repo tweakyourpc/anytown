@@ -4,6 +4,7 @@ import {keepFacing} from './subway.js'
 import {distance} from './math.js'
 import {streetsBelow,within} from './drone.js'
 import {reading} from './guide.js'
+import {fetchEnergy} from './energy.js'
 
 export const url=URL.createObjectURL(new Blob([__WORKER__],{type:'text/javascript'}))
 export class Districts{
@@ -27,8 +28,11 @@ export class Districts{
     this.worker.onmessage=({data})=>{
       if(data.error)return done(data.error==='Failed to fetch'?'Map download failed. Check your connection or try an offline town.':data.error)
       if(data.progress)return report(data.progress)
-      this.pending=false;this.failures=0
-      try{ready(data.world)}catch(e){done(e.message)}
+      fetchEnergy(data.world).then(energy=>{
+        this.pending=false;this.failures=0
+        data.world.energy=energy
+        try{ready(data.world)}catch(e){done(e.message)}
+      })
     }
     this.worker.postMessage({meta:this.meta,half:this.half,center})
   }

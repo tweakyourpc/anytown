@@ -11,6 +11,11 @@ uniform float displayTime;
 uniform vec4 draft;
 uniform mat4 shadeMatrix;
 uniform float shadeLift;
+#ifdef LANDMARK
+uniform float spin;
+uniform float upwind;
+uniform float track;
+#endif
 uniform mat4 puddleMatrix;
 varying vec3 pos;
 varying vec3 norm;
@@ -37,6 +42,30 @@ void main(){
     mat4 part=bindMatrixInverse*hold*bindMatrix;
     local=part*local;
     n=mat3(part)*n;
+  #endif
+  #if defined(LANDMARK)&&defined(USE_INSTANCING)
+    // Wind turbines and solar panels (energy-view.js): the parameter says what moves.
+    int part2=int(pigment.a*255.+.5);
+    if(part2==62||part2==63){
+      vec4 seat=instanceMatrix[3];
+      float size=length(instanceMatrix[0].xyz),away=length(cameraPosition-seat.xyz);
+      if(parameter==4.){
+        float c=cos(track),s=sin(track);
+        vec2 q=local.xy-vec2(0.,1.37);
+        local.xy=vec2(c*q.x-s*q.y,s*q.x+c*q.y)+vec2(0.,1.37);
+        n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y);
+      }else if(parameter==3.)local.xyz*=max(1.,away*.0019/(size*.012));
+      else if(parameter>0.){
+        if(parameter==2.){
+          float a=-spin/size+fract(seat.x*.0173+seat.z*.0291)*6.283,c=cos(a),s=sin(a);
+          local.xy=vec2(c*local.x-s*local.y,s*local.x+c*local.y);
+          n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y);
+        }
+        float c=cos(upwind),s=sin(upwind);
+        local.xz=vec2(c*local.x+s*local.z,c*local.z-s*local.x);
+        n.xz=vec2(c*n.x+s*n.z,c*n.z-s*n.x);
+      }else if(part2==62&&instanceMatrix[1].y>size*4.)local.xz*=max(1.,away*.00042/size);
+    }
   #endif
   #ifdef USE_INSTANCING
     local=instanceMatrix*local;

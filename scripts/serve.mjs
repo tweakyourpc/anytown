@@ -18,7 +18,7 @@ const server=createServer(async (req,res)=>{
       return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-cache'}).end(snapshot)
     }catch{return res.writeHead(404).end()}
   }
-  if(/^\/cameras\/(list|-?\d+_-?\d+)\.json$/.test(path)){
+  if(/^\/(cameras|energy)\/(list|-?\d+_-?\d+)\.json$/.test(path)){
     try{return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-cache'}).end(await readFile(new URL('../docs'+path,import.meta.url)))}
     catch{return res.writeHead(404).end()}
   }

@@ -14,6 +14,7 @@ import {frontage,layout} from './frontage.js'
 import {corridor,surveyed} from './sarasota.js'
 import {leaveTown} from './country.js'
 import {farmsteads,plantFields,yards} from './farm.js'
+import {installEnergy} from './energy.js'
 import {aisleLots,animalSigns,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
 import {underBridge} from './clearance.js'
@@ -525,7 +526,7 @@ export function prepare(data){
   const locale=world.osm?localeOf(world):null
   // Where every real building is known, an empty lot is really empty.
   if(world.osm&&!world.estimatedHomes&&!world.surveyedAll&&!world.park)infill(world,locale)
-  if(world.osm){leaveTown(world);farmsteads(world)}
+  if(world.osm){installEnergy(world);leaveTown(world);farmsteads(world)}
   if(locale){
     nameShops(world)
     dress(world,locale)

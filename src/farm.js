@@ -48,7 +48,7 @@ export function plantFields(world){
   let any=false
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const x=L.x0+(i+.5)*step,z=L.z0+(j+.5)*step
-    if(!world.open({x,z}))continue
+    if(world.solarAt?.(x,z)||!world.open({x,z}))continue
     const cover=coverAt(world.cover,x,z)
     if(cover!==7&&!(cover===0&&silent))continue
     // A strip of grass between two fields.
@@ -65,6 +65,7 @@ export function plantFields(world){
   for(const b of world.buildings){const q=b.x0==null?bounds(b.points):b;clear((q.x0+q.x1)/2,(q.z0+q.z1)/2,Math.hypot(q.x1-q.x0,q.z1-q.z0)/2+16)}
   for(const l of world.lots||[]){const q=bounds(l.points);clear((q.x0+q.x1)/2,(q.z0+q.z1)/2,Math.hypot(q.x1-q.x0,q.z1-q.z0)/2+6)}
   for(const p of world.props)if(/^(silo|grainbin|yardlight|tree|pylon|lotteryboard|distancesign)$/.test(p.type))clear(p.x,p.z,7)
+  for(const t of world.turbines||[])clear(t.x,t.z,11)
   world.farmland={x0:L.x0,z0:L.z0,w,h,data,fields}
 }
 export function fieldAt(world,x,z){

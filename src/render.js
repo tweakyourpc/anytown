@@ -32,6 +32,7 @@ import {Woods} from './woods.js'
 import {landOf} from './wild.js'
 import {growingSeason} from './vegetation.js'
 import {handmadeMeshes} from './handmade.js'
+import {EnergyView} from './energy-view.js'
 import {plaqueMesh} from './plaques.js'
 import {beside,goldenGateMesh} from './golden-gate.js'
 import {besideSkyway,skywayMesh} from './skyway.js'
@@ -164,7 +165,7 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.aerial=new Aerial(this);this.counties=new CountyLines(this.scene)
     this.uniforms=uniforms({...glowUniforms(),
-      waterLine:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,straw:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
+      waterLine:0,spin:0,upwind:0,track:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,straw:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),draft:new Vector4(0,0,0,0),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
@@ -304,6 +305,7 @@ export class Renderer {
     if(this.gate)this.scene.add(this.gate)
     for(const g of this.handmade||[]){this.scene.remove(g);for(const m of g.children)m.geometry.dispose()}
     if(!this.wireMat){this.wireMat=this.gateMat.clone();this.wireMat.uniforms=this.gateMat.uniforms;this.wireMat.wireframe=true}
+    this.energy?.dispose();this.energy=world.turbines?.length||world.solar?.length?new EnergyView(this.scene,world,this.gateMat):null
     this.handmade=handmadeMeshes(world,Mesh,Group,this.gateMat,this.wireMat)
     if(this.handmade.length)this.scene.add(...this.handmade)
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
@@ -543,9 +545,10 @@ export class Renderer {
     const far=this.aerial.update(game);this.counties.update(game,game.profile.counties)
     if(this.gate){this.gate.userData.look(pos);setGlow(this.uniforms,game.ms,game.zoneOffset)}
     for(const g of this.handmade||[])g.userData.look(pos)
+    this.energy?.update(game,pos,this.uniforms)
     this.uniforms.aloft.value=far?1:0
     if(this.hills)this.hills.visible=!this.aerial.wide
-    eye.far=Math.max(far,this.hills?16000:1600)
+    eye.far=Math.max(far,this.hills?16000:1600,this.energy?.far||0)
     const up=game.drone?game.drone.y:game.player.lift>0&&!game.vehicle&&!game.transit?Math.max(game.player.lift,pos.y-groundY(game.world,pos)):game.world.field&&!game.transit?pos.y-groundY(game.world,pos):pos.y
     eye.fov=fov; eye.near=up>7?.38:up>3?.17:.055
     // Seen from well above the roofs nothing is close, and a farther near

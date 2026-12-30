@@ -397,6 +397,18 @@ void main(){
     emission=bridgeGlow(coords.x)*param*(1.-smoothstep(.1,.5,daylight))*(.72+soft*.5);
     shine=.03;
 #endif
+  }else if(kind==62){
+    // White paint. The red lamps of all turbines flash together, about 30 times a minute.
+    A*=.97+soft*.06;shine=.2;polish=.05;
+    if(param==3.){float t=fract(time*.5);emission=vec3(3.2,.16,.09)*night*smoothstep(.0,.06,t)*(1.-smoothstep(.42,.6,t));}
+  }else if(kind==63){
+    // Solar cells: dark blue glass in thin silver frames.
+    vec2 fine=fwidth(coords)+1e-5,edge=abs(fract(coords+.5)-.5),line=1.-smoothstep(vec2(.012),.012+fine*1.2,edge);
+    vec2 cells=abs(fract(coords*vec2(6.,10.)+.5)-.5),thin=1.-smoothstep(vec2(.02),.02+fine*vec2(6.,10.)*1.3,cells);
+    A*=1.+soft*.25;
+    A=mix(A,A*1.9+.02,max(thin.x,thin.y)*.45*(1.-smoothstep(.1,.45,max(fine.x*6.,fine.y*10.))));
+    A=mix(A,vec3(.55,.58,.60),max(line.x,line.y)*(1.-.75*smoothstep(.05,.3,max(fine.x,fine.y))));
+    shine=.95;polish=.62;
   }else if(kind==60){
     if(param<-1.5){
       // The windows of the crown: dark by day, lit at night.
@@ -570,9 +582,10 @@ void main(){
   fogAmount=wild>.5?clear:max(1.-exp(-(.00006+fog*.16)*dist),1.-.62*smoothstep(300.,mix(1100.,600.,below),dist));
   #elif defined(LANDMARK)
   // Floodlights from the road and the piers. Nobody lights the open country.
-  if(kind!=12&&wild<.5)color+=tint*vec3(1.,.74,.5)*(1.-daylight)*(1.-daylight)*.36;
+  if(kind!=12&&kind<62&&wild<.5)color+=tint*vec3(1.,.74,.5)*(1.-daylight)*(1.-daylight)*.36;
   // Stands out for miles, and in fog only near by.
   fogAmount=1.-exp(-(.00005+max(0.,fog-.0009)*.3)*dist);
+  if(kind==62&&param==3.)fogAmount*=.4;
   #else
   if(wild>.5&&aloft<.5){
     #ifdef FOREST

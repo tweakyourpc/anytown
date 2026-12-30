@@ -35,6 +35,7 @@ import {walkingMode,ride} from './traffic.js'
 import {loadGasPrices,gasPrices,stateCodeAt} from './gasprices.js'
 import {loadJackpots,lotteryAt} from './lotteries.js'
 import {distanceSigns,jackpotBoards} from './roadside.js'
+import {turbineAlongRay,turbineFacts,groundFar} from './energy.js'
 import {fetchFlock,plateCard,plateFacts,plateLinks,cameraAlongRay} from './flock.js'
 import {Guide,installTours,FILLER} from './tours.js'
 import {Wildlife} from './wildlife.js'
@@ -1317,6 +1318,12 @@ function platePanel(c){
   }
   node('small',c.id?'Location and details recorded by OpenStreetMap contributors.':'This one belongs to the game. Real towns show the cameras people have mapped.',source)
 }
+function turbinePanel(t){
+  show('Wind turbine','building')
+  for(const line of turbineFacts(t,lengthText))node('p',line)
+  const source=node('div','',box,'stack'),link=node('a','U.S. Wind Turbine Database · USGS',source)
+  link.href='https://energy.usgs.gov/uswtdb/';link.target='_blank';link.rel='noopener'
+}
 function metroPanel(){
   const t=game.transit
   if(!t)return
@@ -2466,6 +2473,8 @@ function identifyAt(cx,cy){
   const ray=norm(fwd.map((v,i)=>v+right[i]*((2*cx/w-1)*tan*w/h)+upv[i]*((1-2*cy/h)*tan)))
   const plate=cameraAlongRay(game.world.plateCams,pos,ray,c=>groundY(game.world,c))
   if(plate&&!buildingAlongRay(game.world,pos,ray,plate.t)){platePanel(plate.camera);return}
+  const mill=turbineAlongRay(game.world,pos,ray,t=>groundFar(game.world,t))
+  if(mill&&!buildingAlongRay(game.world,pos,ray,Math.min(1500,mill.t))){turbinePanel(mill.turbine);return}
   let best=null
   const skyId=view.lighting?identifySky(view.lighting,ray):null
   if(skyId)best={angle:skyId.angle,text:`${skyId.name} — ${skyId.detail}`}

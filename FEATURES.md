@@ -291,6 +291,10 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   participating states; build-time snapshot fallback.
 - License plate cameras at the places volunteers mapped, on every piece of map you drive into
   (`src/flock.js`). A pilot of the drone stands there with a controller and a phone.
+- Wind turbines and solar farms in their real places, from two public domain lists of the U.S. Geological
+  Survey (`src/energy.js`, `src/energy-view.js`, `scripts/energy.mjs`). Turbines have their true height and
+  rotor, are seen from up to 15 km, turn with the wind, stop in calm air and storms, and flash red together
+  at night. Click one for its facts. Panels fill the true outline of the farm; trackers follow the sun.
 - Noon whistle: at twelve the firehouse siren sounds in Anytown and in half of the small towns
   (`src/whistle.js`). High airplanes draw trails, short in dry air and long in damp air. Planes have their true size and place, hide behind buildings, hills and clouds, and wear the colors of their airline (`src/airliner.js`; pictures: `scripts/plane-sheet.mjs`).
 - Wikipedia news and on-this-day lines for the trolley driver.
