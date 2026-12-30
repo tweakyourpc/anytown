@@ -230,7 +230,7 @@ export function sculpt(k=1){
   return all
 }
 export const liberty={
-  name:'Statue of Liberty',at:[40.689252,-74.0445308],yaw:.582,size:{wide:90,high:93},stand:[-9,86],clear:62,near:160,reach:14000,detail:700,replaces:16,outline:[star,7.1],
+  name:'Statue of Liberty',at:[40.689252,-74.0445308],yaw:.582,size:{wide:90,high:93},stand:[-9,78],clear:62,near:160,reach:14000,detail:700,replaces:16,outline:[star,7.1],
   solids:[[0,0,31,31,12],[0,0,20,20,20],[0,0,17,17,46],[0,0,8.6,8,80],[-4.8,.7,3,3,93]],
   // In the Foundry she is small and needs less detail.
   build(far,near){
