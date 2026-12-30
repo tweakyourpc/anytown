@@ -37,8 +37,8 @@ export const ANIMALS=[
     size:.55,wing:0,body:'#6da34a',wingCol:'#5a8a3e',beak:'#000000',beakLen:0,neck:0,leg:.02,habitat:'ground',flush:7,fly:0,flap:0,lizard:true,wm:lat=>lat<37,months:[3,4,5,6,7,8,9]},
   {id:'stork',common:'Wood Stork',scientific:'Mycteria americana',order:'Ciconiiformes',family:'Ciconiidae',className:'Aves',conservation:'Least Concern (recovered; formerly Endangered in the US)',
     regions:'Florida and Gulf Coast wetlands',migration:'Breeds in Florida winter–spring; disperses north in summer',
-    home:'Shallow marshes and pond margins',diet:'Fish taken by touch — bill snaps shut in ~25 ms',status:'prototype',
-    game:'Zoo prototype (White Ibis Creek exhibit): the big black-and-white wader planned for Florida marshes.',where:'Florida & Gulf Coast (planned)',
+    home:'Shallow marshes and pond margins',diet:'Fish and other aquatic prey',status:'live',
+    game:'Searches the shallows with its bill.',where:'Marshes and ponds',
     size:1.15,wing:1,body:'#f0eee8',wingCol:'#2c2c30',beak:'#3a3630',beakLen:.26,neck:.3,leg:.55,habitat:'water',flush:30,fly:10,flap:1.8,glide:true,wm:(lat,gulf)=>gulf,months:ALL},
   {id:'flamingo',common:'American Flamingo',scientific:'Phoenicopterus ruber',order:'Phoenicopteriformes',family:'Phoenicopteridae',className:'Aves',conservation:'Least Concern',
     regions:'Caribbean; increasing wild visitors to South Florida coasts',migration:'Irregular post-breeding dispersal into Florida after storms',
@@ -83,12 +83,12 @@ export const ANIMALS=[
     size:.45,wing:.18,body:'#5a6068',wingCol:'#4a4f58',beak:'#c8a0a8',beakLen:.04,neck:.02,leg:.06,habitat:'ground',flush:7,fly:9,flap:11,wm:lat=>lat>37,months:[10,11,0,1,2,3]},
   {id:'osprey',common:'Osprey',scientific:'Pandion haliaetus',order:'Accipitriformes',family:'Pandionidae',className:'Aves',conservation:'Least Concern',
     regions:'Coasts and large waters worldwide; US coasts & lakes',migration:'Long-distance migrant: breeds in North America, winters in Central/South America',
-    home:'Open water with fish; nests on poles and platforms',diet:'Live fish, caught with feet-first plunges',status:'prototype',
-    game:'Zoo prototype (Prototype Aviary): the fish-hawk planned for Florida and large-lake districts.',where:'Coasts & big lakes (planned)',
+    home:'Open water with fish; nests on poles and platforms',diet:'Live fish, caught with feet-first plunges',status:'live',
+    game:'Glides over open water.',where:'Coasts and lakes',
     size:1.25,wing:1,body:'#e8e4da',wingCol:'#4a4238',beak:'#2c2c30',beakLen:.09,neck:.06,leg:.09,habitat:'water',flush:34,fly:16,flap:3,glide:true,wm:(lat,gulf)=>gulf||lat>38,months:[2,3,4,5,6,7,8,9]},
   {id:'eagle',common:'Bald Eagle',scientific:'Haliaeetus leucocephalus',order:'Accipitriformes',family:'Accipitridae',className:'Aves',conservation:'Least Concern (recovered)',
     regions:'North America near large water bodies',migration:'Northern birds move to open water/coasts for winter',home:'Lakes, rivers, coasts',diet:'Fish, waterbirds, carrion',status:'live',
-    game:'Circles over lakes, rivers and coasts on flat wings, then settles on top of the tallest tree. One lives on a dead tree in the zoo.',where:'Large waters, Alaska to the Gulf',
+    game:'Circles over lakes, rivers and coasts on flat wings, or watches from the top of a tall tree. One lives on a dead tree in the zoo.',where:'Large waters, Alaska to the Gulf',
     size:1.6,wing:1.35,body:'#6b4e33',wingCol:'#54392a',head:'#f2f0e6',beak:'#e8b64c',beakLen:.12,neck:.05,leg:.1,habitat:'perch',soars:true,flush:26,fly:12.5,flap:2.2,glide:true,wm:()=>true,months:ALL},
   // Farm & domestic (long-standing in-game animals, zoo paddock residents)
   {id:'horse',common:'Domestic Horse',scientific:'Equus ferus caballus',order:'Perissodactyla',family:'Equidae',className:'Mammalia',conservation:'Domestic',
@@ -105,15 +105,36 @@ export const ANIMALS=[
     regions:'Most of North America, southern Canada to Bolivia',migration:'—',home:'Woodland edges, fields, suburbs',diet:'Leaves, twigs, acorns, grasses',status:'live',game:'A buck in the zoo paddock lifts his head to look around between bites.',where:'The zoo paddock'},
   {id:'bison',common:'American Bison',scientific:'Bison bison',order:'Artiodactyla',family:'Bovidae',className:'Mammalia',conservation:'Near Threatened',
     regions:'Great Plains and Yellowstone',migration:'—',home:'Open grassland',diet:'Grasses, sedges',status:'live',game:'The heavyweight of the zoo paddock. He swings his huge head low to graze.',where:'The zoo paddock'},
+  ...['Beagle','Labrador Retriever','German Shepherd'].map((common,i)=>({
+    id:['beagle','labrador','shepherd'][i],common,scientific:'Canis familiaris',order:'Carnivora',family:'Canidae',className:'Mammalia',conservation:'Domestic',
+    regions:'Worldwide',migration:'Resident',home:'Homes and yards',diet:'Omnivore',status:'live',game:'Walks with a neighbor or explores the front yard.'})),
+  {id:'cat',common:'Domestic Cat',scientific:'Felis catus',order:'Carnivora',family:'Felidae',className:'Mammalia',conservation:'Domestic',
+    regions:'Worldwide',migration:'Resident',home:'Homes and gardens',diet:'Meat',status:'live',game:'Rests by the house and watches from the porch.'},
+  {id:'graysquirrel',common:'Eastern Gray Squirrel',scientific:'Sciurus carolinensis',order:'Rodentia',family:'Sciuridae',className:'Mammalia',conservation:'Least Concern',
+    regions:'Eastern North America',migration:'Resident',home:'Woods, parks and yards',diet:'Nuts, seeds and buds',status:'live',game:'Darts around a tree trunk to hide.'},
+  {id:'chipmunk',common:'Eastern Chipmunk',scientific:'Tamias striatus',order:'Rodentia',family:'Sciuridae',className:'Mammalia',conservation:'Least Concern',
+    regions:'Eastern North America',migration:'Resident',home:'Woodland burrows',diet:'Seeds, nuts and insects',status:'live',game:'Runs for its burrow when startled.'},
+  {id:'raccoon',common:'Raccoon',scientific:'Procyon lotor',order:'Carnivora',family:'Procyonidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'North and Central America',migration:'Resident',home:'Woodlands, wetlands and towns',diet:'Fruit, insects and small animals',status:'live',game:'Forages after dark.'},
+  {id:'opossum',common:'Virginia Opossum',scientific:'Didelphis virginiana',order:'Didelphimorphia',family:'Didelphidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'North and Central America',migration:'Resident',home:'Woods and neighborhoods',diet:'Fruit, insects and carrion',status:'live',game:'Searches yards at night.'},
+  {id:'redfox',common:'Red Fox',scientific:'Vulpes vulpes',order:'Carnivora',family:'Canidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'North America, Eurasia and North Africa',migration:'Resident',home:'Fields and woodland edges',diet:'Small mammals, birds and fruit',status:'live',game:'May chase a rabbit at dusk.'},
+  {id:'coyote',common:'Coyote',scientific:'Canis latrans',order:'Carnivora',family:'Canidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'North and Central America',migration:'Resident',home:'Grassland, scrub and towns',diet:'Small mammals, fruit and carrion',status:'live',game:'Trots across open ground at dawn and dusk.'},
+  {id:'wolf',common:'Gray Wolf',scientific:'Canis lupus',order:'Carnivora',family:'Canidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'North America and Eurasia',migration:'Some packs follow migrating prey',home:'Forests, grassland and tundra',diet:'Deer and other mammals',status:'live',game:'Travels with its pack.'},
+  {id:'bobcat',common:'Bobcat',scientific:'Lynx rufus',order:'Carnivora',family:'Felidae',className:'Mammalia',conservation:'Least Concern',
+    regions:'North America',migration:'Resident',home:'Woods, scrub and rocky slopes',diet:'Rabbits and rodents',status:'live',game:'Keeps its distance from people.'},
 ]
 ANIMALS.forEach((a,i)=>{a.sku='AT-Z-'+String(i+1).padStart(3,'0')})
 export const animalById=id=>ANIMALS.find(a=>a.id===id)
 export const REGIONS=[
   {id:'florida',name:'Florida & Gulf Coast',blurb:'Wetlands, lagoons and subtropical towns: herons, spoonbills, parakeets and anoles.'},
   {id:'interior',name:'North American Interior',blurb:'Towns, farms and parkland across the temperate US: robins, cardinals, crows, geese and the farm herd.'},
-  {id:'prototype',name:'Prototype Aviary',blurb:'Species being modelled before they earn wild behaviour: wood stork, flamingo and osprey, next to the bald eagle.'},
+  {id:'prototype',name:'Prototype Aviary',blurb:'The American Flamingo is on display here, next to the bald eagle.'},
 ]
-const FLORIDA=new Set(['egret','heron','spoonbill','parakeet','grackle','anole'])
+const FLORIDA=new Set(['egret','heron','spoonbill','stork','parakeet','grackle','anole'])
 export function regionOf(a){
   if(a.status==='prototype')return 'prototype'
   return FLORIDA.has(a.id)?'florida':'interior'

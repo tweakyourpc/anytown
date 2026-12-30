@@ -22,6 +22,7 @@ import {
   Vector3, Vector4, Matrix4, BoxGeometry, PlaneGeometry, Mesh, MeshDepthMaterial, DoubleSide, BackSide, CanvasTexture,
   RedFormat, Points, BufferGeometry, Float32BufferAttribute, AdditiveBlending, NoBlending
 } from 'three'
+import {stormy} from './lightning.js'
 import {clamp, distance, DEG,forward} from './math.js'
 import {backup} from './instruments.js'
 import {WeatherFX} from './precipitation.js'
@@ -33,6 +34,7 @@ import {landOf} from './wild.js'
 import {growingSeason} from './vegetation.js'
 import {handmadeMeshes} from './handmade.js'
 import {EnergyView} from './energy-view.js'
+import {PlacedView} from './placed-view.js'
 import {plaqueMesh} from './plaques.js'
 import {beside,goldenGateMesh} from './golden-gate.js'
 import {besideSkyway,skywayMesh} from './skyway.js'
@@ -170,7 +172,7 @@ export class Renderer {
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
       horizon:new Vector3(),zenith:new Vector3(),lightDir:new Vector3(),sunDir:new Vector3(),moonDir:new Vector3(),moonSize:.018,hidden:0,glasses:0,umbra:new Vector4(),
-      center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
+      boltLight:new Vector4(),boltGlow:new Vector4(),boltHeat:0,gloom:0,center:new Vector2(),shadeMatrix:new Matrix4(),puddleMatrix:new Matrix4(),carLight:new Vector3(),carDir:new Vector3(),
       bricks:masonry(),leaves:foliage(),grain:noise(),atlas:null,lights:this.lamps.tex,mirrorTex:null,
       reflection:0,shadowTex:null,shadowStep:0,shadeBias:.00025,shadeLift:.044,sunlit:0,sunGate:1,golden:0,looks:null,motion:lookMotion({})
     })
@@ -306,6 +308,7 @@ export class Renderer {
     for(const g of this.handmade||[]){this.scene.remove(g);for(const m of g.children)m.geometry.dispose()}
     if(!this.wireMat){this.wireMat=this.gateMat.clone();this.wireMat.uniforms=this.gateMat.uniforms;this.wireMat.wireframe=true}
     this.energy?.dispose();this.energy=world.turbines?.length||world.solar?.length?new EnergyView(this.scene,world,this.gateMat):null
+    this.placed?.dispose();this.placed=world.osm?new PlacedView(this.scene,world,this.gateMat):null
     this.handmade=handmadeMeshes(world,Mesh,Group,this.gateMat,this.wireMat)
     if(this.handmade.length)this.scene.add(...this.handmade)
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
@@ -383,6 +386,19 @@ export class Renderer {
     u.golden.value=this.sunlit?golden*(1-u.evening.value):0
     u.horizon.value.multiply(new Vector3(1.02,.965,.875).lerp(new Vector3(1,1,1),1-u.golden.value*(1-pale)))
     this.haze=this.sunlit&&direct?beam(sun.alt,golden,day,gate,game,this.output.material.uniforms.beamTint.value):0
+    // Lightning brightens the rain and the clouds, and at night it is the light that casts the shadows.
+    // A thunderhead is miles thick. Under it the day turns slate gray.
+    const under=stormy(game)?clamp((cloud-.5)/.4):0
+    u.gloom.value+=(under-u.gloom.value)*(Math.abs(under-u.gloom.value)<.01?1:.03)
+    const dim=u.gloom.value*day
+    u.horizon.value.multiply(new Vector3(1-.47*dim,1-.42*dim,1-.37*dim));u.zenith.value.multiply(new Vector3(1-.68*dim,1-.63*dim,1-.56*dim))
+    const bolt=u.boltLight.value,struck=bolt.w>.04&&day<.5
+    if(bolt.w>0){
+      const lift=bolt.w*(1-.75*day)
+      u.horizon.value.addScaledVector(new Vector3(.2,.235,.32),lift);u.zenith.value.addScaledVector(new Vector3(.085,.1,.15),lift)
+      if(struck)u.lightDir.value.set(bolt.x,Math.max(.42,bolt.y),bolt.z).normalize()
+    }
+    this.newShade=struck!==!!this.struck;this.struck=struck
     return day
   }
   // Sun and moon are drawn nearly four times as large as they are. Close together their distance grows with them, or they would touch too early.
@@ -546,6 +562,7 @@ export class Renderer {
     if(this.gate){this.gate.userData.look(pos);setGlow(this.uniforms,game.ms,game.zoneOffset)}
     for(const g of this.handmade||[])g.userData.look(pos)
     this.energy?.update(game,pos,this.uniforms)
+    this.placed?.update(game,pos)
     this.uniforms.aloft.value=far?1:0
     if(this.hills)this.hills.visible=!this.aerial.wide
     eye.far=Math.max(far,this.hills?16000:1600,this.energy?.far||0)
@@ -585,6 +602,13 @@ export class Renderer {
       }
       this.uniforms.localFloor.value=levelOf(game.world,focus)
       this.land.userData.follow?.(focus)
+      const local=new Date(game.ms+game.zoneOffset),objects=this.district.objects
+      const minute=local.getUTCHours()*60+local.getUTCMinutes()
+      if(objects.minute!==minute){
+        objects.minute=minute
+        objects.month=local.getUTCMonth()
+        this.loaded=false
+      }
       const date=game.lightTour?23:seasonDay(game.ms,game.zoneOffset)
       if(date!==this.season){
         const growth=growingSeason(game.world,date)
@@ -624,7 +648,7 @@ export class Renderer {
       this.lightingPass(game,focus,day)
       const {water}=game.world,shore=water?water.levelNear(focus):null
       if(water)this.uniforms.waterLine.value=shore||0
-      if(s.shadow && (this.dirty||this.frames%2===0))this.shadowPass(game.world.falls&&!game.world.water?{x:-6,z:0}:focus)
+      if(s.shadow && (this.dirty||this.newShade||this.frames%2===0))this.shadowPass(game.world.falls&&!game.world.water?{x:-6,z:0}:focus)
       if(s.mirror&&(game.world.falls||water&&(!water.tiles||shore!==null)||game.wet>.015)&&eye.position.y<49+Math.max(0,this.uniforms.waterLine.value))this.puddles()
       else this.uniforms.reflection.value=.35
       if(indoors||camera.sample||t)this.weatherFX.points.visible=this.weatherFX.plume.visible=false

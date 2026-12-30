@@ -21,13 +21,13 @@ export function units(system){
 
 export const weather={
   'After rain':[.088,0,.008,.94],Clear:[0,0,0,0],Overcast:[.89,0,.108,.23],
-  Rain:[.91,.92,.193,1],Fog:[.69,0,.98,.416],Tornado:[1,.66,.328,.955],
+  Rain:[.91,.92,.193,1],Thunderstorm:[1,.9,.21,1],Fog:[.69,0,.98,.416],Tornado:[1,.66,.328,.955],
   Windy:[.32,0,.02,0],Snow:[.86,0,.21,.12],'Snow cover':[.23,0,.035,.16],Ice:[.42,0,.053,.9]
 }
 export function manual(kind,depth=.3048){
   const winter=kind==='Snow'||kind==='Snow cover'
-  return {kind,values:weather[kind],depth:winter?depth:0,flakes:kind==='Snow'?.94:0,
-    ice:kind==='Ice'?1:winter?.36:0,wind:kind==='Windy'?17:kind==='Tornado'?27:winter?6:2,angle:DEG*245}
+  return {kind,values:weather[kind],storm:kind==='Thunderstorm',depth:winter?depth:0,flakes:kind==='Snow'?.94:0,
+    ice:kind==='Ice'?1:winter?.36:0,wind:kind==='Windy'?17:kind==='Thunderstorm'?11:kind==='Tornado'?27:winter?6:2,angle:DEG*245}
 }
 // About how warm it is, in °C: the report if there is one, else what the latitude, the month and the hour suggest.
 export function warmth({conditions:c={},world,ms,zoneOffset=0}){

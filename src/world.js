@@ -15,6 +15,8 @@ import {corridor,surveyed} from './sarasota.js'
 import {leaveTown} from './country.js'
 import {farmsteads,plantFields,yards} from './farm.js'
 import {installEnergy} from './energy.js'
+import {civicPoles} from './streetscape.js'
+import {flagOf} from './nation.js'
 import {aisleLots,animalSigns,exitSigns,flagpoles,mailboxes,parkedCars,speedSigns} from './roadside.js'
 import {mileSigns} from './mileposts.js'
 import {underBridge} from './clearance.js'
@@ -564,6 +566,7 @@ export function prepare(data){
     world.vents=[...vents(world,blocked),...(world.plumes||[])]
     world.props.push(...world.vents.filter(v=>!v.always))
   }
+  if(flagOf(world))world.props.push(...civicPoles(world,world.props.filter(p=>p.type==='flag')))
   if(world.bridges)world.props=world.props.filter(p=>/^(exit|gore|limit|crossing)$/.test(p.type)||!underBridge(world,p))
   if(!world.osm)world.props=world.props.filter(p=>p.type!=='tree'||clearOfPavement(world,p,Math.max(.6,p.size*.063)))
   if(world.pois)world.places.push(...world.pois)

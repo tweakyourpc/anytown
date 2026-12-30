@@ -69,7 +69,7 @@ const assets={name:'offline-tables',setup(builder){
 }}
 const result=await build({
   plugins:[assets],
-  loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,target:'es2021',
+  loader:{'.html':'text','.frag':'text','.vert':'text'},entryPoints:['src/entry.js'],bundle:true,format:'iife',write:false,target:'es2021',
   minify:true,legalComments:'none',define:{__HEROES__:JSON.stringify((await readFile('maps/heroes.webp')).toString('base64')),__HOMES__:JSON.stringify(await pack('maps/us-homes.bin')),__WALL__:JSON.stringify(wall),__LOTTERY_SNAPSHOT__:JSON.stringify(lotterySnapshot),__RELAY__:JSON.stringify(relay),__WORKER__:JSON.stringify(worker.outputFiles[0].text),__MAPS__:JSON.stringify(maps),__FLIGHTPACK__:JSON.stringify(existsSync('maps/flights-pack.json')?await read('maps/flights-pack.json'):''),__WATER__:JSON.stringify(water),__LOOKS__:JSON.stringify(looks),__SUBWAY__:JSON.stringify(await read('maps/nyc-subway.json')),__DCMETRO__:JSON.stringify(existsSync('maps/dc-metro.json')?await read('maps/dc-metro.json'):''),__DCMONUMENTS__:JSON.stringify(existsSync('maps/dc-monuments.json')?await read('maps/dc-monuments.json'):''),__DCSTATUES__:JSON.stringify(existsSync('maps/dc-statues.json')?await read('maps/dc-statues.json'):'')}
 })
 const notices = ['Anytown\n'+await read('LICENSE'),await read('node_modules/three/LICENSE'),await read('licenses/instruments.md'),await read('VERTEX-CITY.md'),await read('STRADA.md'),await read('maps/US-ATLAS-LICENSE.txt'),
@@ -79,7 +79,10 @@ const awaitedCSS=await read('style.css')
 const data=JSON.stringify(Object.fromEntries(Object.keys(tables).sort().map(key=>[key,tables[key]])))
 const packed=gzipSync(data,{level:9}).toString('base64')
 const game=`(async()=>{const __TABLES__=await new Response(new Blob([Uint8Array.from(atob("${packed}"),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+function wildlifeBundle(){
 ${result.outputFiles[0].text}
+}
+wildlifeBundle()
 })().catch(e=>{document.getElementById("status").textContent="Could not open the built-in data. "+e.message})`
 const html=(await read('index.html'))
   .replace('/*STYLE*/',()=>awaitedCSS)

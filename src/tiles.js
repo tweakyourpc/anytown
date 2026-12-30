@@ -1,6 +1,8 @@
 import {fieldPaint} from './farm.js'
 import {fitMesh} from './elevation.js'
 import {PlaneGeometry} from 'three'
+import {yardObjects} from './streetscape.js'
+import {StreetObjects} from './street-objects.js'
 import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
 import {drawProp} from './props.js'
@@ -24,7 +26,7 @@ function bucketize(world){
   }
   for(const b of world.buildings)add('block',b,b,Math.max(b.z1-b.z0,b.x1-b.x0)*.5)
   for(const p of world.props){
-    if(p.verge)continue
+    if(p.verge||p.type==='flag'&&p.detailed)continue
     const tile=add('prop',p,p,p.reach||0)
     // Hero monuments stay resident at far LOD across the district so the Mall
     // sightline (Lincoln steps -> Reflecting Pool -> Washington Monument) holds.
@@ -41,6 +43,7 @@ function bucketize(world){
 export class District {
   constructor(world,scene,book,material){
     this.tiles=bucketize(world)
+    this.objects=new StreetObjects(scene,material,world)
     this.scene=scene
     this.book=book
     this.world=world
@@ -52,6 +55,10 @@ export class District {
   build(tile,lod){
     const {world,book}=this
     const batch=new Batch()
+    if(!lod){
+      batch.world=world
+      batch.details=tile.details=[]
+    }
     if(world.field&&lod<2)batch.step=3
     for(const {type,p} of tile.items){
       const start=batch.pos.length,glows=batch.glows.length
@@ -61,7 +68,10 @@ export class District {
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench','vent','access'].includes(p.type))continue
         drawProp(batch,p,book,lod)
       }
-      if(type==='block')drawBuilding(batch,p,book,world,lod)
+      if(type==='block'){
+        drawBuilding(batch,p,book,world,lod)
+        if(!lod&&p.plan)yardObjects(world,batch.details,p)
+      }
       if(type==='lot')parking(batch,p)
       if(type==='bay'){
         if(lod)continue
@@ -123,10 +133,12 @@ export class District {
           if(o && o!==t.mesh){
             this.resident-=o.userData.count
             o.geometry.dispose();t.versions.delete(n)
+            if(!n)t.details=null
           }
         }
       }
     }
+    this.objects.update(point,targets.flatMap(({t})=>t.lod===0?t.details:[]))
     return used===0
   }
   // Things that arrive after the streets are up, such as cameras from a map service.
@@ -150,6 +162,7 @@ export class District {
     }
   }
   dispose(){
+    this.objects.dispose()
     for(const t of this.tiles){
       if(t.mesh)this.scene.remove(t.mesh)
       for(const obj of t.versions.values())obj?.geometry.dispose()

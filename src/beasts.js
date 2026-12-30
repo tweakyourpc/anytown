@@ -164,7 +164,7 @@ function drape(shape,from,way,long,off,steps=6){
   }
   return [path,across]
 }
-export function beastMesh(v,kind,material,detail=true){
+export function beastMesh(v,kind,material,detail=true,geometry){
   const spec=breedOf(v,kind),s=new Skin(),c=spec.coat,r=random(v.id),noise=field(Math.floor(r()*997)),mottle=field(5)
   const main=rgb(v.color&&spec.dyed?v.color:c.main),under=rgb(c.under||c.main),low=rgb(c.legs||c.main),patch=c.patch&&rgb(c.patch),nose=rgb(c.muzzle||c.main),wool=c.front&&rgb(c.front[0])
   const [nz,ny]=spec.neck,[mz,my]=spec.mid,[pz,py]=spec.poll,t=spec.tall,back=spec.neck
@@ -174,6 +174,15 @@ export function beastMesh(v,kind,material,detail=true){
     const q=fore?rig.fore:rig.hind,x=side*spec[fore?'fore':'hind'].x;let up=fore?root:pelvis
     return (fore?[q.blade,q.shoulder,q.elbow,q.knee,q.foot]:[q.hip,q.stifle,q.hock,q.foot]).map(([z,y])=>up=s.bone(up,x,y,z))
   })
+  const ears=[-1,1].map(side=>{
+    const [x,y,z]=spec.ear.at
+    return {bone:s.bone(head,side*x,y,z),side}
+  })
+  const [tz,ty]=spec.tail.at,tl=spec.tail.long,ways=spec.tail.way,way=[[ty,tz]]
+  if(ways)for(let i=0;i<40;i++){const u=i/39*(ways.length-1),k=Math.min(ways.length-2,Math.floor(u)),a=lerp(ways[k],ways[k+1],smooth(u-k))*Math.PI/180;way.push([way[i][0]+tl/40*Math.sin(a),way[i][1]-tl/40*Math.cos(a)])}
+  const [jy,jz]=ways?way[16]:[ty-tl*.4,tz-tl*.12],t1=s.bone(pelvis,0,ty,tz),t2=s.bone(t1,0,jy,jz),a1=t1.userData.id,a2=t2.userData.id
+  // The worker already fitted this skin. Only the joints belong to the individual.
+  if(geometry)return animated()
   const shape=shapeOf(kind,detail),[ex,ey,ez,er]=spec.eye,hoofTop=spec.hoof??.055*t,fur=spec.fur||{},grown=smooth
   // Spots run around bends, so they never look like a chessboard.
   const spots=p=>{
@@ -224,9 +233,9 @@ export function beastMesh(v,kind,material,detail=true){
   }
   if(spec.face)muzzle(s,spec.face,c,head)
   // Ears turn by themselves: a leaf shape with a hollow inside.
-  const ears=[-1,1].map(side=>{
-    const [x,y,z]=spec.ear.at,bone=s.bone(head,side*x,y,z),{long,wide:w,out,ahead=0,hang}=spec.ear
-    if(hang){hangingEar(s,hang,bone,side,rgb(c.earBack||c.main),rgb(c.ear||c.main));return {bone,side}}
+  for(const {side,bone} of ears){
+    const [x,y,z]=spec.ear.at,{long,wide:w,out,ahead=0,hang}=spec.ear
+    if(hang){hangingEar(s,hang,bone,side,rgb(c.earBack||c.main),rgb(c.ear||c.main));continue}
     const up=new Vector3(side*Math.sin(out),Math.cos(out)*Math.cos(ahead),Math.sin(ahead)*Math.cos(out)),across=new Vector3(0,0,1).cross(up).normalize(),deep=up.clone().cross(across)
     const leaf=Array.from({length:7},(_,i)=>{
       const q=i/6,open=w*Math.sin(Math.PI*Math.min(1,.2+q*.8))**.8*(1-q*.25)+.001
@@ -237,8 +246,7 @@ export function beastMesh(v,kind,material,detail=true){
     })
     const inner=rgb(c.ear||c.under||c.main),outer=rgb(c.earBack||(patch&&spots([side*x,y,z])>0?c.patch:c.face||(v.color&&spec.dyed?v.color:c.front?.[0]||c.main)))
     s.grid(leaf,(p,q,j,n)=>blend(outer,inner.map(o=>o*(.55+.45*q)),n[2]>30?.85:0),()=>[[bone,1]])
-    return {bone,side}
-  })
+  }
   for(const h of spec.horns||[])for(const side of [-1,1])s.rod(h.map(([x,y,z,q])=>[side*x,y,z,q]),c.horn||'#cfc3a6',head,detail?8:5,c.tip||c.horn||'#5b4d3b')
   const neckHold=p=>{
     const far=(a,b)=>((p[2]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/Math.hypot(b[0]-a[0],b[1]-a[1]),w=(spec.bend||.24*t)*2
@@ -266,9 +274,6 @@ export function beastMesh(v,kind,material,detail=true){
     s.lock(path,path.map(()=>[Math.cos(yaw),0,Math.sin(yaw)]),(detail?.06:.1)*t/1.5,shade(),()=>[[bone,1]],Math.floor(r()*40)/7)
   }
   // The tail hangs from two bones, or goes its own `way`: angles above straight back, in degrees, evenly spread along it.
-  const [tz,ty]=spec.tail.at,tl=spec.tail.long,ways=spec.tail.way,way=[[ty,tz]]
-  if(ways)for(let i=0;i<40;i++){const u=i/39*(ways.length-1),k=Math.min(ways.length-2,Math.floor(u)),a=lerp(ways[k],ways[k+1],smooth(u-k))*Math.PI/180;way.push([way[i][0]+tl/40*Math.sin(a),way[i][1]-tl/40*Math.cos(a)])}
-  const [jy,jz]=ways?way[16]:[ty-tl*.4,tz-tl*.12],t1=s.bone(pelvis,0,ty,tz),t2=s.bone(t1,0,jy,jz),a1=t1.userData.id,a2=t2.userData.id
   const tailHold=q=>{const k=smooth((q-.3)/.25);return [[a1,1-k],[a2,k]].filter(w=>w[1]>.004)},course=q=>{
     if(!ways)return [ty-tl*q,tz-tl*(.02+.16*Math.sin(Math.min(1,q*1.6)*1.5))]
     const u=clamp(q)*40,k=Math.min(39,Math.floor(u));return [lerp(way[k][0],way[k+1][0],u-k),lerp(way[k][1],way[k+1][1],u-k)]
@@ -292,26 +297,30 @@ export function beastMesh(v,kind,material,detail=true){
     s.tube(spec.tail.rows.map(([q,w])=>{const [y,z]=course(q);return [z,y,w,w,w]}),detail?26:14,detail?12:8,paint,(p,q)=>tailHold(q).map(([b,w])=>[s.bones[b],w]),0,1,fluff?{kind:K.fur,plain:true,hair:(p,q)=>fluff*Math.sin(Math.PI*clamp(q*.9+.1))**.6,shells:detail?4:0}:{})
   }
   if(spec.udder){const [z,y,q]=spec.udder;for(const a of [-1,1])for(const b of [-1,1])s.ball(a*q*.42,y-q*.72,z+b*q*.42,q*.19,'#cf9a8e',pelvis,0,6)}
+  return animated()
 
-  const leg=rig.leg,g=grazing(spec),wild=(v.phase||0)*9.7+r()*40
-  let turn=r(),last=v.odo||0,eat=0,before=null
-  return s.finish(material,time=>{
-    const speed=v.speed||0,go=clamp(Math.abs(speed)/(.35*Math.sqrt(leg))),k=strideAt(speed,leg),dt=before===null?0:clamp(time-before,0,.1)
-    before=time
-    turn=(turn+((v.odo||0)-last)/k.long+9)%1;last=v.odo||0
-    // Standing still they graze for a while, then lift the head and look around.
-    const calm=Math.sin(time*.19+wild)+.45*Math.sin(time*.47+wild*2),want=go>.05||v.ridden?0:smooth(calm*1.6+.55)
-    eat+=clamp(want-eat,-dt*.8,dt*.55)
-    const down=smooth(eat),beat=TAU*turn,rock=k.run*go,now=moment(rig,speed,turn,go)
-    root.position.y=back[1]+now.y+(1-go)*.004*Math.sin(time*1.7+wild)
-    root.rotation.x=now.pitch;root.rotation.z=go*(1-k.run)*.014*Math.sin(beat);pelvis.rotation.x=now.spine
-    now.legs.forEach(({turns},i)=>{let up=now.pitch+(i<2?now.spine:0);turns.forEach((a,j)=>{legs[i][j].rotation.x=a-up;up=a})})
-    const look=(1-go)*(1-down)*.45*Math.sin(time*.31+wild)*smooth(Math.sin(time*.23+wild*3)*3)
-    // The head nods once for each front foot and stays level while the body rocks.
-    neck.rotation.set(g[0]*down+rock*(.3-.1*Math.sin(beat+.5))+go*(1-k.run)*.05*Math.cos(2*beat+.8)-now.pitch*.6,look*.6,0)
-    mid.rotation.set(g[1]*down+rock*.12,look*.6,0)
-    head.rotation.set(g[2]*down-rock*.3+(1-go)*down*.05*Math.sin(time*5.2)-go*.03*Math.cos(2*beat),look*.3,0)
-    t1.rotation.set(rock*.75+go*.1,0,.16*Math.sin(time*1.9+wild)*(1-rock));t2.rotation.set(rock*.35,0,.3*Math.sin(time*1.9+wild-.9)+.25*Math.max(0,Math.sin(time*.7+wild))**8*Math.sin(time*9))
-    for(const e of ears)e.bone.rotation.set(-rock*.6-.25*Math.max(0,Math.sin(time*.83+wild+e.side*1.3))**12,e.side*.35*Math.sin(time*.37+wild+e.side),0)
-  },size)
+  function animated(){
+    const leg=rig.leg,g=grazing(spec),wild=(v.phase||0)*9.7+r()*40
+    let turn=r(),last=v.odo||0,eat=0,before=null
+    return s.finish(material,time=>{
+      const speed=v.speed||0,go=clamp(Math.abs(speed)/(.35*Math.sqrt(leg))),k=strideAt(speed,leg),dt=before===null?0:clamp(time-before,0,.1)
+      before=time
+      turn=(turn+((v.odo||0)-last)/k.long+9)%1;last=v.odo||0
+      // Standing still they graze for a while, then lift the head and look around.
+      const calm=Math.sin(time*.19+wild)+.45*Math.sin(time*.47+wild*2),want=go>.05||v.ridden||v.alerted?0:v.sleeping?.76:v.mode==='graze'?1:smooth(calm*1.6+.55)
+      if(v.alerted)eat=0
+      eat+=clamp(want-eat,-dt*.8,dt*.55)
+      const down=smooth(eat),beat=TAU*turn,rock=k.run*go,now=moment(rig,speed,turn,go)
+      root.position.y=back[1]+now.y+(1-go)*.004*Math.sin(time*1.7+wild)
+      root.rotation.x=now.pitch;root.rotation.z=go*(1-k.run)*.014*Math.sin(beat);pelvis.rotation.x=now.spine
+      now.legs.forEach(({turns},i)=>{let up=now.pitch+(i<2?now.spine:0);turns.forEach((a,j)=>{legs[i][j].rotation.x=a-up;up=a})})
+      const look=(1-go)*(1-down)*.45*Math.sin(time*.31+wild)*smooth(Math.sin(time*.23+wild*3)*3)
+      // The head nods once for each front foot and stays level while the body rocks.
+      neck.rotation.set(g[0]*down+rock*(.3-.1*Math.sin(beat+.5))+go*(1-k.run)*.05*Math.cos(2*beat+.8)-now.pitch*.6,look*.6,0)
+      mid.rotation.set(g[1]*down+rock*.12,look*.6,0)
+      head.rotation.set(g[2]*down-rock*.3+(1-go)*down*.05*Math.sin(time*5.2)-go*.03*Math.cos(2*beat),look*.3,0)
+      t1.rotation.set(v.flag?2.25:rock*.75+go*.1,0,.16*Math.sin(time*1.9+wild)*(1-rock));t2.rotation.set(rock*.35,0,.3*Math.sin(time*1.9+wild-.9)+.25*Math.max(0,Math.sin(time*.7+wild))**8*Math.sin(time*9))
+      for(const e of ears)e.bone.rotation.set(-rock*.6-.25*Math.max(0,Math.sin(time*.83+wild+e.side*1.3))**12,e.side*.35*Math.sin(time*.37+wild+e.side),0)
+    },size,geometry)
+  }
 }

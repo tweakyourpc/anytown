@@ -13,7 +13,7 @@ const lines=`
 whitetail|White-tailed deer|Odocoileus virginianus|big game|NE3 SO3 FL2 MP3 RM1|woods3 farm3 grass2 yard2 park2 wet1 scrub1|12|1-6|dawn|all|.25|250|30 million|beast
 muledeer|Mule deer|Odocoileus hemionus|big game|RM3 SW2 PC3 MP1|scrub3 woods2 grass2 high2 rock1 yard1|4|2-9|dawn|all|.35|350|4 million|beast
 elk|Elk|Cervus canadensis|big game|RM3 PC2 SW1 MP1|high3 grass3 woods2|1.5|4-30|dawn|all|.5|700|1 million|beast
-moose|Moose|Alces alces|big game|AK3 NE2 RM2 MP1|wet3 woods2 lake2 high1|.4|1-2|dawn|all|.4|400|250,000|beast
+moose|Moose|Alces alces|big game|AK3 NE2 RM2 MP1|wet3 woods2 lake2 scrub2 high1|.4|1-2|dawn|all|.4|400|250,000|beast
 pronghorn|Pronghorn|Antilocapra americana|big game|RM3 MP2 SW1|grass3 scrub3|1.2|3-20|day|all|.9|900|900,000|beast
 bison|American bison|Bison bison|big game|RM3 MP3 SO3 SW1 AK2|grass3|3|6-60|day|all|1|1500|about 30,000 in conservation herds|beast
 bighorn|Bighorn sheep|Ovis canadensis|big game|RM3 SW2 PC1|rock3 high3|.5|3-15|day|all|.6|700|75,000|beast
@@ -22,7 +22,7 @@ caribou|Caribou|Rangifer tarandus|big game|AK3|grass3 high2 scrub2|1|5-60|day|al
 javelina|Javelina|Pecari tajacu|big game|SW3|scrub3 yard1|1|4-12|dawn|all|.35|200|300,000|beast
 wildhog|Feral hog|Sus scrofa|big game|SO3 FL3 SW1 PC1|woods3 wet3 farm2|3|2-12|night|all|.15|180|6 million|beast
 blackbear|Black bear|Ursus americanus|predators|NE3 SO2 FL1 RM2 PC3 AK3 MP1 SW1|woods3 high2 wet1 yard1|.35|1-1|dawn|apr-nov|.2|350|350,000|beast
-grizzly|Grizzly bear|Ursus arctos|predators|AK3 RM1|grass2 high3 lake3 woods2|.05|1-1|day|apr-oct|.5|900|33,000|beast
+grizzly|Grizzly bear|Ursus arctos|predators|AK3 RM1|grass2 high3 lake3 scrub2 woods2|.05|1-1|day|apr-oct|.5|900|33,000|beast
 polarbear|Polar bear|Ursus maritimus|predators|AK1|ice3 coast2|0.2|1-1|any|all|.7|1500|4,000|beast
 wolf|Gray wolf|Canis lupus|predators|AK3 RM2 MP1 PC1|woods3 grass2 high2|.02|2-8|dawn|all|.15|600|16,000|beast
 coyote|Coyote|Canis latrans|predators|NE2 SO3 FL2 MP3 RM3 SW3 PC3 AK1|grass3 scrub3 farm3 woods2 yard1 park1|.8|1-3|dawn|all|.25|350|3 million|beast

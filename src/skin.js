@@ -147,10 +147,10 @@ export class Skin{
     points.unshift(points[0].map(()=>line[0].slice(0,3)))
     this.grid(points,(p,t)=>blend(from,to,t*t),()=>[[bone,1]])
   }
-  finish(material,pose,size){
-    const g=this.b.geometry(),mesh=new SkinnedMesh(g,material)
-    g.setAttribute('skinIndex',new BufferAttribute(new Uint16Array(this.index),4))
-    g.setAttribute('skinWeight',new BufferAttribute(new Uint8Array(this.weight),4,true))
+  finish(material,pose,size,geometry){
+    const g=geometry||this.b.geometry(),mesh=new SkinnedMesh(g,material)
+    if(!geometry)g.setAttribute('skinIndex',new BufferAttribute(new Uint16Array(this.index),4))
+    if(!geometry)g.setAttribute('skinWeight',new BufferAttribute(new Uint8Array(this.weight),4,true))
     mesh.add(this.bones[0]);mesh.updateMatrixWorld(true);mesh.bind(new Skeleton(this.bones))
     mesh.boundingSphere=new Sphere(new Vector3(0,size*.6,0),size*1.3)
     mesh.userData.pose=pose

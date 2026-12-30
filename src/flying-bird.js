@@ -218,7 +218,9 @@ export class BirdCrowd {
     bird.rotation.order='YXZ'
     for(let i=0;i<n;i++){
       const b=birds[i],p=bird.fly(t,b.phase)
-      bird.position.set(b.x,b.y+p.lift,b.z);bird.rotation.set(b.pitch||0,b.heading,b.roll||0)
+      bird.position.set(b.x,b.y+p.lift,b.z)
+      bird.rotation.set(b.pitch||0,b.heading,b.roll||0)
+      bird.scale.setScalar(b.f?b.scale*clamp((b.f.sight-b.range)/8):1)
       bird.updateMatrixWorld(true)
       parts.forEach((k,j)=>this.meshes[j].setMatrixAt(i,bird[k].matrixWorld))
     }

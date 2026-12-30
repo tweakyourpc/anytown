@@ -130,6 +130,9 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   leaves a raised road sideways (`src/rails.js`, `scripts/rail-check.mjs`). `node scripts/bridge-check.mjs` measures this
   in real towns, `scripts/bridge-drive.mjs` drives known hard interchanges, and
   `scripts/bridge-shots.mjs` takes pictures.
+- Sidewalks, curbs, paint and crosswalks never lie on another street's asphalt
+  (`src/curbs.js`): whole corners, one crosswalk across each arm, slivers
+  between turn lanes paved, traffic circles and squares left alone.
 - Lane cross-sections (lanes, parking bays, sidewalks, ramps) shared by
   paint, parking and traffic.
 
@@ -227,6 +230,13 @@ must stay green. Nothing is pushed or published without an explicit go-ahead.
   Nowhere near every lamp, gone by day and in winter.
 
 ## Weather, seasons and nature
+- Lightning (`src/lightning.js`) in live thunderstorms and with the weather
+  choice Thunderstorm: forked strokes, rare strong bolts, crawlers under the
+  cloud and flashes inside it. Tall buildings draw the strokes. Thunder comes
+  as late as it does outside, about five seconds for every mile. On some warm,
+  dry nights a storm beyond the horizon flickers without a sound (heat
+  lightning). Never more than three flashes in a second, and with reduced
+  motion one soft glow instead of flicker.
 - Live weather (temperature, wind speed/direction, rain, snow, fog, ice)
   with matching sky, precipitation and road/wind effects; flags stream and
   gust with the same wind.
@@ -415,8 +425,8 @@ work is prototyped and verified against references before it spreads.
 
 ## Development
 - `npm run lint`, `npm test`, `npm run build` (< budget or it throws).
-- Local server on port 8801 (`scripts/serve.mjs`, portbroker `anytown-web`);
-  heavy asset work (Blender) runs on legion, never falls back to CPU.
+- Local server: `npm start` (`scripts/serve.mjs`), port 8080 unless `PORT` says otherwise;
+  heavy asset work (Blender) needs a graphics card.
 - Branch `feature/lincoln-memorial` holds un-merged work; merge to `main`
   and publish `dist/anytown.html` → `docs/index.html` only on go-ahead.
 

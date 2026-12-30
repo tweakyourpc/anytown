@@ -1,12 +1,11 @@
 import {flights} from './flights.mjs'
 import {createServer} from 'node:http'
-import {execFileSync} from 'node:child_process'
 import {readFile} from 'node:fs/promises'
 
 const service=process.env.ANYTOWN_SERVICE||'anytown-web'
 // ANYTOWN_PAGE=live/ serves a copy that rebuilding does not touch.
 const page=process.env.ANYTOWN_PAGE||''
-const port=Number(execFileSync('portbroker',['get','--name',service],{encoding:'utf8'}).trim())
+const port=Number(process.env.PORT)||8080
 const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url)))
 const info={service,version,pid:process.pid,startedAt:new Date().toISOString(),host:'0.0.0.0',port}
 const server=createServer(async (req,res)=>{
@@ -49,5 +48,9 @@ const server=createServer(async (req,res)=>{
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',
       Vary:'Accept-Encoding','Content-Length':data.length,...(zip?{'Content-Encoding':'gzip'}:{})}).end(data)
   }catch{ res.writeHead(503).end('Build the game first with npm run build.') }
+})
+server.on('error',e=>{
+  console.error(e.code==='EADDRINUSE'?`Port ${port} is taken. Choose another one: PORT=8081 npm start`:e.message)
+  process.exit(1)
 })
 server.listen(port,info.host,()=>console.log('Anytown, USA at http://localhost:'+port+'/'))

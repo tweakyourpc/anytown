@@ -3,9 +3,11 @@
 // from the skull to the lips. An animal with `body` has trunk and neck in one list of such rows.
 // add, cut: muscles and hollows [x, y, z, three half axes, lean, how soft]. fur: how long the hair is, in metres. breeds: other coats.
 // fore, hind: x is the distance from the middle, top, knee and foot are joints [z, y], rows [y, z, half width, half depth] go down the leg.
+import {made} from './species-made.js'
 import {wild} from './species-wild.js'
 
 export const species={
+  ...made,
   ...wild,
   // Proportions measured on real horse models, see README.
   horse:{

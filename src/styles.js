@@ -621,7 +621,7 @@ export function block(f,b,book,lod){
       const middle=Math.floor(n/2)
       if(isFront&&b.name&&own&&/shop|bank|garage/.test(own.look)&&!slots.some(t=>t?.name===b.name))slots[slots[middle]?Math.max(0,slots.indexOf(null)):middle]??={name:b.name,kind:own}
       // Shops the map knows nothing about keep a blank sign.
-      slots.forEach((t,k)=>shopfront(q,w*((k+.5)/n-.5),each-(spec.piers?.7:.35),book,t&&!(spec.strip&&!lod&&n===1)?t.name:'',t?.kind||kinds[r.pick(usual)],r,lod,!spec.main,!spec.strip,n>1))
+      slots.forEach((t,k)=>shopfront(q,w*((k+.5)/n-.5),each-(spec.piers?.7:.35),book,t&&!(spec.strip&&!lod&&n===1)?t.name:'',t?.kind||kinds[r.pick(usual)],r,lod,!spec.main,!spec.strip,n>1,isFront&&b))
     }else storey(q,book,w,0,first,spec.step,{...win,h:Math.min(win.h*1.08,first-1.4),sill:spec.docks?win.sill:1},kind,tone,r,detail,[],seed)
     // Too low for another floor: plain wall up to the roof.
     if(!floors&&above>.02)quad(q,-w/2,w/2,first,h,wallOf)

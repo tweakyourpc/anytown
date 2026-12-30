@@ -1,3 +1,4 @@
+import {survey} from './curbs.js'
 import {fallsPark,lookouts} from './falls.js'
 import {bundledWater,districtWater,siteById,siteWorld,waterSites} from './water-sites.js'
 import {waterModel} from './waterworks.js'
@@ -44,6 +45,7 @@ import {Spectaculars} from './spectaculars.js'
 import {Crowd} from './crowd.js'
 import {Throng,cheer} from './throng.js'
 import {Fireworks} from './fireworks.js'
+import {Lightning} from './lightning.js'
 import {PartySound} from './party-sound.js'
 import {gathering,newYear} from './new-year.js'
 import {Railroad} from './railroad.js'
@@ -81,7 +83,7 @@ import {deckComputer} from './deck-computer.js'
 import {showroom} from './showroom.js'
 import {createMenu} from './menu.js'
 const liveWeather=new LiveWeather()
-let trip,abort,loading,air,wake,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,partySound,railroad,kiosk,deck
+let trip,abort,loading,air,wake,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,lightning,partySound,railroad,kiosk,deck
 function cancelPanel(){
   abort?.abort()
   loading?.stop()
@@ -2471,6 +2473,11 @@ function identifyAt(cx,cy){
   if(Math.hypot(...right)<.01)right=[1,0,0];else right=norm(right)
   const upv=cross(right,fwd),tan=Math.tan(fov*Math.PI/360)
   const ray=norm(fwd.map((v,i)=>v+right[i]*((2*cx/w-1)*tan*w/h)+upv[i]*((1-2*cy/h)*tan)))
+  const animal=wildlife?.identify(pos,ray)
+  if(animal&&!buildingAlongRay(game.world,pos,ray,animal.t)){
+    game.message(animal.name,4)
+    return
+  }
   const plate=cameraAlongRay(game.world.plateCams,pos,ray,c=>groundY(game.world,c))
   if(plate&&!buildingAlongRay(game.world,pos,ray,plate.t)){platePanel(plate.camera);return}
   const mill=turbineAlongRay(game.world,pos,ray,t=>groundFar(game.world,t))
@@ -2823,7 +2830,7 @@ function frame(dt,elapsed=dt){
     wildlife.update(game,dt||.016)
     pigeons.update(game,reduced)
     crowd.update(game,reduced)
-    throng.update(game,camera,reduced);fireworks.update(game,camera,reduced)
+    throng.update(game,camera,reduced);fireworks.update(game,camera,reduced);lightning.update(game,dt||.016,reduced,!dt,view.lighting?.sun.alt)
     partySound.update(newYear(game),game.world.timesSquare?gathering(game)*cheer(game)*clamp((190-game.world.timesSquare.street(game.focus))/130):0)
     spectaculars.update(game,reduced)
     railroad.update(game,dt||.016)
@@ -2944,7 +2951,7 @@ async function boot(){
   railroad=new Railroad(view.scene,view.mat,volume=>audio.bell(volume))
   wildlife=new Wildlife(view.scene,view.mat);wildlife.view=view
   pigeons=new Pigeons(view.scene,view.mat,audio)
-  partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound)
+  partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound);lightning=new Lightning(view.scene,view.uniforms,partySound)
   crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})
   controls();sound(false)
   // A link to a certain place opens that place; only a refresh of it goes on where the player was.
@@ -2960,7 +2967,7 @@ async function boot(){
   else if(!visit&&siteById(params.get('water')))await openSite(siteById(params.get('water')))
   else if(!visit&&params.has('metro'))load(await embeddedMap('washington'),null,params.get('metro'))
   else load(countryside(profile.seed))
-  if(qa)window.CountyQA={designs:deckDesigns,get actors(){return actors},view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
+  if(qa)window.CountyQA={designs:deckDesigns,curbs:()=>survey(game.world),get lightning(){return lightning},get actors(){return actors},view,air,get flags(){return flags},audio,screenPoint,follow,get pending(){return trip?.pending},get game(){return game},get cam(){return cam},get wildlife(){return wildlife},get pigeons(){return pigeons},get crowd(){return crowd},get throng(){return throng},get fireworks(){return fireworks},get spectaculars(){return spectaculars},get railroad(){return railroad},frame,act,rules:{nameSign,stopSign}}
   else window.requestAnimationFrame(loop)
 }
 boot().catch(e=>{

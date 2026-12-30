@@ -34,6 +34,15 @@ export class PartySound{
     this.burst(t,1.5,900,60,vol*1.5);this.burst(t+.28,1.7,320,50,vol*.55)
     if(crackle)for(let i=0;i<16;i++)this.burst(t+.8+Math.random()*1.3,.05,4200,1800,vol*.3,'highpass')
   }
+  // Every part of the channel cracks at once, but its sound arrives one after the other. That is the rumble.
+  thunder(list,delay=0,force=1){
+    const a=this.ready();if(!a||!list.length)return
+    const t=a.currentTime+delay,[near]=list
+    if(force>=1&&near.high>1600)for(let i=0;i<5;i++)this.burst(t+near.delay+i*.035+Math.random()*.03,.09,7000,1500,near.vol*(.9-i*.13),'highpass')
+    for(const {delay:d,vol,high,long} of list)this.burst(t+d+Math.random()*.09,long,high,42,vol*1.5*force)
+    // The echo that rolls on after the last piece.
+    const last=list.at(-1);this.burst(t+last.delay+.2,4+last.long,120,38,last.vol*1.6*force)
+  }
   // Everyone counting: one swell on the beat, higher for the last three.
   shout(n){
     const a=this.ready();if(!a)return

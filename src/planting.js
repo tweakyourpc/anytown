@@ -43,8 +43,8 @@ function entry(b,grid){
 export function planting(world){
   const region=climate(world),desert=region.zone==='desert',shore=shoreOf(world)
   const damp=mossy(world),creeps=vineland(world)&&!world.wild&&region.zone==='south'
-  // Most of these trees carry moss, always the same ones.
-  const dress=(plant,p)=>damp&&hash('moss'+Math.round(p.x)+','+Math.round(p.z))%5?hang(plant):plant
+  // Most of these trees carry moss, always the same ones. `share` of 100 do.
+  const dress=(plant,p,share)=>damp&&hash('moss'+Math.round(p.x)+','+Math.round(p.z))%100<share?hang(plant):plant
   const coastal=world.water?.areas?.some(a=>a.kind==='ocean')
   const streetMix=region.mix.filter(name=>name!=='saguaro'&&name!=='ocotillo')
   const occupied=yardObstacles(world),paths=new Grid(20),planned=new WeakMap(),streets=new Grid(patch)
@@ -88,7 +88,7 @@ export function planting(world){
     const x0=i*patch,z0=j*patch,mid={x:x0+patch/2,z:z0+patch/2}
     const here=p=>p.x>=x0&&p.x<x0+patch&&p.z>=z0&&p.z<z0+patch
     const out=[],homes=[]
-    let old=0,industry=0,tall=0,civic=0
+    let old=0,industry=0,tall=0,civic=0,trade=0
     // Include the longest possible driveway, even if the house is two patches away.
     for(const b of world.solids.near(mid,70)){
       if(!b.points||b.parked)continue
@@ -98,15 +98,18 @@ export function planting(world){
       if(b.kind===1&&b.look?.era<2)old++
       if(b.kind===4||b.look?.type==='industrial')industry++
       if(b.height>18)tall++
+      if(b.kind===3||/^(shop|office|federal)$/.test(b.look?.type)||b.height>18)trade++
       if(/church|civic|school/.test(b.look?.type))civic++
     }
     const push=(p,plant,yaw,y=height(p.x,p.z))=>out.push({...plant,x:p.x,z:p.z,y,yaw})
+    const use=coverAt(world.landuse,mid.x,mid.z)
+    // City crews trim the trees between shops and offices. Moss keeps to parks and squares, streets of houses, wetland and open country.
+    const hung=use===1||world.park||world.wild||!trade?80:trade>1&&trade>=homes.length?0:20
     for(const p of streets.near(mid,0)){
       const r=random('verge'+p.x+','+p.z)
       const tree=specimen(r.pick(streetMix))
-      if(free(p,.52,p))push(p,dress({...tree,size:p.size,street:true},p),r()*TAU)
+      if(free(p,.52,p))push(p,dress({...tree,size:p.size,street:true},p,hung),r()*TAU)
     }
-    const use=coverAt(world.landuse,mid.x,mid.z)
     if(use===1)civic++
     if(use===2)industry+=2
     const open=world.open?.(mid)&&!homes.length&&!civic
@@ -135,7 +138,7 @@ export function planting(world){
         continue
       }
       if(!site)continue
-      const plant=dress(specimen(r.pick(forest?region.wood:region.mix),r.range(.74,1.22)),p)
+      const plant=dress(specimen(r.pick(forest?region.wood:region.mix),r.range(.74,1.22)),p,hung)
       const cost=crown(plant)
       if(out.some(q=>distance(q,p)<.21*(plant.size+q.size)))continue
       if(!free(p,Math.max(.72,plant.size*.076))||!stable(x,z))continue

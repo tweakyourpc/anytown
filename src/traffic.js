@@ -1,3 +1,4 @@
+import {yieldToAnimals} from './herd.js'
 import {deck,sameLevel,setRelief} from './elevation.js'
 import {random,clamp,distance,direction,forward,turn,lerp,project} from './math.js'
 import {blocked,greenLeft,setParking,stopSign} from './world.js'
@@ -80,7 +81,7 @@ export function population(world,profile,origin=world.spawn,clear=0,moment=0){
     people.push(pedestrian('june','June',{x:3.26,z:-7.83},-.23,rng,{vendor:'diner'}))
   }
   function addWalker(seg,side,fraction){
-    const path=sidewalkPath(seg,side,world.osm)
+    const path=sidewalkPath(world,seg,side)
     if(distance(...path)<5)return
     const [a,b]=path
     const p={x:lerp(a.x,b.x,fraction),z:lerp(a.z,b.z,fraction)}
@@ -385,7 +386,7 @@ function cruise(game,v,dt){
   }
   let p=place(v)
   const yaw=v.yaw+turn(v.yaw,v.edge.yaw+sway)*Math.min(1,(v.rejoin?2.2:4.4)*dt)
-  const hits=q=>game.cars.some(o=>{
+  const hits=q=>yieldToAnimals(game,v,q,yaw,models[v.type].size)||game.cars.some(o=>{
     if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>9)return false
     const next=contact({...v,...q,yaw},o)
     if(!next)return false

@@ -8,7 +8,7 @@
 // recording day, not live positions. Delays, diversions and cancellations on
 // replay day are not reflected — the UI says so.
 //
-// For a full typical day run --minutes 1440 on a homelab host (cron/tmux).
+// For a full typical day run --minutes 1440 on a computer that stays on.
 // Short runs produce a shorter recorded window; tracks only appear at the
 // times of day they were recorded.
 import {writeFile} from 'node:fs/promises'

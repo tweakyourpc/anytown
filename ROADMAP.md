@@ -68,8 +68,8 @@ and the towers too dark. These three go together.
 - Done when you can tell a red sign from a blue one by looking at the wall
   opposite.
 
-Limits for all three: the frame time in Times Square stays under 10 ms on an
-RTX 4070 laptop, nothing flickers when the camera moves, and the built game
+Limits for all three: the frame time in Times Square stays under 10 ms on a
+laptop with its own graphics card, nothing flickers when the camera moves, and the built game
 stays under its size limit.
 
 ### More for city streets

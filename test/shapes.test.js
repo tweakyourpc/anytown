@@ -1,3 +1,4 @@
+import {rows} from '../src/placing.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readdirSync,readFileSync} from 'node:fs'
@@ -28,10 +29,12 @@ test('Every finished object is listed and shown in the Foundry',async()=>{
   for(const s of shapes.filter(s=>s.sight))assert.ok(deckDesigns.some(d=>d.landmark===s.sight),s.id)
   for(const s of shapes)assert.ok(s.title&&s.group&&s.group!=='Other objects',s.id)
 })
+// Models with a line in placing-table.js are drawn in full only up close.
+const placed=new Set(rows.flatMap(r=>[r.id,r.tow?.id]))
 test('Every finished object only uses the shape kit, is sound and fits its place',()=>{
   for(const s of shapes){
     assert.equal(unsafe('const shape='+readFileSync(new URL(s.id+'.js',index),'utf8').split('export default ')[1]),'',s.id)
-    const b=new Batch();build(s.recipe,b.at(),0);assert.ok(b.indices.length>60&&b.indices.length/3<30000,s.id);assert.ok(b.pos.every(Number.isFinite),s.id)
+    const b=new Batch();build(s.recipe,b.at(),0);assert.ok(b.indices.length>60&&b.indices.length/3<(placed.has(s.id)?40000:30000),s.id);assert.ok(b.pos.every(Number.isFinite),s.id)
   }
   for(const d of deckDesigns.filter(d=>d.shape)){const {x,y,z}=designMesh(d).userData.dimensions;assert.ok(x>0&&y>0&&z>0&&y<BAY.h&&x<BAY.w&&z<BAY.d,d.sku)}
   for(const bad of ['fetch(1)','k.constructor(1)','window.x=1','while(1){}','new Date()'])assert.ok(unsafe('function shape(k){'+bad+'}'),bad)

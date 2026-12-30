@@ -1,3 +1,4 @@
+import {yieldToAnimals} from './herd.js'
 import {aloft,soar} from './jetpack.js'
 import {fly} from './drone.js'
 import {sail} from './boats.js'
@@ -163,6 +164,11 @@ function drive(game,input,dt){
   const held=v.lift?null:guard(game,v,moved,heading,dt),way=held?held.heading:heading
   if(held)v.heading=way;else v.scraping=false
   const goal=held?held.at:moved,dest=animal?goal:sweep(game,v,goal)
+  if(yieldToAnimals(game,v,dest,way,models[v.type].size)){
+    v.speed=0
+    v.slide=null
+    return
+  }
   if(v.lift>1.46 || canDrive(game,v,dest,way)){
     Object.assign(v,dest,{yaw:way})
     v.odo+=v.speed*dt
@@ -307,6 +313,10 @@ function autoMove(game,dt){
   v.yaw+=clamp(turn(v.yaw,want),-rate*dt,rate*dt)
   const step=v.speed*dt,moved=forward(v,v.yaw,step)
   const dest=sweep(game,v,moved)
+  if(yieldToAnimals(game,v,dest,v.yaw,models[v.type].size)){
+    v.speed=0
+    return
+  }
   if(distance(dest,moved)>.01)v.speed=0
   if(blocked(game.world,dest,.45,v.deck||0)&&!blocked(game.world,v,.45)){
     game.endTrip(false)

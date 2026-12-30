@@ -360,7 +360,7 @@ export function flagpoles(world,blocked){
       .find(q=>!blocked(world,q,.5)&&!onStreet(world,q,1.2))
     if(!spot||out.some(q=>distance(q,spot)<25))continue
     seen.add(p.name)
-    out.push({...spot,type:'flag',yaw:0,size:1})
+    out.push({...spot,type:'flag',yaw:0,size:1,building:p.building})
   }
   return out
 }

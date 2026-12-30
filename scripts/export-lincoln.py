@@ -1,7 +1,7 @@
-# Export the Lincoln Memorial .blend (legion: ~/Projects/anytown-lincoln-memorial)
+# Export the Lincoln Memorial .blend
 # to two decimated GLBs for Anytown's packed-model pipeline (scripts/sculta-models.mjs).
 #
-#   ~/opt/blender-5.3.0-linux-x64/blender -b lincoln_memorial.blend \
+#   blender -b lincoln_memorial.blend \
 #       -P scripts/export-lincoln.py -- --split arch --out sculta/build/lincoln-arch.glb
 #   ... --split statue --out sculta/build/lincoln-statue.glb
 #

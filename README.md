@@ -245,8 +245,8 @@ the phone layout and virtual stick. Set `ANYTOWN_GPU=1` for the Chromium
 EGL test path on a GPU worker. A release build uses `PORT= npm run build`.
 Copy `dist/anytown.html` to `docs/index.html` and verify with `cmp`.
 
-Live aircraft need the small local server: on a host with portbroker, run
-`PORT=$(portbroker get --name anytown-web) npm start` and press P. It listens on
+Live aircraft need the small local server: run `PORT=8080 npm start`, open
+`http://localhost:8080/` and press P. Any free port will do. It listens on
 all interfaces and is meant for local use. Projected traffic needs no server.
 
 `node scripts/hero.mjs` takes new pictures in the game and remakes the graphic
@@ -327,7 +327,7 @@ Anytown stands on the work of a lot of generous people.
   Service, [adsb.lol](https://www.adsb.lol/) (ODbL 1.0), Radio Browser, and
   Wikipedia and Wikidata contributors (CC BY-SA 4.0).
 - **Jaguar E-Type prototype:** creative direction by tweakyourpc, with
-  code written by AI (Claude) at their direction. Styling was inspired by
+  code written by AI at their direction. Styling was inspired by
   [1963 Jaguar E-Type Lightweight](https://sketchfab.com/3d-models/none-dee1eae5e83641d3b3740048ef5f78ac)
   by outpiston on Sketchfab. No mesh or textures from that model are used.
   Anytown is not affiliated with or endorsed by Jaguar.

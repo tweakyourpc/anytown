@@ -1,7 +1,7 @@
 # Anytown, USA, trailer script
 
 Runtime ~70 s. Voice: warm, unhurried American narrator, contractions welcome,
-no announcer voice. Recorded with Kokoro (local, on legion), lines are
+no announcer voice. Recorded with Kokoro (local), lines are
 written the way a person talks, with pauses marked by commas and line breaks.
 
 ## Shot list
@@ -36,11 +36,11 @@ written the way a person talks, with pauses marked by commas and line breaks.
 ## Production notes
 
 - Blender shots: `scripts/export-district.mjs` → `scripts/blender-distill.py`
-  on legion (GPU Eevee). Massing blockout on purpose, the game footage
+ with Eevee. Massing blockout on purpose, the game footage
   carries the detail.
 - Game clips: Playwright captures of the real build (qa harness), so rain,
   snow, ASCII and HUD shots are the actual shipped renderer.
 - Music: tiny procedural Americana loop generated locally
   (`scripts/trailer-music.py`), no samples, nothing to license.
-- Voice: Kokoro TTS on legion, reviewed at 1.0×; re-record single lines
+- Voice: Kokoro TTS, reviewed at 1.0×; re-record single lines
   rather than re-rolling whole takes.

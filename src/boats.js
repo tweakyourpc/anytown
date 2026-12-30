@@ -39,6 +39,11 @@ const beam=v=>models[v.type].size[0]/2,length=v=>models[v.type].size[1],tall=v=>
 export function fits(game,v,p,yaw=v.yaw,gap=0){
   const r=beam(v)+gap,l=length(v)/2-beam(v)
   if(![-1,0,1].every(k=>open(game.world,forward(p,yaw,k*l),r,tall(v))))return false
+  // Ships and boats that placing-table.js put here.
+  if(game.world.afloat?.some(o=>{
+    const s=clamp((p.x-o.x)*Math.sin(o.yaw)+(p.z-o.z)*Math.cos(o.yaw),-o.half,o.half)
+    return distance(p,forward(o,o.yaw,s))<o.wide+length(v)/2+gap
+  }))return false
   return !game.boats.some(b=>b!==v&&distance(b,p)<(length(b)+length(v))*.36+gap&&distance(b,p)<=distance(b,v)+.01)
 }
 // How far the water runs from here in one direction.

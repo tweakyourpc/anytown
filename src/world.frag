@@ -5,6 +5,8 @@ uniform float bayLift;
 uniform sampler2D screenArt;
 uniform vec4 axes;
 uniform float localHour;
+uniform vec4 boltLight;
+uniform float gloom;
 uniform float displayTime;
 uniform vec4 draft;
 uniform float localFloor;
@@ -499,6 +501,10 @@ void main(){
   }
   float rim=sat(dot(N,normalize(vec3(-.48,.66,-.48))));
   vec3 illum=ambient+key*sun*shade+vec3(.086,.096,.124)*rim;
+  // A flash is a small, hard light: it has a side, and at night a shadow.
+  illum*=1.-.34*gloom*daylight;
+  float hit=boltLight.w*(1.-.6*daylight);
+  illum+=hit*vec3(.8,.89,1.08)*(.26+1.15*sat(dot(N,boltLight.xyz))*(daylight<.5?shade:1.));
   if(kind==13)illum+=.08;
   vec2 uv=(pos.xz-center)/128.+.5;
   vec4 local=texture2D(lights,uv);
@@ -521,7 +527,7 @@ void main(){
   float glint=pow(lightDot,mix(12.,114.,shine))*shine*shade*(sunlit>.5?sunGate:1.);
   vec3 color=A*illum*ao+emission;
   color=mix(color,env,polish*(.51+.68*edge));
-  color+=glint*(.31+daylight*.88)+shine*edge*vec3(.49,.567,.66)*.53;
+  color+=glint*(.31+daylight*.88+2.2*hit)+shine*edge*vec3(.49,.567,.66)*.53;
 
   if(waterLine!=0. && (kind==7||kind==9) && param==3.){
     // Trace the reflected eye ray to the river plane. The finite bounds
@@ -568,14 +574,14 @@ void main(){
   float fogAmount=1.-exp(-fog*max(0.,dist-12.));
   fogAmount=max(fogAmount,smoothstep(mist*.62,mist,dist));
   if(kind==38||kind==60||kind==61)fogAmount*=mix(.6,.15,night);
-  vec3 haze=horizon+towardSun(-V,lightDir,cloud)*daylight;
+  vec3 haze=horizon+towardSun(-V,lightDir,cloud)*daylight*(1.-.8*gloom);
   // With real hills around, streets seen from above fade into the land beyond
   // them and not into a white bank. Seen level, the sky is what lies behind.
   float below=hills*(.35+.65*smoothstep(.005,.08,V.y))*(1.-smoothstep(.002,.012,fog));
   haze=mix(haze,mix(vec3(.36,.43,.28)*(.12+.85*daylight),haze,.52),below);
   // In open country the air alone takes the distance away, so a canyon keeps its far side.
   float clear=1.-exp(-(.00003+fog*.1+max(0.,fog-.003)*.9)*dist);
-  if(wild>.5)haze=horizon+towardSun(-V,lightDir,cloud)*daylight;
+  if(wild>.5)haze=horizon+towardSun(-V,lightDir,cloud)*daylight*(1.-.8*gloom);
   float grain2=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))));
   #ifdef HORIZON
   if(dist<(wild>.5?430.:285.))discard;

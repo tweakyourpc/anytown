@@ -1,6 +1,6 @@
 // Keeps an approved attempt as a shape of the game: node scripts/shapes/keep.mjs ID [TITLE] [ATTEMPT] < log.jsonl
 //   Without a title the one in its brief counts.
-//   ATTEMPT is like 2-macbook, without it the best score counts.
+//   ATTEMPT is round and maker, like 2-a, without it the best score counts.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {listShapes} from '../shapes-index.mjs'
 import {recipeSource} from './recipe.mjs'

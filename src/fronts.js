@@ -1,6 +1,9 @@
+import {hasRoom} from './displays.js'
 import {K,lit,metal,surface,tint} from './mesh.js'
 import {clamp,polygonDistance} from './math.js'
 import {garageDoor,quad,steps} from './styles.js'
+import {shopObject,wallSpace} from './streetscape.js'
+import {groundY} from './elevation.js'
 import {kinds} from './kinds.js'
 import {brandOf} from './brands.js'
 
@@ -15,7 +18,7 @@ const letters=(q,book,x,y,z,w,h,text,ground)=>book.write(q,x,y,z,w,h,text,hex(gr
 // ---- shops ----
 const awnings=['#2f5a50','#7a2f2a','#27424f','#a8842f','#4a4038','#5a2f4a','#3b5a35']
 const bold=['#8f2f2a','#234a6b','#2f5a3f','#b5702a','#4a3a5f','#2b2f33','#8a6a24','#1f5f66']
-export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false){
+export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false,building){
   // A low bulkhead, tall glass, a door, a sign band and sometimes an awning.
   kind||=kinds.gift
   if(kind.look==='garage'&&w>5){workshop(q,x,w,book,name,r,lod);return}
@@ -25,16 +28,54 @@ export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false){
   if(lod>1){q.panel(x,1.7,.04,w-.5,2.5,surface('#3d4a50',K.glass));q.panel(x,3.35,.05,w-.3,.62,banking?frame:color);return}
   const art=book.shop(kind.window),glass=surface(0xffffff,K.window,.95),side=w<5.5?r()<.5?0:1:.5
   const n=Math.max(side===.5?2:1,Math.round((w-1.3)/(modern?2.1:1.7))),each=(w-1.6)/n,before=side===.5?Math.ceil(n/2):side*n
-  const low=modern?.18:.6
-  for(let i=0;i<n;i++){
-    const left=x-w/2+.2+each*(i+.5)+(i>=before?1.2:0),b=low+.02,t=2.82
-    q.panel(left,(b+t)/2,.05,each-.09,t-b,glass,part(art,i/n,(i+1)/n))
-    q.box(left,low/2+.02,.07,each,low,.12,tint(frame,1.15));q.box(left+each/2,1.72,.08,.07,2.4,.1,frame)
-    if(!modern&&!lod)q.box(left,2.36,.075,each,.05,.07,frame)
-  }
   const dx=x-w/2+.2+each*before+.6
-  q.panel(dx,1.2,.052,1,2.3,glass,part(art,.42,.58));q.box(dx,2.42,.08,1.15,.1,.12,frame)
-  if(!lod){q.box(dx,.14,.09,.98,.26,.05,tint(frame,.8));q.box(dx+.36,1.1,.12,.035,.5,.05,metal('#b9a878'))}
+  const close=!lod&&building&&q.b.details&&building.look.room>=1.5
+  const wall={x:q.x,z:q.z,yaw:q.a}
+  const clear=depth=>wallSpace(q.b.world,building,wall,x,w/2-.2,depth)
+  const painted=close&&!modern&&!banking&&!kind.neon&&!hasRoom(kind.window)&&clear(.49)
+  const left=dx-.6-(x-w/2+.2),right=w-1.6-left
+  // On a sloping street the front reaches down to the sidewalk. Joinery made to stand on it may stretch a little, not more.
+  function drop(u){
+    const [x,,z]=q.point(u,0,.3)
+    return groundY(q.b.world,{x,z})-groundY(q.b.world,building)
+  }
+  const level=u=>Math.abs(drop(u))<.45
+  const detailed=painted&&level(dx)&&[left,right].every(span=>span<.01||span>=1.2&&span<=1.65||span>=2.4&&span<=4.6)
+  function insert(id,u,scale,y=0,sy=1,z=.06){
+    const [X,,Z]=q.point(u,0,z)
+    if(!y){
+      y=drop(u)
+      sy*=(2.8-y)/2.8
+    }
+    if(/^shop/.test(id))id+=':'+hex(frame)
+    q.b.details.push({id,x:X,z:Z,y,yaw:q.a,base:building,scale,sy})
+  }
+  // Flat panels back the close-up joinery when the visitor moves away.
+  if(detailed){
+    insert('shopdoor',dx,1)
+    for(const [span,side] of [[left,-1],[right,1]]){
+      if(span<.01)continue
+      const u=dx+side*(.6+span/2)
+      const narrow=span<2
+      q.panel(u,1.46,.05,span-.04,narrow?1.9:2.8,glass,part(art,side<0?0:.5,side<0?.5:1))
+      if(narrow)insert('window',u,(span-.03)/1.24,.48)
+      else insert('shopwindow',u,(span-.03)/3.2)
+    }
+    q.panel(dx,1.4,.05,1.1,2.8,glass,part(art,.42,.58))
+  }else{
+    const low=modern?.18:.6
+    for(let i=0;i<n;i++){
+      const left=x-w/2+.2+each*(i+.5)+(i>=before?1.2:0),b=low+.02,t=2.82
+      q.panel(left,(b+t)/2,.05,each-.09,t-b,glass,part(art,i/n,(i+1)/n))
+      q.box(left,low/2+.02,.07,each,low,.12,tint(frame,1.15));q.box(left+each/2,1.72,.08,.07,2.4,.1,frame)
+      if(!modern&&!lod)q.box(left,2.36,.075,each,.05,.07,frame)
+    }
+    // The carved door goes with every old front, also beside a window with a furnished room behind it.
+    const door=close&&!modern&&!banking&&level(dx)&&clear(.49)
+    if(door)insert('shopdoor',dx,1)
+    q.panel(dx,1.2,.052,1,2.3,glass,part(art,.42,.58));q.box(dx,2.42,.08,1.15,.1,.12,frame)
+    if(!lod&&!door){q.box(dx,.14,.09,.98,.26,.05,tint(frame,.8));q.box(dx+.36,1.1,.12,.035,.5,.05,metal('#b9a878'))}
+  }
   q.box(x,3.38,.13,w-.06,.72,.22,board||(banking?frame:modern?color:frame))
   if(banking)for(const s of [-1,1])q.box(x+s*(w/2-.22),1.75,.16,.4,3.5,.32,'#cfc6b0')
   const wide=Math.min(w-.4,name.length*(kind.sign==='bold'?.38:.33)+1.4)
@@ -44,8 +85,10 @@ export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false){
     if(banking)letters(q,book,x,3.38,.255,wide,.56,text.slice(0,30),frame)
     else book.write(q,x,3.38,.255,wide,.56,text.slice(0,32),fascia,'#f6e8c8',kind.sign==='serif'?'serif bold':kind.sign==='italic'?'italic bold':'bold','',.8,small)
   }
-  const cloth=sign!==false&&r()<kind.awning
-  if(cloth){
+  const cloth=sign!==false&&r()<kind.awning&&!/^(hair|bar)$/.test(kind.key)
+  if(cloth&&close&&w>=4.4&&w<=6.4&&!kind.neon&&!/cafe|bakery|florist|grocery/.test(kind.key)&&clear(1.46)){
+    insert('awning',x,(w-.4)/4,2.19,.63,.15)
+  }else if(cloth){
     const c=surface(color,K.cloth),l=x-w/2+.15,R=x+w/2-.15,pale=surface('#e9e0cb',K.cloth),n=!lod&&/cafe|bakery|florist|grocery/.test(kind.key)?Math.max(2,Math.round((R-l)/.5)):1
     for(let i=0;i<n;i++){
       const a=l+(R-l)*i/n,b=l+(R-l)*(i+1)/n,m=i%2?pale:c
@@ -55,18 +98,14 @@ export function shopfront(q,x,w,book,name,kind,r,lod,modern,sign,small=false){
   }
   if(lod)return
   if(kind.neon&&n>1&&w>3.4)book.write(q,x+(side?-1:1)*(w/2-1.1),2.42,.075,kind.neon.length*.17+.3,.27,kind.neon,'#17120f','#ff6a4a','bold','',1.5,true)
+  if(close&&name)shopObject(q.b.world,q.b.details,building,{x,w,dx,kind})
   if(name)street(q,x,w,book,kind,r,cloth)
   q.pool(x,1.3,4.5,'#ffc678',.8);q.glow(x,2.3,.4,'#ffc678',2.4,.2)
 }
 // The object on the pavement or wall that marks each kind.
 function street(q,x,w,book,kind,r,cloth){
   const edge=x+w/2-.32,out=metal('#5d6468')
-  if(kind.key==='hair'){
-    const uv=book.tile('barber',64,128,(c,W,H)=>{for(let i=-3;i<9;i++)for(const [k,color] of [['0','#b3262e'],['1','#f4f1ea'],['2','#274b8a'],['3','#f4f1ea']]){const y=i*32+Number(k)*8;c.fillStyle=color;c.beginPath();c.moveTo(0,y+W/2);c.lineTo(W,y);c.lineTo(W,y+8);c.lineTo(0,y+8+W/2);c.fill()}return H})
-    for(let k=0;k<6;k++){const p=q.at(edge,1.75,.32,k*Math.PI/3);p.panel(0,0,.078,.09,.62,surface(0xffffff,K.sign,.5),part(uv,k/6,(k+1)/6))}
-    for(const y of [1.4,2.1]){q.cyl(edge,y,.32,.1,.09,metal('#c9ced0'),8);q.box(edge,y,.18,.05,.05,.3,metal('#c9ced0'))}
-    q.ball(edge,2.21,.32,.085,.085,.085,surface('#f7f4ea',K.light,.5),8,5)
-  }else if(kind.key==='bank'){
+  if(kind.key==='bank'){
     q.box(edge-.5,1.25,.17,.72,1.3,.3,'#4a5358');q.panel(edge-.5,1.52,.325,.4,.3,lit('#8fc3d8',.8));q.box(edge-.5,1.2,.36,.5,.05,.16,out);book.write(q,edge-.5,1.78,.33,.6,.16,'ATM','#23466a','#f4f1ea','bold','',.9,true)
   }else if(kind.key==='florist'||kind.key==='grocery'){
     for(let k=0;k<Math.min(4,Math.floor((w-2)/1.1));k++){
@@ -76,11 +115,9 @@ function street(q,x,w,book,kind,r,cloth){
     }
   }else if(kind.key==='convenience'&&w>5){
     q.box(x-w/2+1,.8,.42,1.2,1.5,.66,'#b9c0c0');for(const s of [-.29,.29])q.box(x-w/2+1+s,.72,.76,.54,1.1,.03,'#a3adb0');q.box(x-w/2+1,1.4,.76,1.14,.2,.03,'#2f6f9a')
-  }else if((kind.key==='cafe'||kind.key==='bakery')&&w>5){
-    for(const s of [-1,1]){const px=x+s*(w/2-1.25);q.cyl(px,.71,.95,.31,.04,'#d9d2c2',10);q.cyl(px,.36,.95,.03,.7,iron,5);for(const t of [-1,1]){q.box(px+t*.55,.45,.95,.36,.04,.36,surface('#6b4a30',K.wood));q.box(px+t*.71,.68,.95,.04,.46,.36,surface('#6b4a30',K.wood));for(const a of [-.14,.14])for(const b of [-.14,.14])q.box(px+t*.55+a,.22,.95+b,.03,.44,.03,iron)}}
   }
   // Every other shop hangs a small sign out over the pavement.
-  if(!cloth&&r()<.5&&!/bank|hair/.test(kind.key)){
+  if(!cloth&&r()<.5&&!/bank|hair|bar/.test(kind.key)){
     const c=r.pick(bold);q.box(edge,3.1,.5,.035,.035,.8,iron);q.box(edge,2.72,.55,.05,.6,.6,surface(c,K.paint));q.box(edge,2.72,.55,.06,.46,.46,surface('#efe6cf',K.paint));q.box(edge,2.72,.55,.07,.3,.3,surface(c,K.paint))
   }
 }

@@ -6,22 +6,18 @@ import {models} from './models.js'
 import {crossSection,sidewalkWidth} from './lanes.js'
 import {railed,railLine,railSpans} from './clearance.js'
 import {deck} from './elevation.js'
+import {crossings,mouth,paint,reach,slivers,taken,walks} from './curbs.js'
 
 const asphalt=surface('#403f46',K.road), cream=surface('#efebd7',K.line)
 const yellow=surface('#e8ad44',K.line), iron=metal('#343c3c')
 const concrete=surface('#a69f92',K.stone)
 const half=Math.PI/2
 
-function edgeTrim(node,width) {
-  if(node.links.length<3)return 0
-  return Math.max(width/2,node.radius)
-}
-
 export function roadStrip(batch,r,world,lod){
   const w=r.width,hw=w/2
   const f=batch.at(r.a.x,0,r.a.z,r.yaw)
-  const pad=r.len<1?.09:.35
-  f.flat(0,.026,r.len/2,w,r.len+pad,r.gravel?surface("#b99b76",32):asphalt)
+  const pad=r.len<1?.09:.35,[over,past]=reach(r)
+  f.flat(0,.026,(r.len+(past-over)*hw)/2,w,r.len+Math.max(pad,(over+past)*hw),r.gravel?surface("#b99b76",32):asphalt)
   if(r.kind==='motorway'||r.kind==='ramp'||r.bridge){
     freeway(f,r,lod,world)
     return
@@ -33,68 +29,69 @@ export function roadStrip(batch,r,world,lod){
     f.box(0,-deep/2-.16,r.len/2,wide,deep,r.len,'#8d8a78')
     for(const side of [-1,1])guardrail(f,r,side,world)
   }
-  const start=edgeTrim(r.a,w),end=edgeTrim(r.b,w),length=r.len-start-end
-  if(length<.15)return
-  const z=start+length/2
-  const curb=r.sidewalk
   for(const s of [-1,1]){
-    if(lod===0&&length>1.2&&w>=5){
-      const edge=s*(hw-.19)
-      const snow=surface('#ebeef3',31,1)
-      // Curbside berm with a raised ridge and a tapered road edge.
-      const a=z-length/2,b=z+length/2
-      const ridge=(u,h,v,k)=>{
-        f.face([[edge+s*u,.032,a],[edge+s*u,.032,b],[edge+s*v,.032,b],[edge+s*v,.032,a]],snow,
-          [[0,h],[1,h],[1,k],[0,k]])
-      }
-      ridge(-.52,0,.02,1.12)
-      ridge(.02,1.12,.39,.65)
-      ridge(.39,.65,.54,0)
+    const curb=r.sidewalk,sw=sidewalkWidth(world,r)
+    if(!curb){
+      f.flat(s*(hw+.5),.009,r.len/2,1.25,r.len,surface('#907554',K.dirt))
+      if(!r.gravel&&w>5.1)for(const [a,b] of paint(world,r,s*(hw-.21)))f.flat(s*(hw-.21),.034,(a+b)/2,.102,b-a,cream)
     }
-    if(curb){
-      const sw=sidewalkWidth(world,r)
+    for(const [a,b] of curb?walks(world,r,s):[[0,r.len]]){
+      const z=(a+b)/2,length=b-a
+      if(lod===0&&length>1.2&&w>=5){
+        const edge=s*(hw-.19)
+        const snow=surface('#ebeef3',31,1)
+        // Curbside berm with a raised ridge and a tapered road edge.
+        const ridge=(u,h,v,k)=>{
+          f.face([[edge+s*u,.032,a],[edge+s*u,.032,b],[edge+s*v,.032,b],[edge+s*v,.032,a]],snow,
+            [[0,h],[1,h],[1,k],[0,k]])
+        }
+        ridge(-.52,0,.02,1.12)
+        ridge(.02,1.12,.39,.65)
+        ridge(.39,.65,.54,0)
+      }
+      if(!curb)continue
       f.box(s*(hw+sw/2),.063,z,sw,.121,length,concrete,true)
-      f.box(s*(hw+.086),.0834,z,.175,.15,length,surface('#d9d2bf',K.stone),true)
+      // Around the outside of a bend the curb is a little shorter than the sidewalk behind it.
+      const c0=Math.max(a,-over*hw),c1=Math.min(b,r.len+past*hw)
+      f.box(s*(hw+.086),.0834,(c0+c1)/2,.175,.15,c1-c0,surface('#d9d2bf',K.stone),true)
       if(!lod) {
         for(let n=.08;n<length;n+=2.08){
-          f.flat(s*(hw+sw/2),.129,start+n,sw-.35,.018,'#675c4f')
-          f.flat(s*(hw+.092),.163,start+n,.176,.021,'#877e70')
+          f.flat(s*(hw+sw/2),.129,a+n,sw-.35,.018,'#675c4f')
+          f.flat(s*(hw+.092),.163,a+n,.176,.021,'#877e70')
         }
         for(let n=4;n<length-1;n+=23.5){
-          f.flat(s*(hw-.22),.036,start+n,.362,.784,iron)
-          for(let j=0;j<8;j++)f.flat(s*(hw-.22),.042,start+n-.29+.084*j,.274,.05,'#171817')
+          f.flat(s*(hw-.22),.036,a+n,.362,.784,iron)
+          for(let j=0;j<8;j++)f.flat(s*(hw-.22),.042,a+n-.29+.084*j,.274,.05,'#171817')
         }
       }
-    }else{
-      f.flat(s*(hw+.5),.009,r.len/2,1.25,r.len,surface('#907554',K.dirt))
-      if(!r.gravel&&w>5.1)f.flat(s*(hw-.21),.034,z,.102,length,cream)
     }
   }
   if(r.gravel)return
-  const left=start+(start?3.2:0),right=r.len-end-(end?3.2:0), span=right-left
-  if(span<=0)return
   const {lanes,parking}=crossSection(r)
-  if(w>=7.7&&!r.oneway){
-    for(const s of [-1,1])f.flat(s*.109,.036,(left+right)/2,.097,span,yellow)
-  }else if(w>5.8&&lanes>1){
-    for(let n=left;n<right-2;n+=6.25) f.flat(0,.035,n+1.175,.104,2.35,r.oneway?cream:yellow)
-  }
-  if(lanes===4){
-    for(let n=left;n<right-2.8;n+=10)for(const s of [-1,1])f.flat(s*w/4,.044,n+1.4,.12,2.8,cream)
-  }
-  if(!lod && parking){
-    for(let n=left+2.5;n<right-.8;n+=6.4)
-      for(const s of [-1,1]){
-        f.flat(s*(hw-1.06),.035,n,1.63,.086,cream)
-        f.flat(s*(hw-1.84),.035,n,.085,.702,cream)
+  for(const [left,right] of paint(world,r)){
+    const span=right-left
+    if(w>=7.7&&!r.oneway){
+      for(const s of [-1,1])f.flat(s*.109,.036,(left+right)/2,.097,span,yellow)
+    }else if(w>5.8&&lanes>1){
+      for(let n=left;n<right-2;n+=6.25) f.flat(0,.035,n+1.175,.104,2.35,r.oneway?cream:yellow)
+    }
+    if(lanes===4){
+      for(let n=left;n<right-2.8;n+=10)for(const s of [-1,1])f.flat(s*w/4,.044,n+1.4,.12,2.8,cream)
+    }
+    if(!lod && parking){
+      for(let n=left+2.5;n<right-.8;n+=6.4)
+        for(const s of [-1,1]){
+          f.flat(s*(hw-1.06),.035,n,1.63,.086,cream)
+          f.flat(s*(hw-1.84),.035,n,.085,.702,cream)
+        }
+    }
+    if(!lod && w>=6.4){
+      for(let i=left+6;i<right;i+=35){
+        const x=w*.243
+        f.cyl(x,.032,i,.343,.015,metal('#46403b'),20)
+        f.cyl(x,.043,i,.301,.01,metal('#292722'),20)
+        for(let j=0;j<8;j++)f.at(x,0,i,j*Math.PI/4).flat(.2,.052,0,.126,.03,metal('#847866'))
       }
-  }
-  if(!lod && w>=6.4){
-    for(let i=left+6;i<right;i+=35){
-      const x=w*.243
-      f.cyl(x,.032,i,.343,.015,metal('#46403b'),20)
-      f.cyl(x,.043,i,.301,.01,metal('#292722'),20)
-      for(let j=0;j<8;j++)f.at(x,0,i,j*Math.PI/4).flat(.2,.052,0,.126,.03,metal('#847866'))
     }
   }
 }
@@ -148,7 +145,10 @@ export function intersection(batch,node,book,world,lod){
   if(node.links.length<3)return
   const f=batch.at(node.x,0,node.z)
   const town=world.osm||Math.max(Math.abs(node.x),Math.abs(node.z))<160
-  if(!town || lod===2)return
+  if(!town)return
+  // Flat patches, drawn in the far picture too.
+  for(const points of slivers(world,node))batch.at().prism(points,.012,0,asphalt)
+  if(lod===2)return
   const downtown=downtownCrossing(world,node)
   const rng=random(node.id)
   // Street-name blades ride on top of the stop sign where there is one, as in Florida; otherwise one post.
@@ -157,19 +157,27 @@ export function intersection(batch,node,book,world,lod){
   const ok=e=>e.len>=node.radius+3.2&&e.seg.width>=4.9
   const carrier=signed?named.find(e=>ok(e)&&stopSign(world,node,e.seg)):null
   const poster=signed&&!carrier?named.filter(ok).reduce((a,b)=>!a||b.seg.width>a.seg.width?b:a,null):null
+  for(const {x,z,yaw,seg,first} of downtown?crossings(world,node):[]){
+    const p=batch.at(x,0,z,yaw),w=seg.width/2
+    for(let i=-w+.44;i<w-.17;i+=.678)p.flat(i,.043,1.24,.394,2.08,cream)
+    if(node.signal!==undefined||stopSign(world,node,first.seg))p.flat(w/2,.042,2.87,w-.24,.209,cream)
+    if(!lod)p.flat(w+.545,.134,.984,.7,1.55,surface('#ce9552',K.stone))
+  }
   const cross=seg=>node.links.find(e=>e.seg.name&&e.seg.name!==seg.name)?.seg.name
   for(const edge of node.links){
     const {seg,yaw}=edge
     if(edge.len<node.radius+3.2 || seg.width<4.9)continue
-    const p=f.at(0,0,0,yaw).at(0,0,node.radius)
     const w=seg.width/2
+    let p=f.at(0,0,0,yaw).at(0,0,node.radius)
+    // At a skewed corner the usual spot for a post lies on the next street. Then it stands where this arm begins.
+    if([-1,1].some(s=>taken(world,forward(node,yaw,node.radius+1.5,s*(w+.6)),seg))){
+      const m=mouth(world,node,edge)
+      if(!m)continue
+      p=batch.at(m.x,0,m.z,m.yaw)
+    }
     if(seg.sidewalk || node.signal!==undefined){
-      if(seg.sidewalk&&downtown){
-        for(let x=-w+.44;x<w-.17;x+=.678)p.flat(x,.043,1.24,.394,2.08,cream)
-      }
-      if(node.signal!==undefined||stopSign(world,node,seg))p.flat(w/2,.042,2.87,w-.24,.209,cream)
+      if(!(seg.sidewalk&&downtown)&&(node.signal!==undefined||stopSign(world,node,seg)))p.flat(w/2,.042,2.87,w-.24,.209,cream)
       if(!lod){
-        p.flat(w+.545,.134,.984,.7,1.55,surface('#ce9552',K.stone))
         if(node.signal!==undefined){
           const axis=Math.abs(Math.sin(yaw))>.707?0:1
           signal(p.at(w,0,0),-1,axis,node.signal,!lod)
@@ -235,19 +243,20 @@ export function walkHeight(world,p){
     const {a,yaw}=seg
     const dx=p.x-a.x,dz=p.z-a.z
     const t=dx*Math.sin(yaw)+dz*Math.cos(yaw)
-    if(t<0 || t>seg.len)continue
     const d=Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))-seg.width/2
-    if(d<=0)floor=.026
-    if(d>0 && d<sidewalkWidth(world,seg) && t>edgeTrim(seg.a,seg.width)
-      && t<seg.len-edgeTrim(seg.b,seg.width))return .124
+    if(d<=0&&t>=0&&t<=seg.len)floor=.026
+    const side=dx*Math.cos(yaw)-dz*Math.sin(yaw)>0?1:-1
+    if(d>0 && d<sidewalkWidth(world,seg) && walks(world,seg,side).some(([a,b])=>t>a&&t<b))return .124
   }
   return floor
 }
 
-export function sidewalkPath(seg,side,osm=false){
-  const offset=side*(seg.width/2+(osm?1.12:1.96))
-  return [forward(seg.a,seg.yaw,seg.a.radius+2.2,offset),
-    forward(seg.b,seg.yaw,-seg.b.radius-2.2,offset)]
+// From end to end of the longest piece of sidewalk on one side. Both ends are the same spot where there is none.
+export function sidewalkPath(world,seg,side){
+  const offset=side*(seg.width/2+(world.osm?1.12:1.96))
+  const [a,b]=walks(world,seg,side).reduce((x,y)=>y[1]-y[0]>x[1]-x[0]?y:x,[0,0])
+  const from=Math.max(a,0)+1.2,to=Math.max(from,Math.min(b,seg.len)-1.2)
+  return [from,to].map(t=>forward(seg.a,seg.yaw,t,offset))
 }
 
 function guardrail(f,r,side,world){

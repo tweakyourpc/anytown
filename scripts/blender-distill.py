@@ -7,7 +7,7 @@
 # Shots: orbit (high spiral over the district center), maindolly (low tracking
 # along the main street), monument (orbit a named place, default Washington
 # Monument). Renders a PNG sequence and encodes MP4 when ffmpeg is present.
-# Designed for legion's GPU Blender; runs anywhere Blender does.
+# Quick with a graphics card, runs anywhere Blender does.
 
 import bpy
 import json

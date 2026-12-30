@@ -1,8 +1,8 @@
-// How much of the wildlife that should be in sight the game can draw, over 18 American places, all seasons and hours,
-// and which missing animals would help most: node scripts/realism-fauna.mjs [how many to list]
-import {ANIMALS} from '../src/animals.js'
+// Compare the live roster with expected encounters over 18 places, all seasons and hours.
+// Run node scripts/realism-fauna.mjs with an optional count of missing kinds to list.
+import {drawable as drawn} from '../src/ecology.js'
 import {meets} from '../src/fauna-life.js'
-const drawn=new Set(ANIMALS.map(a=>a.id==='deer'?'whitetail':a.id)),most=+process.argv[2]||20
+const most=+process.argv[2]||20
 const places=[[27.95,-82.46],[27.5,-81.2],[33.76,-84.35],[39.7,-84.2],[41.8,-91.5],[43.5,-108.5],[63.7,-149.5],[61.2,-149.9],[32.25,-111.2],[37.77,-122.4],[47.6,-122.3],[40.7,-74],[42.36,-71.06],[29.9,-90.1],[35.6,-83.5],[21.3,-157.8],[44.5,-110.6],[30.3,-97.7]]
 const lands=['yard','woods','grass','farm','wet','coast','lake','scrub','high','city','park']
 export function coverage(){
