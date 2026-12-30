@@ -21,6 +21,7 @@ import * as newriverbridge from './newriverbridge.js'
 import * as parasail from './parasail.js'
 import * as parasailboat from './parasailboat.js'
 import * as pubsign from './pubsign.js'
+import * as salonchair from './salonchair.js'
 import * as schoolentry from './schoolentry.js'
 import * as sequoia from './sequoia.js'
 import * as shopdoor from './shopdoor.js'
@@ -52,6 +53,7 @@ export const shapes=[
   {id:'parasail',title:parasail.title,group:'Boats',recipe:parasail.default},
   {id:'parasailboat',title:parasailboat.title,group:'Boats',recipe:parasailboat.default},
   {id:'pubsign',title:pubsign.title,group:'Storefront parts',recipe:pubsign.default},
+  {id:'salonchair',title:salonchair.title,group:'Storefront parts',recipe:salonchair.default},
   {id:'schoolentry',title:schoolentry.title,group:'Public building parts',recipe:schoolentry.default},
   {id:'sequoia',title:sequoia.title,group:'National parks',sight:"General Sherman",scale:28,recipe:sequoia.default},
   {id:'shopdoor',title:shopdoor.title,group:'Storefront parts',recipe:shopdoor.default},
