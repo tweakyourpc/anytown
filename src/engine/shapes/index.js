@@ -26,6 +26,7 @@ import * as powercabinet from './powercabinet.js'
 import * as pubsign from './pubsign.js'
 import * as rockingchair from './rockingchair.js'
 import * as salonchair from './salonchair.js'
+import * as scarecrow from './scarecrow.js'
 import * as schoolentry from './schoolentry.js'
 import * as sequoia from './sequoia.js'
 import * as shopdoor from './shopdoor.js'
@@ -63,6 +64,7 @@ export const shapes=[
   {id:'pubsign',title:pubsign.title,group:'Storefront parts',recipe:pubsign.default},
   {id:'rockingchair',title:rockingchair.title,group:'Yards and porches',recipe:rockingchair.default},
   {id:'salonchair',title:salonchair.title,group:'Storefront parts',recipe:salonchair.default},
+  {id:'scarecrow',title:scarecrow.title,group:'Halloween',recipe:scarecrow.default},
   {id:'schoolentry',title:schoolentry.title,group:'Public building parts',recipe:schoolentry.default},
   {id:'sequoia',title:sequoia.title,group:'National parks',sight:"General Sherman",scale:28,recipe:sequoia.default},
   {id:'shopdoor',title:shopdoor.title,group:'Storefront parts',recipe:shopdoor.default},
