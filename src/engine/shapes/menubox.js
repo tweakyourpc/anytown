@@ -1,0 +1,17 @@
+// Quality 81.5
+export const title='Menu box'
+export default k=>{
+  const bronze=k.metal('#514337'),edge=k.metal('#806748'),brass=k.metal('#bc9559'),black=k.plain('#302b25'),cream=k.paint('#f3e7ca'),glass=k.glass(),glow=k.light('#ffe2aa'),foot=k.turned({name:'foot',m:bronze,steps:40,sink:0,profile:[[0,.207],[.005,.218],[.012,.224],[.019,.225],[.033,.225],[.04,.222],[.045,.214],[.048,.196],[.054,.188],[.062,.164],[.07,.125],[.076,.084],[.081,.068]]})
+  k.turned({name:'foot',to:foot,sink:.044,m:edge,steps:40,profile:[[0,.222],[.003,.223],[.006,.219],[.009,.212]]})
+  const socket=k.turned({name:'foot',to:foot,sink:0,m:bronze,steps:24,profile:[[0,.067],[.0058,.069],[.0117,.066],[.0156,.055],[.0234,.049],[.0536,.043],[.0614,.043],[.0663,.039],[.0702,.036]]})
+  k.turned({name:'post',to:socket,sink:.012,m:edge,steps:24,profile:[[0,.043],[.003,.045],[.009,.045],[.012,.041]]})
+  const post=k.turned({name:'post',to:socket,sink:0,m:bronze,steps:24,profile:[[0,.035],[.012,.035],[.02,.031],[.028,.03],[.692,.03],[.7,.032],[.706,.036],[.714,.036]]}),collar=k.turned({name:'post',to:post,sink:0,m:edge,steps:24,profile:[[0,.036],[.004,.039],[.01,.039],[.014,.036],[.02,.035],[.024,.041],[.029,.043],[.034,.043]]}),mount=k.block({name:'post',to:collar,sink:0,m:bronze,wide:.156,tall:.024,deep:.086,soft:.006})
+  for(const s of[-1,1])k.turned({name:'post',to:mount,side:s<0?'left':'right',m:edge,steps:6,sink:.002,profile:[[0,.012],[.007,.012],[.009,.01]]})
+  const sin=Math.sin(Math.PI/9),cos=Math.cos(Math.PI/9)
+  function layer(offset,bottom){return{to:mount,lean:-20,ahead:offset*cos-bottom*sin,sink:-bottom*cos-offset*sin}}const box=k.block({name:'box',...layer(0,0),m:bronze,wide:.616,tall:.496,deep:.054,soft:.007})
+  k.block({name:'box',...layer(-.03,.017),m:edge,wide:.584,tall:.462,deep:.009,soft:.004}),k.block({name:'box',...layer(-.036,.028),m:bronze,wide:.562,tall:.44,deep:.007,soft:.003}),k.block({name:'box',...layer(.029,.019),m:glass,wide:.582,tall:.458,deep:.006,soft:.002}),k.block({name:'signboard',...layer(.035,.025),m:cream,wide:.57,tall:.446,deep:.008,soft:.002})
+  const frame=k.frame({name:'frame',...layer(.035,0),m:bronze,wide:.62,tall:.496,deep:.026,bar:.032})
+  k.frame({name:'frame',...layer(.049,.006),m:edge,wide:.608,tall:.484,deep:.006,bar:.005}),k.frame({name:'frame',...layer(.046,.027),m:brass,wide:.566,tall:.442,deep:.008,bar:.005}),k.frame({name:'frame',...layer(.041,.032),m:black,wide:.556,tall:.432,deep:.006,bar:.004}),k.frame({name:'frame',...layer(.041,.036),m:glass,wide:.548,tall:.424,deep:.005,bar:.006})
+  for(const s of[-1,1])for(const y of[.017,.479]){const screw=k.turned({name:'frame',to:frame,side:'front',right:s*.292,up:y,sink:.001,m:brass,steps:10,profile:[[0,.0055],[.003,.0055],[.005,.004]]});k.block({name:'frame',to:screw,side:'end',m:bronze,wide:.006,tall:.0014,deep:.003,sink:.002})}const arm=k.pipe({name:'lamp',to:mount,m:brass,radius:.008,sink:0,path:[[0,0,-.025],[0,.044,-.057],[0,.25,-.132],[0,.445,-.201],[0,.485,-.202],[0,.511,-.181],[0,.518,-.143],[0,.518,-.106],[0,.509,-.081],[0,.49,-.073]]}),shade=k.turned({name:'lamp',to:arm.tip,side:'end',m:brass,sink:.002,steps:24,profile:[[0,.011],[.004,.014],[.012,.014],[.015,.019],[.021,.022],[.029,.033],[.038,.048],[.041,.051],[.045,.051],[.045,.046],[.04,.045],[.03,.029],[.024,.018]]})
+  k.turned({name:'lamp',to:shade,side:'end',m:glow,sink:.01,steps:20,profile:[[0,.029],[.005,.036],[.009,.036],[.011,.031]]})
+}

@@ -1,0 +1,19 @@
+// Quality 80.2
+export const title='Parking meter'
+export default k=>{
+  const grey=k.paint('#777e7c'),rim=k.metal('#a5aaa6'),steel=k.metal('#757c7c'),dark=k.plain('#242b2b'),dial=k.paint('#ded9bc'),red=k.paint('#ac3b30'),base=k.turned({name:'base',m:steel,steps:32,sink:0,profile:[[0,.0703],[.004,.0712],[.019,.0712],[.023,.0694],[.026,.0649],[.026,.0409],[.03,.0374],[.036,.0311]]})
+  for(const o of k.around(4,.061)){const washer=k.turned({name:'washer',to:base,...o,m:rim,sink:.011,steps:16,profile:[[0,.0091],[.004,.0091],[.005,.0075]]});k.turned({name:'bolt',to:washer,m:steel,steps:6,sink:.001,profile:[[0,.008],[.007,.008],[.009,.006]]})}const post=k.turned({name:'post',to:base,m:steel,steps:24,sink:.003,profile:[[0,.031],[.012,.031],[.016,.03],[1.021,.03],[1.025,.031],[1.03,.031]]}),collar=k.turned({name:'collar',to:post,m:grey,sink:.003,profile:[[0,.032],[.0026,.036],[.0058,.037],[.009,.037],[.0122,.034],[.0186,.035],[.0218,.042],[.0257,.045]]})
+  k.turned({name:'ring',to:collar,m:rim,sink:.009,profile:[[0,.0423],[.003,.0452],[.008,.0452],[.011,.0423]]})
+  const head=k.block({name:'head',to:collar,m:grey,wide:.18,tall:.2545,deep:.1043,soft:.029,sink:0}),hoop=k.sheet({name:'dome',to:head,m:grey,facing:'front',thick:.09,sink:.023,outline:[[-.095,0],[-.095,.026],...k.arc(0,.026,.095,180,0,24),[.095,0]]}),arch=(r,h)=>[[-r,0],[-r,h],...k.arc(0,h,r,180,0,24),[r,0]],face=k.sheet({name:'dial',to:hoop,side:'front',height:1.394,m:dial,facing:'front',thick:.005,sink:.002,outline:arch(.081,.015)})
+  for(let i=-5;i<=5;i++){const a=i*14*Math.PI/180,len=i%5===0?.014:.008;k.block({name:'graduation',to:face,side:'front',right:Math.sin(a)*(.069-len/2),height:1.361+Math.cos(a)*(.069-len/2),tip:i*14,wide:.0025,tall:len,deep:.003,sink:.001,m:dark})}const flag=k.pipe({name:'flag',to:face,side:'front',height:1.3984,m:red,radius:.0026,path:[[-.028,.051,.001]]})
+  k.block({name:'flag',to:flag.tip,m:red,wide:.0244,tall:.013,deep:.004,soft:.001,tip:-28}),k.turned({name:'pivot',to:face,side:'front',height:1.3984,m:steel,profile:[[0,.007],[.005,.007],[.007,.005]]}),k.sheet({name:'dome',to:face,side:'front',height:1.394,m:k.glass(),facing:'front',thick:.014,sink:.003,outline:arch(.081,.015)})
+  const band=k.sheet({name:'hoop',to:hoop,side:'front',height:1.3845,m:rim,facing:'front',thick:.016,sink:.002,outline:[[-.093,0],...k.arc(0,.014,.093,180,0,28),[.093,0],[.082,0],...k.arc(0,.014,.082,0,180,28),[-.082,0]]})
+  k.block({name:'sill',to:head,side:'front',height:1.344,m:rim,wide:.179,tall:.012,deep:.019,soft:.004})
+  const plate=k.block({name:'coin plate',to:head,side:'front',height:1.296,m:rim,wide:.119,tall:.0533,deep:.012,soft:.009}),lip=k.block({name:'slot rim',to:plate,side:'front',height:1.298,m:steel,wide:.075,tall:.024,deep:.009,soft:.005})
+  k.block({name:'slot',to:lip,side:'front',height:1.298,m:dark,wide:.056,tall:.007,deep:.004,sink:.001,soft:.002})
+  for(const s of[-1,1])k.turned({name:'screw',to:plate,side:'front',height:1.296,right:s*.049,m:steel,steps:10,profile:[[0,.004],[.005,.004],[.006,.003]]})
+  const boss=k.turned({name:'bezel',to:head,side:'front',height:1.226,m:rim,profile:[[0,.041],[.005,.043],[.0083,.041],[.0107,.035],[.0107,.028],[.0132,.027]]}),knob=k.turned({name:'knob',to:boss,side:'end',m:steel,profile:[[.0211,0],[.0211,.0094],[.0268,.0141],[.0288,.02],[.0278,.0271],[.022,.0306]]})
+  k.block({name:'wing grip',to:knob,side:'end',m:rim,wide:.078,tall:.016,deep:.0103,soft:.006,tip:18})
+  const cover=k.block({name:'keyhole cover',to:head,side:'front',height:1.1516,m:steel,wide:.075,tall:.055,deep:.009,soft:.012}),lock=k.turned({name:'lock',to:cover,side:'front',height:1.1516,m:rim,profile:[[0,.016],[.005,.017],[.009,.015],[.01,.012]]})
+  k.block({name:'keyhole',to:lock,side:'end',m:dark,wide:.004,tall:.013,deep:.004,sink:.001,soft:.001})
+}
