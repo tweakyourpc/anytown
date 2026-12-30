@@ -21,6 +21,7 @@ import * as midcruise from './midcruise.js'
 import * as newriverbridge from './newriverbridge.js'
 import * as parasail from './parasail.js'
 import * as parasailboat from './parasailboat.js'
+import * as powercabinet from './powercabinet.js'
 import * as pubsign from './pubsign.js'
 import * as rockingchair from './rockingchair.js'
 import * as salonchair from './salonchair.js'
@@ -56,6 +57,7 @@ export const shapes=[
   {id:'newriverbridge',title:newriverbridge.title,group:'National parks',sight:"New River Gorge Bridge",scale:150,recipe:newriverbridge.default},
   {id:'parasail',title:parasail.title,group:'Boats',recipe:parasail.default},
   {id:'parasailboat',title:parasailboat.title,group:'Boats',recipe:parasailboat.default},
+  {id:'powercabinet',title:powercabinet.title,group:'Street props',recipe:powercabinet.default},
   {id:'pubsign',title:pubsign.title,group:'Storefront parts',recipe:pubsign.default},
   {id:'rockingchair',title:rockingchair.title,group:'Yards and porches',recipe:rockingchair.default},
   {id:'salonchair',title:salonchair.title,group:'Storefront parts',recipe:salonchair.default},
