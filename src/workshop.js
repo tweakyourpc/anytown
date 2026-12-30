@@ -94,6 +94,10 @@ const trialVehicles=[
 // Every finished object of src/engine/shapes. One that props.js draws is already listed as that prop.
 const made=shapes.filter(o=>!o.prop&&!o.sight).map(o=>({sku:'AT-SK-'+o.id.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.title,group:o.group,shape:o.id,prototype:false}))
 const standing=handmade.map(o=>({sku:'AT-LM-'+o.name.toUpperCase().replace(/[^A-Z0-9]+/g,'-'),label:o.name,group:o.park?'National parks':'Landmarks',landmark:o.name,note:'A scale model. The real size stands in its park.',prototype:false}))
+// Things of the street that the store does not sell. "words" are what people call them.
+const outside=[
+  {sku:'AT-RD-PLATECAM',label:'License plate camera',group:'Street props',prop:{type:'flockcam'},words:'flock alpr lpr surveillance',note:'Photographs every passing plate. In real towns these stand where people have mapped them.',prototype:false}
+]
 // Animals that are sculpted but do not walk through the world yet.
 const sculpted=[
   ['labrador','Yellow Labrador','Canis familiaris','Broad head, square muzzle, folded ears and a tail like an otter.',0],
@@ -120,6 +124,7 @@ export const deckDesigns=[
     })[item.department]||item.department.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),
     prototype:item.status==='Sculta prototype'
   })),
+  ...outside,
   ...sculpted,
   ...ANIMALS.map(a=>({sku:a.sku,label:a.common,group:'Wildlife',species:a.id,prototype:a.status==='prototype'}))
 ].sort((a,b)=>Number(b.sku==='AT-GA-007')-Number(a.sku==='AT-GA-007')||
@@ -130,7 +135,7 @@ export function findDesigns(status,group,query){
   return deckDesigns.filter(d=>{
     if(status!=='All'&&d.prototype!==(status==='Prototypes'))return false
     if(group&&d.group!==group)return false
-    const text=[d.label,d.sku,d.group,d.department,d.shape,d.spook&&'halloween pumpkin',d.species,d.beast,d.latin,d.vehicle,d.prop?.type].join(' ').toLowerCase()
+    const text=[d.label,d.sku,d.group,d.department,d.shape,d.spook&&'halloween pumpkin',d.species,d.beast,d.latin,d.vehicle,d.prop?.type,d.words].join(' ').toLowerCase()
     return words.every(word=>text.includes(word))
   })
 }

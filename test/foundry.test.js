@@ -283,3 +283,7 @@ test('Mill Creek cycles only water indices, repeating in 120 ticks',()=>{
   assert.deepEqual(paletteAt(0),paletteAt(120))
   assert.deepEqual(paletteAt(0).slice(40),paletteAt(2).slice(40))
 })
+
+test('the license plate camera is found by the names people use',()=>{
+  for(const word of ['flock','plate camera','ALPR'])assert.ok(findDesigns('All','',word).some(d=>d.sku==='AT-RD-PLATECAM'),word)
+})
