@@ -16,6 +16,7 @@ import * as flagpole from './flagpole.js'
 import * as harborferry from './harborferry.js'
 import * as hoop from './hoop.js'
 import * as hydrant from './hydrant.js'
+import * as jackolantern from './jackolantern.js'
 import * as menuboard from './menuboard.js'
 import * as midcruise from './midcruise.js'
 import * as newriverbridge from './newriverbridge.js'
@@ -52,6 +53,7 @@ export const shapes=[
   {id:'harborferry',title:harborferry.title,group:'Boats',recipe:harborferry.default},
   {id:'hoop',title:hoop.title,group:'Yards and porches',recipe:hoop.default},
   {id:'hydrant',title:hydrant.title,group:'Street props',prop:'hydrant',recipe:hydrant.default},
+  {id:'jackolantern',title:jackolantern.title,group:'Halloween',recipe:jackolantern.default},
   {id:'menuboard',title:menuboard.title,group:'Storefront parts',recipe:menuboard.default},
   {id:'midcruise',title:midcruise.title,group:'Boats',recipe:midcruise.default},
   {id:'newriverbridge',title:newriverbridge.title,group:'National parks',sight:"New River Gorge Bridge",scale:150,recipe:newriverbridge.default},
