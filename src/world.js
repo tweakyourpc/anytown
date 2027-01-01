@@ -24,7 +24,7 @@ import {bore} from './tunnels.js'
 import {clearSite,onGoldenGate,solids} from './golden-gate.js'
 import {causewayParks,sarasotaBridges} from './sarasota-bridges.js'
 import {onSkyway,skywaySolids} from './skyway.js'
-import {onKit} from './bridge-kits.js'
+import {clearKitSites,kitSigns,onKit} from './bridge-kits.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {isOutdoors,kindOf,rank} from './kinds.js'
@@ -508,7 +508,7 @@ function nameShops(world){
 }
 export function prepare(data){
   if(data.land&&data.roads)for(const r of data.roads)if(!r.famous&&onGoldenGate(data,r))Object.assign(r,{famous:true,width:9});else if(!r.famous&&onSkyway(data,r))Object.assign(r,{famous:'skyway',width:12.2});else if(!r.famous&&onKit(data,r))Object.assign(r,{famous:'kit'})
-  if(data.land&&data.osm)clearSite(data)
+  if(data.land&&data.osm){clearSite(data);clearKitSites(data)}
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
   if(world.osm){
@@ -568,6 +568,7 @@ export function prepare(data){
     world.parkingSpots=parkedCars(world,blocked)
     setParking(world,'Busy')
     world.props.push(...exitSigns(world,blocked),...speedSigns(world,blocked),...animalSigns(world,blocked))
+    if(world.land)world.props.push(...kitSigns(world))
     world.props.push(...mileSigns(world,blocked),...yards(world,blocked))
     world.props.push(...mailboxes(world,blocked,closestRoad),...flagpoles(world,blocked))
     world.vents=[...vents(world,blocked),...(world.plumes||[])]

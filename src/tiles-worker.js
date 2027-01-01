@@ -8,6 +8,7 @@ import {clip,gravel} from './maps.js'
 import {km,mapPoint,position} from './geography.js'
 import {patch,survey} from './heights.js'
 import {picture} from './aerial-paint.js'
+import {joinRunways} from './runways.js'
 import {natural} from './land.js'
 import {lead} from './guide.js'
 import {fill,flowing,readArea} from './tile-water.js'
@@ -362,18 +363,10 @@ async function stream(meta,center,half){
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
   }
-  // Runway pieces from neighbouring tiles join end to end, so each threshold gets one
-  // number and no number lands in the middle where tiles happened to cut the line.
-  {
-    const at=p=>Math.round(p.x)+','+Math.round(p.z),joined=[]
-    for(const f of world.airfield){
-      const g=f.width>30?joined.find(g=>g.width>30&&g.ref===f.ref&&(at(g.points.at(-1))===at(f.points[0])||at(g.points[0])===at(f.points.at(-1)))):null
-      if(!g){joined.push(f);continue}
-      if(at(g.points.at(-1))===at(f.points[0]))g.points.push(...f.points.slice(1))
-      else g.points.unshift(...f.points.slice(0,-1).reverse())
-    }
-    world.airfield=joined
-  }
+  // Runways: the map also outlines each runway as a closed area, which is not a runway of its own.
+  // A runway arrives cut into overlapping pieces at tile edges; pieces with one designation that
+  // lie along one line become one straight strip, so each threshold gets its bars and number once.
+  world.airfield=joinRunways(world.airfield)
   const found=await extra
   if(found?.length){world.found=merge(world,found);world.surveyedAll=true}
   // A visitor center may stand just outside its park.
@@ -431,3 +424,4 @@ globalThis.onmessage=async({data})=>{
   try{globalThis.postMessage({world:await stream(data.meta,data.center,data.half)})}
   catch(e){globalThis.postMessage({error:e.message})}
 }
+

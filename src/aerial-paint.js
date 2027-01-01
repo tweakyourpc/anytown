@@ -69,7 +69,7 @@ export function picture(tiles,{x0,z0,side},zoom,at,soil=ground){
       if(type===3&&t.class==='apron'){const {path}=shape();c.globalAlpha=.85;c.fillStyle='#8b8b86';c.fill(path,'evenodd');c.globalAlpha=1;return}
       if(type!==2||!/runway|taxiway/.test(t.class))return
       const runway=t.class==='runway',width=runway?45:23,{path,seen,night}=shape()
-      c.strokeStyle=runway?'#424240':'#5b5b58';c.lineWidth=Math.max(least,width*k);c.stroke(path)
+      c.strokeStyle=runway?'#a9a69f':'#a3a098';c.lineWidth=Math.max(least,width*k);c.stroke(path)
       // At night the runway glows along its length, with a lamp every 60 m on each edge
       // (blue on taxiways, warm white on runways). From this height they merge to a ribbon.
       l.strokeStyle=runway?'rgba(255,196,120,.20)':'rgba(90,140,255,.16)';l.lineWidth=Math.max(1,width*m);l.stroke(seen)

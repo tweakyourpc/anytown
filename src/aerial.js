@@ -41,7 +41,7 @@ function plan(world){
   const area=(rings,color)=>{q.beginPath();for(const r of rings){r.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.closePath()}q.fillStyle=color;q.fill('evenodd')}
   for(const l of world.lots||[])area([l.points],'#77756f')
   for(const r of world.aprons||[])area([r],'#8b8b86')
-  for(const f of [...(world.airfield||[])].sort((a,b)=>a.width-b.width)){q.beginPath();f.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=f.width>30?'#424240':'#5b5b58';q.lineWidth=f.width;q.stroke()}
+  for(const f of [...(world.airfield||[])].sort((a,b)=>a.width-b.width)){q.beginPath();f.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=f.width>30?'#a9a69f':'#a3a098';q.lineWidth=f.width;q.stroke()}
   // Runway numbers at both thresholds, from the map ref (04/22): first number at one
   // end, second at the other, each turned to be read on the approach to that end.
   q.fillStyle='rgba(245,245,240,.92)';q.font='700 19px Arial';q.textAlign='center';q.textBaseline='middle'

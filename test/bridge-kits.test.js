@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hung,kinds,kitBridges,kitsNear,placeKit} from '../src/bridge-kits.js'
+import {clearKitSites,hung,kinds,kitBridges,kitSigns,kitsNear,onKit,placeKit} from '../src/bridge-kits.js'
 import {mapPoint} from '../src/geography.js'
 
 const world=(lat,lon,extra={})=>{
@@ -36,4 +36,26 @@ test('No piers stand under the cables, they do beyond the anchorages',()=>{
   assert.ok(kitsNear(w).some(k=>k.b.name==='Brooklyn Bridge'))
   const at=placeKit(w,kitBridges[0]),p=u=>({x:at.x+at.sin*u,z:at.z+at.cos*u})
   assert.ok(hung(w,p(0))&&hung(w,p(300)));assert.ok(!hung(w,p(900)))
+})
+test('The map\'s plain blocks at towers and anchorages make way, buildings on shore stay',()=>{
+  const w=world(40.7057,-73.9964)
+  w.roads=brooklyn(w)
+  const at=placeKit(w,kitBridges[0]),block=u=>{const x=at.x+at.sin*u,z=at.z+at.cos*u;return {points:[[-5,-5],[5,-5],[5,5],[-5,5]].map(([a,b])=>({x:x+a,z:z+b})),height:20}}
+  const tower=block(243),shore=block(1400)
+  w.buildings=[tower,shore]
+  clearKitSites(w)
+  assert.deepEqual(w.buildings,[shore])
+})
+test('Both ends of a kit bridge carry a sign that it is an early version',()=>{
+  const w=world(40.7057,-73.9964)
+  w.roads=brooklyn(w)
+  const signs=kitSigns(w).filter(p=>p.name==='Brooklyn Bridge')
+  assert.equal(signs.length,2)
+  for(const p of signs){assert.equal(p.type,'progress');assert.match(p.title,/PHASE 1/);assert.ok(Number.isFinite(p.x+p.z+p.yaw))}
+})
+test('A straight roadway with no corner on the span still takes the bridge\'s roadway',()=>{
+  const w=world(40.7057,-73.9964)
+  w.roads=brooklyn(w)
+  assert.ok(onKit(w,w.roads[0]),'its two corners lie on the approaches')
+  assert.equal(onKit(w,{...w.roads[0],bridge:false}),null)
 })

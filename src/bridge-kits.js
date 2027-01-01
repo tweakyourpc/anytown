@@ -1,6 +1,8 @@
 import {Batch,K,lit,surface} from './mesh.js'
 import {mapPoint} from './geography.js'
 import {clamp} from './math.js'
+import {build} from './engine/shapes/kit.js'
+import {shapes} from './engine/shapes/index.js'
 
 // Famous bridges drawn by kit. One kit per kind of bridge, one line per bridge from the
 // plan's bridge table: middle of the main span, spans and heights in feet as published.
@@ -78,7 +80,12 @@ export function onKit(world,road){
   const a=road.points[0],z=road.points.at(-1),l=Math.hypot(z.x-a.x,z.z-a.z)
   for(const k of kitsNear(world)){
     if(l>20&&Math.abs(((z.x-a.x)*k.at.cos-(z.z-a.z)*k.at.sin)/l)>.35)continue
-    if(road.points.some(p=>{const q=inside(k.b,k.at,p);return Math.abs(q.u)<(k.b.main/2+k.b.side)*ft&&Math.abs(q.x)<k.b.width*ft*.8}))return k
+    // Look along each piece of the road, not only at its corners: a long straight way may have none on the span.
+    const on=p=>{const q=inside(k.b,k.at,p);return Math.abs(q.u)<(k.b.main/2+k.b.side)*ft&&Math.abs(q.x)<k.b.width*ft*.8}
+    for(let i=1;i<road.points.length;i++){
+      const a=road.points[i-1],c=road.points[i],n=Math.max(1,Math.ceil(Math.hypot(c.x-a.x,c.z-a.z)/20))
+      for(let j=0;j<=n;j++)if(on({x:a.x+(c.x-a.x)*j/n,z:a.z+(c.z-a.z)*j/n}))return k
+    }
   }
   return null
 }
@@ -89,6 +96,28 @@ export function kitRoad(world,p){
     if(Math.abs(q.x)<k.b.width*ft*1.5&&Math.abs(q.u)<(k.b.main/2+k.b.side*2.6)*ft)return profile(k.b,q.u)-(world.land?.datum||0)
   }
   return null
+}
+
+// The map draws the towers and anchorages as plain buildings: here they are the real thing.
+export function clearKitSites(world){
+  const kits=kitsNear(world)
+  if(!kits.length||!world.buildings)return
+  world.buildings=world.buildings.filter(bl=>{
+    const n=bl.points.length,c=bl.points.reduce((a,p)=>({x:a.x+p.x/n,z:a.z+p.z/n}),{x:0,z:0})
+    return !kits.some(({b,at})=>{
+      const q=inside(b,at,c),half=b.main*ft/2,end=half+b.side*ft,w=b.width*ft/2+14
+      return Math.abs(q.x)<w&&(Math.abs(q.u)<half-20||Math.abs(Math.abs(q.u)-half)<24||Math.abs(Math.abs(q.u)-end)<28)
+    })
+  })
+}
+// Where each bridge begins, a sign says it is an early version, as every first version in the game does.
+export function kitSigns(world){
+  const out=[]
+  for(const {b,at} of kitsNear(world))for(const s of [-1,1]){
+    const u=s*(b.main/2+b.side*2.7)*ft,x=s*(b.width*ft/2+5),p={x:at.x+(u*at.sin+x*at.cos)*at.scale,z:at.z+(u*at.cos-x*at.sin)*at.scale}
+    out.push({type:'progress',x:p.x,z:p.z,yaw:at.yaw+(s>0?Math.PI:0),far:'building',title:'PHASE 1: UNDER CONSTRUCTION',name:b.name,text:'An early version from the bridge kit. The roadway, stonework and lights come next.'})
+  }
+  return out
 }
 
 // The suspension kit. Local axes: z along the bridge from the middle of the main span, x across, y metres above the sea.
@@ -162,10 +191,18 @@ function suspension(world,b){
     let was=null
     for(let u=-end;u<=end+.1;u+=8){const p=[x,deck(u)-.6,u];if(was)beam(f,was,p,.8,2.4,shade);was=p}
   }
+  // A full-width deck just below the mapped road, out to the cables.
+  for(let u=-end;u<end;u+=8)beam(f,[0,deck(u)-.45,u],[0,deck(u+8)-.45,u+8],wide,.5,shade)
   if(b.stays)for(const s of [-1,1])for(const x of xs)for(const dir of [-1,1])for(let k=1;k<=10;k++){
     const u=s*half+dir*k*Math.min(half,side)*.055
     if(Math.abs(u)>end)continue
     beam(d,[x,top-8,s*half],[x,deck(u)+.5,u],.14,.14,steel)
+  }
+  // Barricades along both shoulders where the cables begin, until the roadway is finished.
+  const barricade=shapes.find(m=>m.id==='barricade')
+  if(barricade)for(const s of [-1,1])for(const side of [-1,1])for(let k=0;k<3;k++){
+    const u=s*(end-4-k*6),x=side*(wide/2-2.2)
+    build(barricade.recipe,fine.at(x,deck(u)-.2,u,side>0?Math.PI/2:-Math.PI/2),1)
   }
   return [bulk.geometry(),fine.geometry()]
 }
