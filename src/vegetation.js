@@ -1,3 +1,6 @@
+import {hash} from './math.js'
+import {rules} from './world-rules.js'
+
 // Expected mature height, crown width relative to height, habit and leaf colour.
 const species={
   liveOak:[13,1.24,'low',0x4e6738],laurelOak:[15,.87,'round',0x5d793d],
@@ -47,8 +50,13 @@ export function climate({lat,lon,land}){
 
 // Spanish moss lives where the air is mild and damp: the coastal plain from Virginia to Texas, further inland the nearer the ocean is.
 export const mossy=({lat,lon,land})=>(land?.datum||0)<75&&lat>25&&lon>-97.6&&lon< -75.5&&lat<30.9+Math.max(0,lon+85)*.56
-export function hang(plant){
-  return /^(liveOak|laurelOak|cypress)$/.test(plant.name)?{...plant,kind:plant.kind+'moss'}:plant
+const moss=rules.spanish_moss
+const hosts={liveOak:moss.live_oak,laurelOak:moss.laurel_oak,cypress:moss.bald_cypress,palm:moss.palm,pine:moss.pine}
+export function hang(plant,x,z,share){
+  if(plant.type!=='tree'||plant.kind==='spire')return plant
+  const weight=hosts[plant.name]??hosts[plant.kind]??moss.other_hardwood
+  const roll=hash('moss'+Math.round(x)+','+Math.round(z))%100
+  return roll<100*share*weight?{...plant,kind:plant.kind+'moss'}:plant
 }
 // Kudzu: the Southeast from Mississippi to the Carolinas, below the high mountains. Frost turns it brown until spring.
 export const vineland=({lat,lon,land})=>lat>30.3&&lat<37.4&&lon>-91.4&&lon< -76.8&&(land?.datum||0)<900

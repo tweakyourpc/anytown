@@ -1,7 +1,7 @@
 // Living water from map data. Pure math over an OSM water snapshot (see
 // water-sources.js) and optional USGS heights: levels, flow, falls, ice, mist.
 // Material tags: 44 falling sheet, 45 whitewater, 46 foam fan, 50 surface
-// (uv = velocity m/s, param = whitewater), 52 spray. The shader (river.frag)
+// (uv = velocity m/s, param = whitewater), 51 sea (uv = metres to shore, exposure), 52 spray. The shader (river.frag)
 // cycles fixed palettes over these coordinates, as in Falls Park.
 import {ShapeUtils,Vector2} from 'three'
 import {Batch,K,surface} from './mesh.js'
@@ -159,7 +159,7 @@ export function waterModel(world,snap){
     if(!part||part.length<2)continue
     coastChains.push(part)
     const ring=closeAlongEdge(part,clip)
-    if(ring)areas.push({kind:'ocean',name:'',ring,holes:[],level:sea,fixed:true,size:area(ring),
+    if(ring)areas.push({kind:'ocean',name:'',ring,chain:part,holes:[],level:sea,fixed:true,size:area(ring),
       box:{x0:clip.x0,x1:clip.x1,z0:clip.z0,z1:clip.z1}})
   }
   const inArea=p=>areas.find(a=>p.x>=a.box.x0&&p.x<=a.box.x1&&p.z>=a.box.z0&&p.z<=a.box.z1&&inside(p,a.ring)&&!a.holes.some(h=>inside(p,h)))
@@ -571,7 +571,7 @@ function split(a,b,c,e,out){
 }
 const UP=[[0,1,0],[0,1,0],[0,1,0]]
 
-export function waterGeometry(model,seed='water'){
+export function waterGeometry(model,seed='water',beach=null){
   model=model.now?.()||model
   const water=new Batch(),solid=new Batch(),f=water.at(),g=solid.at(),r=random(seed)
   const {levelAt,velocityAt}=model
@@ -582,9 +582,18 @@ export function waterGeometry(model,seed='water'){
     const tris=[],contour=a.ring.map(p=>new Vector2(p.x,p.z)),holes=a.holes.map(h=>h.map(p=>new Vector2(p.x,p.z)))
     const all=[...a.ring,...a.holes.flat()]
     for(const [i,j,k] of ShapeUtils.triangulateShape(contour,holes))split(all[i],all[j],all[k],edge,tris)
-    const mat=c=>surface(colors[a.kind]||colors.lake,50,c)
+    const ocean=a.kind==='ocean'&&beach
+    const mat=c=>surface(colors[a.kind]||colors.lake,ocean?51:50,c)
+    const sample=p=>{
+      const {x,z}=p
+      if(!a.at&&!ocean)return vertex(p)
+      const y=(a.at?a.at(x,z):levelAt(x,z))+.03
+      if(ocean)return {y,uv:beach(p),white:0}
+      const q=a.kind==='river'?velocityAt(x,z):[.02,.01,0]
+      return {y,uv:[q[0],q[1]],white:q[2]}
+    }
     for(const t of tris){
-      const v=t.map(a.at?p=>{const q=a.kind==='river'?velocityAt(p.x,p.z):a.kind==='ocean'?[.25,.18,.04]:[.02,.01,0];return {y:a.at(p.x,p.z)+.03,uv:[q[0],q[1]],white:q[2]}}:vertex)
+      const v=t.map(sample)
       if(!a.at&&model.dem&&Math.max(...v.map(q=>q.y))-Math.min(...v.map(q=>q.y))>1.1)continue
       f.face(t.map((p,i)=>[p.x,v[i].y,p.z]),mat(Math.max(...v.map(q=>q.white))),v.map(q=>q.uv),UP)
     }

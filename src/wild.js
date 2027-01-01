@@ -1,11 +1,14 @@
 // What grows and what lies bare in open country. The map tiles say where there is forest,
 // rock, sand or grass; the latitude, the height and a few regions say what kind.
+import {rules} from './world-rules.js'
 import {clamp,random} from './math.js'
 import {K} from './mesh.js'
 import {marsh,shoreOf} from './marsh.js'
-import {climate,groundColor} from './vegetation.js'
+import {climate,groundColor,hang,mossy} from './vegetation.js'
 
-export const covers={wood:1,forest:1,rock:2,sand:3,grass:4,wetland:5,ice:6,farmland:7,scrub:8}
+export const covers={wood:1,forest:1,rock:2,sand:3,dune:9,grass:4,wetland:5,ice:6,farmland:7,scrub:8}
+export const sandy=c=>c===covers.sand||c===covers.dune
+export const bareSand=c=>c===covers.sand&&!rules.tree.beach_sand||c===covers.dune&&!rules.tree.dune
 export const coverOf=t=>covers[t.subclass]||covers[t.class]||0
 export function coverAt(map,x,z){
   if(!map)return 0
@@ -32,15 +35,32 @@ const lands=[
 ]
 export const landOf=world=>lands.find(l=>l.where(world))
 const shared=palette({wood:'#435034',sand:'#cbb78c',wetland:'#6c7a4c',ice:'#e8eef2',farmland:'#8f8c58',scrub:'#84865a'})
+// The Gulf beaches of Florida are white quartz sand, not the tan of most shores.
+const whiteSand=hex('#f6f4ef')
+export const gulfBeach=w=>within(w,26.3,28.2,-82.95,-82.1)||within(w,29.6,30.75,-87.65,-84.9)
 const wave=(x,z)=>Math.sin(x*.043+1.7*Math.sin(z*.031))+Math.sin(z*.057+1.3*Math.sin(x*.023))
+// The water mask and the coarser sand cells can leave a gap at the surf.
+const beside=(at,x,z,d)=>at(x-d,z)||at(x+d,z)||at(x,z-d)||at(x,z+d)
 // The colour of open ground at a point: x, z and height in the world, `up` how level it is.
 export function painter(world,map=world.cover){
   const land=landOf(world),datum=world.land?.datum||0,near=world.cover,far=near?(near.w-1)*near.cell:0,mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
   const desert=climate(world).zone==='desert'
+  const sand=land.sand||(gulfBeach(world)?whiteSand:shared.sand)
+  const wet=sand===whiteSand&&world.water?.sea&&world.water.wetAt
+  const sandAt=(x,z)=>sandy(coverAt(near,x,z))
   const turf=hex(groundColor(world)),soil=land.dry>.5&&!desert?land.soil:turf
   return (x,z,y,up)=>{
-    const c=coverAt(near&&x>near.x0&&x<near.x0+far&&z>near.z0&&z<near.z0+far?near:map,x,z),n=wave(x,z)*.25,steep=clamp(((land.dry>.5?.95:.88)-up)*5)
-    let base=c===1?(land.dry>.5&&y+datum<2250?mix(shared.wood,land.soil,.6):shared.wood):c===3?land.sand||shared.sand:c===4?(desert?mix(turf,land.grass,.42):turf):c===5?shared.wetland:c===6?shared.ice:c===7?shared.farmland:c===8?mix(shared.scrub,soil,land.dry):soil
+    const grid=near&&x>near.x0&&x<near.x0+far&&z>near.z0&&z<near.z0+far?near:map
+    const c=coverAt(grid,x,z),n=wave(x,z)*.25,steep=clamp(((land.dry>.5?.95:.88)-up)*5)
+    if(sand===whiteSand&&up>=.78&&(sandy(c)||!c&&wet&&near)){
+      const soaked=wet&&(wet(x,z)||beside(wet,x,z,3))
+      const damp=wet&&(soaked||beside(wet,x,z,6))
+      if(sandy(c)||damp&&(beside(sandAt,x,z,near.cell)||beside(sandAt,x,z,2*near.cell))){
+        const shade=soaked?.82:damp?.89:1+n*.016
+        return [...sand.map(v=>v*shade),K.quartz]
+      }
+    }
+    let base=c===1?(land.dry>.5&&y+datum<2250?mix(shared.wood,land.soil,.6):shared.wood):sandy(c)?sand:c===4?(desert?mix(turf,land.grass,.42):turf):c===5?shared.wetland:c===6?shared.ice:c===7?shared.farmland:c===8?mix(shared.scrub,soil,land.dry):soil
     const at=(y+datum)/land.step+n*.35,band=Math.floor(at),k=land.bands.length,stone=mix(land.bands[(band%k+k)%k],land.rock,.45)
     const bare=c===6?steep*.5:c===2?Math.max(.55+.3*n,steep):steep
     base=mix(base,stone,bare)
@@ -53,7 +73,7 @@ export function painter(world,map=world.cover){
 // What stands at a spot: a kind for woods.js, its height, or nothing.
 const tall=/redwood|sequoia|muir woods/i
 export function flora(world,shore=shoreOf(world)){
-  const {zone}=climate(world)
+  const {zone}=climate(world),damp=mossy(world)
   const land=landOf(world),datum=world.land?.datum||0,{lat,lon}=world,name=world.park||world.name||''
   const giant=tall.test(name)&&lon< -118,west=lon< -104&&lon> -170&&lat>30,desert=land.name==='desert',canyon=land.name==='canyon'
   const sonora=within(world,31,34,-114.5,-109.5),mojave=within(world,33.6,37.4,-118.5,-113)
@@ -61,9 +81,15 @@ export function flora(world,shore=shoreOf(world)){
   const cone=h=>lat>58?.95:west?.96:lon< -52&&lon> -104?h>1150?.75:lat>46?.55:lat>43.5?.35:.14:Math.abs(lat)>56||h>1000&&Math.abs(lat)>35?.85:.28
   // cover, ground height, three dice: trees come first in forest, single plants elsewhere.
   return (cover,y,a,b,c,x=0,z=0)=>{
-    if(cover===5)return marsh(zone,x,z,shore(x,z,y),lat<29,a,b,c)
+    if(bareSand(cover))return null
+    if(cover===covers.wetland){
+      const edge=shore(x,z,y)
+      if(edge==='salt'&&!rules.tree.beach_sand&&shore.open(x,z))return null
+      const plant=marsh(zone,x,z,edge,lat<29,a,b,c)
+      return damp?hang(plant,x,z,rules.spanish_moss.wetland):plant
+    }
     const h=y+datum
-    if(cover===6||cover===7||cover===3&&a>.12)return null
+    if(cover===6||cover===7)return null
     if(cover===1){
       if(canyon&&h<2250||desert&&h<1900)return a<.62?{kind:'juniper',size:2.6+3.2*b}:null
       if(a>.92)return null

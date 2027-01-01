@@ -21,7 +21,7 @@ export function briskRoads(world,segments){
 
 export function lanesOf(seg){
   const s=crossSection(seg)
-  return {count:seg.oneway||seg.famous?s.lanes:Math.max(1,Math.floor(s.lanes/2)),width:s.lane}
+  return {count:seg.oneway||seg.famous&&seg.famous!=='kit'?s.lanes:Math.max(1,Math.floor(s.lanes/2)),width:s.lane}
 }
 
 // The speed that keeps a safe gap behind something going `along`, and never needs hard brakes.

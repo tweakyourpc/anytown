@@ -9,6 +9,10 @@ uniform float daylight;
 uniform float cloud;
 uniform float evening;
 uniform float flowClock;
+uniform float wind;
+uniform vec4 swell;
+uniform float gulf;
+uniform float waveLength;
 uniform float cellSize;
 uniform float chill;
 uniform float rainfall;
@@ -89,7 +93,7 @@ vec3 ramp(float x,vec3 a,vec3 b,vec3 c){
 }
 void main(){
   if(reflection==0. && kind==43)discard;
-  if(reflection==0. && kind==50 && abs(pos.y-waterLine)<.5)discard;
+  if(reflection==0. && (kind==50 || kind==51) && abs(pos.y-waterLine)<.5)discard;
   vec3 eye=normalize(cameraPosition-pos);
   float distanceToEye=distance(cameraPosition,pos);
   if(aloft>.5&&smoothstep(mist*.76,mist*.98,distanceToEye)>fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))))discard;
@@ -131,21 +135,38 @@ void main(){
       float core=smoothstep(.62,.82,thread)*(1.-freeze*.7);
       color=mix(color,ice,freeze*(1.-core)*smoothstep(.0,.15,coords.y+drip*.1));
     }
-  }else if(kind==50){
+  }else if(kind==50 || kind==51){
     row=2;
     // Flow map: two phases of the same pattern carried along the local
     // velocity (uv, m/s) and cross-faded, so currents follow the map data.
-    vec2 vel=coords;float speed=length(vel);
+    vec2 vel=kind==51?vec2(0.):coords;
+    float speed=length(vel);
     float ph=flowClock*.35,a=fract(ph),b=fract(ph+.5),wa=1.-abs(2.*a-1.);
     vec2 slope=vec2(0.);float silver=0.,current=0.;
+    // The sea has no river current to cross-fade. One ripple layer suffices.
     for(int k=0;k<2;k++){
-      float shift=k==0?a:b,w=k==0?wa:1.-wa;
+      if(kind==51 && k==1)break;
+      float shift=k==0?a:b,w=kind==51?1.:(k==0?wa:1.-wa);
       vec2 p=(floor((pos.xz-vel*shift*2.857)/cellSize)+.5)*cellSize+float(k)*3.7;
       vec4 broad=texture2D(grain,p*.016),micro=texture2D(grain,p*vec2(.049,.127));
       float f=5.7*broad.b+.38*micro.a;
       float ripple=cycle(f*.96+.24*p.x,.46),crossw=cycle(-.33*p.x+f*.57+.36*micro.b,.32),s=cycle(f*2.17+.19*p.x+micro.r*.42,.82);
       slope+=w*((vec2(crossw-.5,ripple-.5)*vec2(.086,.12)+(micro.rg-.5)*vec2(.062,.115))*(.6+.25*min(speed,4.))+vec2(s-.5,broad.a-.5)*.054);
       silver+=w*s;current+=w*(.32*ripple+.26*crossw+.28*s+.14*broad.a);
+    }
+    if(speed<.05)slope*=clamp(wind*.62,.22,1.5);
+    float foam=0.;
+    if(kind==51 && coords.y>0. && swell.z>0.){
+      // Shore distance falls toward land. Bend incoming crests along the bank.
+      float d=coords.x;
+      float height=swell.z*coords.y*(1.-smoothstep(65.,100.,d));
+      float phase=(d+.32*dot(pos.xz,swell.xy))/waveLength+swell.w;
+      float roll=sin(6.2831853*phase);
+      float crest=smoothstep(.55,.99,roll+.13*(current-.5));
+      float shallow=1.-smoothstep(2.,5.+height*13.,d);
+      slope+=vec2(roll,crest-.35)*min(.32,height*.17);
+      float wash=1.-smoothstep(.5,2.+height*2.,d);
+      foam=min(1.,height*1.2)*max(wash*(.4+.6*current),shallow*crest);
     }
     float ice=smoothstep(.12+.3*speed,.5+.3*speed,chill)*(1.-param);
     slope+=rings(pos.xz)*rainfall*.22*(1.-ice);
@@ -162,12 +183,17 @@ void main(){
     vec3 deep=tint*.38;
     vec4 photo=look(5,current);
     vec3 body=mix(ramp(current,deep*.6,deep,tint*.8)*look(2,.5).rgb*2.,photo.rgb,photo.a)*(.28+.75*light);
+    if(kind==51 && gulf>.5 && coords.y>0.){
+      vec3 shoal=mix(vec3(.55,.83,.76),vec3(.04,.48,.41),smoothstep(0.,32.,coords.x));
+      body=mix(body,shoal*light*(.9+.2*current),coords.y*(1.-smoothstep(32.,100.,coords.x)));
+      foam=max(foam,coords.y*(1.-smoothstep(.2,1.6,coords.x))*(.42+.52*current));
+    }
     color=mix(body,landscape*vec3(.91,.969,1.),fresnel);
     float align=sat(dot(reflected,sunDir));
     color+=solar*sunColor*(pow(align,106.)*.39+pow(align,750.)*.64)*(.42+1.16*silver);
     color+=solar*vec3(1.,.93,.68)*smoothstep(.9989,.99999,align)*1.58;
-    float white=smoothstep(.55,.95,current+param*.75-.2+.2*sin(dot(pos.xz,vel)*.7-flowClock*speed*2.));
-    color=mix(color,pearl*light,white*param);
+    if(param>0.)foam=param*smoothstep(.55,.95,current+param*.75-.2+.2*sin(dot(pos.xz,vel)*.7-flowClock*speed*2.));
+    color=mix(color,pearl*light,foam);
     if(ice>0.)color=mix(color,frozen(pos.xz,eye,light,solar,sunColor),ice);
   }else if(kind==52){
     row=4;

@@ -155,7 +155,7 @@ void main(){
     N=normalize(N+vec3(speck*.25,.38,soft*.35));
   }
   #endif
-  if(wild>.5&&open(param)){
+  if(wild>.5&&open(param)&&kind!=64){
     // Rock faces: layers that run level through a whole canyon, streaks where water ran down.
     float cliff=1.-smoothstep(.68,.95,N.y);
     float level=(pos.y+strata.y)/strata.x+(texture2D(grain,pos.xz/900.).b-.5)*1.4;
@@ -221,6 +221,16 @@ void main(){
     A*=.93+soft*.52+speck*.26+(grit.a-.5)*.12;
     if(kind==24)A*=.88+speck*.22;
     shine=.12;
+  }else if(kind==64){
+    // Small soft hollows in loose quartz fade into the packed foreshore.
+    float dry=smoothstep(.8,.95,A.r+soft*.03);
+    float hollow=smoothstep(.46,.72,texture2D(grain,pos.xz*.23).a);
+    A*=.988+soft*.035+speck*.008;
+    A-=vec3(.094,.087,.075)*dry*hollow;
+    // Scattered wrack left at the last high wash.
+    float line=1.-smoothstep(.0,.055,abs(dry-.57+soft*.64));
+    A=mix(A,vec3(.32,.28,.19),line*smoothstep(.43,.74,grit.a));
+    shine=0.;
   }else if(kind==3 || kind==23){
     A*=.97+soft*.34+speck*.156;
     if(kind==23) A*=.95+.37*(grit.a-.5);
@@ -459,7 +469,7 @@ void main(){
   }
   if(snow>0.){
     bool bank=kind==31;
-    bool terrain=kind==4||kind==14||kind==23||kind==13||kind==29;
+    bool terrain=kind==4||kind==14||kind==23||kind==13||kind==29||kind==64;
     #ifdef FOREST
     terrain=terrain||kind==0;
     #endif
@@ -501,6 +511,8 @@ void main(){
   }
   float rim=sat(dot(N,normalize(vec3(-.48,.66,-.48))));
   vec3 illum=ambient+key*sun*shade+vec3(.086,.096,.124)*rim;
+  // Keep the hollows visible when direct sun would clip the pale sand.
+  if(kind==64)illum-=.9*max(illum-.86,vec3(0.));
   // A flash is a small, hard light: it has a side, and at night a shadow.
   illum*=1.-.34*gloom*daylight;
   float hit=boltLight.w*(1.-.6*daylight);

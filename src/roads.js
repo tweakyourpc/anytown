@@ -1,9 +1,11 @@
+import {hung} from './bridge-kits.js'
+import {bayDeck} from './sarasota-bridges.js'
 import {K,metal,surface} from './mesh.js'
 import {forward,project,random} from './math.js'
 import {stopSign} from './world.js'
 import {unlocked} from './community.js'
 import {models} from './models.js'
-import {crossSection,sidewalkWidth} from './lanes.js'
+import {bridgeWalk,crossSection,sidewalkWidth} from './lanes.js'
 import {railed,railLine,railSpans} from './clearance.js'
 import {deck} from './elevation.js'
 import {crossings,mouth,paint,reach,slivers,taken,walks} from './curbs.js'
@@ -18,6 +20,7 @@ export function roadStrip(batch,r,world,lod){
   const f=batch.at(r.a.x,0,r.a.z,r.yaw)
   const pad=r.len<1?.09:.35,[over,past]=reach(r)
   f.flat(0,.026,(r.len+(past-over)*hw)/2,w,r.len+Math.max(pad,(over+past)*hw),r.gravel?surface("#b99b76",32):asphalt)
+  if(r.bay)return bayDeck(f,r,world,lod)
   if(r.kind==='motorway'||r.kind==='ramp'||r.bridge){
     freeway(f,r,lod,world)
     return
@@ -224,7 +227,7 @@ export function parking(batch,lot){
 // Where a bridge stands on the ground: metres along the segment and height of the deck.
 export function bridgeLegs(world,r){
   const legs=[],half=r.width/2
-  if(r.famous)return legs
+  if(r.famous||hung(world,{x:(r.a.x+r.b.x)/2,z:(r.a.z+r.b.z)/2}))return legs
   for(const [node,t] of [[r.a,1],[r.b,r.len-1]])
     if(!node.links.some(e=>e.seg!==r&&e.seg.bridge))legs.push({p:node,t,tall:node.rise||0})
   // Every 32 m along the bridge, counted from its nearer end.
@@ -246,6 +249,7 @@ export function walkHeight(world,p){
     const d=Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))-seg.width/2
     if(d<=0&&t>=0&&t<=seg.len)floor=.026
     const side=dx*Math.cos(yaw)-dz*Math.sin(yaw)>0?1:-1
+    if(seg.bay&&t>=0&&t<=seg.len&&d>0&&d<bridgeWalk(seg,side))return .12
     if(d>0 && d<sidewalkWidth(world,seg) && walks(world,seg,side).some(([a,b])=>t>a&&t<b))return .124
   }
   return floor

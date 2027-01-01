@@ -3,6 +3,7 @@ import {Batch,surface} from './mesh.js'
 import {build} from './engine/shapes/kit.js'
 import {shapes} from './engine/shapes/index.js'
 import {surfaceAt} from './boats.js'
+import {chart} from './seamarks.js'
 import {rows,note,onTrack,place,reasons,waits} from './placing.js'
 import {mapPoint,position} from './geography.js'
 import {distance,forward} from './math.js'
@@ -44,8 +45,9 @@ export class PlacedView{
   // One kind per frame, so that arriving somewhere does not stutter.
   scan(game){
     const month=new Date(game.ms+(game.zoneOffset||0)).getUTCMonth()+1
-    if(this.water!==this.world.water||this.month!==month){
-      Object.assign(this,{water:this.world.water,month,items:[],left:this.world.water?.tiles?[...rows]:[]})
+    const navigation=this.world.water?.tiles?chart(this.world):null
+    if(this.navigation!==navigation||this.month!==month){
+      Object.assign(this,{navigation,month,items:[],left:navigation?[...rows]:[]})
       this.why={}
     }
     const row=this.left.shift()

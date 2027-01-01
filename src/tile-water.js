@@ -64,7 +64,7 @@ function slopes(raster,rivers,ground){
   }
 }
 // Water holds up nobody. Streets, causeways and bridges cross it.
-export const crossed=(world,p,solid)=>[...world.streets.near(p,14)].some(s=>!(solid&&s.bridge)&&project(p,s.a,s.b).d<s.width/2+2.6)
+export const crossed=(world,p,solid)=>[...world.streets.near(p,14)].some(s=>!(solid&&s.bridge)&&project(p,s.a,s.b).d<s.width/2+(s.bay?.walk||2.6))
 const bed=.7,brim=-.03
 export function tileWater(world){
   const L=world.limit,{field}=world,soft=!field&&world.relief,ground=field||soft||(()=>0),cell=3

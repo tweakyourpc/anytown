@@ -40,10 +40,25 @@ function plan(world){
   for(const f of world.fields||[]){q.fillStyle=greens[f.crop]||'#74844f';q.fillRect(f.x-f.w/2,f.z-f.d/2,f.w,f.d)}
   const area=(rings,color)=>{q.beginPath();for(const r of rings){r.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.closePath()}q.fillStyle=color;q.fill('evenodd')}
   for(const l of world.lots||[])area([l.points],'#77756f')
+  for(const r of world.aprons||[])area([r],'#8b8b86')
+  for(const f of [...(world.airfield||[])].sort((a,b)=>a.width-b.width)){q.beginPath();f.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=f.width>30?'#424240':'#5b5b58';q.lineWidth=f.width;q.stroke()}
+  // Runway numbers at both thresholds, from the map ref (04/22): first number at one
+  // end, second at the other, each turned to be read on the approach to that end.
+  q.fillStyle='rgba(245,245,240,.92)';q.font='700 19px Arial';q.textAlign='center';q.textBaseline='middle'
+  for(const f of world.airfield||[]){
+    if(f.width<=30||!/^\d{2}/.test(f.ref||''))continue
+    const a=f.points[0],b=f.points.at(-1),L=Math.hypot(b.x-a.x,b.z-a.z)
+    if(L<700)continue
+    const [n1,n2]=f.ref.split('/')
+    for(const [end,other,num] of [[a,b,n1],[b,a,n2||n1]]){
+      const ux=(other.x-end.x)/L,uz=(other.z-end.z)/L
+      q.save();q.translate(end.x+ux*170,end.z+uz*170);q.rotate(Math.atan2(ux,-uz));q.fillText(num,0,0);q.restore()
+    }
+  }
   for(const a of world.water?.areas||[])area([a.ring,...a.holes],'#1f4d63')
   for(const l of world.water?.lines||[]){q.beginPath();l.st.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle='#1f4d63';q.lineWidth=l.width;q.stroke()}
   for(const p of world.props)if(p.type==='tree'){q.beginPath();q.arc(p.x,p.z,2.6,0,7);q.fillStyle='#41582f';q.fill()}
-  for(const [grow,color] of [[3.4,'#a39f92'],[0,'#55565a']])for(const r of world.roads)if(!r.famous){q.beginPath();r.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=color;q.lineWidth=(r.width||6)+grow;q.stroke()}
+  for(const [grow,color] of [[3.4,'#a39f92'],[0,'#55565a']])for(const r of world.roads)if(!r.famous||r.famous==='kit'){q.beginPath();r.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=color;q.lineWidth=(r.width||6)+grow;q.stroke()}
   for(const [i,b] of world.buildings.entries()){
     const h=Math.min(18,b.height*.45)
     area([b.points.map(p=>({x:p.x+h*.7,z:p.z+h*.5}))],'rgba(22,26,30,.33)')
@@ -57,6 +72,16 @@ function streetlights(world){
   q.fillRect(0,0,n,n);q.scale(k,k);q.translate(-x0,-z0);q.lineCap='round'
   for(const [wide,color] of [[26,'rgba(255,178,100,.07)'],[5,'rgba(255,200,130,.42)']])for(const r of world.roads){
     q.beginPath();r.points.forEach((p,i)=>i?q.lineTo(p.x,p.z):q.moveTo(p.x,p.z));q.strokeStyle=color;q.lineWidth=wide+(r.width||6)*.5;q.stroke()
+  }
+  // Airfield edge lights every 60 m: warm white on runways, blue on taxiways.
+  for(const f of world.airfield||[]){
+    q.fillStyle=f.width>30?'rgba(255,214,150,.9)':'rgba(120,165,255,.85)'
+    for(let i=1;i<f.points.length;i++){
+      const a=f.points[i-1],b=f.points[i],L=Math.hypot(b.x-a.x,b.z-a.z)
+      if(!L)continue
+      const ux=(b.x-a.x)/L,uz=(b.z-a.z)/L
+      for(let d=30;d<L;d+=60)for(const side of[-1,1]){q.beginPath();q.arc(a.x+ux*d-uz*f.width/2*side,a.z+uz*d+ux*f.width/2*side,3.2,0,7);q.fill()}
+    }
   }
   return c
 }

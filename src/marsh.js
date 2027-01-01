@@ -5,7 +5,13 @@ import {specimen} from './vegetation.js'
 export function shoreOf(world){
   const water=world.water,coast=new Grid(48)
   for(const a of water?.areas||[])if(a.kind==='ocean')coast.add(a,a.box||bounds(a.ring))
-  return (x,z,y)=>{
+  const sea=(x,z)=>{
+    const p={x,z}
+    for(const a of coast.near(p,0))if(inside(p,a.ring)&&!a.holes?.some(h=>inside(p,h)))return true
+    return false
+  }
+  const seen=new Map()
+  const shore=(x,z,y)=>{
     if(!water)return
     const low=y+(world.land?.datum||0)<3.5
     let fresh=false
@@ -20,6 +26,18 @@ export function shoreOf(world){
     }
     return fresh?'fresh':null
   }
+  // A beach looks out on open water: in some direction it is sea as far as 1.2 km. Bays and waterways have a far bank.
+  shore.open=(x,z)=>{
+    const key=Math.round(x/60)+','+Math.round(z/60)
+    if(!seen.has(key))seen.set(key,[...Array(8).keys()].some(i=>{
+      const dx=Math.cos(i*Math.PI/4),dz=Math.sin(i*Math.PI/4)
+      // A ray along a straight canal bank can graze the polygon for its whole length.
+      return sea(x+dx*60,z+dz*60)&&sea(x+dx*300-dz*12,z+dz*300+dx*12)&&
+        sea(x+dx*300+dz*12,z+dz*300-dx*12)&&[600,900,1200].every(d=>sea(x+dx*d,z+dz*d))
+    }))
+    return seen.get(key)
+  }
+  return shore
 }
 
 export function marsh(zone,x,z,shore,warm,a,b,c){

@@ -57,7 +57,6 @@ export class Sound {
       this.musicGain=a.createGain();this.musicGain.gain.value=this.levels.music;this.musicGain.connect(node)
       this.volume=a.createGain();this.engine.connect(this.volume);this.volume.connect(this.ambGain)
       this.volume.gain.value=0;this.engine.start()
-      this.chirp=1
       this.score=a.createGain();this.score.gain.value=0;this.score.connect(this.musicGain)
       // The jetpack: the same noise, low and wide.
       const roar=a.createBiquadFilter();roar.type='lowpass';roar.frequency.value=520
@@ -270,9 +269,5 @@ export class Sound {
     }
     this.joint=joint
     this.jet.gain.setTargetAtTime(g.player.jet?(g.jet?.fire||0)*1.5:0,t,.07)
-    if(g.time>this.chirp){
-      this.chirp=g.time+3.3+Math.random()*6.3
-      if(!v&&!g.transit)this.tone(1700,2600,.184,.044)
-    }
   }
 }

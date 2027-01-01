@@ -86,7 +86,7 @@ void main(){
   }
   if(snow>0.){
     if(kind==3&&wp.y>.05&&wp.y<.21)wp.y+=snow*.89;
-    if(kind==4||kind==14||kind==23)wp.y+=min(.032,snow*.25);
+    if(kind==4||kind==14||kind==23||kind==64)wp.y+=min(.032,snow*.25);
     if(kind==5||kind==28)wp.y+=snow*.32;
     if(kind==31)wp.y+=snow*uv.y;
   }

@@ -9,6 +9,7 @@ import {seasonDay} from '../src/season.js'
 import {climate,growingSeason} from '../src/vegetation.js'
 import {painter} from '../src/wild.js'
 import {Woods} from '../src/woods.js'
+import {shoreOf} from '../src/marsh.js'
 
 const center={x:0,z:0}
 function town(lat,lon,datum=0){
@@ -88,11 +89,18 @@ test('Leaves, bare limbs and dormant grass follow the local date',()=>{
   forest.dispose()
 })
 
+test('A shore knows open water from a far bank',()=>{
+  const sea=width=>shoreOf({water:{areas:[{kind:'ocean',ring:rect(-width/2,0,width,4000)}],maskAt:x=>x<0?0:NaN}})
+  assert.equal(sea(4000).open(5,0),true)
+  assert.equal(sea(500).open(5,0),false)
+})
+
 test('Marsh islands and reeds give way to mangroves only on low warm salt shores',()=>{
-  function marsh(lat,kind,datum=1){
+  function marsh(lat,kind,datum=1,sea=rect(-237,0,500,1000),ground=5,lived){
     const w=town(lat,-81.8,datum)
-    w.cover={x0:-500,z0:-500,w:126,h:126,cell:8,data:new Uint8Array(126*126).fill(5)}
-    w.water={areas:[{kind,ring:rect(-237,0,500,1000)}],maskAt:x=>x<13?0:NaN}
+    w.cover={x0:-500,z0:-500,w:126,h:126,cell:8,data:new Uint8Array(126*126).fill(ground)}
+    w.water={areas:[{kind,ring:sea}],maskAt:x=>x<13?0:NaN}
+    if(lived)w.landuse={...w.cover,data:new Uint8Array(126*126).fill(1)}
     const plants=woods(w).survey(center,200)
     assert.ok(plants.every(p=>p.x>=13))
     return new Set(plants.map(p=>p.name||p.kind))
@@ -101,6 +109,8 @@ test('Marsh islands and reeds give way to mangroves only on low warm salt shores
   for(const kind of ['cattail','sawgrass','pickerelweed','cypress'])assert.ok(fresh.has(kind),kind)
   assert.ok(salt.has('mangrove')&&salt.has('cordgrass'))
   for(const names of [fresh,marsh(30,'ocean'),marsh(27,'ocean',40)])assert.ok(!names.has('mangrove'))
+  // Open sea makes it a beach, sand does too, and people's yards are kept clear.
+  for(const names of [marsh(27,'ocean',1,rect(-2000,0,4026,4000),4),marsh(27,'ocean',1,undefined,3),marsh(27,'ocean',1,undefined,4,true)])assert.ok(!names.has('mangrove')&&!names.has('cordgrass'))
   assert.equal(climate({lat:32,lon:-111,land:{datum:2200}}).zone,'plains')
 })
 

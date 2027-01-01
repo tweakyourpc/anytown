@@ -8,6 +8,11 @@ import {aboard} from '../src/hulls.js'
 import {vehicleMesh} from '../src/vehicles.js'
 import {groundY} from '../src/elevation.js'
 import {lowSun,sunAt} from '../src/sky.js'
+import {boatFor,allowed} from '../src/boat-rules.js'
+import {position} from '../src/geography.js'
+import {chart,drawMarks} from '../src/seamarks.js'
+import {Batch} from '../src/mesh.js'
+import {onTrack,place,rows} from '../src/placing.js'
 
 const square=(x0,z0,x1,z1)=>[{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}]
 // A town west of a wide bay, with one bridge across it.
@@ -18,6 +23,118 @@ const bay=(over={})=>prepare({id:'bay',name:'Bay',osm:true,lat:27.5,lon:-82.5,ce
   wet:{areas:[{kind:'ocean',ring:square(20,-1600,680,1600),holes:[]}],lines:[]},...over})
 const run=(g,seconds,input={},each)=>{for(let i=0;i<seconds*60;i++){g.tick(1/60,input);each?.()}}
 const start=()=>{const g=new Simulation(bay());g.vehicle=null;Object.assign(g.player,{x:14,z:200,deck:0});return g}
+
+test('An unmarked open beach gets a buoy line and a paddle launch',()=>{
+  const world=bay({wet:{areas:[{kind:'ocean',ring:square(20,-1600,1600,1600),holes:[]}],lines:[]}})
+  const g=new Simulation(world),line=chart(world).points
+  assert.ok(line.length>10)
+  assert.ok(line.every(p=>p.simple&&Math.abs(p.x-60)<.1&&Number.isFinite(world.water.maskAt(p.x,p.z))))
+  const batch=new Batch()
+  drawMarks(batch,world)
+  assert.ok(batch.pos.length)
+  assert.equal(chart(bay()).points.length,0)
+  assert.equal(launchSpot(g,{x:14,z:200}).type,'kayak')
+  assert.equal(boatFor(world,{x:59,z:200}),'kayak')
+  assert.equal(boatFor(world,{x:61,z:200}),'runabout')
+  assert.equal(allowed(world,{x:72,z:200}).slow,true)
+  assert.ok(!allowed(world,{x:120,z:200}).slow)
+  g.boardAt({x:82,z:200,yaw:-Math.PI/2,type:'runabout'})
+  const v=g.vehicle
+  Object.assign(v,{speed:24,vx:-24,vz:0})
+  g.boats=[v]
+  g.boatCheck=Infinity
+  run(g,12,{z:1,sprint:true},()=>{
+    assert.ok(v.x>=63.19)
+    assert.ok(Math.abs(v.speed)<=3)
+  })
+  assert.ok(v.x<65)
+  world.marks=[{...position(world,{x:110,z:200}),type:'buoy_special_purpose',category:'swimming'}]
+  const updated=chart(world).points
+  assert.ok(updated.some(p=>!p.simple))
+  assert.ok(!updated.some(p=>p.simple&&Math.abs(p.z-200)<45))
+  assert.equal(boatFor(world,{x:80,z:200}),'kayak')
+})
+
+test('A fixed crossing moves when a swim buoy appears on its route',()=>{
+  const world=bay(),row={...rows.find(r=>r.style==='loop'),id:'crossing',must:[],never:[],most:1,long:80,turn:16,pace:6,size:1}
+  const [first]=place(world,row,6)
+  assert.ok(first)
+  world.marks=[{...position(world,onTrack(first,0)),type:'buoy_special_purpose',category:'swimming'}]
+  const [next]=place(world,row,6)
+  assert.ok(next)
+  const {clearance}=chart(world)
+  for(const i of Array(100).keys())assert.ok(clearance(onTrack(next,i*2.6))>=35)
+})
+
+test('A paddle board can stay beside a swim buoy and a jet ski needs clear water',()=>{
+  const world=bay(),spot={x:300,z:260,luck:1}
+  world.marks=[{...spot,type:'buoy_special_purpose',name:'Keep out'}]
+  const row={on:'water',style:'anchor',must:[],never:[],most:1,apart:40,size:1}
+  const first=id=>place(world,{...row,id},6,[],undefined,{},[spot])[0]
+  assert.equal(first('paddleboard').x,spot.x)
+  const ski=first('jetski')
+  assert.ok(Math.hypot(ski.x-spot.x,ski.z-spot.z)>=28)
+})
+
+test('Swim and keep out marks protect the gaps, even when they arrive after launch',()=>{
+  const g=start(),{world}=g
+  const mark=(x,z,category)=>({...position(world,{x,z}),type:'buoy_special_purpose',category})
+  const p={x:300,z:300}
+  assert.equal(boatFor(world,p),'runabout')
+  world.marks=[mark(300,260,'swimming'),mark(300,340,'swimming'),mark(450,300,'keep_out'),mark(580,300,'no_wake')]
+  for(const x of [300,450]){
+    assert.equal(boatFor(world,{x,z:300}),'kayak')
+    assert.ok(!fits(g,{type:'runabout',yaw:0},{x,z:300}))
+    assert.ok(fits(g,{type:'kayak',yaw:0},{x,z:300}))
+  }
+  assert.equal(allowed(world,{x:580,z:300}).slow,true)
+  assert.ok(fits(g,{type:'runabout',yaw:0},{x:580,z:300}))
+})
+
+test('Other boats slow down, steer clear and respect new marks at anchor',()=>{
+  const g=start(),{world}=g
+  const mark=x=>({...position(world,{x,z:200}),type:'buoy_special_purpose',category:'keep_out'})
+  world.marks=[mark(240)]
+  const v={x:290,z:200,yaw:-Math.PI/2,type:'runabout',ai:true,boat:true,cruise:15,speed:15,shade:.5}
+  g.boats=[v]
+  g.boatCheck=Infinity
+  run(g,15,{},()=>{
+    assert.ok(g.boats.includes(v))
+    assert.ok(fits(g,v,v))
+    if(Math.hypot(v.x-240,v.z-200)<58)assert.ok(v.speed<=3)
+  })
+  assert.ok(Math.hypot(v.x-290,v.z-200)>5)
+  v.anchored=true
+  world.marks.push({...mark(v.x),...position(world,v)})
+  run(g,1)
+  assert.ok(!g.boats.includes(v))
+})
+
+test('Paired lateral marks keep hulls inside the channel on both headings',()=>{
+  const g=start(),{world}=g
+  const mark=(x,category)=>({...position(world,{x,z:300}),type:'buoy_lateral',category})
+  world.marks=[mark(270,'port'),mark(330,'starboard')]
+  for(const yaw of [0,Math.PI]){
+    const v={type:'runabout',yaw}
+    assert.ok(fits(g,v,{x:300,z:310}))
+    for(const x of [260,340])assert.ok(!fits(g,v,{x,z:310}))
+    assert.ok(fits(g,v,{x:340,z:500}))
+  }
+})
+
+test('Channel sides continue between distant pairs of marks',()=>{
+  const g=start(),{world}=g
+  world.marks=[200,400].flatMap(z=>[
+    {x:270,z,type:'buoy_lateral',colour:'green'},
+    {x:330,z,type:'beacon_lateral',colour:'red'}
+  ])
+  const v={type:'runabout',yaw:0}
+  for(const z of [200,275,300,325,400]){
+    assert.ok(fits(g,v,{x:300,z}))
+    assert.ok(!fits(g,v,{x:260,z}))
+    assert.ok(!fits(g,v,{x:340,z}))
+  }
+})
 
 test('From the shore a boat can be launched, sailed and left again',()=>{
   const g=start(),spot=launchSpot(g,g.player);assert.ok(spot)

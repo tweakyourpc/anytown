@@ -167,8 +167,9 @@ export function population(world,profile,origin=world.spawn,clear=0,moment=0){
       }
     }
   }
-  const budget=Math.min(32,Math.round(6+31*busy+density*.72))
-  const target=world.osm?(arterial.length?budget:Math.round(8+31*busy)):12
+  // A quarter fewer cars than the counts suggest: streets stay lively and junctions stay clear.
+  const budget=Math.min(24,Math.round(.75*(6+31*busy+density*.72)))
+  const target=world.osm?(arterial.length?budget:Math.round(.75*(8+31*busy))):9
   // On real maps a road gets the cars it would carry: some 7 % of the day's traffic in an hour.
   let expected=density
   if(world.osm){
@@ -178,7 +179,7 @@ export function population(world,profile,origin=world.spawn,clear=0,moment=0){
       const foot=project(origin,seg.a,seg.b),half=Math.sqrt(Math.max(0,around**2-foot.d**2)),at=foot.t*seg.len
       const start=Math.max(seg.a.radius+7,at-half),stop=Math.min(seg.len-seg.b.radius-7,at+half)
       if(stop<=start)continue
-      const cars=(stop-start)*volumeOf(seg,town)*.07/3600/roadSpeed(seg)*(light?1:2.5)
+      const cars=(stop-start)*volumeOf(seg,town)*.0525/3600/roadSpeed(seg)*(light?1:2.5)
       expected+=cars
       for(let n=Math.floor(cars+chance());n>0&&moving<most;n--)addTraffic(seg,seg.oneway?seg.oneway>0:chance()<.5,(start+chance()*(stop-start))/seg.len)
     }
@@ -317,6 +318,12 @@ function cruise(game,v,dt){
       else if(slow)desired=Math.min(desired,Math.sqrt(slow*slow+5*left))
     }
   }else if(left<6&&edge.seg.kind!=='motorway'&&edge.to.links.length>2)desired=Math.min(desired,5.7)
+  // Nobody waits for ever. Stopped for 6 s, not at a red light: the car nearby that has waited longest simply goes, for 3 s, through whatever is in the way.
+  const red=greenLeft(signal,edge.yaw,game.time)<=0&&left>signal.radius+3
+  v.jam=Math.abs(v.speed)>.4||red?0:(v.jam||0)+dt
+  if(v.jam>6&&!(v.goes>game.time)&&!game.cars.some(o=>o!==v&&o.ai&&Math.abs(o.x-v.x)+Math.abs(o.z-v.z)<24&&(o.goes>game.time||(o.jam||0)>v.jam||o.jam===v.jam&&o.id<v.id)))v.goes=game.time+3
+  const goes=v.goes>game.time
+  if(goes){v.cleared=signal;v.faceoff=0}
   desired=obey(game,v,signal,edge.seg,edge.yaw,left,desired,dt)
   const sight=14+Math.max(0,v.speed)*2.6
   let facing=null,blocker=null,lead=null
@@ -370,6 +377,7 @@ function cruise(game,v,dt){
     return
   }
   if(close&&!v.bypassSide)desired=0
+  if(goes&&!close)desired=Math.max(desired,Math.min(v.pace,4.5))
   v.speed+=clamp(desired-v.speed,-(walker?13:7.6)*dt,2.23*dt)
   const was=v.progress,from=v.edge,before=v.previous,shift=v.shift||0
   const sway=clamp(steerOver(v,dt),-.3,.3)
@@ -390,6 +398,8 @@ function cruise(game,v,dt){
     if(!sameLevel(o,v)||o===v||o.animal||o.lift>1.5||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>9)return false
     const next=contact({...v,...q,yaw},o)
     if(!next)return false
+    // The car whose turn it is may brush past a stuck one, never drive into it.
+    if(v.goes>game.time&&o.ai&&next.depth<.18)return false
     const now=contact(v,o)
     return !now||next.depth>now.depth+.002
   })

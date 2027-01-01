@@ -13,7 +13,8 @@
     "check": "npm run lint && npm test && npm run browser",
     "packs": "node scripts/packs.mjs",
     "preview": "node scripts/build.mjs --preview",
-    "water": "node scripts/water-snapshot.mjs --build"
+    "water": "node scripts/water-snapshot.mjs --build",
+    "rules": "node scripts/rules.mjs"
   },
   "dependencies": {
     "@mapbox/vector-tile": "2.0.4",

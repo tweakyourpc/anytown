@@ -75,6 +75,7 @@ import {guideUrl,kinds as placeKinds,metaOf,places,regions,repository,suggestUrl
 import {installPlaques} from './plaques.js'
 import {search,scan,km,position,mapPoint,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
+import {marine} from './sea.js'
 import {LiveWeather,defaultUnits,units} from './climate.js'
 import {community,features,workshopLink,STOP} from './community.js'
 import {catalog,deckDesigns} from './workshop.js'
@@ -83,6 +84,7 @@ import {deckComputer} from './deck-computer.js'
 import {showroom} from './showroom.js'
 import {createMenu} from './menu.js'
 const liveWeather=new LiveWeather()
+let seaRequest
 let trip,abort,loading,air,wake,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,lightning,partySound,railroad,kiosk,deck
 function cancelPanel(){
   abort?.abort()
@@ -552,10 +554,11 @@ function waterOnArrival(world){
   if(world.waters||world.falls||!world.osm||!navigator.onLine)return
   const mapped=world.water?.tiles
   districtWater(world).then(snap=>{
-    if(!snap||game?.world!==world||!snap.lines.length&&!snap.areas.length&&!snap.points.length)return
-    // The tiles already brought the water itself; only falls and fountains are new.
+    if(!snap||game?.world!==world||!snap.lines.length&&!snap.areas.length&&!snap.points.length&&!snap.coast?.length&&!snap.marks?.length)return
+    // The tiles already brought the water itself; add falls, fountains and marks.
     if(mapped){
-      if(!snap.points.length)return
+      if(!snap.points.length&&!snap.marks?.length)return
+      world.marks=snap.marks
       const {falls,fountains}=waterModel(world,{...snap,areas:[],coast:[],quick:true})
       Object.assign(world.water,{falls,fountains});view.setWater(world)
       return
@@ -571,6 +574,20 @@ function waterOnArrival(world){
     if(dry(world)||world.field)view.setWorld(world)
     else view.setWater(world)
   }).catch(()=>{})
+}
+function updateSea(world){
+  const water=world.water
+  if(!water?.offshore||water.waiting||Date.now()<(water.nextSea||0))return
+  water.waves=null
+  if(!navigator.onLine)return
+  seaRequest?.abort()
+  seaRequest=new AbortController()
+  water.waiting=true
+  marine(position(world,water.offshore),seaRequest.signal).then(report=>{
+    water.waiting=false
+    water.waves=report
+    water.nextSea=Date.now()+(report?900000:60000)
+  })
 }
 // License plate cameras, on the first map and on every piece that rolls in while driving.
 function plateCameras(world){
@@ -597,6 +614,7 @@ function loadWorld(data,stream=null,metroStart=null){
   if(world.wall)next.names=wallNames()
   ladder=null;glide=null;raised=false
   liveWeather.stop()
+  seaRequest?.abort()
   if(!world.falls&&profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
   if(air.active){air.stop();air.refresh(next)}
@@ -2234,6 +2252,19 @@ function radio(){
     node('small','Start at Smithsonian on foot. Local voices follow dialogue settings. Captions work without sound.')
   }
   button('Dialogue voices',voices,false,row)
+  node('h3','Volume')
+  for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Music made by the game'],['radio','Real radio']]){
+    const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
+    const input=node('input','',row)
+    input.type='range';input.min=0;input.max=100;input.value=Math.round(audio.levels[key]*100)
+    input.setAttribute('aria-label',label+' volume')
+    input.oninput=()=>{
+      audio.setLevel(key,input.value/100)
+      if(key==='radio'&&station)reception()
+      profile.volumes={...audio.levels};save()
+      row.firstChild.textContent=label+' · '+input.value+'%'
+    }
+  }
   node('h3','Anytown’s own stations')
   node('small','Made up by the game while you listen, so they are always on the air, even without internet.')
   const own=node('div','',box,'stations'),current=station?'':!audio.music?'off':profile.tune||'mood'
@@ -2275,19 +2306,6 @@ function radio(){
   const steps=node('ol','',primer)
   for(const text of ['Press R anywhere, in the car or on foot, to open this page.','Pick one of Anytown’s own stations, or a real one from the list. Nearest come first.',
     'Drive far enough and a real station fades. The next one in reach takes over by itself.','On foot you wear headphones.','N turns all sound off and on.'])node('li',text,steps)
-  node('h3','Volume')
-  for(const [key,label] of [['voice','Dialogue voice'],['ambience','Ambience & effects'],['music','Music made by the game'],['radio','Real radio']]){
-    const row=node('label',label+' · '+Math.round(audio.levels[key]*100)+'%')
-    const input=node('input','',row)
-    input.type='range';input.min=0;input.max=100;input.value=Math.round(audio.levels[key]*100)
-    input.setAttribute('aria-label',label+' volume')
-    input.oninput=()=>{
-      audio.setLevel(key,input.value/100)
-      if(key==='radio'&&station)reception()
-      profile.volumes={...audio.levels};save()
-      row.firstChild.textContent=label+' · '+input.value+'%'
-    }
-  }
   const saved=profile.lastStation
   if(saved&&km(here,saved)<=range&&/^https:\/\//i.test(saved.url))button('Last station · '+saved.name,()=>tune(saved),false,list)
   scan(here,range,signal).then(rows=>{
@@ -2810,6 +2828,7 @@ function frame(dt,elapsed=dt){
   wallExtras()
   if(!game.returnToDeck&&(!game.world.falls||game.fallsLiveWeather)&&profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
     if(navigator.onLine)liveWeather.update(game)
+    updateSea(game.world)
     game.weatherCheck=game.time+4
   }
   askRadio()

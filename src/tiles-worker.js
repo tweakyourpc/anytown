@@ -189,6 +189,33 @@ function decode(buffer,x,y,world){
     for(const a of readArea(rings,t,tile))fill(map,a,k=>{map.data[k]=Math.max(map.data[k],code)})
   }
   visitFeatures('landuse',use)
+  // Airfields: runway and taxiway centre lines with the airport aprons. Stamped into the
+  // keep-clear grid so nothing plants on them, and kept to paint the near-ground plan.
+  // Widths are the usual built widths; the tiles carry no width of their own.
+  visit('aeroway',(pts,t)=>{
+    world.airfield??=[]
+    if(!/runway|taxiway/.test(t.class)||pts.length<2||world.airfield.length>4000)return
+    const width=t.class==='runway'?45:23
+    world.airfield.push({points:pts,width,ref:t.ref||''})
+    // Trees keep out of the runway safety area (250 ft from the centre line) and the taxiway object-free area.
+    const clear=t.class==='runway'?76:40,{x0,z0,cell,w,h,data}=world.landuse,spread=Math.ceil(clear/cell)
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],b=pts[i],steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/cell))
+      for(let s=0;s<=steps;s++){
+        const x=a.x+(b.x-a.x)*s/steps,z=a.z+(b.z-a.z)*s/steps,ci=Math.round((x-x0)/cell),cj=Math.round((z-z0)/cell)
+        for(let j=Math.max(0,cj-spread);j<=Math.min(h-1,cj+spread);j++)for(let u=Math.max(0,ci-spread);u<=Math.min(w-1,ci+spread);u++)
+          if(Math.hypot(x0+u*cell-x,z0+j*cell-z)<=clear)data[j*w+u]=3
+      }
+    }
+  })
+  visitFeatures('aeroway',(rings,t)=>{
+    world.aprons??=[]
+    if(t.class!=='apron')return
+    for(const a of readArea(rings,t,tile)){
+      if(world.aprons.length<600)world.aprons.push(a.ring)
+      fill(world.landuse,a,k=>{world.landuse.data[k]=Math.max(world.landuse.data[k],3)})
+    }
+  })
   visitFeatures('park',(rings,t)=>{
     use(rings,t)
     if(t.class!=='national_park'||!t.name||/National/.test(world.park||''))return
@@ -314,7 +341,7 @@ async function stream(meta,center,half){
   const scale=40075016.686*Math.cos(lat*DEG)/16384
   const ox=(lon+180)/360*16384,oy=(1-Math.asinh(Math.tan(lat*DEG))/Math.PI)*8192
   const limit={x0:center.x-half,z0:center.z-half,x1:center.x+half,z1:center.z+half}
-  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],wet:{areas:[],lines:[]},park:null}
+  const world={...meta,osm:true,projection:{scale,ox,oy},center,limit,roads:[],buildings:[],signals:[],lots:[],aisles:[],tunnels:[],rails:[],subways:[],addresses:[],exitRefs:[],pois:[],towns:[],airfield:[],aprons:[],wet:{areas:[],lines:[]},park:null}
   world.cover={x0:limit.x0,z0:limit.z0,cell:8,w:Math.ceil(2*half/8)+1,h:Math.ceil(2*half/8)+1};world.cover.data=new Uint8Array(world.cover.w*world.cover.h)
   world.landuse={...world.cover,data:new Uint8Array(world.cover.data.length)}
   const source=await newest()
@@ -334,6 +361,18 @@ async function stream(meta,center,half){
     }))
     group.forEach(([i,j],n)=>decode(bytes[n],i,j,world))
     globalThis.postMessage({progress:Math.min(k+4,list.length)+' / '+list.length})
+  }
+  // Runway pieces from neighbouring tiles join end to end, so each threshold gets one
+  // number and no number lands in the middle where tiles happened to cut the line.
+  {
+    const at=p=>Math.round(p.x)+','+Math.round(p.z),joined=[]
+    for(const f of world.airfield){
+      const g=f.width>30?joined.find(g=>g.width>30&&g.ref===f.ref&&(at(g.points.at(-1))===at(f.points[0])||at(g.points[0])===at(f.points.at(-1)))):null
+      if(!g){joined.push(f);continue}
+      if(at(g.points.at(-1))===at(f.points[0]))g.points.push(...f.points.slice(1))
+      else g.points.unshift(...f.points.slice(0,-1).reverse())
+    }
+    world.airfield=joined
   }
   const found=await extra
   if(found?.length){world.found=merge(world,found);world.surveyedAll=true}

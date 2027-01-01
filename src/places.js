@@ -94,6 +94,11 @@ const table=`
 5|landmark|E|Washington, DC|Washington Metro|metro|*|=|
 5|landmark|E|New York|Times Square|40.7580,-73.9855|**|=|
 5|landmark|E|New York|Statue of Liberty|40.6892,-74.0445|**|=|
+5|landmark|E|New York|Brooklyn Bridge|40.7057,-73.9964|*|=|An early version from the bridge kit: towers, cables and hangers at their published sizes. The roadway, stonework and lights come next.
+5|landmark|E|New York|Manhattan Bridge|40.7070,-73.9905|*|=|An early version from the bridge kit: towers, cables and hangers at their published sizes. The roadway, stonework and lights come next.
+5|landmark|E|New York|George Washington Bridge|40.8517,-73.9527|*|=|An early version from the bridge kit: towers, cables and hangers at their published sizes. The roadway, stonework and lights come next.
+5|landmark|E|New York|Verrazzano-Narrows Bridge|40.6064,-74.0456|*|=|An early version from the bridge kit: towers, cables and hangers at their published sizes. The roadway, stonework and lights come next.
+3|landmark|E|Michigan|Mackinac Bridge|45.8171,-84.7278|*|=|An early version from the bridge kit: towers, cables and hangers at their published sizes. The roadway, stonework and lights come next.
 5|landmark|E|New York|The Oculus|40.7113,-74.0110|*|World Trade Center station (PATH)|
 5|water|E|New York|Niagara Falls|site:niagara||=|The falling water does not look right yet. It is being rebuilt, with mist and boat tours.
 `

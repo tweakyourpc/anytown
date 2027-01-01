@@ -5,6 +5,8 @@ import riverFrag from './river.frag'
 import hazeFrag from './haze.frag'
 import {Air,beam,lowerSun,snapShadow,sunCharacter} from './air.js'
 import {chillOf,waterGeometry} from './waterworks.js'
+import {beachField,seaState} from './sea.js'
+import {drawMarks} from './seamarks.js'
 import {Looks,lookMotion} from './looks.js'
 import {Projection} from './projection.js'
 import {WallView} from './wall-view.js'
@@ -30,9 +32,10 @@ import {Steam} from './steam.js'
 import {District, ground} from './tiles.js'
 import {horizon} from './land.js'
 import {Woods} from './woods.js'
-import {landOf} from './wild.js'
+import {gulfBeach,landOf} from './wild.js'
 import {growingSeason} from './vegetation.js'
 import {handmadeMeshes} from './handmade.js'
+import {kitMeshes} from './bridge-kits.js'
 import {EnergyView} from './energy-view.js'
 import {PlacedView} from './placed-view.js'
 import {plaqueMesh} from './plaques.js'
@@ -167,7 +170,7 @@ export class Renderer {
     this.lamps=lightCanvas()
     this.aerial=new Aerial(this);this.counties=new CountyLines(this.scene)
     this.uniforms=uniforms({...glowUniforms(),
-      waterLine:0,spin:0,upwind:0,track:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,straw:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
+      gulf:0,swell:new Vector4(),waveLength:24,waterLine:0,spin:0,upwind:0,track:0,chill:0,rainfall:0,evening:0,cellSize:.012,flowClock:0,warehouse:new Vector4(),sampleNight:0,bayLift:0,screenArt:null,localHour:0,localFloor:0,time:0,wind:1,daylight:1,dusk:0,wet:0,cloud:0,mist:200,aloft:0,straw:0,wild:0,reach:300,strata:new Vector3(60,0,0),sight:20000,hills:0,fog:0,phase:0,
       cut:new Vector4(),axes:new Vector4(),draft:new Vector4(0,0,0,0),
       stairwell:new Vector4(0,0,0,0),wellHalf:1.89,
       lawnWind:new Vector2(),displayTime:0,
@@ -311,6 +314,9 @@ export class Renderer {
     this.placed?.dispose();this.placed=world.osm?new PlacedView(this.scene,world,this.gateMat):null
     this.handmade=handmadeMeshes(world,Mesh,Group,this.gateMat,this.wireMat)
     if(this.handmade.length)this.scene.add(...this.handmade)
+    for(const g of this.kits||[]){this.scene.remove(g);for(const m of g.children)m.geometry.dispose()}
+    this.kits=kitMeshes(world,Mesh,Group,this.gateMat)
+    if(this.kits.length)this.scene.add(...this.kits)
     this.roofs=world.buildings.reduce((h,b)=>Math.max(h,b.height),30)
     this.dirty=true;this.lighting=null
   }
@@ -318,9 +324,12 @@ export class Renderer {
   setWater(world){
     for(const obj of this.waterMeshes||[]){this.scene.remove(obj);obj.geometry.dispose()}
     this.waterMeshes=null
+    this.uniforms.gulf.value=gulfBeach(world)?1:0
     if(!world.water)return
-    const {water,solid}=waterGeometry(world.water,world.seed||world.id)
+    const beach=world.water.areas.some(a=>a.kind==='ocean')?beachField(world):null
+    const {water,solid}=waterGeometry(world.water,world.seed||world.id,beach)
     this.riverMat??=new ShaderMaterial({uniforms:this.uniforms,vertexShader:worldVert,fragmentShader:hazeFrag+riverFrag,side:DoubleSide})
+    drawMarks(solid,world)
     this.waterMeshes=[water.mesh(this.riverMat),solid.mesh(this.mat)]
     for(const obj of this.waterMeshes)obj.frustumCulled=false
     this.scene.add(...this.waterMeshes)
@@ -370,7 +379,15 @@ export class Renderer {
     u.evening.value=world.falls?clamp(1-Math.abs(sun.alt-2)/17)*(1-pale):0
     u.chill.value=world.water||world.falls?Math.min(world.water?.vast?.1:1,chillOf(world,ms,game.conditions,game.weather)):0
     u.rainfall.value=game.rain||0
-    if(world.water){u.flowClock.value=game.flowTime;u.cellSize.value=game.fallsPitch}
+    if(world.water){
+      u.flowClock.value=game.flowTime
+      u.cellSize.value=game.fallsPitch
+      const report=game.profile.liveWeather?world.water.waves:null
+      if(!game.flowPaused||this.waveWorld!==world)this.waveTime=ms
+      this.waveWorld=world
+      seaState(u.swell.value,report,game.conditions,this.waveTime)
+      u.waveLength.value=clamp(4*(report?.period??4),8,80)
+    }
     if(world.water||world.falls){
       if(this.lookWorld!==world){this.lookWorld=world;u.motion.value=lookMotion(world)}
       this.looks.update({day,evening:u.evening.value,dusk,cloud:pale,chill:u.chill.value},world.look)
@@ -561,6 +578,7 @@ export class Renderer {
     const far=this.aerial.update(game);this.counties.update(game,game.profile.counties)
     if(this.gate){this.gate.userData.look(pos);setGlow(this.uniforms,game.ms,game.zoneOffset)}
     for(const g of this.handmade||[])g.userData.look(pos)
+    for(const g of this.kits||[])g.userData.look(pos)
     this.energy?.update(game,pos,this.uniforms)
     this.placed?.update(game,pos)
     this.uniforms.aloft.value=far?1:0

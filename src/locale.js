@@ -204,7 +204,8 @@ export function dress(world,locale=localeOf(world)){
     b.look.room=face.front?distance(door,face.front)-face.front.road.width/2:9
     // Shops that share a side wall and stand right at the sidewalk are an old Main Street, whatever the survey
     // says about the neighborhood. Strip malls sit back behind their parking.
-    if(type==='shop'&&era>1&&party.length&&face.front&&b.look.room<8&&b.height<14&&area<900)b.look.era=street()<.7?0:1
+    b.look.mainStreet=type==='shop'&&party.length>0&&!!face.front&&b.look.room<8&&b.height<14&&area<900
+    if(b.look.mainStreet&&era>1)b.look.era=street()<.7?0:1
     if(type==='house'){
       const narrow=size.w<9.6,joined=party.length>0&&narrow
       let style

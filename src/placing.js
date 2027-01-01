@@ -1,8 +1,9 @@
 import table from './placing-table.js'
 import {ports} from './ports.js'
 import {km,mapPoint,position} from './geography.js'
-import {bodyAt,allowed} from './boat-rules.js'
+import {bodyAt,allowed,paddled} from './boat-rules.js'
 import {open} from './boats.js'
+import {approach,chart} from './seamarks.js'
 import {airTemp,chillOf,climateTemp} from './waterworks.js'
 import {regionOf} from './fauna-life.js'
 import {sunAt} from './sky.js'
@@ -114,9 +115,14 @@ export function onTrack(o,s){
   else{a=Math.PI-(d-2*o.long-arc)/o.turn;x=o.turn*Math.cos(a);z=-half-o.turn*Math.sin(a)}
   return {x:o.x+x*cos+z*sin,z:o.z-x*sin+z*cos,yaw:o.yaw+a}
 }
-const trackFree=(world,o,r,tall)=>{
-  const all=2*(o.long+Math.PI*o.turn),n=Math.ceil(all/Math.max(15,r))
-  for(let i=0;i<n;i++){const p=onTrack(o,i*all/n);if(!open(world,p,r,tall))return false}
+const trackFree=(world,o,r,tall,paddle)=>{
+  const all=2*(o.long+Math.PI*o.turn),n=Math.ceil(all/15)
+  // A fixed route cannot brake, so faster crossings need room beyond the slow water.
+  const {clearance}=chart(world),margin=Math.max(o.r,r,o.row.pace>3?approach:0)+all/(2*n)
+  for(const i of Array(n).keys()){
+    const p=onTrack(o,i*all/n)
+    if(clearance(p,paddle)<margin||!open(world,p,r,tall))return false
+  }
   return true
 }
 
@@ -136,15 +142,21 @@ export function place(world,row,month,taken=[],shape={wide:4,tall:4,deep:8},why,
   spots.sort((a,b)=>a.luck-b.luck)
   spots.unshift(...first)
   const tall=shape.tall*row.size,many=Math.max(first.length,1+hash(row.id+month+Math.round(world.lat*50)+','+Math.round(world.lon*50))%row.most)
+  const paddle=paddled.includes(row.id)||row.id==='paddleboard'
+  const {clearance}=chart(world)
   for(const p of spots){
     if(out.length>=many)break
+    if(row.style!=='loop'&&clearance(p,paddle)<Math.max(shape.deep,shape.wide)*row.size/2){
+      if(why)note(why,{rule:row.id+'.marks',text:'room outside the buoy line'})
+      continue
+    }
     const tooNear=out.some(o=>distance(o,p)<row.apart)?'apart':taken.some(o=>distance(o,p)<o.r+shape.deep*row.size/2+o.reach+30)&&'taken'
     if(tooNear){if(why)note(why,{rule:row.id+'.'+tooNear,text:tooNear==='apart'?row.apart+' m to the next of its kind':'a spot nothing else has taken'});continue}
     const c={world,p,at:position(world,p),month,tall},no=against(row,c)
     if(no){if(why)note(why,no,c.got);continue}
     const o={id:row.id,row,x:p.x,z:p.z,yaw:p.luck%360*Math.PI/180,long:row.long,turn:row.turn,start:p.luck%1000,luck:p.luck,r:shape.deep*row.size/2,reach:row.style==='loop'?row.long/2+row.turn:0}
     if(row.style==='loop'){
-      const free=around.slice(0,6).map(a=>p.luck%6*TAU/12+a).find(yaw=>trackFree(world,{...o,yaw},Math.max(2,shape.wide*row.size/2),tall))
+      const free=around.slice(0,6).map(a=>p.luck%6*TAU/12+a).find(yaw=>trackFree(world,{...o,yaw},Math.max(2,shape.wide*row.size/2),tall,paddle))
       if(free===undefined){if(why)note(why,{rule:row.id+'.track',text:'a free track of '+row.long+' x '+row.turn*2+' m'});continue}
       o.yaw=free
     }

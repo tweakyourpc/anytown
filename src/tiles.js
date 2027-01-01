@@ -5,6 +5,7 @@ import {yardObjects} from './streetscape.js'
 import {StreetObjects} from './street-objects.js'
 import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
+import {drawAirfield} from './airfield.js'
 import {drawProp} from './props.js'
 import {intersection,parking,roadStrip} from './roads.js'
 import {drawBay} from './bays.js'
@@ -34,6 +35,14 @@ function bucketize(world){
     if(p.type==='lincoln')tile.lincoln=true
   }
   for(const l of world.lots)add('lot',l,bounds(l.points))
+  for(const f of world.airfield||[]){
+    const mid=f.points[f.points.length>>1],len=f.points.reduce((s,p,i)=>i?s+Math.hypot(p.x-f.points[i-1].x,p.z-f.points[i-1].z):0,0)
+    add('airfield',f,mid,len/2)
+  }
+  for(const ring of world.aprons||[]){
+    const q=bounds(ring)
+    add('airfield',{apron:ring},{x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2},Math.hypot(q.x1-q.x0,q.z1-q.z0)/2)
+  }
   for(const b of world.bays||[])add('bay',b)
   for(const r of world.segments)add('road',r,r,r.len*.5)
   for(const n of world.junctions)add('junction',n)
@@ -62,7 +71,7 @@ export class District {
     if(world.field&&lod<2)batch.step=3
     for(const {type,p} of tile.items){
       const start=batch.pos.length,glows=batch.glows.length
-      batch.conform=type==='road'&&(p.graded||world.relief)||(type==='lot'||type==='bay')&&!!world.field
+      batch.conform=type==='road'&&(p.graded||world.relief)||(type==='lot'||type==='bay')&&!!world.field||type==='airfield'&&!!world.relief
       if(type==='prop'){
         if(lod>1 && !['tree','tower','silo','pole','windmill','sign','exit','pylon','train','crossinggate','crosspanel','bufferstop','hero','lincoln','obelisk','whitehouse','pool','distancesign','statue','portal','tunnel','workshop','foundry','footway','metroEntry','subwayEntry','plaza','redsteps','ballmast','bronze'].includes(p.type))continue
         if(lod>0 && ['bike','bin','mail','mailbox','board','hydrant','produce','bench','vent','access'].includes(p.type))continue
@@ -73,6 +82,7 @@ export class District {
         if(!lod&&p.plan)yardObjects(world,batch.details,p)
       }
       if(type==='lot')parking(batch,p)
+      if(type==='airfield')drawAirfield(batch,p,world,lod)
       if(type==='bay'){
         if(lod)continue
         drawBay(batch.at(p.x,0,p.z,p.yaw),p,book)

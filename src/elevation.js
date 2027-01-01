@@ -2,6 +2,7 @@ import {descent} from './wall.js'
 import {bounds,clamp,distance,Grid,project,hash} from './math.js'
 import {goldenGate,roadway as gateRoad} from './golden-gate.js'
 import {skyRoad} from './skyway.js'
+import {kitRoad} from './bridge-kits.js'
 import {mapPoint} from './geography.js'
 import {landscape} from './land.js'
 import heights from '../maps/sarasota-heights.json' with {type:'json'}
@@ -75,9 +76,10 @@ function floors(spans,ground,field,world){
     if(ground){
       const low=field?.end||(n=>ground(n.x,n.z))
       hang(run,ends,low,rest)
-      if(run.some(s=>s.famous))crown(world,run,ends,low,rest)
+      const bay=run.find(s=>s.bay)?.bay
+      if(bay||run.some(s=>s.famous))crown(world,run,ends,low,rest,bay)
     }
-    for(const s of run)floor.set(s,t=>Math.min(high,.9+.09*Math.min((ends.get(s.a)??1e3)+t*s.len,(ends.get(s.b)??1e3)+(1-t)*s.len)))
+    for(const s of run)floor.set(s,t=>s.bay?0:Math.min(high,.9+.09*Math.min((ends.get(s.a)??1e3)+t*s.len,(ends.get(s.b)??1e3)+(1-t)*s.len)))
   }
   return {floor,rest}
 }
@@ -101,16 +103,21 @@ function hang(run,ends,ground,rest){
   const y=n=>rest.get(n)?.()??ground(n)
   for(const s of run){const a=y(s.a),b=y(s.b);rest.set(s,t=>a+(b-a)*t)}
 }
-// The Golden Gate Bridge and the Sunshine Skyway keep their own height and meet the ground at their true ends.
-const roadway=(world,p)=>(goldenGate(world)?gateRoad:skyRoad)(world,p)
-function crown(world,run,ends,ground,rest){
-  const feet=[...ends].filter(([n,d])=>!d&&n.links.some(e=>e.seg.famous)).map(([n])=>({n,off:ground(n)-roadway(world,n)}))
+// Landmark bridges keep their own profiles and meet the ground at their true ends.
+const roadway=(world,p)=>kitRoad(world,p)??(goldenGate(world)?gateRoad:skyRoad)(world,p)
+function crown(world,run,ends,ground,rest,bay){
+  const profile=bay?p=>bay.height(p,world):p=>roadway(world,p)
+  const feet=[...ends].filter(([n,d])=>!d&&n.links.some(e=>e.seg.famous||e.seg.bay)).map(([n])=>({n,off:ground(n)-profile(n)}))
   const y=p=>{
-    let v=roadway(world,p)
-    for(const {n,off} of feet){const k=clamp(1-distance(p,n)/70);v+=off*k*k*(3-2*k)/Math.max(1,feet.filter(f=>distance(f.n,n)<1).length)}
+    let v=profile(p)
+    for(const {n,off} of feet){
+      const approach=bay?Math.min(70,Math.abs(bay.station(n))-24):70
+      const k=clamp(1-distance(p,n)/Math.max(1,approach))
+      v+=off*k*k*(3-2*k)/Math.max(1,feet.filter(f=>distance(f.n,n)<1).length)
+    }
     return v
   }
-  for(const s of run)if(s.famous){
+  for(const s of run)if(s.famous||s.bay){
     for(const n of [s.a,s.b])rest.set(n,()=>y(n))
     rest.set(s,t=>y({x:s.a.x+(s.b.x-s.a.x)*t,z:s.a.z+(s.b.z-s.a.z)*t}))
   }
@@ -128,12 +135,13 @@ function crossings(world,spans){
   }
   return list
 }
+const flat=()=>0
 export function grades(world){
   const spans=world.segments.filter(s=>s.bridge)
   if(!spans.length)return
   world.bridges=true
-  const ground=world.relief
-  const field=ground&&world.field
+  const ground=world.relief||(spans.some(s=>s.bay)?flat:null)
+  const field=world.relief&&world.field
   const {floor,rest}=floors(spans,ground,field,world),list=crossings(world,spans),limit=new Map(),inner=new Map()
   // The points along a segment: its two nodes and one about every ten metres.
   const line=s=>{
@@ -254,7 +262,8 @@ export function roadAtHeight(world,p){
   let best,score=Infinity
   for(const road of world.streets.near(p,12)){
     const hit=project(p,road.a,road.b)
-    if(hit.d>road.width/2+(world.osm&&road.sidewalk?2.2:1.5))continue
+    const margin=road.bay?.walk??(world.osm&&road.sidewalk?2.2:1.5)
+    if(hit.d>road.width/2+margin)continue
     const y=deck(road,hit.t,p)
     const diff=p.deck==null?0:Math.abs(p.deck-y)
     const cost=hit.d+diff*3+(Number.isFinite(p.yaw)?Math.abs(Math.sin(p.yaw-road.yaw))*4:0)

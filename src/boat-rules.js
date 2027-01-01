@@ -2,6 +2,7 @@ import {bounds,clamp,inside} from './math.js'
 import {km,position} from './geography.js'
 import {airTemp,climateTemp} from './waterworks.js'
 import {sunAt} from './sky.js'
+import {approach,chart} from './seamarks.js'
 
 // Which boats belong on a piece of water, and who would take one out right now.
 //
@@ -76,7 +77,12 @@ export function allowed(world,p){
   if(!known.has(world))known.set(world,new Map())
   const cells=known.get(world),key=Math.round(p.x/12)+','+Math.round(p.z/12)
   if(!cells.has(key))cells.set(key,decide(world,p))
-  return cells.get(key)
+  // A buoy line can cut right through a cached cell.
+  const rule=cells.get(key),{clearance}=chart(world)
+  if(clearance(p,true)<=0)return {types:[],why:'Keep between the channel marks.'}
+  const room=clearance(p)
+  if(room<=0)return {...rule,types:rule.types.filter(t=>paddled.includes(t)),why:rule.why||'Paddles only inside the buoy line.'}
+  return room<approach?{...rule,slow:true}:rule
 }
 function decide(world,p){
   const at=position(world,p),{kind,size}=bodyAt(world,p),sea=kind==='ocean',river=kind==='river'||kind==='stream',still=!sea&&!river

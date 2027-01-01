@@ -25,12 +25,17 @@ export function picture(tiles,{x0,z0,side},zoom,at,soil=ground){
       for(let i=0;i<layer.length;i++){
         const f=layer.feature(i)
         fn(f.properties,()=>{
-          const path=new globalThis.Path2D(),seen=new globalThis.Path2D()
-          for(const part of f.loadGeometry())part.forEach((p,n)=>{
-            const u=x+p.x*s,v=z+p.y*s
-            path[n?'lineTo':'moveTo'](u,v);seen[n?'lineTo':'moveTo'](u*m/k,v*m/k)
-          })
-          return {path,seen}
+          const path=new globalThis.Path2D(),seen=new globalThis.Path2D(),day=[],night=[]
+          for(const part of f.loadGeometry()){
+            const d=[],e=[]
+            part.forEach((p,n)=>{
+              const u=x+p.x*s,v=z+p.y*s
+              path[n?'lineTo':'moveTo'](u,v);seen[n?'lineTo':'moveTo'](u*m/k,v*m/k)
+              d.push([u,v]);e.push([u*m/k,v*m/k])
+            })
+            day.push(d);night.push(e)
+          }
+          return {path,seen,day,night}
         },f.type)
       }
       c.restore()
@@ -56,6 +61,29 @@ export function picture(tiles,{x0,z0,side},zoom,at,soil=ground){
     c.globalAlpha=Math.min(1,.35+w);c.strokeStyle=road[1];c.lineWidth=Math.max(least,w);c.stroke(path);c.globalAlpha=1
     for(const [wide,a] of [[5,.07],[1.1,.55]]){l.strokeStyle=`rgba(255,${t.class==='motorway'?214:188},${t.class==='motorway'?150:104},${a*road[2]})`;l.lineWidth=wide;l.stroke(seen)}
   })
+  // Runways, taxiways and aprons were in the tiles all along, at every zoom from 10 up;
+  // nothing drew them. Runway and taxiway arrive as centre lines, so the widths are the
+  // usual built widths (45 m and 23 m), not measured ones.
+  if(zoom>=10){
+    each('aeroway',(t,shape,type)=>{
+      if(type===3&&t.class==='apron'){const {path}=shape();c.globalAlpha=.85;c.fillStyle='#8b8b86';c.fill(path,'evenodd');c.globalAlpha=1;return}
+      if(type!==2||!/runway|taxiway/.test(t.class))return
+      const runway=t.class==='runway',width=runway?45:23,{path,seen,night}=shape()
+      c.strokeStyle=runway?'#424240':'#5b5b58';c.lineWidth=Math.max(least,width*k);c.stroke(path)
+      // At night the runway glows along its length, with a lamp every 60 m on each edge
+      // (blue on taxiways, warm white on runways). From this height they merge to a ribbon.
+      l.strokeStyle=runway?'rgba(255,196,120,.20)':'rgba(90,140,255,.16)';l.lineWidth=Math.max(1,width*m);l.stroke(seen)
+      l.fillStyle=runway?'rgba(255,214,150,.85)':'rgba(120,165,255,.8)'
+      for(const part of night)for(let i=1;i<part.length;i++){
+        const [ax,az]=part[i-1],[bx,bz]=part[i],len=Math.hypot(bx-ax,bz-az),step=60*m
+        if(!len)continue
+        const ux=(bx-ax)/len,uz=(bz-az)/len,off=width/2*m
+        for(let d=step/2;d<len;d+=step)for(const side of[-1,1]){
+          l.beginPath();l.arc(ax+ux*d-uz*off*side,az+uz*d+ux*off*side,Math.max(.7,1.6*m),0,7);l.fill()
+        }
+      }
+    })
+  }
   if(zoom>10&&at){
     const [a,b]=strait.map(at)
     c.beginPath();c.moveTo((a.x-x0)*k,(a.z-z0)*k);c.lineTo((b.x-x0)*k,(b.z-z0)*k);c.lineCap='butt';c.strokeStyle=water;c.lineWidth=80*k;c.stroke()

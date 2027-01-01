@@ -22,7 +22,9 @@ import {mileSigns} from './mileposts.js'
 import {underBridge} from './clearance.js'
 import {bore} from './tunnels.js'
 import {clearSite,onGoldenGate,solids} from './golden-gate.js'
+import {causewayParks,sarasotaBridges} from './sarasota-bridges.js'
 import {onSkyway,skywaySolids} from './skyway.js'
+import {onKit} from './bridge-kits.js'
 import {clearOfPavement,crossSection,sidewalkWidth} from './lanes.js'
 import {brandOf,rentalBrands,rentalType} from './brands.js'
 import {isOutdoors,kindOf,rank} from './kinds.js'
@@ -38,6 +40,7 @@ export function closestRoad(world,p,radius=80) {
 }
 
 function network(world){
+  const crossings=sarasotaBridges(world)
   const nodes=new Map(), segments=[], streets=new Grid(40)
   function nodeFor(p){
     const id=Math.round(p.x*10)+','+Math.round(p.z*10)+(p.level==null?'':'@'+p.level)
@@ -55,6 +58,10 @@ function network(world){
       const seg={...bounds([a,b]),a,b,len,yaw,gravel:road.gravel,width:road.width,name:road.name,oneway:road.oneway,kind:road.kind,ref:road.ref,network:road.network,famous:road.famous,
         layer:road.layer??(road.bridge?1:0),bridge:!!road.bridge, // decks only for known bridges (bridge tags), never from layer alone
         sidewalk:world.osm?!world.wild&&!road.bridge&&road.width>=5.8&&!['motorway','trunk','ramp'].includes(road.kind):road.sidewalk&&Math.abs((a.x+b.x)/2)<155&&Math.abs((a.z+b.z)/2)<145}
+      if(seg.bridge&&crossings.length){
+        const bay=crossings.find(c=>c.matches(a)&&c.matches(b))
+        if(bay)Object.assign(seg,{bay,width:bay.width})
+      }
       corridor(world,seg)
       seg.laneOffset=crossSection(seg).offset
       segments.push(seg)
@@ -500,7 +507,7 @@ function nameShops(world){
   world.pois=world.pois.filter(p=>!p.building)
 }
 export function prepare(data){
-  if(data.land&&data.roads)for(const r of data.roads)if(!r.famous&&onGoldenGate(data,r))Object.assign(r,{famous:true,width:9});else if(!r.famous&&onSkyway(data,r))Object.assign(r,{famous:'skyway',width:12.2})
+  if(data.land&&data.roads)for(const r of data.roads)if(!r.famous&&onGoldenGate(data,r))Object.assign(r,{famous:true,width:9});else if(!r.famous&&onSkyway(data,r))Object.assign(r,{famous:'skyway',width:12.2});else if(!r.famous&&onKit(data,r))Object.assign(r,{famous:'kit'})
   if(data.land&&data.osm)clearSite(data)
   const world={places:[],props:[],rides:[],fields:[],seed:data.id,...data,...network(data),
     solids:new Grid(), terrain:new Grid(55)}
@@ -590,9 +597,11 @@ export function prepare(data){
     f.cut=new Set()
     world.terrain.add(f,{x0:f.x-f.w/2,x1:f.x+f.w/2,z0:f.z-f.d/2,z1:f.z+f.d/2})
   }
-  // A driveway or parking bay can claim a verge after the street was laid out.
-  if(world.props.some(p=>p.verge)){
-    const {verge}=planting(world)
+  const causeway=world.segments.some(s=>s.bay?.high||s.bay?.low)
+  if(causeway||world.props.some(p=>p.verge)){
+    const {verge,free}=planting(world)
+    if(causeway)causewayParks(world,free)
+    // A driveway or parking bay can claim a verge after the street was laid out.
     world.props=world.props.filter(p=>!p.verge||verge(p))
     for(const p of world.props)if(p.verge&&/^(elm|cherry|dogwood|redbud)$/.test(p.species))p.verge=false
   }

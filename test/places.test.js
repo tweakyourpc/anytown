@@ -4,6 +4,7 @@ import {kinds,metaOf,places,regions,suggestUrl} from '../src/places.js'
 import {american,flagOf} from '../src/nation.js'
 import {nationIn} from '../src/nation-of.js'
 import {coverAt,covers,flora,landOf,painter,sow} from '../src/wild.js'
+import {K} from '../src/mesh.js'
 import {wayside} from '../src/plaques.js'
 import {vista} from '../src/land.js'
 import {flagpoles} from '../src/roadside.js'
@@ -55,6 +56,18 @@ test('Ground and plants follow the map and the region',()=>{
   const w=place(46.8,-121.7,covers.wood),once=()=>JSON.stringify(sow(w,3,4,flora(w),()=>false));assert.equal(once(),once())
   const red=painter(place(37.25,-112.95,0))(0,0,50,.4),lawn=painter(place(44.35,-68.2,covers.grass))(0,0,0,1)
   assert.ok(red[0]>red[2]*1.3);assert.ok(lawn[1]>=lawn[0])
+})
+test('Gulf quartz stays pale on gentle slopes and darkens beside the surf',()=>{
+  const beach=place(27.265,-82.553,covers.sand,{water:{sea:-1,wetAt:x=>x<0}})
+  const paint=painter(beach),dry=paint(24,0,1,1)
+  assert.equal(dry[3],K.quartz)
+  assert.deepEqual(paint(24,0,1,.84),dry)
+  assert.ok(dry[0]<255&&dry[0]>dry[2]&&dry[2]>230)
+  assert.ok(paint(2,0,0,1)[0]<dry[0])
+  beach.cover.data[50*beach.cover.w+50]=0
+  assert.equal(paint(0,0,0,1)[3],K.quartz)
+  assert.equal(paint(24,0,1,.5)[3],K.stone)
+  assert.equal(painter(place(26,-80,covers.sand))(0,0,0,1)[3],K.dirt)
 })
 test('One arrives facing the mountain',()=>{
   const n=161,step=60,x0=-4800,v=new Float32Array(n*n)

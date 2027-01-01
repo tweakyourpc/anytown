@@ -3,6 +3,7 @@
 //   OSM via Overpass: water areas, waterway lines, falls, weirs, dams, fountains.
 //   Wikidata: height, width and discharge for falls the OSM data links to.
 //   USGS 3DEP: bare-earth heights, US only (lidar water surfaces are flattened).
+import {seamark} from './maps.js'
 const overpass=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter']
 const dem='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage'
 const agent={'User-Agent':'anytown-water/0.2'}
@@ -19,6 +20,7 @@ export function box(lat,lon,radius){
 function query({south,west,north,east},streets){
   const b=[south,west,north,east].map(v=>v.toFixed(6)).join(',')
   return `[out:json][timeout:60];(
+    node["seamark:type"~"^(buoy|beacon)_"](${b});
     nwr["natural"="water"](${b});way["natural"="coastline"](${b});nwr["waterway"](${b});nwr["natural"="waterfall"](${b});
     nwr["amenity"="fountain"](${b});nwr["landuse"="reservoir"](${b});nwr["leisure"="swimming_pool"]["access"!="private"](${b});
     ${streets?`way["highway"](${b});way["building"](${b});node["highway"="traffic_signals"](${b});`:''}
@@ -57,9 +59,13 @@ function areaClass(t){
 }
 
 export function parseWater(data){
-  const lines=[],areas=[],points=[],streets=[],coast=[]
+  const lines=[],areas=[],points=[],streets=[],coast=[],marks=[]
   for(const e of data.elements||[]){
     const t=e.tags||{},name=t.name||''
+    if(t['seamark:type']){
+      const mark=seamark(e)
+      if(mark)marks.push(mark)
+    }
     if(t.highway||t.building){if(e.type!=='relation')streets.push(e);continue}
     // OSM coastlines run with the land on the left and the sea on the right.
     if(t.natural==='coastline'){if(e.geometry?.length>1)coast.push(e.geometry.map(ll));continue}
@@ -85,7 +91,7 @@ export function parseWater(data){
       }
     }
   }
-  return {lines,areas,points,streets,coast}
+  return {lines,areas,points,streets,coast,marks}
 }
 
 async function facts(ids,get){
@@ -171,7 +177,7 @@ export async function waterSnapshot({lat,lon,radius=500,step=0,streets=false,tid
   if(tideStation){progress('NOAA tides');tide=await tides(tideStation,opening,u=>get(u,{headers:agent}))}
   const snapshot={lat,lon,radius,tide,fetched:new Date().toISOString().slice(0,10),
     credit:'Water © OpenStreetMap contributors (ODbL). Facts from Wikidata (CC0). Elevation USGS 3DEP (public domain).',
-    lines:parsed.lines,areas:parsed.areas,points:parsed.points,coast:parsed.coast,terrain:grid}
+    marks:parsed.marks,lines:parsed.lines,areas:parsed.areas,points:parsed.points,coast:parsed.coast,terrain:grid}
   if(streets)snapshot.overpass={elements:parsed.streets}
   return snapshot
 }

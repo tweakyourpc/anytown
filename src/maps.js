@@ -183,6 +183,18 @@ function kindOf(t){
   return 0
 }
 const label = t=>String(t.name || t['name:en'] || t.brand || '').trim().slice(0,95)
+export function seamark(node){
+  const {lat,lon,tags}=node
+  const type=tags?.['seamark:type']
+  if(node.type!=='node'||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return
+  if(!/^(buoy|beacon)_(lateral|cardinal|safe_water|isolated_danger|special_purpose|installation|emergency_wreck_marking)$/.test(type))return
+  const prefix='seamark:'+type+':'
+  const category=tags[prefix+'category']||tags['seamark:category']
+  const mark={lat,lon,type,category,colour:tags[prefix+'colour'],shape:tags[prefix+'shape']}
+  if(type.endsWith('_special_purpose')&&!category)mark.name=tags['seamark:name']||tags.name
+  return mark
+}
+
 export function fromOverpass(data,meta){
   check(Array.isArray(data?.elements) && data.elements.length<=150000,
     'Choose a small Overpass JSON extract with way geometry.')
@@ -200,6 +212,8 @@ export function fromOverpass(data,meta){
     const t=el.tags || {}
     if(el.type==='node' && validLocation(el)){
       const p=convert(el)
+      const mark=seamark(el)
+      if(mark)(world.marks??=[]).push(mark)
       if(t.highway==='motorway_junction'&&t.ref)world.exitRefs.push({...p,ref:t.ref})
       if(t.highway==='milestone'){
         const match=/^(\d{1,3}(?:\.\d)?)\s*(mi|miles?)?$/i.exec(String(t.distance??'').trim())

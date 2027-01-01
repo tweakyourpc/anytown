@@ -19,13 +19,14 @@ export function hold(world,from,to,r,y){
   let {x,z}=to,yaw=null
   for(let pass=0;pass<2;pass++)for(const s of world.streets.near(to,r+2)){
     if(!s.bridge&&s.kind!=='motorway'&&!s.graded)continue
-    const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw),along=(x-s.a.x)*sin+(z-s.a.z)*cos,wall=railLine(world,s)
+    const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw),along=(x-s.a.x)*sin+(z-s.a.z)*cos
     if(along<-1.2||along>s.len+1.2)continue
     const u=(x-s.a.x)*cos-(z-s.a.z)*sin,was=(from.x-s.a.x)*cos-(from.z-s.a.z)*sin
-    if(Math.abs(u)<wall-rail-r)continue
+    if(Math.abs(u)<railLine(world,s,0)-rail-r)continue
     const level=top(world,s,project({x,z},s.a,s.b))
     if(Math.abs(level-y)>tall)continue
     for(const side of [-1,1]){
+      const wall=railLine(world,s,side)
       const joined=n=>n.links.some(e=>e.seg!==s&&(e.seg.bridge||e.seg.graded))?1.2:0
       if(!spans(world,s,side).some(([a,b])=>along>=a-(a<.01?joined(s.a):0)&&along<=b+(b>s.len-.01?joined(s.b):0)))continue
       const inside=was*side<wall,room=inside?Math.max(0,wall-rail-r):wall+rail+r,over=(u*side-room)*(inside?1:-1)
@@ -39,7 +40,7 @@ export function hold(world,from,to,r,y){
 }
 // Out on the water, or on it under a bridge: no road at this height is near.
 export const afloat=(world,p,y)=>!!world.water?.stops&&!Number.isNaN(world.water.maskAt(p.x,p.z))&&
-  ![...world.streets.near(p,14)].some(s=>{const foot=project(p,s.a,s.b);return foot.d<s.width/2+2.6&&Math.abs(top(world,s,foot)-y)<1.6})
+  ![...world.streets.near(p,14)].some(s=>{const foot=project(p,s.a,s.b);return foot.d<s.width/2+(s.bay?.walk||2.6)&&Math.abs(top(world,s,foot)-y)<1.6})
 // Whether someone can step from one place to another beside it.
 export const reach=(world,from,to,r)=>{
   const y=standing(world,from)
