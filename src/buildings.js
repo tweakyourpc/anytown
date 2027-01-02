@@ -2,7 +2,7 @@ import {home} from './homes.js'
 import {drawLook} from './styles.js'
 import {drawOculus} from './oculus.js'
 import {K,lit,metal,pane,surface,tint} from './mesh.js'
-import {distance,direction,random} from './math.js'
+import {distance,direction,inside,random} from './math.js'
 import {closestRoad} from './world.js'
 import {brandOf,fuelBrands,bankBrands} from './brands.js'
 import {kindOf} from './kinds.js'
@@ -408,6 +408,13 @@ function mapped(f,world,b,book,r,lod){
 }
 
 export function drawBuilding(batch,b,book,world,lod){
+  // Nobody lives inside an airport's boundary: a small building there is a shed or booth with a flat roof.
+  // Checked here because map pieces (and more of the boundary) keep arriving after the town is set up.
+  if(b.kind===1&&world.aerodromes?.length&&!b.airfieldChecked){
+    b.airfieldChecked=true
+    const c={x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2}
+    if(Number.isFinite(c.x)&&world.aerodromes.some(ring=>inside(c,ring)))Object.assign(b,{kind:0,rise:0,plan:null})
+  }
   const r=random(b.seed)
   if(b.pavilion){
     // Entrances, vents and kiosks that stand on the city's plazas.

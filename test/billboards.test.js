@@ -63,3 +63,14 @@ test('The ticker falls back to a second source, then to none, and waits between 
   down=/./;await news.refresh(now+13e5);assert.equal(news.list.length,10)
   await news.refresh(now+2e7);assert.equal(news.list.length,0)
 })
+
+test('Quiet mode pauses the headline fetches and keeps what the ticker has',async()=>{
+  let asked=0
+  const news=new Headlines(async()=>{asked++;return {ok:false}})
+  news.list=['A headline that stays'];news.paused=true
+  assert.equal(await news.refresh(0),false)
+  assert.equal(asked,0)
+  assert.deepEqual(news.list,['A headline that stays'])
+  news.paused=false;await news.refresh(0)
+  assert.ok(asked>0)
+})

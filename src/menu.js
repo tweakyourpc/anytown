@@ -2,6 +2,7 @@
 // pages never needs Back. main.js passes its helpers in as deps.
 
 const SECTIONS=[
+  {id:'quick',label:'Quick'},
   {id:'go',label:'Go'},
   {id:'you',label:'You'},
   {id:'world',label:'World'},
@@ -9,6 +10,7 @@ const SECTIONS=[
   {id:'help',label:'Help'},
 ]
 const PAGES=[
+  {key:'quick',section:'quick',label:'Quick settings',act:'quick',ids:['quick']},
   {key:'towns',section:'go',label:'Search a town or address',act:'towns',ids:['towns']},
   {key:'explore',section:'go',label:'Places to explore',act:'explore',ids:['explore','place']},
   {key:'map',section:'go',label:'Map & directions',act:'map',ids:['map']},
@@ -38,7 +40,7 @@ function available(page,ctx){
   if(page.key==='tour')return ctx.anytown&&!ctx.transit
   if(page.key==='search')return ctx.wall&&!ctx.transit
   if(page.key==='metro')return ctx.transit
-  if(ctx.transit)return ['towns','you','sky','radio','display','help','inside'].includes(page.key)
+  if(ctx.transit)return ['quick','towns','you','sky','radio','display','help','inside'].includes(page.key)
   if(page.key==='planner'&&ctx.walking)return false
   return true
 }
@@ -156,6 +158,7 @@ export function createMenu(deps){
       const {transit,falls,deck}=contextOf()
       return transit||falls||deck?youPage():deps.act('builder')
     }
+    if(id==='quick')return deps.act('quick')
     if(id==='go')return contextOf().transit?deps.metroPanel():deps.act('towns')
     if(id==='world')return deps.act('sky')
     if(id==='settings')return deps.act('radio')
@@ -260,7 +263,8 @@ export function createMenu(deps){
       sectionBtns[section.id].classList.toggle('current',on)
       if(on)sectionBtns[section.id].setAttribute('aria-current','true')
       else sectionBtns[section.id].removeAttribute('aria-current')
-      groups[section.id].hidden=section.id!==page.section
+      // A section with one page needs no page list: its tab already opens it.
+      groups[section.id].hidden=section.id!==page.section||PAGES.filter(p=>p.section===section.id).length<2
     }
     for(const def of PAGES){
       const b=pageBtns[def.key]
@@ -277,7 +281,7 @@ export function createMenu(deps){
   function openLast(){
     const ctx=contextOf()
     if(ctx.deck)return youPage()
-    const page=PAGES.find(p=>p.key===lastKey)
+    const page=PAGES.find(p=>p.key===(lastKey||'quick'))
     if(page&&available(page,ctx))return openPage(page)
     youPage()
   }

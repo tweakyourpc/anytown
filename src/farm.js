@@ -100,7 +100,9 @@ function box(points){
 export function farmsteads(world){
   world.farms=[]
   if(!world.open||world.wild||world.park||!sown[stateCodeAt(world.lat,world.lon)])return
-  const todo=new Set(world.buildings.filter(b=>!b.name&&!b.style&&!b.role&&world.open(bounds(b.points)))),mid=new Map()
+  // Hangars and sheds on an airfield are never a farm: no barns, silos, yard lights or windbreaks at airports.
+  const airfield=q=>coverAt(world.landuse,(q.x0+q.x1)/2,(q.z0+q.z1)/2)===3
+  const todo=new Set(world.buildings.filter(b=>{if(b.name||b.style||b.role)return false;const q=bounds(b.points);return world.open(q)&&!airfield(q)})),mid=new Map()
   for(const b of todo){const q=bounds(b.points);mid.set(b,{x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2,area:areaOf(b.points)})}
   for(const first of todo){
     const group=[first];todo.delete(first)

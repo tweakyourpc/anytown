@@ -11,6 +11,22 @@ const airports=[['Atlanta',33.64,-84.43,2],['Dallas',32.9,-97.04,1.9],['Denver',
   ['Kansas City',39.3,-94.71,.6],['Raleigh',35.88,-78.79,.7],['Pittsburgh',40.49,-80.23,.6],['Cleveland',41.41,-81.85,.6],['Indianapolis',39.72,-86.29,.6],['Memphis',35.04,-89.98,.6],['San Antonio',29.53,-98.47,.6],
   ['Jacksonville',30.49,-81.69,.5],['Asheville',35.44,-82.54,.4],['Albuquerque',35.04,-106.61,.5],['Boise',43.56,-116.22,.4],['Oklahoma City',35.39,-97.6,.4],['Omaha',41.3,-95.89,.4],['Billings',45.81,-108.54,.3],
   ['Burlington',44.47,-73.15,.3],['Honolulu',21.32,-157.92,.9],['Anchorage',61.17,-149.99,.6],['Toronto',43.68,-79.63,1],['Mexico City',19.44,-99.07,.8],['London',51.47,-.45,1.1]]
+const airportCodes={
+  Atlanta:'ATL',Dallas:'DFW',Denver:'DEN',Chicago:'ORD','Los Angeles':'LAX','New York':'JFK',Newark:'EWR',
+  Orlando:'MCO',Miami:'MIA',Charlotte:'CLT','Las Vegas':'LAS',Phoenix:'PHX',Seattle:'SEA','San Francisco':'SFO',
+  Houston:'IAH',Boston:'BOS',Minneapolis:'MSP',Detroit:'DTW',Philadelphia:'PHL',Washington:'IAD',Baltimore:'BWI',
+  'Salt Lake City':'SLC','San Diego':'SAN',Tampa:'TPA',Sarasota:'SRQ',Portland:'PDX',Nashville:'BNA',Austin:'AUS',
+  'St. Louis':'STL','New Orleans':'MSY','Kansas City':'MCI',Raleigh:'RDU',Pittsburgh:'PIT',Cleveland:'CLE',
+  Indianapolis:'IND',Memphis:'MEM','San Antonio':'SAT',Jacksonville:'JAX',Asheville:'AVL',Albuquerque:'ABQ',
+  Boise:'BOI','Oklahoma City':'OKC',Omaha:'OMA',Billings:'BIL',Burlington:'BTV',Honolulu:'HNL',Anchorage:'ANC',
+  Toronto:'YYZ','Mexico City':'MEX',London:'LHR'
+}
+export const airportLabel=name=>airportCodes[name]?name+' ('+airportCodes[name]+')':name
+export function airportName({lat,lon}){
+  const place=airports.find(([,y,x])=>Math.hypot(lat-y,(lon-x)*Math.cos(lat*DEG))<.04)
+  return place?.[0]||''
+}
+
 const earth=6371000,cruise=235,ramp=400,slow=.68,near=45000
 const vec=(lat,lon)=>[Math.cos(lat*DEG)*Math.cos(lon*DEG),Math.cos(lat*DEG)*Math.sin(lon*DEG),Math.sin(lat*DEG)]
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]

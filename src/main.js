@@ -15,7 +15,7 @@ import {vista} from './land.js'
 import {Vector3} from 'three'
 import screenUI from './screen.html'
 import {Renderer,lightings} from './render.js'
-import {Actors} from './actors.js'
+import {Actors,disposeObject} from './actors.js'
 import {Wake} from './wake.js'
 import {Corn} from './crops.js'
 import {Crops} from './farm.js'
@@ -69,6 +69,8 @@ import {autumn,leaves,setTreeSeason} from './props.js'
 import {defaultAppearance} from './people.js'
 import {Airspace,offset} from './aircraft.js'
 import {Flags} from './flags.js'
+import {departure} from './ramp.js'
+import {cockpit} from './cockpit.js'
 import {Districts} from './travel.js'
 import {wikiKey,nearby,summary} from './wiki.js'
 import {guideUrl,kinds as placeKinds,metaOf,places,regions,repository,suggestUrl} from './places.js'
@@ -76,7 +78,7 @@ import {installPlaques} from './plaques.js'
 import {search,scan,km,position,mapPoint,decodePlace,formatLatLon,weatherAlerts} from './geography.js'
 
 import {marine} from './sea.js'
-import {LiveWeather,defaultUnits,units} from './climate.js'
+import {LiveWeather,defaultUnits,units,weather as skies} from './climate.js'
 import {community,features,workshopLink,STOP} from './community.js'
 import {catalog,deckDesigns} from './workshop.js'
 import {BAY,inBay,monitor,welcome} from './foundry.js'
@@ -85,6 +87,8 @@ import {showroom} from './showroom.js'
 import {createMenu} from './menu.js'
 const liveWeather=new LiveWeather()
 let seaRequest
+// A friend's link set the time and weather; live weather waits until the player changes it or goes somewhere else.
+let sentMoment=false
 let trip,abort,loading,air,wake,flags,wildlife,pigeons,spectaculars,crowd,throng,fireworks,lightning,partySound,railroad,kiosk,deck
 function cancelPanel(){
   abort?.abort()
@@ -127,6 +131,7 @@ function unitPicker(){
     profile.units=v;fmt=units(v);save()
     if(panelPage==='sky')sky()
     else if(panelPage==='display')display()
+    else if(panelPage==='quick')quick()
   },profile.units)
 }
 audio.music=profile.music??true
@@ -530,6 +535,7 @@ function scenery(){
   deck=null
   actors?.dispose();corn?.dispose();crops?.dispose()
   view.setWorld(game.world)
+  game.ramp=view.district.ramp
   actors=new Actors(view,game)
   corn=new Corn(view);crops=new Crops(view)
   map=new RoadMap(game.world)
@@ -571,8 +577,10 @@ function waterOnArrival(world){
       world.relief=undefined
       if(!level)setRelief(world,wet)
     }else world.water=waterModel(world,snap)
-    if(dry(world)||world.field)view.setWorld(world)
-    else view.setWater(world)
+    if(dry(world)||world.field){
+      view.setWorld(world)
+      game.ramp=view.district.ramp
+    }else view.setWater(world)
   }).catch(()=>{})
 }
 function updateSea(world){
@@ -614,6 +622,7 @@ function loadWorld(data,stream=null,metroStart=null){
   if(world.wall)next.names=wallNames()
   ladder=null;glide=null;raised=false
   liveWeather.stop()
+  sentMoment=false
   seaRequest?.abort()
   if(!world.falls&&profile.liveWeather&&navigator.onLine)liveWeather.update(next,true)
   trip?.stop()
@@ -970,7 +979,7 @@ function openTitle(back=null){
 const canLive=location.protocol!=='file:'
 function realSky(){
   profile.liveClock=true
-  profile.liveWeather=canLive
+  profile.liveWeather=canLive;sentMoment=false
 }
 let ahead=null
 function arrived(world){
@@ -1084,10 +1093,119 @@ function display(){
   const look=node('label','View filter')
   options(look,styles,v=>{game.styleIndex=styles.indexOf(v)},styles[game.styleIndex])
   const l=node('label','Graphics')
-  options(l,['auto','low','medium','high'],v=>view.configure(v),view.quality)
+  options(l,['auto','low','medium','high'],v=>setGraphics(v),view.quality)
   options(node('label','Lighting'),lightings,v=>{profile.lighting=v;view.setLighting(v);save()},view.lightingMode)
   go('Back',menu,true)
 }
+// Save or send the spot you stand on. Used by the towns page and by Quick settings.
+function shareSpot(parent){
+  const at=position(game.world,game.body)
+  const row=node('div','',parent,'row')
+  button('Save this spot',()=>{
+    const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
+    const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+at.lat.toFixed(5),lon:+at.lon.toFixed(5),country:game.world.country,nation:game.world.nation,region:game.world.region,zone:game.world.zone}
+    profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
+    save();told.textContent='Saved. You find it under Go, Search a town or address, Recent and saved.'
+  },false,row)
+  const copy=button('Copy a link to this spot',()=>{
+    const moment=keep.checked?{ms:game.ms,sky:game.weather}:null,link=spotLink(location.href,at,game.world.name,moment,cam.heading)
+    const when=moment?' at '+game.timeText+', '+game.weather.toLowerCase():''
+    const shown=()=>{told.textContent='Copy this link: '+link}
+    navigator.clipboard?navigator.clipboard.writeText(link).then(()=>{told.textContent='Link copied. Whoever opens it starts right here'+when+'.'},shown):shown()
+  },true,row)
+  const withMoment=node('label','Send my time and weather too',parent,'check')
+  const keep=document.createElement('input');keep.type='checkbox';keep.checked=profile.sendMoment!==false;withMoment.prepend(keep)
+  keep.onchange=()=>{profile.sendMoment=keep.checked;save()}
+  const told=node('p','',parent);told.setAttribute('role','status')
+  return copy
+}
+// Quick settings: what people change most, on one screen, each group with its own colour and always its own words.
+// Colours come from Palette Forge ramps of the game's orange; each passes 4.5:1 on the panel and stays apart for deuteranopia.
+const quickColors={quiet:'#C2AEFF',look:'#FFAB48',sound:'#4BA652',sky:'#318ADB',share:'#E6F3FF'}
+function quickGroup(title,color,about=''){
+  const group=node('section','',box,'qgroup');group.style.setProperty('--accent',color)
+  const id='q-'+title.toLowerCase().replace(/[^a-z]+/g,'-')
+  const h=node('h3',title,group);h.id=id;group.setAttribute('aria-labelledby',id)
+  if(about)node('small',about,group)
+  return group
+}
+function toggle(parent,label,on,fn,key=''){
+  const b=button('',fn,false,parent);b.classList.add('qtoggle');b.setAttribute('aria-pressed',String(!!on))
+  node('span',label,b);node('span',on?'On':'Off',b,'qstate')
+  if(key)node('kbd',key,b)
+  return b
+}
+function choice(parent,legend,values,current,fn){
+  const set=node('fieldset','',parent,'qchoice');node('legend',legend,set)
+  const name='q'+legend.replace(/\W/g,'')
+  for(const [value,text] of values){
+    const l=node('label','',set),input=document.createElement('input')
+    input.type='radio';input.name=name;input.value=value;input.checked=value===current
+    input.onchange=()=>{if(input.checked)fn(value)}
+    l.append(input);node('span',text,l)
+  }
+  return set
+}
+function setGraphics(v){view.configure(v);profile.quality=v;save()}
+function quietMode(on){
+  if(on){
+    profile.quietBefore={quality:view.quality,liveWeather:profile.liveWeather,clean:!!profile.clean,music:profile.music,tune:profile.tune}
+    setGraphics('low');liveWeather.stop();profile.liveWeather=false;profile.clean=true
+    if(station)stopRadio()
+    tuneIn('off')
+    if(spectaculars)spectaculars.news.paused=true
+  }else{
+    const b=profile.quietBefore||{}
+    setGraphics(b.quality||'auto');profile.liveWeather=!!b.liveWeather;profile.clean=!!b.clean
+    if(b.music!==false)tuneIn(b.tune||'mood')
+    if(profile.liveWeather&&navigator.onLine)liveWeather.update(game,true)
+    if(spectaculars)spectaculars.news.paused=false
+  }
+  profile.quiet=on;save()
+}
+function quick(){
+  show('Quick settings','quick')
+  node('p','The things people change most, in one place. Everything here is remembered on this device.')
+  const said=node('p','',box,'qsaid');said.setAttribute('role','status')
+  const again=text=>{quick();$('contents').querySelector('.qsaid').textContent=text}
+  const grid=node('div','',box,'qgrid')
+  const place=g=>{grid.append(g);return g}
+
+  const calm=place(quickGroup('Quiet mode',quickColors.quiet,'One press for a calm visit: Low graphics, the weather holds still, the buttons hide, the music and radio stop and the Times Square headlines stop fetching. Press again to put it all back.'))
+  toggle(calm,'Quiet mode',profile.quiet,()=>{quietMode(!profile.quiet);again(profile.quiet?'Quiet mode is on. The round button in the corner, or X, brings the buttons back.':'Quiet mode is off. Everything is as it was.')})
+
+  const look=place(quickGroup('Look & controls',quickColors.look))
+  choice(look,'Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']],view.quality,v=>{setGraphics(v);said.textContent='Graphics: '+v+'. Remembered for next time.'})
+  node('small',view.quality==='low'?'Low: fewer pixels, no shadows or reflections, the coolest and quietest for a laptop.':'Low is the coolest and quietest for a laptop or Chromebook.',look)
+  toggle(look,'Buttons on screen',!profile.clean,()=>{act('clean');again(profile.clean?'Buttons hidden. The round button in the corner, or X, brings them back.':'Buttons are back.')},'X')
+
+  const hear=place(quickGroup('Sound',quickColors.sound))
+  toggle(hear,'Sound',audio.enabled,()=>{act('sound');again(audio.enabled?'Sound is on.':'Sound is off.')},'N')
+  go(station?'Radio: '+station.name:'Music and radio…',radio,false,hear)
+
+  const sky=place(quickGroup('Time & weather',quickColors.sky,'Now: '+game.timeText+', '+game.weather.toLowerCase()+(game.liveClock?' (live time)':'')))
+  const hours=node('div','',sky,'row')
+  button('An hour earlier',()=>{game.shiftHour(-1);profile.liveClock=false;save();again('Time: '+game.timeText+'.')},false,hours)
+  button('An hour later',()=>{game.shiftHour(1);profile.liveClock=false;save();again('Time: '+game.timeText+'.')},false,hours)
+  if(!game.liveClock&&!game.world.falls)button('Back to live time',()=>{game.setHour('live');profile.liveClock=true;save();again('Live time: '+game.timeText+'.')},false,hours)
+  const canLive=navigator.onLine&&location.protocol!=='file:'
+  const kinds=[...(canLive?[['live','Live']]:[]),['Clear','Clear'],['Rain','Rain'],['Snow','Snow'],['Fog','Fog']]
+  // The weather of the moment is always one of the choices, so one is always marked.
+  if(!(profile.liveWeather&&canLive)&&!kinds.some(([k])=>k===game.weather))kinds.push([game.weather,game.weather])
+  choice(sky,'Weather',kinds,profile.liveWeather&&canLive?'live':game.weather,v=>{
+    liveWeather.stop();sentMoment=false
+    if(v==='live'){profile.liveWeather=true;save();liveWeather.update(game,true);said.textContent='Live weather for '+game.world.name+'.';return}
+    profile.liveWeather=false;game.changeWeather(v);save();said.textContent='Weather: '+v.toLowerCase()+'.'
+  })
+  go('More in Sky & weather…',sky_,false,sky)
+
+  if(trip){
+    const share=place(quickGroup('Share this spot',quickColors.share,'Send a friend exactly where you are standing.'))
+    shareSpot(share)
+  }
+  go('All settings: Display & controls…',display,false,box)
+}
+const sky_=()=>act('sky')
 function menu(){
   menuShell.openLast()
 }
@@ -1343,6 +1461,14 @@ function turbinePanel(t){
   for(const line of turbineFacts(t,lengthText))node('p',line)
   const source=node('div','',box,'stack'),link=node('a','U.S. Wind Turbine Database · USGS',source)
   link.href='https://energy.usgs.gov/uswtdb/';link.target='_blank';link.rel='noopener'
+}
+function flightPanel(spot){
+  const a=departure(spot,game.ms+game.zoneOffset)
+  show(a.airline+' · '+a.flight,'building')
+  node('h3',a.from+' → '+a.to)
+  node('p','Departure · '+a.time+' local')
+  node('strong',a.status)
+  node('p',a.aircraft+' · '+a.registration)
 }
 function metroPanel(){
   const t=game.transit
@@ -1990,19 +2116,8 @@ function towns(recent=false){
   if(recent&&profile.recent?.length)loadPlace(profile.recent[0])
   // Anytown itself is made up, so only a spot in a real place can be saved or sent.
   if(trip){
-    const at=position(game.world,game.body)
     node('h3','This spot')
-    button('Save this spot',()=>{
-      const nearPlace=[...game.world.places].sort((a,b)=>distance(a,game.body)-distance(b,game.body))[0]
-      const saved={name:(nearPlace?.name||game.world.name)+' bookmark',lat:+at.lat.toFixed(5),lon:+at.lon.toFixed(5),country:game.world.country,nation:game.world.nation,region:game.world.region,zone:game.world.zone}
-      profile.savedPlaces=[saved,...(profile.savedPlaces||[]).filter(p=>Math.abs(p.lat-saved.lat)>1e-5||Math.abs(p.lon-saved.lon)>1e-5)].slice(0,12)
-      save();told.textContent='Saved. You find it here under Recent and saved.'
-    })
-    button('Copy a link to this spot',()=>{
-      const link=spotLink(location.href,at,game.world.name),shown=()=>{told.textContent='Copy this link: '+link}
-      navigator.clipboard?navigator.clipboard.writeText(link).then(()=>{told.textContent='Link copied. Whoever opens it starts right here.'},shown):shown()
-    })
-    const told=node('p');told.setAttribute('role','status')
+    shareSpot(box)
   }
   node('h3','Without internet')
   node('p','These towns are built into the game and open with no connection.')
@@ -2161,7 +2276,7 @@ function sky(){
   node('h3','Weather')
   const mode=node('label','Weather source')
   options(mode,['Manual','Live at game location'],async v=>{
-    liveWeather.stop()
+    liveWeather.stop();sentMoment=false
     profile.liveWeather=v!=='Manual'
     if(game.world.falls)game.fallsLiveWeather=profile.liveWeather
     save()
@@ -2420,6 +2535,10 @@ function help(){
   const a=node('a','© OpenStreetMap contributors · ODbL');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener'
 }
 function act(k){
+  if(game.jumpseat){
+    if(k==='menu'||k==='interact')return game.interact()
+    if(['seat','drone','orbit','land','survey','cycle','block','first','street','jetpack','planner','feed'].includes(k))return
+  }
   if(game.returnToDeck&&!['interact','menu','cycle','street','block','first','horn','sound','full','clean'].includes(k))return
   if(glide&&(k==='interact'||k==='skipglide')){arrive();return}
   if(k==='seat'){
@@ -2468,7 +2587,7 @@ function act(k){
     return
   }
   if(k==='continue')return towns(true)
-  const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>{sound(!audio.enabled);profile.sound=audio.enabled;save()},welcome:welcomePage,inside:insidePage,opening:playOpening,front:titleAgain,fresh:freshPage,
+  const actions={explore,contribute:contributePage,tour:()=>{if(game.world.id!=='country'){game.message('The playground tour is in Anytown — open it via Choose a town');return}tourPage(0)},guide:toggleGuide,souvenirs:souvenirPage,search:searchPage,menu,feed:()=>cam.cycle(game),flights,planner,landmarks,help,sky,radio,display,builder,map:mapPage,towns,interact:()=>game.interact(),sound:()=>{sound(!audio.enabled);profile.sound=audio.enabled;save()},welcome:welcomePage,inside:insidePage,quick,quiet:()=>{quietMode(!profile.quiet);game.message(profile.quiet?'Quiet mode is on: Low graphics, still weather, no buttons, no music. X brings the buttons back.':'Quiet mode is off. Everything is as it was.',6)},opening:playOpening,front:titleAgain,fresh:freshPage,
     full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
     weather:()=>{liveWeather.stop();game.nextWeather();save()},time:()=>game.changeSpeed(),prev:()=>game.shiftHour(-1),next:()=>game.shiftHour(1),
     jetpack:()=>{wear(game);save()},cycle:()=>cam.cycle(game),horn:()=>{if(!game.walking){game.honked=game.time;audio.play('horn');pigeons.startle(game,game.focus)}},filter:()=>{game.styleIndex=(game.styleIndex+1)%styles.length;game.message(styles[game.styleIndex])}}
@@ -2491,6 +2610,8 @@ function identifyAt(cx,cy){
   if(Math.hypot(...right)<.01)right=[1,0,0];else right=norm(right)
   const upv=cross(right,fwd),tan=Math.tan(fov*Math.PI/360)
   const ray=norm(fwd.map((v,i)=>v+right[i]*((2*cx/w-1)*tan*w/h)+upv[i]*((1-2*cy/h)*tan)))
+  const hit=!game.jumpseat&&game.ramp?.identify(view.eye,2*cx/w-1,1-2*cy/h)
+  if(hit&&!buildingAlongRay(game.world,pos,ray,hit.t))return flightPanel(hit.spot)
   const animal=wildlife?.identify(pos,ray)
   if(animal&&!buildingAlongRay(game.world,pos,ray,animal.t)){
     game.message(animal.name,4)
@@ -2794,6 +2915,20 @@ function follow(){
   trip?.follow(game,()=>{scenery();plaquesOnArrival(game.world);plateCameras(game.world)},text=>{$('edge').hidden=!text;$('edge').textContent=text})
 }
 let shade=0
+let seated,cabin
+function changeSeat(next){
+  if(cabin){
+    disposeObject(cabin)
+    cabin=null
+    if(seated.spot.mesh)seated.spot.mesh.visible=true
+  }
+  seated=next
+  if(next){
+    next.spot.mesh.visible=false
+    cabin=cockpit(next.eye,view.mat)
+    view.scene.add(cabin)
+  }
+}
 function frame(dt,elapsed=dt){
   if(opening&&!opening.live&&(game.portal||game.drone||game.exhibit||game.lightTour||game.autopilot))opening.leave()
   opening?.update(elapsed)
@@ -2826,7 +2961,7 @@ function frame(dt,elapsed=dt){
     game.wasInBay=inside
   }
   wallExtras()
-  if(!game.returnToDeck&&(!game.world.falls||game.fallsLiveWeather)&&profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
+  if(!sentMoment&&!game.returnToDeck&&(!game.world.falls||game.fallsLiveWeather)&&profile.liveWeather&&!liveWeather.pending&&game.time>=(game.weatherCheck||0)){
     if(navigator.onLine)liveWeather.update(game)
     updateSea(game.world)
     game.weatherCheck=game.time+4
@@ -2835,6 +2970,7 @@ function frame(dt,elapsed=dt){
   follow()
   if(!game.returnToDeck)kiosk?.update(elapsed,!!visit)
   else $('trial').hidden=true
+  if(game.jumpseat!==seated)changeSeat(game.jumpseat)
   const camera=cam.frame(game,dt||.016,reduced);lastCam=camera
   if(opening&&!opening.live){
     audio.update(game)
@@ -2956,14 +3092,32 @@ async function resume(here){
   returning=false
 }
 // Opens the spot of a link. Without a connection it is Anytown instead, with a word about why.
+// A link that names a place to look at puts the walker exactly at its spot, unless that is inside something.
+function standAt(g,at,look){
+  const spot=blocked(g.world,at,.4)?clearSpot(g.world,at,.4,14):at
+  if(!spot)return
+  Object.assign(g.player,{x:spot.x,z:spot.z,yaw:Math.atan2(look.x-spot.x,look.z-spot.z),deck:0})
+}
 async function openSpot(spot){
   status.textContent='Opening '+spot.name+'…'
   try{await reopen(spot)}
-  catch(e){loading=null;load(countryside(profile.seed));game.message('Could not open '+spot.name+'. '+e.message,9)}
+  catch(e){loading=null;load(countryside(profile.seed));game.message('Could not open '+spot.name+'. '+e.message,9);return}
+  if(spot.look&&!game.vehicle)standAt(game,mapPoint(game.world,spot.place),mapPoint(game.world,spot.look))
+  // Face the way the sender faced.
+  if(Number.isFinite(spot.face)){cam.heading=spot.face;if(game.body)game.body.yaw=spot.face;cam.cut=true}
+  const {ms,sky}=spot.moment||{}
+  if(ms===undefined&&!skies[sky]){game.message('Sent to you: '+spot.name+'. You are standing where the link points'+(Number.isFinite(spot.face)?', facing the way your friend faced.':'.'),8);return}
+  // Hold the sent moment for this visit only: the visitor's own live-weather setting stays as it was.
+  const own=profile.liveWeather
+  if(ms!==undefined)game.setMoment(ms)
+  if(skies[sky]){liveWeather.stop();game.changeWeather(sky)}
+  profile.liveWeather=own
+  sentMoment=true
+  game.message('Sent to you: '+spot.name+' at '+game.timeText+', '+game.weather.toLowerCase()+', as your friend saw it. The clock menu brings back your own time and weather.',10)
 }
 async function boot(){
   await loadHomes().catch(()=>{})
-  view=new Renderer(canvas,params.get('quality')||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
+  view=new Renderer(canvas,params.get('quality')||profile.quality||'auto',{classic:'Classic',sunlit:'Sunlit'}[params.get('light')]||profile.lighting)
   air=new Airspace(view.scene,view.uniforms);wake=new Wake(view.scene)
   if(profile.flyovers==='off')air.stop()
   flags=new Flags(view.scene,view.mat)
@@ -2971,7 +3125,7 @@ async function boot(){
   wildlife=new Wildlife(view.scene,view.mat);wildlife.view=view
   pigeons=new Pigeons(view.scene,view.mat,audio)
   partySound=new PartySound(audio);throng=new Throng(view.scene,view.mat);fireworks=new Fireworks(view.scene,view.uniforms,partySound);lightning=new Lightning(view.scene,view.uniforms,partySound)
-  crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1})
+  crowd=new Crowd(view.scene,view.mat);spectaculars=new Spectaculars(view.scene,view.uniforms,{scale:()=>view.settings.pixels<2e6?.5:1});spectaculars.news.paused=!!profile.quiet
   controls();sound(false)
   // A link to a certain place opens that place; only a refresh of it goes on where the player was.
   const spot=linkedSpot(params),linked=!!spot||['falls','water','metro'].some(k=>params.has(k)),again=window.performance.getEntriesByType('navigation')[0]?.type==='reload'

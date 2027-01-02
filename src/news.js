@@ -20,7 +20,8 @@ export class Headlines{
   constructor(request=politeFetch){this.request=request;this.list=[];this.source=null;this.next=0;this.busy=false}
   // Fresh headlines every ten minutes while the player is near a ticker.
   async refresh(now=Date.now()){
-    if(this.busy||now<this.next||globalThis.navigator?.onLine===false)return false
+    // Quiet mode pauses it: the ticker keeps what it has.
+    if(this.paused||this.busy||now<this.next||globalThis.navigator?.onLine===false)return false
     this.busy=true;this.next=now+18e4
     try{
       for(const feed of feeds){

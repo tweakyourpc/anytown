@@ -12,32 +12,35 @@ export const kinds={
 }
 // What is seen of an airline from below: body, belly, tail, engines, wing tips. No names, no emblems.
 // style 1 plain, 2 slanted bands, 3 stripes, 4 facets, 5 fading, 6 sun rays, 7 spots, 8 sweep of the belly up into the tail
-const schemes={
-  american:{body:'#d3d9dd',belly:'#c3cace',tail:['#0b4a86','#c8202f','#eef1f3'],style:3,engine:'#c9d0d4',tip:'#d3d9dd'},
-  delta:{body:'#f4f5f6',belly:'#12264f',tail:['#12264f','#c8102e','#8f1128'],style:4,engine:'#12264f',tip:'#12264f',line:-.52},
-  united:{body:'#f1f3f5',belly:'#9aa3ad',tail:['#0a2a78','#2f86d6','#0b3fa8'],style:5,engine:'#0b3fa8',tip:'#0b3fa8',line:-.42},
-  southwest:{body:'#2440b8',belly:'#2440b8',tail:['#f7b718','#d3222f','#c9ced6'],style:2,engine:'#2440b8',tip:'#d3222f'},
-  jetblue:{body:'#1238a8',belly:'#1238a8',tail:['#1238a8','#74c8ec','#f2f6fa'],style:7,engine:'#1238a8',tip:'#74c8ec'},
-  alaska:{body:'#f5f6f7',belly:'#f5f6f7',tail:['#0b2f5b','#1c8f93','#9ccb3b'],style:8,engine:'#f5f6f7',tip:'#0b2f5b'},
-  frontier:{body:'#f5f7f6',belly:'#f5f7f6',tail:['#4f9fd0','#e8892f','#f5f7f6'],style:5,engine:'#0c6b45',tip:'#0c6b45'},
-  allegiant:{body:'#f5f6f8',belly:'#1a4fa3',tail:['#1a4fa3','#f08a24','#fbc02d'],style:6,engine:'#1a4fa3',tip:'#f08a24',line:-.62},
-  hawaiian:{body:'#f5f5f7',belly:'#f5f5f7',tail:['#5b3a96','#c81e6e','#8f7cc0'],style:8,engine:'#f5f5f7',tip:'#5b3a96'},
-  breeze:{body:'#3f7fe0',belly:'#2c55b8',tail:['#243f9c','#e8effa','#3f7fe0'],style:2,engine:'#243f9c',tip:'#e8effa'},
-  suncountry:{body:'#e9572b',belly:'#e9572b',tail:['#1d2a5c','#e9572b','#f5f6f8'],style:7,engine:'#1d2a5c',tip:'#1d2a5c'},
-  fedex:{body:'#f4f4f6',belly:'#b9bcc4',tail:['#4d148c','#4d148c','#ff6600'],style:8,engine:'#f4f4f6',tip:'#4d148c',cargo:1},
-  ups:{body:'#f4f2ee',belly:'#4a2c17',tail:['#4a2c17','#4a2c17','#f2b01e'],style:8,engine:'#f4f2ee',tip:'#4a2c17',line:-.6,cargo:1},
-  amazon:{body:'#f3f5f6',belly:'#f3f5f6',tail:['#26303b','#1aa7d8','#26303b'],style:8,engine:'#1aa7d8',tip:'#26303b',cargo:1},
-  aircanada:{body:'#f5f6f7',belly:'#1b1c1f',tail:['#1b1c1f','#d22630','#d22630'],style:4,engine:'#f5f6f7',tip:'#1b1c1f',line:-.5},
-  british:{body:'#f5f6f8',belly:'#14284f',tail:['#f5f6f8','#c8202f','#14284f'],style:2,engine:'#14284f',tip:'#14284f',line:-.45},
+export const schemes={
+  american:{title:'American',body:'#d3d9dd',belly:'#c3cace',tail:['#0b4a86','#c8202f','#eef1f3'],style:3,engine:'#c9d0d4',tip:'#d3d9dd'},
+  delta:{title:'Delta',body:'#f4f5f6',belly:'#12264f',tail:['#12264f','#c8102e','#8f1128'],style:4,engine:'#12264f',tip:'#12264f',line:-.52},
+  united:{title:'United',body:'#f1f3f5',belly:'#9aa3ad',tail:['#0a2a78','#2f86d6','#0b3fa8'],style:5,engine:'#0b3fa8',tip:'#0b3fa8',line:-.42},
+  southwest:{title:'Southwest',body:'#2440b8',belly:'#2440b8',tail:['#f7b718','#d3222f','#c9ced6'],style:2,engine:'#2440b8',tip:'#d3222f'},
+  jetblue:{title:'JetBlue',body:'#1238a8',belly:'#1238a8',tail:['#1238a8','#74c8ec','#f2f6fa'],style:7,engine:'#1238a8',tip:'#74c8ec'},
+  alaska:{title:'Alaska',body:'#f5f6f7',belly:'#f5f6f7',tail:['#0b2f5b','#1c8f93','#9ccb3b'],style:8,engine:'#f5f6f7',tip:'#0b2f5b'},
+  frontier:{title:'Frontier',body:'#f5f7f6',belly:'#f5f7f6',tail:['#4f9fd0','#e8892f','#f5f7f6'],style:5,engine:'#0c6b45',tip:'#0c6b45'},
+  allegiant:{title:'Allegiant',body:'#f5f6f8',belly:'#1a4fa3',tail:['#1a4fa3','#f08a24','#fbc02d'],style:6,engine:'#1a4fa3',tip:'#f08a24',line:-.62},
+  hawaiian:{title:'Hawaiian',body:'#f5f5f7',belly:'#f5f5f7',tail:['#5b3a96','#c81e6e','#8f7cc0'],style:8,engine:'#f5f5f7',tip:'#5b3a96'},
+  breeze:{title:'Breeze',body:'#3f7fe0',belly:'#2c55b8',tail:['#243f9c','#e8effa','#3f7fe0'],style:2,engine:'#243f9c',tip:'#e8effa'},
+  suncountry:{title:'Sun Country',body:'#e9572b',belly:'#e9572b',tail:['#1d2a5c','#e9572b','#f5f6f8'],style:7,engine:'#1d2a5c',tip:'#1d2a5c'},
+  fedex:{title:'FedEx',body:'#f4f4f6',belly:'#b9bcc4',tail:['#4d148c','#4d148c','#ff6600'],style:8,engine:'#f4f4f6',tip:'#4d148c',cargo:1},
+  ups:{title:'UPS',body:'#f4f2ee',belly:'#4a2c17',tail:['#4a2c17','#4a2c17','#f2b01e'],style:8,engine:'#f4f2ee',tip:'#4a2c17',line:-.6,cargo:1},
+  amazon:{title:'Amazon Air',body:'#f3f5f6',belly:'#f3f5f6',tail:['#26303b','#1aa7d8','#26303b'],style:8,engine:'#1aa7d8',tip:'#26303b',cargo:1},
+  aircanada:{title:'Air Canada',body:'#f5f6f7',belly:'#1b1c1f',tail:['#1b1c1f','#d22630','#d22630'],style:4,engine:'#f5f6f7',tip:'#1b1c1f',line:-.5},
+  british:{title:'British Airways',body:'#f5f6f8',belly:'#14284f',tail:['#f5f6f8','#c8202f','#14284f'],style:2,engine:'#14284f',tip:'#14284f',line:-.45},
   // Everybody else, and private planes.
-  white:{body:'#f2f4f6',belly:'#c9ced4',tail:['#f2f4f6','#335c8a','#b4bcc6'],style:1,engine:'#dfe3e7',tip:'#f2f4f6',line:-.5},
-  navy:{body:'#f2f4f6',belly:'#f2f4f6',tail:['#1d3a66','#1d3a66','#7f93ad'],style:1,engine:'#f2f4f6',tip:'#1d3a66'},
-  green:{body:'#f3f5f3',belly:'#cdd3cf',tail:['#1f6b52','#1f6b52','#a7c957'],style:8,engine:'#e6eae7',tip:'#1f6b52'},
-  redline:{body:'#f5f4f0',belly:'#f5f4f0',tail:['#f5f4f0','#a92a2a','#a92a2a'],style:3,engine:'#f5f4f0',tip:'#a92a2a'},
-  blueline:{body:'#f5f6f7',belly:'#dfe4e8',tail:['#f5f6f7','#2c5f9e','#2c5f9e'],style:2,engine:'#f5f6f7',tip:'#2c5f9e'}
+  white:{title:'',body:'#f2f4f6',belly:'#c9ced4',tail:['#f2f4f6','#335c8a','#b4bcc6'],style:1,engine:'#dfe3e7',tip:'#f2f4f6',line:-.5},
+  navy:{title:'',body:'#f2f4f6',belly:'#f2f4f6',tail:['#1d3a66','#1d3a66','#7f93ad'],style:1,engine:'#f2f4f6',tip:'#1d3a66'},
+  green:{title:'',body:'#f3f5f3',belly:'#cdd3cf',tail:['#1f6b52','#1f6b52','#a7c957'],style:8,engine:'#e6eae7',tip:'#1f6b52'},
+  redline:{title:'',body:'#f5f4f0',belly:'#f5f4f0',tail:['#f5f4f0','#a92a2a','#a92a2a'],style:3,engine:'#f5f4f0',tip:'#a92a2a'},
+  blueline:{title:'',body:'#f5f6f7',belly:'#dfe4e8',tail:['#f5f6f7','#2c5f9e','#2c5f9e'],style:2,engine:'#f5f6f7',tip:'#2c5f9e'}
 }
+// Airline names in a plain game font, never the airlines' own lettering. One switch turns all of them off.
+export const airlineTitles=true
 export const liveries=Object.keys(schemes)
 // The first three letters of a flight number tell the airline.
+export const flightPrefix=paint=>Object.keys(codes).find(code=>codes[code]===paint)
 const codes={AAL:'american',ENY:'american',PDT:'american',JIA:'american',DAL:'delta',EDV:'delta',UAL:'united',GJS:'united',SWA:'southwest',JBU:'jetblue',ASA:'alaska',QXE:'alaska',FFT:'frontier',AAY:'allegiant',
   HAL:'hawaiian',MXY:'breeze',SCX:'suncountry',FDX:'fedex',UPS:'ups',GTI:'amazon',ABX:'amazon',ACA:'aircanada',BAW:'british',RPA:'white',SKW:'white',WJA:'green',DLH:'navy',AFR:'white',KLM:'blueline'}
 const wideTypes=/^(A3[3458]|A30|B7[4678]|B77|MD11|IL9)/,regionalTypes=/^(E1[3479]|E2[79]|E75|E45|CRJ|BCS1|AT[47]|DH8|SF34)/,narrowTypes=/^(A31|A32|A2[0-2]N|A1[89]N|B73|B3[789]M|B38|B39|B75|B71|MD8|MD9|BCS)/,smallTypes=/^(C1[2-9]|C2[01]|P28|P32|SR2|BE[1-7]|DA|M20|PA|RV|C72|C82|PC12|R[246][24]|EC|AS|H\d|B06|B40|A109|S76|TBM|GLAS|LA4)/
@@ -52,7 +55,7 @@ export function lookOf(a,hash){
   return {kind,paint}
 }
 // Who flies from where most, for made-up flights.
-const hubs={Atlanta:'delta delta southwest frontier',Dallas:'american american southwest',Denver:'united southwest frontier',Chicago:'united american southwest','Los Angeles':'delta american united alaska southwest','New York':'jetblue delta american',Newark:'united united jetblue',
+export const hubs={Atlanta:'delta delta southwest frontier',Dallas:'american american southwest',Denver:'united southwest frontier',Chicago:'united american southwest','Los Angeles':'delta american united alaska southwest','New York':'jetblue delta american',Newark:'united united jetblue',
   Orlando:'southwest jetblue frontier delta',Miami:'american american delta',Charlotte:'american',"Las Vegas":'southwest southwest allegiant frontier',Phoenix:'american southwest',Seattle:'alaska alaska delta','San Francisco':'united united alaska',Houston:'united southwest',
   Boston:'jetblue delta',Minneapolis:'delta suncountry',Detroit:'delta',Philadelphia:'american frontier',Washington:'united',Baltimore:'southwest','Salt Lake City':'delta','San Diego':'southwest alaska',Tampa:'southwest delta breeze',Sarasota:'allegiant breeze southwest',Portland:'alaska',
   Nashville:'southwest',Memphis:'fedex fedex fedex',Indianapolis:'fedex southwest allegiant',Honolulu:'hawaiian hawaiian united',Anchorage:'alaska alaska fedex ups',Toronto:'aircanada',London:'british british',Asheville:'allegiant delta','Kansas City':'southwest delta',Pittsburgh:'southwest american'}
@@ -110,7 +113,7 @@ export function bodyAt(kind,s){
   if(e<tail){const t=1-e/tail;w=1-(1-(k.high?.12:.13))*t**1.55;y=r*(k.high?.35:.62)*t**1.5}
   return {r:r*w,y}
 }
-export function planeGeometry(kind){
+export function planeGeometry(kind,parked=false){
   const k=kinds[kind],{pos,nor,part,skin}=solid(),half=k.long/2,r=k.wide/2,rows=[]
   const nose=k.wide*1.45,cuts=[0,.012,.045,.1,.18,.3,.46,.7,1].map(t=>t*nose)
   for(let i=1;i<=3;i++)cuts.push(nose+(k.long*.7-nose)*i/3)
@@ -140,6 +143,14 @@ export function planeGeometry(kind){
   }
   const fy=bodyAt(kind,k.long*.88).y+r*(k.high?.2:.35),fz=half-k.fin*(k.high?1.05:1.02),fc=k.fin*(k.high?.72:.84)
   skin(blade([[0,fy,fz-(k.high?.5:k.fin*.35),fc*1.32,k.wide*.05],[0,fy+k.fin*.17,fz,fc,k.wide*.05],[0,r*(k.high?.35:.9)+k.fin,fz+k.fin*(k.high?.55:.72),fc*.42,k.wide*.025]],1,true),FIN)
+  if(parked&&k.engine){
+    // Wheels and legs for a plane standing one body width above the pavement.
+    for(const x of [-r*1.65,0,r*1.65]){
+      const z=x?k.long*.09:-half+k.wide*1.3,R=x?.55:.4,y=-k.wide+R
+      skin([y,-r*.7].map(h=>Array.from({length:8},(_,i)=>[x+.12*Math.cos(i*Math.PI/4),h,z+.12*Math.sin(i*Math.PI/4)])),ENGINE)
+      skin([-.32,.32].map(d=>Array.from({length:14},(_,i)=>[x+d,y+R*Math.cos(i*Math.PI/7),z+R*Math.sin(i*Math.PI/7)])),DARK)
+    }
+  }
   if(k.high){
     // Spinner, a turning disc for the propeller, struts and fixed wheels.
     const disc=[];for(const [R,z] of [[.95,-half-.03],[.95,-half-.02]])disc.push(Array.from({length:20},(_,j)=>[Math.cos(j/10*Math.PI)*R,-.1+Math.sin(j/10*Math.PI)*R,z]));skin(disc,BLADES)
@@ -155,8 +166,20 @@ export function planeGeometry(kind){
 // ---- paint
 const vert=`attribute float part;varying vec3 spot;varying vec3 norm;varying vec3 way;flat varying int kind;
 void main(){spot=position;kind=int(part+.5);norm=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);way=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`
-const frag=`uniform vec3 body,belly,tailA,tailB,tailC,engine,tip,horizon,zenith,lightDir;uniform vec4 size;uniform float line,style,cargo,small,daylight,far,cloud,time,above,dusk;uniform sampler2D grain;
+const frag=`uniform vec3 body,belly,tailA,tailB,tailC,engine,tip,horizon,zenith,lightDir;uniform vec4 size;uniform float line,style,cargo,small,daylight,far,cloud,time,above,dusk,onGround;uniform sampler2D grain;
 varying vec3 spot;varying vec3 norm;varying vec3 way;flat varying int kind;
+#ifdef LETTERS
+uniform sampler2D lettering;
+uniform float titleWidth;
+vec3 decal(vec3 paint,vec2 offset,vec2 span,float row){
+  vec2 uv=offset/span+.5;
+  if(all(lessThan(abs(uv-.5),vec2(.5)))){
+    vec4 ink=texture2D(lettering,vec2(uv.x,uv.y*.5+row));
+    return mix(paint,ink.rgb,ink.a);
+  }
+  return paint;
+}
+#endif
 float edge(float a,float v){float w=fwidth(v)+1e-5;return smoothstep(a-w,a+w,v);}
 // Bands, stripes and sweeps of the tail. u runs back, v up, both in heights of the fin.
 vec3 tailPaint(float u,float v,float x){
@@ -190,6 +213,13 @@ void main(){
       band*=edge(.025,x)*edge(.03,abs(x-.44))*edge(size.y*.012,abs(s-size.y*.5));
       c=mix(c,vec3(.02,.028,.04),band);shine=mix(shine,1.,band);
       for(int i=0;i<2;i++){float d=max(abs(s-(i==0?size.y*1.35:size.x*.79))-.45,abs(spot.y-R*.02)-1.);c=mix(c,c*.62,(1.-edge(.05,abs(d)))*step(R*.5,abs(spot.x)));}
+      #ifdef LETTERS
+      if(abs(spot.x)>R*.55){
+        float side=-sign(spot.x);
+        c=decal(c,vec2(side*(s-size.x*.727),spot.y+R*.21),vec2(3.5,.8),.5);
+        if(titleWidth>0.)c=decal(c,vec2(side*(s-size.x*.33),spot.y-R*.58),vec2(titleWidth,R*.47),0.);
+      }
+      #endif
     }
   }else if(kind==1)c=small>.5?body:mix(vec3(.62,.65,.68),vec3(.5,.53,.56),step(n.y,0.));
   else if(kind==2){c=style<1.5||style>7.5?mix(tailPaint(u,v,0.),tailB,style>7.5?smoothstep(.35,.95,v)*step(.5,distance(tailA,tailB)+.2)*.8:0.):tailPaint(u,v,0.);if(style>4.5&&style<5.5)c=mix(c,tailA,smoothstep(.3,-.1,v));}
@@ -205,6 +235,8 @@ void main(){
   vec3 H=normalize(lightDir-V);c+=shine*daylight*pow(max(0.,dot(n,H)),60.)*1.3+sky*shine*.35*pow(1.-max(0.,-dot(n,V)),4.);
   // By night the cabin is lit, and small lamps on the tailplane light the fin.
   c+=(1.-daylight)*(lamp*vec3(1.,.8,.5)*.8+(kind==2&&small<.5?paint*.22*(1.-.6*clamp(v,0.,1.)):vec3(0.)));
+  // On the ground, apron floodlights: warm light from above, strongest on the upper body.
+  c+=(1.-daylight)*onGround*paint*vec3(1.,.93,.8)*(.34+.22*max(0.,n.y));
   // The air in between, and the same clouds as in the sky.
   float h=max(.0001,V.y);vec3 air=mix(horizon,zenith,clamp(pow(h,.61)*1.37,0.,1.));
   c=mix(air,c,exp(-far));
@@ -214,15 +246,15 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 const shapes={}
-const shapeOf=kind=>shapes[kind]??=planeGeometry(kind)
+const shapeOf=(kind,parked)=>shapes[parked?kind+'-ground':kind]??=planeGeometry(kind,parked)
 // One plane. `shared` are the uniforms of the scene: light, sky, clouds.
-export function plane({kind,paint},shared){
+export function plane({kind,paint,parked},shared){
   const k=kinds[kind],s=schemes[paint]||schemes.white,own=v=>({value:new Color(v).convertLinearToSRGB()})
   const m=new ShaderMaterial({side:DoubleSide,vertexShader:vert,fragmentShader:frag,uniforms:{
     body:own(s.body),belly:own(s.belly),tailA:own(s.tail[0]),tailB:own(s.tail[1]),tailC:own(s.tail[2]),engine:own(s.engine),tip:own(s.tip),
-    size:{value:[k.long,k.wide,k.fin,k.span]},line:{value:s.line??-2},style:{value:s.style},cargo:{value:s.cargo||0},small:{value:k.high||0},far:{value:0},above:{value:0},
+    size:{value:[k.long,k.wide,k.fin,k.span]},onGround:{value:parked?1:0},line:{value:s.line??-2},style:{value:s.style},cargo:{value:s.cargo||0},small:{value:k.high||0},far:{value:0},above:{value:0},
     ...Object.fromEntries(['horizon','zenith','lightDir','daylight','cloud','time','grain','dusk'].map(n=>[n,shared?.[n]||{value:n==='lightDir'?new Vector3(.4,.7,.5).normalize():n==='horizon'||n==='zenith'?new Vector3(.6,.75,.85):0}]))
   }})
-  const mesh=new Mesh(shapeOf(kind),m);mesh.userData.look=kind+paint;mesh.frustumCulled=false
+  const mesh=new Mesh(shapeOf(kind,parked),m);mesh.userData.look=kind+paint;mesh.frustumCulled=false
   return mesh
 }

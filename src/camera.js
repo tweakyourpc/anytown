@@ -96,7 +96,7 @@ export class CameraRig{
   orbit(dx,dy,game){
     this.aim=null
     if(game.transit)game.transit.showAisle=false
-    const fly=game.drone||this.mode==='first'
+    const fly=game.jumpseat||game.drone||this.mode==='first'
     this.heading+=dx*(fly?.0041:.0052)
     this.alt=clamp(this.alt+dy*.004,fly?-1.44:.041,1.464)
     this.lookUntil=game.time+(game.vehicle?.85:2.7)
@@ -107,6 +107,19 @@ export class CameraRig{
     }else this.zoom=clamp(this.zoom*Math.exp(amount*.001),.216,3.38)
   }
   frame(game,dt,reduced=false){
+    const eye=game.jumpseat?.eye
+    if(this.seated!==eye){
+      this.seated=eye
+      this.heading=game.player.yaw
+      this.alt=eye ? .12 : .04
+      this.cut=true
+    }
+    if(eye){
+      this.heading=eye.yaw+clamp(turn(eye.yaw,this.heading),-1.2,1.2)
+      this.alt=clamp(this.alt,-.54,.72)
+      const target={...forward(eye,this.heading,Math.cos(this.alt)),y:eye.y-Math.sin(this.alt)}
+      return {pos:eye,target,fov:76,focus:eye,hide:true}
+    }
     const p=game.focus,car=game.vehicle,fly=!!game.drone
     const ground=game.drone?.base??levelOf(game.world,p)
     const block=this.mode==='block',first=this.mode==='first',riding=!!car?.animal

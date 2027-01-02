@@ -9,6 +9,7 @@ import {ride,population,moveNPCs,trafficLevel,walkingMode} from './traffic.js'
 import {backToRoad,touchesVehicle,updateMovement} from './driving.js'
 import {settle,within} from './drone.js'
 import {aloft} from './jetpack.js'
+import {frontDoor,jumpSeat} from './ramp.js'
 import {allowed,boatFor} from './boat-rules.js'
 import {launchSpot,lookout,freeWater,moveBoats,open,sail} from './boats.js'
 import {reach} from './rails.js'
@@ -493,7 +494,7 @@ export class Simulation{
     }
   }
   fly(enabled){
-    if(this.transit)return
+    if(this.transit||this.jumpseat)return
     this.endTrip(false)
     this.crossing=null
     // It takes off from where you stand, up on a bridge as well.
@@ -556,6 +557,7 @@ export class Simulation{
     this.message(this.rate?'Clock · '+this.rate+'×':'Clock paused')
   }
   prompt(){
+    if(this.jumpseat)return {kind:'stepDown',label:'Leave the jump seat'}
     if(this.climbing)return {label:'Step off the ladder',kind:'climbExit'}
     if(this.transit)return metroPrompt(this.transit)
     if(this.drone)return {label:'Return to you',kind:'return'}
@@ -564,6 +566,8 @@ export class Simulation{
     if(this.vehicle)return {label:this.vehicle.animal?'Dismount':'Exit '+models[this.vehicle.type].name,kind:'exit'}
     const p=this.player
     if(aloft(this))return null
+    const plane=this.ramp?.nearby(p)
+    if(plane)return {kind:'jumpseat',label:'Sit in the jump seat',object:plane}
     if(this.world.wall){
       if(this.reading&&distance(p,this.reading)<1.3)return {label:"Read "+this.reading.name,kind:"inscription",object:this.reading.entry}
       if(this.world.wall.arms.some(a=>distance(p,a.stand)<4))return {label:"Find a Name",kind:"directory"}
@@ -625,6 +629,23 @@ export class Simulation{
     }
     const o=action.object
     switch(action.kind){
+      case 'jumpseat':{
+        const eye=jumpSeat(o)
+        this.jumpseat={spot:o,eye}
+        Object.assign(this.player,{x:eye.x,z:eye.z,yaw:eye.yaw,wantedYaw:eye.yaw,speed:0,deck:0,lift:0,crouch:false})
+        break
+      }
+      case 'stepDown':{
+        const at=frontDoor(this.jumpseat.spot,p=>!blocked(this.world,p,.4)&&!this.cars.some(c=>touchesVehicle(p,c,.4)))
+        if(!at){
+          this.message('The doors are blocked. Try again in a moment.')
+          break
+        }
+        const yaw=direction(this.player,at)
+        Object.assign(this.player,at,{yaw,wantedYaw:yaw,deck:0,speed:0})
+        this.jumpseat=null
+        break
+      }
       case 'inscription':case 'directory':case 'rubbing':case 'memento':this.emit(action.kind,o);break
       case 'climb':{
         const lad=o,gy=groundY(this.world,this.player)
@@ -895,6 +916,7 @@ export class Simulation{
     this.message(reason,4)
   }
   release(place,hours=0){
+    this.jumpseat=null
     if(this.transit)this.player.deck=0
     this.transit=null
     const wasFlying=!!this.drone
@@ -1008,7 +1030,7 @@ export class Simulation{
       this.updateTrain(dt)
       // Back from a long flight, wait here until the streets are.
       const lost=this.roams&&!this.drone&&!within(this.world,this.body,-60)
-      if(!this.riding&&!lost&&!pass(this,dt))updateMovement(this,input,dt)
+      if(!this.jumpseat&&!this.riding&&!lost&&!pass(this,dt))updateMovement(this,input,dt)
       if(this.drone)settle(this,dt)
       if(this.ring?.until<this.time)this.closeRing()
       this.checkPortal()

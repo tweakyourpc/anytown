@@ -96,7 +96,11 @@ export function titleScreen({game,act,save,canvas,panel,hud,reduced,audio,sound,
   if(back)choice('Start in Anytown',()=>home('play'))
   choice('Watch the opening',()=>show?watch(0):home('watch'))
   choice('Choose a place',()=>act('towns'))
-  choice('Settings',()=>act('display'))
+  // Quiet mode sits on the title screen too, so a tired player never has to find it in a menu.
+  const calm=choice('',()=>{act('quiet');calmLabel()})
+  const calmLabel=()=>{const on=!!game.profile?.quiet;calm.textContent=on?'Quiet mode: on':'Quiet mode';calm.setAttribute('aria-pressed',String(on))}
+  calmLabel()
+  choice('Settings',()=>act('quick'))
   function label(){
     volume.textContent=audio.enabled?'Sound on':'Sound off'
     volume.setAttribute('aria-pressed',String(audio.enabled))

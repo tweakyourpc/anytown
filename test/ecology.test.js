@@ -7,7 +7,7 @@ import {yieldToAnimals} from '../src/herd.js'
 import {Wildlife} from '../src/wildlife.js'
 import {MeshBasicMaterial,Scene} from 'three'
 import {habits} from '../src/habits.js'
-import {terrain,waterAt,yard} from '../src/habitat.js'
+import {airport,clear,terrain,waterAt,yard} from '../src/habitat.js'
 import {fauna} from '../src/fauna.js'
 import {meets} from '../src/fauna-life.js'
 import {blocked,onRoad} from '../src/world.js'
@@ -205,4 +205,20 @@ test('a national park has its big animals and no cattle',()=>{
   assert.ok(park.elk>farm.elk*3)
   const north=at('Denali National Park',63.7,-148.9,7,7)
   assert.ok(north.moose>0&&north.grizzly>0&&north.caribou>0)
+})
+
+test('animals keep out of airports, placed or walking',()=>{
+  // An airfield 60 m wide around the origin in the keep-clear grid.
+  const data=new Uint8Array(21*21)
+  for(let j=0;j<21;j++)for(let i=0;i<21;i++)if(Math.abs(i-10)<=3&&Math.abs(j-10)<=3)data[j*21+i]=3
+  const map=terrain({landuse:{x0:-100,z0:-100,cell:10,w:21,h:21,data}})
+  assert.equal(clear(map,{x:0,z:0},.5),false)
+  assert.equal(clear(map,{x:60,z:60},.5),true)
+  const deer=animal('whitetail',-45,0)
+  deer.heading=0
+  const pop={map,agents:[deer],time:0,when:{month:4,hour:12}},game={focus:{x:-52,z:0}} // the player frightens it toward the airfield
+  for(let i=0;i<400;i++){
+    live(pop,game,deer,.1)
+    assert.equal(airport(map,deer),false,`deer on the airfield at ${deer.x.toFixed(1)},${deer.z.toFixed(1)}`)
+  }
 })

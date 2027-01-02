@@ -586,3 +586,25 @@ body:not([data-ready]) main{background:radial-gradient(ellipse at 50% 115%,#e780
 @media(max-height:400px) and (min-width:510px){
  .front .shield{position:absolute;right:168px;top:20px}
 }
+/* Quick settings (experimental): one screen for everyday settings. Group colours from Palette Forge, each 4.5:1 or more on the panel. */
+#contents .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 26px;align-items:start}
+#contents .qgroup{display:grid;gap:8px;border-left:4px solid var(--accent);padding:2px 0 4px 14px;min-width:0}
+#contents .qgroup h3{margin:2px 0 0;color:var(--accent);font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+#contents .qtoggle{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#contents .qtoggle .qstate{margin-left:auto;font-weight:700;padding:2px 9px;border-radius:20px;border:1px solid currentColor;font-size:13px}
+#contents .qtoggle kbd{font:600 12px Arial,sans-serif;border:1px solid currentColor;border-radius:5px;padding:1px 6px;background:transparent;color:inherit;box-shadow:none}
+#contents .qtoggle[aria-pressed="true"]{background:var(--accent);color:#12181d;border-color:transparent}
+#contents .qtoggle[aria-pressed="true"]:hover{filter:brightness(1.08)}
+#contents .qchoice{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+#contents .qchoice legend{padding:0 0 6px;color:#d5d9da;font-size:14px;font-weight:600}
+#contents .qchoice label{display:inline-flex;position:relative;min-height:44px;min-width:44px;align-items:center;justify-content:center;padding:0 14px;border:1px solid #fff3;border-radius:11px;background:#222f38;cursor:pointer;font-weight:600}
+#contents .qchoice label:hover{background:#354953}
+#contents .qchoice input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+#contents .qchoice label:has(input:checked){background:var(--accent);color:#12181d;border-color:transparent}
+#contents .qchoice label:has(input:checked) span::before{content:'✓ '}
+#contents .qchoice label:has(input:focus-visible){outline:3px solid #ffbc66;outline-offset:2px}
+#contents label.check{display:flex;gap:10px;align-items:center;min-height:44px;color:#d5d9da}
+#contents label.check input{width:22px;height:22px;min-height:0;accent-color:var(--orange)}
+#contents .qsaid:empty{display:none}
+#contents .qsaid{color:#ffbf73;font-weight:600}
+@media (prefers-reduced-motion:reduce){#contents .qtoggle,#contents .qchoice label{transition:none}}

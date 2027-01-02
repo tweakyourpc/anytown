@@ -2,6 +2,7 @@ import {Grid,direction,distance,forward,project,TAU} from './math.js'
 import {blocked,onRoad} from './world.js'
 import {facade,nearRect} from './lawns.js'
 import {groundY} from './elevation.js'
+import {coverAt} from './wild.js'
 
 const empty={near:()=>[]}
 export function terrain(world){
@@ -25,7 +26,10 @@ export function waterAt(w,p){
   }
   return false
 }
+// Animals keep out of airports: airfields are fenced and wildlife is chased off (the keep-clear grid marks them).
+export const airport=(w,p)=>coverAt(w.landuse,p.x,p.z)===3
 export function clear(w,p,r,swim=false,perch){
+  if(airport(w,p))return false
   if(!swim&&waterAt(w,p)||blocked(swim?{...w,water:null}:w,p,r)||onRoad(w,p,r+.25))return false
   for(const q of w.features.near(p,r+1)){
     if(q!==perch&&(q.type==='fence'?nearRect(p,r,q):distance(p,q)<r+.16))return false

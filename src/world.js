@@ -373,6 +373,12 @@ function osmDetails(world){
   }
 }
 
+// Inside an airport's boundary nobody lives: no made-up homes, and small mapped buildings are sheds and booths with flat roofs.
+const airfield=(world,p)=>!!world.aerodromes?.some(r=>inside(p,r))
+function airfieldBuildings(world){
+  if(!world.aerodromes?.length)return
+  for(const b of world.buildings)if(b.kind===1&&!b.estimated&&airfield(world,bounds(b.points)))Object.assign(b,{kind:0,rise:0})
+}
 function infill(world,locale){
   const rng=random(world.id+'-infill'),L=world.limit
   const taken=new Grid(30)
@@ -382,6 +388,7 @@ function infill(world,locale){
   const clear=pts=>{
     const box=bounds(pts)
     if(surveyed(world,box)||world.water?.wetAt&&[...pts,box].some(p=>world.water.wetAt(p.x,p.z)))return false
+    if(world.aerodromes&&[...pts,box].some(p=>airfield(world,p)))return false
     for(const s of world.streets.near(box,31))
       if((s.kind==='motorway'||s.kind==='ramp')&&project(box,s.a,s.b).d<s.width/2+23)return false
     if(box.x0<L.x0+2||box.x1>L.x1-2||box.z0<L.z0+2||box.z1>L.z1-2)return false
@@ -534,6 +541,7 @@ export function prepare(data){
   if(world.osm&&!world.parkingPaved){aisleLots(world);world.parkingPaved=true}
   const locale=world.osm?localeOf(world):null
   // Where every real building is known, an empty lot is really empty.
+  if(world.osm)airfieldBuildings(world)
   if(world.osm&&!world.estimatedHomes&&!world.surveyedAll&&!world.park)infill(world,locale)
   if(world.osm){installEnergy(world);leaveTown(world);farmsteads(world)}
   if(locale){

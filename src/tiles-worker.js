@@ -211,6 +211,14 @@ function decode(buffer,x,y,world){
   })
   visitFeatures('aeroway',(rings,t)=>{
     world.aprons??=[]
+    // Inside an airport's boundary (the fenced airfield) nothing is planted: no trees or bushes near runways, taxiways or aprons.
+    if(t.class==='aerodrome'){
+      for(const a of readArea(rings,t,tile)){
+        fill(world.landuse,a,k=>{world.landuse.data[k]=3})
+        if((world.aerodromes??=[]).length<60)world.aerodromes.push(a.ring)
+      }
+      return
+    }
     if(t.class!=='apron')return
     for(const a of readArea(rings,t,tile)){
       if(world.aprons.length<600)world.aprons.push(a.ring)

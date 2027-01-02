@@ -118,7 +118,8 @@ export function merge(world,found){
     }
     const wide=Math.max(f.box.x1-f.box.x0,f.box.z1-f.box.z0)/2
     if([...streets.near(f.box,wide)].some(s=>inside(project(f.box,s.a,s.b),f.points)))continue
-    const house=f.height<=7&&(f.box.x1-f.box.x0)*(f.box.z1-f.box.z0)<(f.known?290:420)
+    // Nobody lives inside an airport's boundary: small buildings there are sheds and booths, with flat roofs.
+    const house=f.height<=7&&(f.box.x1-f.box.x0)*(f.box.z1-f.box.z0)<(f.known?290:420)&&!world.aerodromes?.some(r=>inside(f.box,r))
     const b={points:f.points,height:f.height,kind:house?1:0,rise:house?1.37:0,name:''}
     world.buildings.push(b);here.add({b,box:f.box},f.box);added++
   }

@@ -6,6 +6,7 @@ import {StreetObjects} from './street-objects.js'
 import {Batch,surface,K} from './mesh.js'
 import {drawBuilding} from './buildings.js'
 import {drawAirfield} from './airfield.js'
+import {Ramp} from './ramp.js'
 import {drawProp} from './props.js'
 import {intersection,parking,roadStrip} from './roads.js'
 import {drawBay} from './bays.js'
@@ -53,6 +54,7 @@ export class District {
   constructor(world,scene,book,material){
     this.tiles=bucketize(world)
     this.objects=new StreetObjects(scene,material,world)
+    this.ramp=new Ramp(world,scene,material?.uniforms)
     this.scene=scene
     this.book=book
     this.world=world
@@ -148,6 +150,7 @@ export class District {
         }
       }
     }
+    this.ramp.update(point,range)
     this.objects.update(point,targets.flatMap(({t})=>t.lod===0?t.details:[]))
     return used===0
   }
@@ -173,6 +176,7 @@ export class District {
   }
   dispose(){
     this.objects.dispose()
+    this.ramp.dispose()
     for(const t of this.tiles){
       if(t.mesh)this.scene.remove(t.mesh)
       for(const obj of t.versions.values())obj?.geometry.dispose()
